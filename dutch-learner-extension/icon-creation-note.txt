@@ -1,0 +1,35 @@
+ICON FILES NEEDED:
+
+The extension requires the following icon files in the assets/icons/ directory:
+- icon16.png (16x16 pixels)
+- icon32.png (32x32 pixels) 
+- icon48.png (48x48 pixels)
+- icon128.png (128x128 pixels)
+
+CREATING ICONS:
+
+You can create these icons using any image editor. For a simple Dutch learning extension, consider:
+
+1. Orange/blue color scheme (Dutch flag colors)
+2. A book or "NL" text symbol
+3. Simple, clean design that's readable at small sizes
+
+ICON DESIGN IDEAS:
+
+- A small book with "NL" text
+- Dutch flag colors with a learning symbol
+- A speech bubble with Dutch text
+- A simple graduation cap with Dutch flag
+
+TEMPORARY WORKAROUND:
+
+Until proper icons are created, the extension will show default Chrome extension icons.
+
+ONLINE ICON GENERATORS:
+
+- favicon.io
+- canva.com
+- figma.com
+- icons8.com
+
+Create the icons and place them in the assets/icons/ directory with the exact filenames listed above.
