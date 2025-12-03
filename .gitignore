@@ -1,3 +1,4 @@
 brainstorm/*
 key.txt
-.claude/settings.local.json
+.claude/*
+.env
