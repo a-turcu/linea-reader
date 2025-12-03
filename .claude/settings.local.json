@@ -1,7 +1,12 @@
 {
   "permissions": {
     "allow": [
-      "Bash(mkdir:*)"
+      "Bash(mkdir:*)",
+      "Bash(git -C /c/Users/alexa/Documents/Projects/reader branch -vv)",
+      "Bash(git -C /c/Users/alexa/Documents/Projects/reader ls-tree:*)",
+      "Bash(npm install)",
+      "Bash(npm start)",
+      "Bash(curl:*)"
     ],
     "deny": [],
     "ask": []
