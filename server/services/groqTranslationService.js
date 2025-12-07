@@ -1,0 +1,87 @@
+/**
+ * Groq Translation Service
+ *
+ * Uses Groq's Llama 3.1 8B model for interlinear translation with word-by-word alignment.
+ * This service replaces Google Translate with an LLM-based approach that understands
+ * linguistic structure and provides proper word alignment.
+ */
+
+const Groq = require("groq-sdk");
+const fs = require("fs");
+const path = require("path");
+
+// Load prompt template
+const PROMPT_TEMPLATE = fs.readFileSync(
+  path.join(__dirname, "../../prompts/interlinear_translation.txt"),
+  "utf-8"
+);
+
+/**
+ * Translates text from source language to target language with word alignment
+ *
+ * @param {string} text - The text to translate
+ * @param {string} sourceLang - Source language (e.g., 'Dutch')
+ * @param {string} targetLang - Target language (e.g., 'English')
+ * @param {string} apiKey - Groq API key
+ * @returns {Promise<{original: string[], translation: string[]}>} - Arrays of aligned words
+ */
+async function translate(text, sourceLang = 'Dutch', targetLang = 'English', apiKey) {
+  if (!apiKey) {
+    throw new Error('Groq API key is required');
+  }
+
+  const groq = new Groq({ apiKey });
+
+  // Build prompt from template
+  const prompt = PROMPT_TEMPLATE
+    .replace(/{SOURCE_LANGUAGE}/g, sourceLang)
+    .replace(/{TARGET_LANGUAGE}/g, targetLang)
+    .replace(/{TEXT_TO_TRANSLATE}/g, text);
+
+  try {
+    const completion = await groq.chat.completions.create({
+      model: "llama-3.1-8b-instant",
+      messages: [
+        {
+          role: "user",
+          content: prompt,
+        },
+      ],
+      temperature: 0.3, // Lower temperature for more consistent translations
+      max_tokens: 1024,
+    });
+
+    const responseContent = completion.choices[0]?.message?.content;
+
+    if (!responseContent) {
+      throw new Error('Empty response from Groq API');
+    }
+
+    // Parse the JSON response
+    const result = JSON.parse(responseContent.trim());
+
+    // Validate response structure
+    if (!result.original || !result.translation) {
+      throw new Error('Invalid response format: missing original or translation arrays');
+    }
+
+    if (!Array.isArray(result.original) || !Array.isArray(result.translation)) {
+      throw new Error('Invalid response format: original and translation must be arrays');
+    }
+
+    // if (result.original.length !== result.translation.length) {
+    //   throw new Error('Mismatched array lengths: original and translation must have same length');
+    // }
+
+    return result;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw new Error(`Failed to parse Groq response as JSON: ${error.message}`);
+    }
+    throw new Error(`Groq API error: ${error.message}`);
+  }
+}
+
+module.exports = {
+  translate
+};

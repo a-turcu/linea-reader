@@ -2,8 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const path = require('path');
-const translationService = require('./services/translationService');
-const wordAlignment = require('./services/wordAlignment');
+const groqTranslationService = require('./services/groqTranslationService');
 
 // Load environment variables
 dotenv.config();
@@ -29,26 +28,28 @@ app.post('/api/translate', async (req, res) => {
     }
 
     // Check for API key
-    if (!process.env.GOOGLE_TRANSLATE_API_KEY) {
+    if (!process.env.GROQ_API_KEY) {
       return res.status(500).json({
-        error: 'Server configuration error: Missing API key.'
+        error: 'Server configuration error: Missing Groq API key.'
       });
     }
 
-    // Step 1: Translate the full sentence using Google Translate
-    const translatedText = await translationService.translate(
+    // Translate using Groq (returns aligned word arrays)
+    const result = await groqTranslationService.translate(
       text,
-      process.env.GOOGLE_TRANSLATE_API_KEY
+      'Dutch',
+      'English',
+      process.env.GROQ_API_KEY
     );
 
-    // Step 2: Align words using length-based algorithm
-    const alignedWords = wordAlignment.alignByLength(text, translatedText);
-
-    // Return the result
+    // Return the result with aligned words
     res.json({
       original: text,
-      translated: translatedText,
-      aligned: alignedWords
+      translated: result.translation.join(' '),
+      aligned: result.original.map((originalWord, index) => ({
+        original: originalWord,
+        translation: result.translation[index]
+      }))
     });
 
   } catch (error) {
