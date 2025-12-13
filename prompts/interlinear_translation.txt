@@ -42,7 +42,7 @@ Example 3 - Changed order and one-to-many translation (Dutch to English)
 Input: "Ik ga zondagmiddag uit"
 Output:
 {
-  "original": ["Ik", "ga", "zondagmiddag", "uit"]
+  "original": ["Ik", "ga", "zondagmiddag", "uit"],
   "translation": ["I", "go", "Sunday+afternoon", "out"]
 }
 
