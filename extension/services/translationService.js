@@ -6,16 +6,26 @@
 // Embedded API key (development only - not secure for production)
 const GROQ_API_KEY = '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';
 
-// Embedded prompt template (from prompts/interlinear_translation.txt)
-const PROMPT_TEMPLATE = `You are an interlinear translation assistant. Your task is to translate text from {SOURCE_LANGUAGE} to {TARGET_LANGUAGE} in a way that helps language learners understand word-by-word correspondence.
+// Tokenizer function (embedded from utils/tokenizer.js)
+function tokenize(sentence) {
+  if (!sentence || typeof sentence !== 'string') {
+    return [];
+  }
+  const tokens = sentence.match(/\b[\w']+\b/g) || [];
+  return tokens;
+}
+
+// Embedded prompt template (from prompts/token_translation.txt)
+const PROMPT_TEMPLATE = `You are a word-by-word translation assistant. Your task is to translate individual words from {SOURCE_LANGUAGE} to {TARGET_LANGUAGE} for language learners.
+
+IMPORTANT: You will receive words that have already been tokenized (punctuation removed). Translate each word individually.
 
 RULES:
-1. Translate each word while maintaining contextual meaning
-2. Keep the same word order as the original text
-3. Use the same number of words as the original when possible
-4. For multi-word expressions or idioms, group them with "+" symbols
-5. If word order must change for natural translation, still align words in the original text order
-6. Provide translations that match the in-context meaning, not just dictionary definitions
+1. Provide one translation per word
+2. Translations should reflect the most common meaning of each word
+3. Keep translations concise (1-3 words per token)
+4. If a word has multiple meanings, provide the most general/common one
+5. Preserve the order of the input tokens
 
 OUTPUT FORMAT (JSON):
 Return a JSON object with the following structure:
@@ -26,37 +36,37 @@ Return a JSON object with the following structure:
 }
 
 Where:
-- "original": array of words/phrases from the source text (use "+" to join multi-word units)
-- "translation": array of corresponding translations (use "+" to join multi-word units)
+- "original": the same array of tokens you received
+- "translation": array of corresponding translations (same length as original)
 
 EXAMPLES:
 
-Example 1 - Simple sentence:
-Input: "Ik heb geen idee" (Dutch to English)
+Example 1:
+Input tokens: ["Ik", "wil", "een", "boterham", "eten"]
+Output:
+{
+  "original": ["Ik", "wil", "een", "boterham", "eten"],
+  "translation": ["I", "want", "a", "sandwich", "eat"]
+}
+
+Example 2:
+Input tokens: ["Het", "is", "vandaag", "mooi", "weer"]
+Output:
+{
+  "original": ["Het", "is", "vandaag", "mooi", "weer"],
+  "translation": ["It", "is", "today", "nice", "weather"]
+}
+
+Example 3:
+Input tokens: ["Ik", "heb", "geen", "idee"]
 Output:
 {
   "original": ["Ik", "heb", "geen", "idee"],
   "translation": ["I", "have", "no", "idea"]
 }
 
-Example 2 - Idiom:
-Input: "Dat is het eiereten niet" (Dutch to English)
-Output:
-{
-  "original": ["Dat", "is", "het+eiereten+niet"],
-  "translation": ["That", "is", "not+easy"]
-}
-
-Example 3 - Changed order and one-to-many translation (Dutch to English)
-Input: "Ik ga zondagmiddag uit"
-Output:
-{
-  "original": ["Ik", "ga", "zondagmiddag", "uit"],
-  "translation": ["I", "go", "Sunday+afternoon", "out"]
-}
-
-Now translate the following text:
-"{TEXT_TO_TRANSLATE}"
+Now translate the following tokens:
+{TOKENS_TO_TRANSLATE}
 
 Respond ONLY with the JSON object, no additional text.`;
 
@@ -69,11 +79,18 @@ Respond ONLY with the JSON object, no additional text.`;
  * @returns {Promise<{original: string[], translation: string[]}>} - Arrays of aligned words
  */
 async function translate(text, sourceLang = 'Dutch', targetLang = 'English') {
+  // Tokenize the input text
+  const tokens = tokenize(text);
+
+  if (tokens.length === 0) {
+    throw new Error('No valid tokens found in input text');
+  }
+
   // Build prompt from template
   const prompt = PROMPT_TEMPLATE
     .replace(/{SOURCE_LANGUAGE}/g, sourceLang)
     .replace(/{TARGET_LANGUAGE}/g, targetLang)
-    .replace(/{TEXT_TO_TRANSLATE}/g, text);
+    .replace(/{TOKENS_TO_TRANSLATE}/g, JSON.stringify(tokens));
 
   try {
     // Call Groq API using fetch (browser-compatible)

@@ -9,10 +9,11 @@
 const Groq = require("groq-sdk");
 const fs = require("fs");
 const path = require("path");
+const { tokenize } = require("../utils/tokenizer");
 
-// Load prompt template
+// Load prompt template for token-based translation
 const PROMPT_TEMPLATE = fs.readFileSync(
-  path.join(__dirname, "../../prompts/interlinear_translation.txt"),
+  path.join(__dirname, "../../prompts/token_translation.txt"),
   "utf-8"
 );
 
@@ -32,11 +33,18 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English', api
 
   const groq = new Groq({ apiKey });
 
+  // Tokenize the input text
+  const tokens = tokenize(text);
+
+  if (tokens.length === 0) {
+    throw new Error('No valid tokens found in input text');
+  }
+
   // Build prompt from template
   const prompt = PROMPT_TEMPLATE
     .replace(/{SOURCE_LANGUAGE}/g, sourceLang)
     .replace(/{TARGET_LANGUAGE}/g, targetLang)
-    .replace(/{TEXT_TO_TRANSLATE}/g, text);
+    .replace(/{TOKENS_TO_TRANSLATE}/g, JSON.stringify(tokens));
 
   try {
     const completion = await groq.chat.completions.create({
