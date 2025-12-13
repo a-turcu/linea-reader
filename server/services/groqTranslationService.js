@@ -73,13 +73,21 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English', api
       throw new Error('Invalid response format: expected dictionary/object');
     }
 
-    // Convert dictionary to arrays while preserving order
+    // Convert dictionary to arrays while preserving ORIGINAL token order
     const original = [];
     const translation = [];
 
-    for (const [word, trans] of Object.entries(translationMap)) {
-      original.push(word);
-      translation.push(trans);
+    // Iterate through original tokens in their original order
+    for (const token of tokens) {
+      if (translationMap.hasOwnProperty(token)) {
+        original.push(token);
+        translation.push(translationMap[token]);
+      } else {
+        // Token not found in translation map - use token as fallback
+        console.warn(`Token "${token}" not found in translation map, using original`);
+        original.push(token);
+        translation.push(token);
+      }
     }
 
     // Validate we got translations
