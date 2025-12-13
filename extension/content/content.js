@@ -55,9 +55,10 @@ async function handleElementClick(event) {
 
   const element = event.currentTarget;
 
-  // Check if already translated
+  // TOGGLE: If already translated, untranslate
   if (element.classList.contains('interlinear-translated')) {
-    return; // Don't translate again
+    untranslateParagraph(element);
+    return;
   }
 
   // Extract the sentence text
@@ -82,8 +83,8 @@ async function handleElementClick(event) {
 
     console.log('Interlinear Translator: Translation result:', result);
 
-    // Render translation
-    renderTranslation(element, result);
+    // Render translation in-place
+    renderTranslationInPlace(element, result);
 
     // Mark as translated
     element.classList.add('interlinear-translated');
@@ -101,52 +102,46 @@ async function handleElementClick(event) {
 }
 
 /**
- * Renders translation below the sentence
- * @param {HTMLElement} element - The sentence element
+ * Renders translation in-place within the paragraph element
+ * @param {HTMLElement} element - The paragraph element
  * @param {Object} result - Translation result with original and translation arrays
  */
-function renderTranslation(element, result) {
-  // Check if translation already exists
-  const existingTranslation = element.nextElementSibling;
-  if (existingTranslation && existingTranslation.classList.contains('interlinear-translation')) {
-    existingTranslation.remove();
-  }
+function renderTranslationInPlace(element, result) {
+  // 1. Save original text to data attribute (for untranslate)
+  element.setAttribute('data-interlinear-original', element.textContent.trim());
 
-  // Create translation container
-  const container = document.createElement('div');
-  container.className = 'interlinear-translation';
+  // 2. Extract punctuation from original text
+  const punctuationMap = extractPunctuation(element.textContent.trim(), result.original);
 
-  // Create words container
-  const wordsDiv = document.createElement('div');
-  wordsDiv.className = 'interlinear-words';
-
-  // Build word pairs
-  const maxLength = Math.max(result.original.length, result.translation.length);
-
-  for (let i = 0; i < maxLength; i++) {
+  // 3. Build new HTML with word containers
+  const fragments = [];
+  for (let i = 0; i < result.original.length; i++) {
     const originalWord = result.original[i] || '';
     const translatedWord = result.translation[i] || '';
 
-    const wordPair = document.createElement('div');
-    wordPair.className = 'word-pair';
+    if (!originalWord && !translatedWord) continue;
 
-    const originalDiv = document.createElement('div');
-    originalDiv.className = 'original-word';
-    originalDiv.textContent = originalWord;
+    const container = createWordContainer(originalWord, translatedWord);
+    fragments.push(container);
 
-    const translatedDiv = document.createElement('div');
-    translatedDiv.className = 'translated-word';
-    translatedDiv.textContent = translatedWord;
-
-    wordPair.appendChild(originalDiv);
-    wordPair.appendChild(translatedDiv);
-    wordsDiv.appendChild(wordPair);
+    // Add punctuation if it follows this word
+    if (punctuationMap[i]) {
+      fragments.push(createPunctuationSpan(punctuationMap[i]));
+    }
   }
 
-  container.appendChild(wordsDiv);
+  // 4. Replace paragraph innerHTML
+  element.innerHTML = '';
+  fragments.forEach((frag, index) => {
+    element.appendChild(frag);
+    // Add HTML comment between word-containers to prevent whitespace
+    if (index < fragments.length - 1 && frag.className === 'word-container') {
+      element.appendChild(document.createComment(''));
+    }
+  });
 
-  // Insert after the sentence element (key for pushing content down)
-  element.parentNode.insertBefore(container, element.nextSibling);
+  // 5. Measure and adjust spacing (after DOM insertion)
+  requestAnimationFrame(() => adjustWordSpacing(element));
 }
 
 /**
@@ -165,6 +160,113 @@ function showError(element, message) {
   setTimeout(() => {
     errorDiv.remove();
   }, 5000);
+}
+
+/**
+ * Creates a word container with original and translated word
+ * @param {string} originalWord - The original word
+ * @param {string} translatedWord - The translated word
+ * @returns {HTMLElement} - The word container element
+ */
+function createWordContainer(originalWord, translatedWord) {
+  const container = document.createElement('span');
+  container.className = 'word-container';
+
+  const originalSpan = document.createElement('span');
+  originalSpan.className = 'original-word';
+  originalSpan.textContent = originalWord;
+
+  const translatedSpan = document.createElement('span');
+  translatedSpan.className = 'translated-word';
+  translatedSpan.textContent = translatedWord;
+
+  container.appendChild(originalSpan);
+  container.appendChild(translatedSpan);
+
+  return container;
+}
+
+/**
+ * Creates a punctuation span
+ * @param {string} punctuation - The punctuation character
+ * @returns {HTMLElement} - The punctuation span element
+ */
+function createPunctuationSpan(punctuation) {
+  const span = document.createElement('span');
+  span.className = 'punctuation';
+  span.textContent = punctuation;
+  return span;
+}
+
+/**
+ * Extracts punctuation from original text and maps it to word positions
+ * @param {string} originalText - The original full text
+ * @param {Array} tokenizedWords - Array of tokenized words (without punctuation)
+ * @returns {Object} - Map of word index to punctuation that follows it
+ */
+function extractPunctuation(originalText, tokenizedWords) {
+  const punctuationMap = {};
+  let textPos = 0;
+
+  tokenizedWords.forEach((word, index) => {
+    const wordPos = originalText.indexOf(word, textPos);
+    if (wordPos !== -1) {
+      const afterWordPos = wordPos + word.length;
+      const nextChar = originalText[afterWordPos];
+
+      // Check if next char is punctuation
+      if (nextChar && /[.,!?;:'")\]]/.test(nextChar)) {
+        punctuationMap[index] = nextChar;
+        textPos = afterWordPos + 1;
+      } else {
+        textPos = afterWordPos;
+      }
+    }
+  });
+
+  return punctuationMap;
+}
+
+/**
+ * Adjusts spacing between word containers when translation is wider
+ * @param {HTMLElement} element - The paragraph element
+ */
+function adjustWordSpacing(element) {
+  const wordContainers = element.querySelectorAll('.word-container');
+
+  wordContainers.forEach(container => {
+    const originalSpan = container.querySelector('.original-word');
+    const translatedSpan = container.querySelector('.translated-word');
+
+    const originalWidth = originalSpan.offsetWidth;
+    const translatedWidth = translatedSpan.offsetWidth;
+
+    // Calculate minimum width needed (use the wider of the two)
+    const minWidth = Math.max(originalWidth, translatedWidth);
+
+    // Set minimum width on the container to ensure both fit
+    container.style.minWidth = `${minWidth}px`;
+
+    // Add extra right margin if translation is significantly wider
+    if (translatedWidth > originalWidth + 10) {
+      const extraSpace = Math.min(translatedWidth - originalWidth, 20); // Cap at 20px
+      container.style.marginRight = `${8 + extraSpace}px`; // Base 8px + extra
+    }
+  });
+}
+
+/**
+ * Restores paragraph to original untranslated state
+ * @param {HTMLElement} element - The translated paragraph
+ */
+function untranslateParagraph(element) {
+  const originalText = element.getAttribute('data-interlinear-original');
+
+  if (originalText) {
+    element.textContent = originalText;
+    element.classList.remove('interlinear-translated');
+    translatedSentences.delete(element);
+  }
 }
 
 /**
@@ -189,13 +291,9 @@ function handleMessage(message, sender, sendResponse) {
  * Clears all translations from the page
  */
 function clearAllTranslations() {
-  // Remove all translation containers
-  const translations = document.querySelectorAll('.interlinear-translation, .interlinear-error');
-  translations.forEach(el => el.remove());
-
-  // Remove translated class from elements
+  // Restore all translated elements
   translatedSentences.forEach(element => {
-    element.classList.remove('interlinear-translated');
+    untranslateParagraph(element);
   });
 
   // Clear the set
