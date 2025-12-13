@@ -15,29 +15,29 @@ function tokenize(sentence) {
   return tokens;
 }
 
-// Embedded prompt template (from prompts/token_translation.txt)
-const PROMPT_TEMPLATE = `You are a word-by-word translation assistant. Your task is to translate individual words from {SOURCE_LANGUAGE} to {TARGET_LANGUAGE} for language learners.
+// Embedded prompt template (aligned dictionary format)
+const PROMPT_TEMPLATE = `You are a word-by-word translation assistant for language learners. Your task is to create an interlinear translation mapping from {SOURCE_LANGUAGE} to {TARGET_LANGUAGE}.
 
-IMPORTANT: You will receive words that have already been tokenized (punctuation removed). Translate each word individually.
+IMPORTANT: You will receive words that have already been tokenized (punctuation removed). Each source word should be mapped to its translation, which can be one or more words.
 
 RULES:
-1. Provide one translation per word
-2. Translations should reflect the most common meaning of each word
-3. Keep translations concise (1-3 words per token)
-4. If a word has multiple meanings, provide the most general/common one
-5. Preserve the order of the input tokens
+1. Provide one translation per source word
+2. Translations can be multi-word phrases if needed (e.g., "slapen" → "to sleep")
+3. Maintain the ORIGINAL word order - do NOT reorder to match {TARGET_LANGUAGE} grammar
+4. Translations should reflect the meaning of each individual word in context
+5. Keep translations concise but complete (1-5 words per source word)
+6. If a word has multiple meanings, use the most appropriate one for reading comprehension
 
 OUTPUT FORMAT (JSON):
-Return a JSON object with the following structure:
+Return a JSON object where each key is a source word and each value is its translation.
+
+CRITICAL: The order of keys in the JSON object MUST preserve the original input order.
 
 {
-  "original": ["word1", "word2", "word3"],
-  "translation": ["trans1", "trans2", "trans3"]
+  "word1": "translation1",
+  "word2": "translation2 phrase",
+  "word3": "translation3"
 }
-
-Where:
-- "original": the same array of tokens you received
-- "translation": array of corresponding translations (same length as original)
 
 EXAMPLES:
 
@@ -45,28 +45,58 @@ Example 1:
 Input tokens: ["Ik", "wil", "een", "boterham", "eten"]
 Output:
 {
-  "original": ["Ik", "wil", "een", "boterham", "eten"],
-  "translation": ["I", "want", "a", "sandwich", "eat"]
+  "Ik": "I",
+  "wil": "want",
+  "een": "a",
+  "boterham": "sandwich",
+  "eten": "to eat"
 }
 
 Example 2:
 Input tokens: ["Het", "is", "vandaag", "mooi", "weer"]
 Output:
 {
-  "original": ["Het", "is", "vandaag", "mooi", "weer"],
-  "translation": ["It", "is", "today", "nice", "weather"]
+  "Het": "It",
+  "is": "is",
+  "vandaag": "today",
+  "mooi": "nice",
+  "weer": "weather"
 }
 
 Example 3:
 Input tokens: ["Ik", "heb", "geen", "idee"]
 Output:
 {
-  "original": ["Ik", "heb", "geen", "idee"],
-  "translation": ["I", "have", "no", "idea"]
+  "Ik": "I",
+  "heb": "have",
+  "geen": "no",
+  "idee": "idea"
+}
+
+Example 4 (multi-word translations):
+Input tokens: ["Ze", "wilde", "gaan", "slapen"]
+Output:
+{
+  "Ze": "She",
+  "wilde": "wanted",
+  "gaan": "to go",
+  "slapen": "to sleep"
+}
+
+Example 5 (compound verb):
+Input tokens: ["Ik", "kom", "morgen", "terug"]
+Output:
+{
+  "Ik": "I",
+  "kom": "come",
+  "morgen": "tomorrow",
+  "terug": "back"
 }
 
 Now translate the following tokens:
 {TOKENS_TO_TRANSLATE}
+
+REMINDER: Preserve the exact order of the input tokens in your JSON output. Do NOT reorder words to match English grammar.
 
 Respond ONLY with the JSON object, no additional text.`;
 
@@ -124,19 +154,29 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English') {
       throw new Error('Empty response from Groq API');
     }
 
-    // Parse the JSON response
-    const result = JSON.parse(responseContent.trim());
+    // Parse the JSON response (dictionary format)
+    const translationMap = JSON.parse(responseContent.trim());
 
-    // Validate response structure
-    if (!result.original || !result.translation) {
-      throw new Error('Invalid response format: missing original or translation arrays');
+    // Validate response structure (should be an object/dictionary)
+    if (typeof translationMap !== 'object' || Array.isArray(translationMap)) {
+      throw new Error('Invalid response format: expected dictionary/object');
     }
 
-    if (!Array.isArray(result.original) || !Array.isArray(result.translation)) {
-      throw new Error('Invalid response format: original and translation must be arrays');
+    // Convert dictionary to arrays while preserving order
+    const original = [];
+    const translation = [];
+
+    for (const [word, trans] of Object.entries(translationMap)) {
+      original.push(word);
+      translation.push(trans);
     }
 
-    return result;
+    // Validate we got translations
+    if (original.length === 0) {
+      throw new Error('No translations found in response');
+    }
+
+    return { original, translation };
   } catch (error) {
     if (error instanceof SyntaxError) {
       throw new Error(`Failed to parse Groq response as JSON: ${error.message}`);

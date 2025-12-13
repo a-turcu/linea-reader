@@ -11,9 +11,9 @@ const fs = require("fs");
 const path = require("path");
 const { tokenize } = require("../utils/tokenizer");
 
-// Load prompt template for token-based translation
+// Load prompt template for token-based translation (aligned dictionary format)
 const PROMPT_TEMPLATE = fs.readFileSync(
-  path.join(__dirname, "../../prompts/token_translation.txt"),
+  path.join(__dirname, "../../prompts/token_translation_aligned.txt"),
   "utf-8"
 );
 
@@ -65,23 +65,29 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English', api
       throw new Error('Empty response from Groq API');
     }
 
-    // Parse the JSON response
-    const result = JSON.parse(responseContent.trim());
+    // Parse the JSON response (dictionary format)
+    const translationMap = JSON.parse(responseContent.trim());
 
-    // Validate response structure
-    if (!result.original || !result.translation) {
-      throw new Error('Invalid response format: missing original or translation arrays');
+    // Validate response structure (should be an object/dictionary)
+    if (typeof translationMap !== 'object' || Array.isArray(translationMap)) {
+      throw new Error('Invalid response format: expected dictionary/object');
     }
 
-    if (!Array.isArray(result.original) || !Array.isArray(result.translation)) {
-      throw new Error('Invalid response format: original and translation must be arrays');
+    // Convert dictionary to arrays while preserving order
+    const original = [];
+    const translation = [];
+
+    for (const [word, trans] of Object.entries(translationMap)) {
+      original.push(word);
+      translation.push(trans);
     }
 
-    // if (result.original.length !== result.translation.length) {
-    //   throw new Error('Mismatched array lengths: original and translation must have same length');
-    // }
+    // Validate we got translations
+    if (original.length === 0) {
+      throw new Error('No translations found in response');
+    }
 
-    return result;
+    return { original, translation };
   } catch (error) {
     if (error instanceof SyntaxError) {
       throw new Error(`Failed to parse Groq response as JSON: ${error.message}`);
