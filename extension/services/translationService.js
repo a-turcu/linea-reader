@@ -1,10 +1,10 @@
 /**
  * Translation Service for Chrome Extension
  * Adapted from server/services/groqTranslationService.js for browser use
+ *
+ * Note: PROMPT_TEMPLATE is loaded from prompts/interlinearTranslationPrompt.js
+ * via manifest.json content_scripts
  */
-
-// Import prompt template from prompts folder
-import { PROMPT_TEMPLATE } from '../prompts/interlinearTranslationPrompt.js';
 
 // Embedded API key (development only - not secure for production)
 const GROQ_API_KEY = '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';

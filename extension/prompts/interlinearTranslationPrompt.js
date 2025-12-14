@@ -1,9 +1,10 @@
 /**
  * Interlinear Translation Prompt Template
  * Aligned dictionary format with Named Entity preservation
+ * Global variable for use in Chrome extension content scripts
  */
 
-export const PROMPT_TEMPLATE = `You are a word-by-word translation assistant for language learners. Your task is to create an interlinear translation mapping from {SOURCE_LANGUAGE} to {TARGET_LANGUAGE}.
+const PROMPT_TEMPLATE = `You are a word-by-word translation assistant for language learners. Your task is to create an interlinear translation mapping from {SOURCE_LANGUAGE} to {TARGET_LANGUAGE}.
 
 IMPORTANT: You will receive words that have already been tokenized (punctuation removed). Each source word should be mapped to its translation, which can be one or more words.
 
