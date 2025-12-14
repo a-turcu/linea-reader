@@ -49,15 +49,19 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English') {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: "llama-3.1-8b-instant",
+        model: "openai/gpt-oss-120b",
         messages: [
           {
             role: "user",
             content: prompt
           }
         ],
-        temperature: 0.3,
-        max_tokens: 1024
+        temperature: 0.1,
+        max_completion_tokens: 1024,
+        top_p: 1,
+        reasoning_effort: "low",
+        stream: false,
+        stop: null
       })
     });
 
