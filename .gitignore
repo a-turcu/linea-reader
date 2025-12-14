@@ -1,1 +1,5 @@
 brainstorm/*
+key.txt
+.claude/*
+.env
+node_modules/*
