@@ -1,126 +1,175 @@
-# Interlinear Reader - Dutch to English
+# CLAUDE.md
 
-A web application for displaying word-by-word interlinear translations to help language learners maintain reading flow.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Features
+## Project Overview
 
-- Paste Dutch text and get instant English translations
-- Word-by-word interlinear display (original above, translation below)
-- Simple, clean user interface
-- Powered by Google Translate API
+Interlinear Reader is a Dutch-to-English language learning tool that provides word-by-word translations while preserving the original word order. The project has two main components:
 
-## Project Structure
+1. **Web Application** (`server/`, `public/`): A standalone web app for testing and debugging interlinear translations
+2. **Chrome Extension** (`extension/`): A browser extension that enables on-page interlinear translations on any webpage
 
+## Core Architecture
+
+### Translation Pipeline
+
+The system uses Groq's Llama 3.1 8B Instant model to create word-aligned translations:
+
+1. **Tokenization** (`server/utils/tokenizer.js`): Splits text into individual words, removing punctuation
+2. **LLM Translation** (`server/services/groqTranslationService.js`): Sends tokenized words to Groq API with a structured prompt
+3. **Response Format**: Returns a JSON dictionary mapping each source word to its translation
+4. **Order Preservation**: The translation service maintains original word order (critical for interlinear reading)
+
+### Key Design Pattern: Dictionary-Based Alignment
+
+The service uses `prompts/token_translation_aligned.txt` which instructs the LLM to return:
+```json
+{
+  "sourceWord1": "translation1",
+  "sourceWord2": "translation2 phrase",
+  ...
+}
 ```
-reader/
-├── server/
-│   ├── index.js                    # Express server
-│   └── services/
-│       ├── translationService.js   # Google Translate API client
-│       └── wordAlignment.js        # Word alignment algorithm
-├── public/
-│   ├── index.html                  # Frontend UI
-│   ├── app.js                      # Frontend JavaScript
-│   └── styles.css                  # Styling
-├── .env                            # Environment variables
-├── package.json                    # Dependencies
-├── ARCHITECTURE.md                 # Technical architecture docs
-└── README.md                       # This file
-```
 
-## Setup
+The service then iterates through the original token array to reconstruct aligned arrays in `groqTranslationService.js:81-91`, ensuring the correct order is preserved even if the LLM returns keys in a different order.
 
-1. **Install dependencies**:
-   ```bash
-   npm install
-   ```
+## Development Commands
 
-2. **Configure API key**:
-   - The `.env` file should already contain your `GOOGLE_TRANSLATE_API_KEY`
-   - If not, add it: `GOOGLE_TRANSLATE_API_KEY=your_key_here`
+### Web Application
 
-3. **Start the server**:
-   ```bash
-   npm start
-   ```
-
-4. **Open in browser**:
-   - Navigate to `http://localhost:3000`
-
-## Usage
-
-1. Enter or paste Dutch text in the input area
-2. Click "Translate" (or press Ctrl+Enter / Cmd+Enter)
-3. View the interlinear translation below
-
-## Current Implementation
-
-### Translation Service
-- Uses Google Translate API v2 for Dutch → English translation
-- Handles API errors gracefully
-- Encapsulated in `translationService.js` for easy provider swapping
-
-### Word Alignment Algorithm
-- **Current**: Simple length-based matching
-- Sorts words by length and pairs them
-- **Known limitation**: Ignores word order and context
-- **Documented in**: `ARCHITECTURE.md` for future improvement
-
-### Frontend
-- Vanilla JavaScript (no framework)
-- Clean, responsive design
-- Purple-ish color (#8b6bb7) for translations as specified
-
-## Testing
-
-Test the API directly:
 ```bash
-curl -X POST http://localhost:3000/api/translate \
-  -H "Content-Type: application/json" \
-  -d '{"text":"Ik heb geen idee"}'
-```
+# Install dependencies
+npm install
 
-Example sentences to try:
-- "Ik heb geen idee." (I have no idea.)
-- "Vandaag ga ik naar de winkel." (Today I'm going to the store.)
-- "Het boek is interessant." (The book is interesting.)
-
-## Known Limitations
-
-See `ARCHITECTURE.md` for detailed discussion of current limitations and planned improvements.
-
-**Key limitations**:
-1. Word alignment is length-based, not context-aware
-2. No idiom detection or handling
-3. No caching (every request hits the API)
-4. Only supports Dutch → English
-
-## Future Improvements
-
-See `ARCHITECTURE.md` for comprehensive improvement roadmap.
-
-**Immediate priorities**:
-1. Upgrade to position-based word alignment
-2. Add idiom dictionary
-3. Improve error handling in UI
-4. Add response caching
-
-## Development
-
-Run in development mode with auto-reload:
-```bash
+# Start development server with auto-reload
 npm run dev
+
+# Start production server
+npm start
 ```
+
+The server runs on `http://localhost:3000` (configurable via `PORT` environment variable).
+
+### Testing Translation Service
+
+```bash
+# CLI test script for quick translation testing
+node test-translate.js "Ik wil een boterham eten."
+```
+
+This bypasses the web UI and directly calls the translation service, displaying word-by-word alignment in the terminal.
+
+### Chrome Extension
+
+1. Load unpacked extension from `extension/` folder in Chrome (`chrome://extensions/`)
+2. Make changes to extension files
+3. Click refresh icon on extension card in `chrome://extensions/`
+4. Reload any test webpage to see changes
+
+## Environment Variables
+
+Required in `.env` file:
+
+```
+GROQ_API_KEY=your_groq_api_key_here
+PORT=3000  # optional, defaults to 3000
+```
+
+**Note**: The Chrome extension has a hardcoded API key in `extension/services/translationService.js:7` (for development only, not secure for production).
+
+## File Structure
+
+### Server (Node.js + Express)
+- `server/index.js`: Express server with `/api/translate` endpoint
+- `server/services/groqTranslationService.js`: Core translation logic using Groq SDK
+- `server/utils/tokenizer.js`: Word tokenization utility
+
+### Frontend (Vanilla JavaScript)
+- `public/index.html`: Web UI for translation testing
+- `public/app.js`: Frontend logic for calling API and rendering interlinear display
+- `public/styles.css`: Styling for interlinear word pairs
+
+### Chrome Extension
+- `extension/manifest.json`: Chrome Extension v3 manifest
+- `extension/content/content.js`: Content script injected into webpages
+- `extension/services/translationService.js`: Groq API integration (similar to server version)
+- `extension/popup/`: Extension popup UI for settings/controls
+
+### Prompts
+- `prompts/token_translation_aligned.txt`: **Primary prompt** used by the translation service
+- Other prompt files in `prompts/`: Experimental/archived prompt variations
+
+## Important Implementation Details
+
+### Tokenization Strategy
+
+The tokenizer (`server/utils/tokenizer.js`) uses the regex `/\b[\w']+\b/g` to:
+- Preserve apostrophes within words (e.g., "don't")
+- Remove all other punctuation
+- Split on whitespace
+
+This ensures clean word-by-word alignment without punctuation interference.
+
+### Order Preservation
+
+The translation service (`groqTranslationService.js:76-91`) explicitly iterates through the original token array rather than relying on Object.keys() to ensure the output maintains the source language word order. This is critical for interlinear reading comprehension.
+
+### Error Handling
+
+- `groqTranslationService.js:86-90`: Falls back to original token if translation is missing
+- `groqTranslationService.js:100-102`: Catches JSON parsing errors from malformed LLM responses
+- `server/index.js:31-35`: Validates GROQ_API_KEY before processing requests
 
 ## API Endpoints
 
-- `POST /api/translate` - Translate Dutch text
-  - Body: `{ "text": "Dutch text here" }`
-  - Response: `{ "original": "...", "translated": "...", "aligned": [...] }`
+### POST /api/translate
 
-- `GET /api/health` - Health check
-  - Response: `{ "status": "ok", "timestamp": "..." }`
+**Request:**
+```json
+{
+  "text": "Dutch text to translate"
+}
+```
 
-## License
+**Response:**
+```json
+{
+  "original": "original text",
+  "translated": "full translation",
+  "aligned": [
+    { "original": "word1", "translation": "translation1" },
+    { "original": "word2", "translation": "translation2" }
+  ]
+}
+```
 
-MIT
+### GET /api/health
+
+Health check endpoint returning `{ status: 'ok', timestamp: ... }`.
+
+## Language Learning Context
+
+This tool is designed for **interlinear reading**, a language learning technique where:
+- Original text order is preserved (not reordered to match target language grammar)
+- Each source word shows its meaning directly below
+- Learners gradually build vocabulary while maintaining grammatical awareness of the source language
+
+**Do not** reorder words to create grammatically correct English sentences. The goal is to help learners understand Dutch word-by-word structure.
+
+## Chrome Extension Architecture
+
+The extension has a different architecture than the web app:
+- No backend server - calls Groq API directly from content script
+- Content script (`extension/content/content.js`) adds click handlers to page elements
+- Translations are injected into the DOM below clicked sentences
+- Uses same tokenization and prompt logic as server version
+
+## Testing Strategy
+
+When testing translations, use examples that demonstrate:
+- Simple subject-verb-object sentences: "Ik eet brood"
+- Compound verbs: "Ik kom morgen terug"
+- Multi-word expressions: "Ik heb geen idee"
+- Idioms that shouldn't be translated literally
+
+The `test-translate.js` script is the fastest way to verify translation quality without UI overhead.
