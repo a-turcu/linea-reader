@@ -1,7 +1,7 @@
 /**
  * Two-Step Translation Service
  *
- * Uses Groq's Llama 3.1 8B model with a two-step approach:
+ * Uses Groq's GPT-OSS 120B model with a two-step approach:
  * 1. First translates naturally for best quality
  * 2. Then aligns and groups words by semantic meaning
  *
@@ -9,13 +9,12 @@
  * to make intelligent decisions about word grouping and alignment.
  */
 
-const Groq = require("groq-sdk");
 const fs = require("fs");
 const path = require("path");
 
 // Load prompt template for two-step translation with alignment
 const PROMPT_TEMPLATE = fs.readFileSync(
-  path.join(__dirname, "../../prompts/two_step_translation_alignment.txt"),
+  path.join(__dirname, "../../prompts/two_step_translation_alignment_semantic_unit.txt"),
   "utf-8"
 );
 
@@ -37,8 +36,6 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English', api
     throw new Error('No text provided for translation');
   }
 
-  const groq = new Groq({ apiKey });
-
   // Build prompt from template (no tokenization needed)
   const prompt = PROMPT_TEMPLATE
     .replace(/{SOURCE_LANGUAGE}/g, sourceLang)
@@ -46,23 +43,47 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English', api
     .replace(/{TEXT_TO_TRANSLATE}/g, text);
 
   try {
-    const completion = await groq.chat.completions.create({
-      model: "llama-3.1-8b-instant",
-      messages: [
-        {
-          role: "user",
-          content: prompt,
-        },
-      ],
-      temperature: 0.3, // Lower temperature for more consistent translations
-      max_tokens: 2048, // Higher limit to accommodate alignment arrays
+    // Call Groq API using fetch (same as extension)
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-oss-120b",
+        messages: [
+          {
+            role: "user",
+            content: prompt
+          }
+        ],
+        temperature: 0.1,
+        max_completion_tokens: 2048,
+        top_p: 1,
+        reasoning_effort: "low",
+        stream: false,
+        stop: null
+      })
     });
 
-    const responseContent = completion.choices[0]?.message?.content;
+    if (!response.ok) {
+      throw new Error(`Groq API error: ${response.status} ${response.statusText}`);
+    }
+
+    const data = await response.json();
+
+    // Debug logging
+    console.log('Raw API response:', JSON.stringify(data, null, 2));
+
+    const responseContent = data.choices[0]?.message?.content;
 
     if (!responseContent) {
+      console.error('Full response data:', data);
       throw new Error('Empty response from Groq API');
     }
+
+    console.log('Response content:', responseContent);
 
     // Parse the JSON response
     const result = JSON.parse(responseContent.trim());

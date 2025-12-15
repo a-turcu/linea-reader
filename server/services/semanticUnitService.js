@@ -3,13 +3,8 @@
  * Implements literal, order-preserving translation methodology
  */
 
-const Groq = require('groq-sdk');
 const fs = require('fs');
 const path = require('path');
-
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY
-});
 
 // Load prompt template
 const PROMPT_TEMPLATE = fs.readFileSync(
@@ -24,9 +19,14 @@ const PROMPT_TEMPLATE = fs.readFileSync(
  * @param {string} text - The text to translate
  * @param {string} sourceLang - Source language (e.g., 'Dutch')
  * @param {string} targetLang - Target language (e.g., 'English')
+ * @param {string} apiKey - Groq API key
  * @returns {Promise<{original: string[], translation: string[]}>}
  */
-async function translate(text, sourceLang = 'Dutch', targetLang = 'English') {
+async function translate(text, sourceLang = 'Dutch', targetLang = 'English', apiKey) {
+  if (!apiKey) {
+    throw new Error('Groq API key is required');
+  }
+
   if (!text || typeof text !== 'string' || text.trim().length === 0) {
     throw new Error('No valid text provided');
   }
@@ -38,25 +38,39 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English') {
     .replace(/{TEXT_TO_TRANSLATE}/g, text.trim());
 
   try {
-    // Call Groq API
-    const chatCompletion = await groq.chat.completions.create({
-      messages: [
-        {
-          role: 'user',
-          content: prompt
-        }
-      ],
-      model: 'llama-3.1-8b-instant',
-      temperature: 0.3,
-      max_tokens: 1024,
-      top_p: 1,
-      stream: false,
-      stop: null
+    // Call Groq API using fetch (same as extension)
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-oss-120b",
+        messages: [
+          {
+            role: "user",
+            content: prompt
+          }
+        ],
+        temperature: 0.1,
+        max_completion_tokens: 2048,
+        top_p: 1,
+        reasoning_effort: "low",
+        stream: false,
+        stop: null
+      })
     });
 
-    const responseContent = chatCompletion.choices[0]?.message?.content;
+    if (!response.ok) {
+      throw new Error(`Groq API error: ${response.status} ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    const responseContent = data.choices[0]?.message?.content;
 
     if (!responseContent) {
+      console.error('Full response data:', data);
       throw new Error('Empty response from Groq API');
     }
 
