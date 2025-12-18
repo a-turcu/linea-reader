@@ -112,8 +112,8 @@ function renderTranslationInPlace(element, result) {
   element.setAttribute('data-interlinear-original', originalText);
 
   // 2. Split original text into words while preserving positions
-  // Use unicode-aware regex to handle accented characters like "én"
-  const words = originalText.match(/[\p{L}\p{N}']+/gu) || [];
+  // Use unicode-aware regex to handle accented characters like "én" and hyphens like "interim-trainer"
+  const words = originalText.match(/[\p{L}\p{N}'-]+/gu) || [];
 
   // 3. Build fragments by matching words with alignments
   const fragments = [];
@@ -129,18 +129,23 @@ function renderTranslationInPlace(element, result) {
       const phraseWords = words.slice(wordIndex, wordIndex + phraseLength);
       const phraseKey = phraseWords.join(' ');  // Use space, not +
 
-      // Try exact match first
+      // Try exact match first (normalize spaces and plus signs)
       let translation = null;
-      if (result.alignments.hasOwnProperty(phraseKey)) {
-        translation = result.alignments[phraseKey];
-      } else {
+      const normalizedPhraseKey = phraseKey.replace(/\+/g, ' ').trim();
+
+      for (const [key, value] of Object.entries(result.alignments)) {
+        const normalizedKey = key.replace(/\+/g, ' ').trim();
+
+        // Try exact match
+        if (normalizedKey === normalizedPhraseKey) {
+          translation = value;
+          break;
+        }
+
         // Try case-insensitive match
-        const lowerPhraseKey = phraseKey.toLowerCase();
-        for (const [key, value] of Object.entries(result.alignments)) {
-          if (key.toLowerCase() === lowerPhraseKey) {
-            translation = value;
-            break;
-          }
+        if (normalizedKey.toLowerCase() === normalizedPhraseKey.toLowerCase()) {
+          translation = value;
+          break;
         }
       }
 
