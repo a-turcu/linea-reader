@@ -104,29 +104,101 @@ async function handleElementClick(event) {
 /**
  * Renders translation in-place within the paragraph element
  * @param {HTMLElement} element - The paragraph element
- * @param {Object} result - Translation result with original and translation arrays
+ * @param {Object} result - Translation result with fullTranslation and alignments object
  */
 function renderTranslationInPlace(element, result) {
   // 1. Save original text to data attribute (for untranslate)
-  element.setAttribute('data-interlinear-original', element.textContent.trim());
+  const originalText = element.textContent.trim();
+  element.setAttribute('data-interlinear-original', originalText);
 
-  // 2. Extract punctuation from original text
-  const punctuationMap = extractPunctuation(element.textContent.trim(), result.original);
+  // 2. Split original text into words while preserving positions
+  // Use unicode-aware regex to handle accented characters like "én" and hyphens like "interim-trainer"
+  const words = originalText.match(/[\p{L}\p{N}'-]+/gu) || [];
 
-  // 3. Build new HTML with word containers
+  // 3. Build fragments by matching words with alignments
   const fragments = [];
-  for (let i = 0; i < result.original.length; i++) {
-    const originalWord = result.original[i] || '';
-    const translatedWord = result.translation[i] || '';
+  let wordIndex = 0;
+  let textPosition = 0;
 
-    if (!originalWord && !translatedWord) continue;
+  while (wordIndex < words.length) {
+    let matched = false;
 
-    const container = createWordContainer(originalWord, translatedWord);
-    fragments.push(container);
+    // Try to match progressively longer phrases (start with longest possible)
+    // Increased max from 5 to 15 to handle longer phrase groups
+    for (let phraseLength = Math.min(15, words.length - wordIndex); phraseLength >= 1; phraseLength--) {
+      const phraseWords = words.slice(wordIndex, wordIndex + phraseLength);
+      const phraseKey = phraseWords.join(' ');  // Use space, not +
 
-    // Add punctuation if it follows this word
-    if (punctuationMap[i]) {
-      fragments.push(createPunctuationSpan(punctuationMap[i]));
+      // Try exact match first (normalize spaces and plus signs)
+      let translation = null;
+      const normalizedPhraseKey = phraseKey.replace(/\+/g, ' ').trim();
+
+      for (const [key, value] of Object.entries(result.alignments)) {
+        const normalizedKey = key.replace(/\+/g, ' ').trim();
+
+        // Try exact match
+        if (normalizedKey === normalizedPhraseKey) {
+          translation = value;
+          break;
+        }
+
+        // Try case-insensitive match
+        if (normalizedKey.toLowerCase() === normalizedPhraseKey.toLowerCase()) {
+          translation = value;
+          break;
+        }
+      }
+
+      if (translation) {
+        // Found a match! Create container for this phrase
+        const originalPhrase = phraseWords.join(' ');
+        const translationText = translation.replace(/\+/g, ' ');
+
+        const container = createWordContainer(originalPhrase, translationText);
+        fragments.push(container);
+
+        // Check for punctuation after the last word in this phrase
+        const lastWord = phraseWords[phraseWords.length - 1];
+        const lastWordPos = originalText.indexOf(lastWord, textPosition);
+        const afterWordPos = lastWordPos + lastWord.length;
+        const nextChar = originalText[afterWordPos];
+
+        if (nextChar && /[.,!?;:'")\]]/.test(nextChar)) {
+          fragments.push(createPunctuationSpan(nextChar));
+          textPosition = afterWordPos + 1;
+        } else {
+          textPosition = afterWordPos;
+        }
+
+        wordIndex += phraseLength;
+        matched = true;
+        break;
+      }
+    }
+
+    // If no match found, show error placeholder
+    if (!matched) {
+      const word = words[wordIndex];
+      console.warn(`Interlinear Translator: No translation found for word "${word}"`);
+
+      // Show with error indicator
+      const container = createWordContainer(word, '[?]');
+      container.style.opacity = '0.6';
+      fragments.push(container);
+
+      // Check for punctuation
+      const wordPos = originalText.indexOf(word, textPosition);
+      const afterWordPos = wordPos + word.length;
+      const nextChar = originalText[afterWordPos];
+
+      if (nextChar && /[.,!?;:'")\]]/.test(nextChar)) {
+        fragments.push(createPunctuationSpan(nextChar));
+        textPosition = afterWordPos + 1;
+      } else {
+        textPosition = afterWordPos;
+      }
+
+      wordIndex++;
     }
   }
 

@@ -1,0 +1,107 @@
+SEMANTIC UNIT TRANSLATION - TEST CASES
+
+These examples test the two-step methodology:
+1. Segment into semantic units (shortest meaningful chunks)
+2. Translate literally while preserving original word order
+
+===========================================
+SIMPLE SENTENCES (single word units)
+===========================================
+
+Ik eet brood
+Expected: I | eat | bread
+
+De kat slaapt
+Expected: The | cat | sleeps
+
+===========================================
+SEPARABLE VERBS (compound verbs)
+===========================================
+
+Ik kom morgen terug
+Expected: I | come | tomorrow | back
+(NOT "I come back tomorrow" - preserve Dutch word order)
+
+Hij belt me straks op
+Expected: He | calls | me | later | up
+(NOT "He calls me up later")
+
+===========================================
+MULTI-WORD EXPRESSIONS
+===========================================
+
+Ik heb geen idee
+Expected: I | have | no | idea
+(Can be individual words OR "geen idee" as one unit = "no idea")
+
+Op dit moment ben ik thuis
+Expected: At this moment | am | I | home
+("Op dit moment" is a fixed phrase)
+
+===========================================
+VERB-FINAL WORD ORDER
+===========================================
+
+Ik wil een boterham eten
+Expected: I | want | a | sandwich | eat
+(NOT "I want to eat a sandwich" - keep verb at end)
+
+Zij moet naar de winkel gaan
+Expected: She | must | to the | store | go
+
+===========================================
+PAST PARTICIPLES
+===========================================
+
+Zij heeft gisteren een nieuwe fiets gekocht
+Expected: She | has | yesterday | a | new | bike | bought
+(Adverb before object - preserve Dutch word order)
+
+Ik heb dat boek al gelezen
+Expected: I | have | that | book | already | read
+
+===========================================
+NEGATION PATTERNS
+===========================================
+
+Ik zie hem niet
+Expected: I | see | him | not
+(NOT "I don't see him")
+
+Zij komt vandaag niet
+Expected: She | comes | today | not
+
+===========================================
+MODAL VERBS
+===========================================
+
+Ik kan dat niet doen
+Expected: I | can | that | not | do
+
+Hij wil morgen vertrekken
+Expected: He | wants | tomorrow | depart
+
+===========================================
+KEY PRINCIPLES
+===========================================
+
+1. WORD ORDER: Never reorder to match English grammar
+   Dutch: "Ik kom morgen terug"
+   Correct: I | come | tomorrow | back
+   WRONG: I | come | back | tomorrow
+
+2. LITERAL MEANING: Use direct equivalents, not natural English
+   Dutch: "Ik wil een boterham eten"
+   Correct: I | want | a | sandwich | eat
+   WRONG: I | want | to eat | a sandwich
+
+3. SEMANTIC UNITS: Group only when word-by-word breaks meaning
+   "geen idee" can be "no idea" (one concept)
+   "op dit moment" = "at this moment" (fixed phrase)
+   But default to single words when possible
+
+4. UNNATURAL IS OK: The goal is learning, not fluency
+   "She has yesterday a new bike bought" is CORRECT
+   It shows Dutch past participle placement
+
+===========================================
