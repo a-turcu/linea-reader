@@ -50,57 +50,57 @@ async function test() {
       process.env.GROQ_API_KEY
     );
 
-    console.log('Two-Step Translation Result:');
-    console.log('-'.repeat(70));
-    console.log();
+    // console.log('Two-Step Translation Result:');
+    // console.log('-'.repeat(70));
+    // console.log();
 
-    // Display full translation first
-    console.log('Full Translation (Step 1 - Natural Quality):');
-    console.log('  "' + result.fullTranslation + '"');
-    console.log();
+    // // Display full translation first
+    // console.log('Full Translation (Step 1 - Natural Quality):');
+    // console.log('  "' + result.fullTranslation + '"');
+    // console.log();
 
-    // Display word-by-word alignment from dictionary
-    console.log('Word-by-Word Alignment (Step 2 - Semantic Grouping):');
-    console.log();
+    // // Display word-by-word alignment from dictionary
+    // console.log('Word-by-Word Alignment (Step 2 - Semantic Grouping):');
+    // console.log();
 
-    const alignmentEntries = Object.entries(result.alignments);
+    // const alignmentEntries = Object.entries(result.alignments);
 
-    const maxOriginalLength = Math.max(
-      ...alignmentEntries.map(([key]) => key.length),
-      'Original'.length
-    );
-    const maxTranslationLength = Math.max(
-      ...alignmentEntries.map(([, value]) => value.length),
-      'Translation'.length
-    );
+    // const maxOriginalLength = Math.max(
+    //   ...alignmentEntries.map(([key]) => key.length),
+    //   'Original'.length
+    // );
+    // const maxTranslationLength = Math.max(
+    //   ...alignmentEntries.map(([, value]) => value.length),
+    //   'Translation'.length
+    // );
 
     // Header
-    console.log(
-      'Original'.padEnd(maxOriginalLength + 2) + '→  ' +
-      'Translation'.padEnd(maxTranslationLength)
-    );
-    console.log('-'.repeat(maxOriginalLength + maxTranslationLength + 5));
+    // console.log(
+    //   'Original'.padEnd(maxOriginalLength + 2) + '→  ' +
+    //   'Translation'.padEnd(maxTranslationLength)
+    // );
+    // console.log('-'.repeat(maxOriginalLength + maxTranslationLength + 5));
 
-    // Rows - show aligned pairs
-    alignmentEntries.forEach(([original, translation]) => {
-      console.log(
-        original.padEnd(maxOriginalLength + 2) + '→  ' +
-        translation.padEnd(maxTranslationLength)
-      );
-    });
+    // // Rows - show aligned pairs
+    // alignmentEntries.forEach(([original, translation]) => {
+    //   console.log(
+    //     original.padEnd(maxOriginalLength + 2) + '→  ' +
+    //     translation.padEnd(maxTranslationLength)
+    //   );
+    // });
 
-    console.log();
-    console.log('-'.repeat(70));
-    console.log();
+    // console.log();
+    // console.log('-'.repeat(70));
+    // console.log();
 
-    // Summary statistics
-    console.log('Alignment Summary:');
-    console.log(`  Total aligned pairs: ${alignmentEntries.length}`);
-    console.log(`  Grouped original units: ${alignmentEntries.filter(([key]) => key.includes('+')).length}`);
-    console.log(`  Grouped translation units: ${alignmentEntries.filter(([, value]) => value.includes('+')).length}`);
+    // // Summary statistics
+    // console.log('Alignment Summary:');
+    // console.log(`  Total aligned pairs: ${alignmentEntries.length}`);
+    // console.log(`  Grouped original units: ${alignmentEntries.filter(([key]) => key.includes('+')).length}`);
+    // console.log(`  Grouped translation units: ${alignmentEntries.filter(([, value]) => value.includes('+')).length}`);
 
-    console.log();
-    console.log('='.repeat(70));
+    // console.log();
+    // console.log('='.repeat(70));
 
   } catch (error) {
     console.error();

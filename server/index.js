@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const path = require('path');
-const groqTranslationService = require('./services/groqTranslationService');
+const twoStepTranslationService = require('./services/twoStepTranslationService');
 
 // Load environment variables
 dotenv.config();
@@ -34,22 +34,27 @@ app.post('/api/translate', async (req, res) => {
       });
     }
 
-    // Translate using Groq (returns aligned word arrays)
-    const result = await groqTranslationService.translate(
+    // Translate using two-step translation service (returns grouped alignments)
+    const result = await twoStepTranslationService.translate(
       text,
       'Dutch',
       'English',
       process.env.GROQ_API_KEY
     );
 
-    // Return the result with aligned words
+    // Convert alignments object to array format
+    // Each entry represents a word or phrase group
+    const aligned = Object.entries(result.alignments).map(([source, target]) => ({
+      original: source.replace(/\+/g, ' '),  // Convert "als+een" to "als een"
+      translation: target.replace(/\+/g, ' '),  // Convert "like+a" to "like a"
+      wordCount: source.split('+').length  // Number of source words in this group
+    }));
+
+    // Return the result with grouped alignments
     res.json({
       original: text,
-      translated: result.translation.join(' '),
-      aligned: result.original.map((originalWord, index) => ({
-        original: originalWord,
-        translation: result.translation[index]
-      }))
+      translated: result.fullTranslation,
+      aligned: aligned
     });
 
   } catch (error) {

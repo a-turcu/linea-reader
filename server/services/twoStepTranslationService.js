@@ -14,7 +14,7 @@ const path = require("path");
 
 // Load prompt template for two-step translation with alignment
 const PROMPT_TEMPLATE = fs.readFileSync(
-  path.join(__dirname, "../../prompts/two_step_translation_alignment_semantic_unit.txt"),
+  path.join(__dirname, "../../prompts/two_step_no_examples.txt"),
   "utf-8"
 );
 
@@ -104,10 +104,14 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English', api
       throw new Error('No word alignments found in response');
     }
 
-    return {
+    const finalResult = {
       fullTranslation: result.full_translation,
       alignments: result.alignments
     };
+
+    console.log('Final processed result:', finalResult);
+
+    return finalResult;
   } catch (error) {
     if (error instanceof SyntaxError) {
       throw new Error(`Failed to parse Groq response as JSON: ${error.message}`);

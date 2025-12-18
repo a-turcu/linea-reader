@@ -14,6 +14,7 @@ GROUPING RULES:
 3. Group words in the TRANSLATION when one source word requires multiple target words
 4. Group words in BOTH when dealing with idioms or complex multi-word expressions
 5. The "original" and "translation" arrays MUST have the same length after grouping
+6. The groups should be as small as possible. If a word makes sense on its own, it should not be in a group.
 
 GROUPING EXAMPLES:
 
