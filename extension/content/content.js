@@ -6,26 +6,36 @@
 // Track translated sentences
 const translatedSentences = new Set();
 
-// Extension enabled state
+// Extension enabled state (starts DISABLED)
 let extensionEnabled = false;
+
+// Store processed elements for enable/disable toggling
+const processedElements = new Set();
 
 /**
  * Initialize extension on page load
  */
 function initializeExtension() {
-  console.log('Interlinear Translator: Extension loaded');
+  console.log('Interlinear Translator: Extension loaded (inactive)');
 
-  // Make sentences clickable on the page
-  makeSentencesClickable();
+  // Find and prepare all clickable elements (but don't activate them yet)
+  prepareElements();
 
   // Listen for messages from popup
   chrome.runtime.onMessage.addListener(handleMessage);
+
+  // Load saved state from storage
+  chrome.storage.local.get(['extensionEnabled'], (result) => {
+    if (result.extensionEnabled === true) {
+      enableExtension();
+    }
+  });
 }
 
 /**
- * Makes sentences on the page clickable
+ * Prepares elements without activating them
  */
-function makeSentencesClickable() {
+function prepareElements() {
   // Find all paragraph-like elements
   const textElements = document.querySelectorAll('p, div, article, section, li, td, th, blockquote, dd, dt');
 
@@ -38,12 +48,40 @@ function makeSentencesClickable() {
     // Mark as processed
     element.setAttribute('data-interlinear-processed', 'true');
 
-    // Make the element clickable for sentence selection
+    // Add click handler (but it will check extensionEnabled before acting)
     element.addEventListener('click', handleElementClick);
-    element.style.cursor = 'pointer';
+
+    // Store reference
+    processedElements.add(element);
+  });
+}
+
+/**
+ * Enables the extension (adds visual cues)
+ */
+function enableExtension() {
+  extensionEnabled = true;
+
+  // Add active class to all processed elements
+  processedElements.forEach(element => {
+    element.classList.add('interlinear-active');
   });
 
-  extensionEnabled = true;
+  console.log('Interlinear Translator: ENABLED');
+}
+
+/**
+ * Disables the extension (removes visual cues)
+ */
+function disableExtension() {
+  extensionEnabled = false;
+
+  // Remove active class from all processed elements
+  processedElements.forEach(element => {
+    element.classList.remove('interlinear-active');
+  });
+
+  console.log('Interlinear Translator: DISABLED');
 }
 
 /**
@@ -352,8 +390,20 @@ function handleMessage(message, sender, sendResponse) {
     clearAllTranslations();
     sendResponse({ success: true });
   } else if (message.action === 'toggle') {
-    extensionEnabled = !extensionEnabled;
+    // Toggle the extension state
+    if (extensionEnabled) {
+      disableExtension();
+    } else {
+      enableExtension();
+    }
+
+    // Save state to storage
+    chrome.storage.local.set({ extensionEnabled: extensionEnabled });
+
     sendResponse({ success: true, enabled: extensionEnabled });
+  } else if (message.action === 'getState') {
+    // Return current state
+    sendResponse({ enabled: extensionEnabled });
   }
 
   return true; // Keep message channel open for async response

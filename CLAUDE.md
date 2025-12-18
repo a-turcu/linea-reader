@@ -13,25 +13,32 @@ Interlinear Reader is a Dutch-to-English language learning tool that provides wo
 
 ### Translation Pipeline
 
-The system uses Groq's Llama 3.1 8B Instant model to create word-aligned translations:
+The system uses Groq's GPT-OSS 120B model with a two-step translation approach:
 
-1. **Tokenization** (`server/utils/tokenizer.js`): Splits text into individual words, removing punctuation
-2. **LLM Translation** (`server/services/groqTranslationService.js`): Sends tokenized words to Groq API with a structured prompt
-3. **Response Format**: Returns a JSON dictionary mapping each source word to its translation
-4. **Order Preservation**: The translation service maintains original word order (critical for interlinear reading)
+1. **Natural Translation**: First translates the full sentence naturally for best quality
+2. **Intelligent Alignment** (`server/services/twoStepTranslationService.js`): Then aligns and groups words by semantic meaning
+3. **Response Format**: Returns a full translation plus grouped word alignments with `+` separators for multi-word phrases
+4. **Order Preservation**: Maintains original word order (critical for interlinear reading)
 
-### Key Design Pattern: Dictionary-Based Alignment
+### Key Design Pattern: Two-Step Translation with Grouping
 
-The service uses `prompts/token_translation_aligned.txt` which instructs the LLM to return:
+The service uses `prompts/two_step_no_examples.txt` which instructs the LLM to:
+1. Translate the full sentence naturally
+2. Align source and target words/phrases, grouping semantically related words together
+
+Response format:
 ```json
 {
-  "sourceWord1": "translation1",
-  "sourceWord2": "translation2 phrase",
-  ...
+  "full_translation": "complete natural translation",
+  "alignments": {
+    "source_word": "target_word",
+    "multi+word+phrase": "corresponding+translation",
+    ...
+  }
 }
 ```
 
-The service then iterates through the original token array to reconstruct aligned arrays in `groqTranslationService.js:81-91`, ensuring the correct order is preserved even if the LLM returns keys in a different order.
+This eliminates the need for pre-tokenization and allows the LLM to make intelligent decisions about word grouping (e.g., "als een" → "like a" as a single semantic unit).
 
 ## Development Commands
 
@@ -54,10 +61,10 @@ The server runs on `http://localhost:3000` (configurable via `PORT` environment 
 
 ```bash
 # CLI test script for quick translation testing
-node test-translate.js "Ik wil een boterham eten."
+node test-two-step.js "Ik wil een boterham eten."
 ```
 
-This bypasses the web UI and directly calls the translation service, displaying word-by-word alignment in the terminal.
+This bypasses the web UI and directly calls the translation service, displaying grouped word alignments in the terminal.
 
 ### Chrome Extension
 
@@ -75,14 +82,13 @@ GROQ_API_KEY=your_groq_api_key_here
 PORT=3000  # optional, defaults to 3000
 ```
 
-**Note**: The Chrome extension has a hardcoded API key in `extension/services/translationService.js:7` (for development only, not secure for production).
+**Note**: The Chrome extension has a hardcoded API key in `extension/services/translationService.js:12` (for development only, not secure for production).
 
 ## File Structure
 
 ### Server (Node.js + Express)
 - `server/index.js`: Express server with `/api/translate` endpoint
-- `server/services/groqTranslationService.js`: Core translation logic using Groq SDK
-- `server/utils/tokenizer.js`: Word tokenization utility
+- `server/services/twoStepTranslationService.js`: Core two-step translation logic using Groq API
 
 ### Frontend (Vanilla JavaScript)
 - `public/index.html`: Web UI for translation testing
@@ -92,33 +98,42 @@ PORT=3000  # optional, defaults to 3000
 ### Chrome Extension
 - `extension/manifest.json`: Chrome Extension v3 manifest
 - `extension/content/content.js`: Content script injected into webpages
-- `extension/services/translationService.js`: Groq API integration (similar to server version)
+- `extension/services/translationService.js`: Groq API integration (adapted from server version for browser use)
+- `extension/utils/sentenceDetector.js`: Utility to detect sentence boundaries
+- `extension/utils/tokenizer.js`: Word tokenization utility (used for display purposes)
+- `extension/prompts/`: Prompt templates loaded via content scripts
 - `extension/popup/`: Extension popup UI for settings/controls
 
 ### Prompts
-- `prompts/token_translation_aligned.txt`: **Primary prompt** used by the translation service
-- Other prompt files in `prompts/`: Experimental/archived prompt variations
+- `prompts/two_step_no_examples.txt`: **Primary prompt** used by the server translation service
+- `prompts/two_step_translation_alignment_semantic_unit.txt`: Alternative two-step prompt variant
+- `extension/prompts/twoStepTranslationPrompt.js`: Prompt template used by the Chrome extension
 
 ## Important Implementation Details
 
-### Tokenization Strategy
+### Two-Step Translation Approach
 
-The tokenizer (`server/utils/tokenizer.js`) uses the regex `/\b[\w']+\b/g` to:
-- Preserve apostrophes within words (e.g., "don't")
-- Remove all other punctuation
-- Split on whitespace
+The translation service uses a two-step approach:
+1. **Step 1 - Natural Translation**: Produces a high-quality, natural translation of the full sentence
+2. **Step 2 - Semantic Alignment**: Intelligently aligns and groups source/target words by semantic meaning
 
-This ensures clean word-by-word alignment without punctuation interference.
+This approach allows the LLM to:
+- Make context-aware translation decisions
+- Group multi-word expressions (e.g., "als een" → "like a")
+- Maintain semantic coherence while preserving word order
 
-### Order Preservation
+### Grouped Alignments with `+` Separator
 
-The translation service (`groqTranslationService.js:76-91`) explicitly iterates through the original token array rather than relying on Object.keys() to ensure the output maintains the source language word order. This is critical for interlinear reading comprehension.
+Words that form semantic units are joined with `+` symbols:
+- Single words: `"hond": "dog"`
+- Multi-word phrases: `"als+een": "like+a"`
+- The server converts these back to spaces in the API response for display
 
 ### Error Handling
 
-- `groqTranslationService.js:86-90`: Falls back to original token if translation is missing
-- `groqTranslationService.js:100-102`: Catches JSON parsing errors from malformed LLM responses
-- `server/index.js:31-35`: Validates GROQ_API_KEY before processing requests
+- `twoStepTranslationService.js`: Validates response structure and alignment format
+- `twoStepTranslationService.js`: Catches JSON parsing errors from malformed LLM responses
+- `server/index.js`: Validates GROQ_API_KEY before processing requests
 
 ## API Endpoints
 
@@ -135,13 +150,15 @@ The translation service (`groqTranslationService.js:76-91`) explicitly iterates 
 ```json
 {
   "original": "original text",
-  "translated": "full translation",
+  "translated": "full natural translation",
   "aligned": [
-    { "original": "word1", "translation": "translation1" },
-    { "original": "word2", "translation": "translation2" }
+    { "original": "word1", "translation": "translation1", "wordCount": 1 },
+    { "original": "multi word phrase", "translation": "corresponding translation", "wordCount": 3 }
   ]
 }
 ```
+
+Note: The `aligned` array contains grouped semantic units. The `wordCount` field indicates how many source words are in each group. The `+` separators from the LLM response are converted back to spaces for display.
 
 ### GET /api/health
 
@@ -162,7 +179,8 @@ The extension has a different architecture than the web app:
 - No backend server - calls Groq API directly from content script
 - Content script (`extension/content/content.js`) adds click handlers to page elements
 - Translations are injected into the DOM below clicked sentences
-- Uses same tokenization and prompt logic as server version
+- Uses same two-step translation approach as server version
+- Has its own prompt template in `extension/prompts/twoStepTranslationPrompt.js`
 
 ## Testing Strategy
 
@@ -172,4 +190,4 @@ When testing translations, use examples that demonstrate:
 - Multi-word expressions: "Ik heb geen idee"
 - Idioms that shouldn't be translated literally
 
-The `test-translate.js` script is the fastest way to verify translation quality without UI overhead.
+The `test-two-step.js` script is the fastest way to verify translation quality without UI overhead.

@@ -14,6 +14,23 @@
     </div>
 
     <div class="content">
+      <!-- Toggle Button -->
+      <div class="toggle-section">
+        <button id="toggle-btn" class="btn btn-toggle btn-inactive">
+          <div class="toggle-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/>
+              <path d="M8 12l2 2 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="toggle-text">
+            <span class="toggle-status">Inactive</span>
+            <span class="toggle-label">Click to activate</span>
+          </div>
+        </button>
+      </div>
+
+      <!-- Language Info -->
       <div class="info-section">
         <div class="info-item">
           <span class="label">Source Language:</span>
@@ -25,8 +42,9 @@
         </div>
       </div>
 
+      <!-- Clear All Button -->
       <div class="actions">
-        <button id="clear-all-btn" class="btn btn-primary">
+        <button id="clear-all-btn" class="btn btn-secondary">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M2 4h12M5.5 4V3a1 1 0 011-1h3a1 1 0 011 1v1m2 0v9a2 2 0 01-2 2h-5a2 2 0 01-2-2V4h9z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
@@ -39,7 +57,7 @@
 
     <div class="footer">
       <p class="help-text">
-        <strong>How to use:</strong> Click any paragraph or sentence on the page to see its translation appear below.
+        <strong>How to use:</strong> Toggle the extension on, then click any paragraph to see its word-by-word translation.
       </p>
     </div>
   </div>

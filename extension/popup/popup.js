@@ -4,15 +4,127 @@
  */
 
 // DOM elements
+const toggleBtn = document.getElementById('toggle-btn');
 const clearAllBtn = document.getElementById('clear-all-btn');
 const statusMessage = document.getElementById('status-message');
 
 /**
  * Initialize popup
  */
-function initializePopup() {
-  // Add click handler for clear all button
+async function initializePopup() {
+  // Add click handlers
+  toggleBtn.addEventListener('click', handleToggle);
   clearAllBtn.addEventListener('click', handleClearAll);
+
+  // Get current state and update UI
+  await updateToggleState();
+}
+
+/**
+ * Updates toggle button to reflect current state
+ */
+async function updateToggleState() {
+  try {
+    // Get active tab
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+
+    if (!tab) {
+      setToggleUI(false);
+      return;
+    }
+
+    // Query content script for current state
+    chrome.tabs.sendMessage(
+      tab.id,
+      { action: 'getState' },
+      (response) => {
+        if (chrome.runtime.lastError) {
+          // Content script not loaded yet, default to inactive
+          setToggleUI(false);
+        } else if (response) {
+          setToggleUI(response.enabled);
+          updateBadge(response.enabled);
+        }
+      }
+    );
+  } catch (error) {
+    console.error('Error getting state:', error);
+    setToggleUI(false);
+  }
+}
+
+/**
+ * Sets the toggle button UI based on enabled state
+ * @param {boolean} enabled - Whether extension is enabled
+ */
+function setToggleUI(enabled) {
+  const statusSpan = toggleBtn.querySelector('.toggle-status');
+  const labelSpan = toggleBtn.querySelector('.toggle-label');
+
+  if (enabled) {
+    toggleBtn.classList.remove('btn-inactive');
+    toggleBtn.classList.add('btn-active');
+    statusSpan.textContent = 'Active';
+    labelSpan.textContent = 'Click to deactivate';
+  } else {
+    toggleBtn.classList.remove('btn-active');
+    toggleBtn.classList.add('btn-inactive');
+    statusSpan.textContent = 'Inactive';
+    labelSpan.textContent = 'Click to activate';
+  }
+}
+
+/**
+ * Updates the extension badge
+ * @param {boolean} enabled - Whether extension is enabled
+ */
+function updateBadge(enabled) {
+  if (enabled) {
+    chrome.action.setBadgeText({ text: 'ON' });
+    chrome.action.setBadgeBackgroundColor({ color: '#8b6bb7' });
+  } else {
+    chrome.action.setBadgeText({ text: '' });
+  }
+}
+
+/**
+ * Handles toggle button click
+ */
+async function handleToggle() {
+  try {
+    // Get active tab
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+
+    if (!tab) {
+      showStatus('No active tab found', 'error');
+      return;
+    }
+
+    // Send toggle message to content script
+    chrome.tabs.sendMessage(
+      tab.id,
+      { action: 'toggle' },
+      (response) => {
+        if (chrome.runtime.lastError) {
+          console.error('Error:', chrome.runtime.lastError);
+          showStatus('Error: Extension not loaded on this page', 'error');
+        } else if (response && response.success) {
+          // Update UI
+          setToggleUI(response.enabled);
+          updateBadge(response.enabled);
+
+          // Show status message
+          const message = response.enabled ? 'Extension activated!' : 'Extension deactivated';
+          showStatus(message, 'success');
+        } else {
+          showStatus('Failed to toggle extension', 'error');
+        }
+      }
+    );
+  } catch (error) {
+    console.error('Error toggling extension:', error);
+    showStatus('Error: ' + error.message, 'error');
+  }
 }
 
 /**
@@ -78,6 +190,7 @@ function showStatus(message, type = 'success') {
  */
 function resetClearButton() {
   clearAllBtn.disabled = false;
+  clearAllBtn.textContent = '';
   clearAllBtn.innerHTML = `
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M2 4h12M5.5 4V3a1 1 0 011-1h3a1 1 0 011 1v1m2 0v9a2 2 0 01-2 2h-5a2 2 0 01-2-2V4h9z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
