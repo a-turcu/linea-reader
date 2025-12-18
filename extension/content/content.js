@@ -36,8 +36,8 @@ function initializeExtension() {
  * Prepares elements without activating them
  */
 function prepareElements() {
-  // Find all paragraph-like elements
-  const textElements = document.querySelectorAll('p, div, article, section, li, td, th, blockquote, dd, dt');
+  // Find only paragraph elements (actual text content)
+  const textElements = document.querySelectorAll('p');
 
   textElements.forEach(element => {
     // Skip if already processed or empty
