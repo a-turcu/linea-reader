@@ -136,7 +136,7 @@
 
 /* Dark mode support */
 @media (prefers-color-scheme: dark) {
-  [data-interlinear-processed]:hover {
+  [data-interlinear-processed].interlinear-active:hover {
     background-color: rgba(139, 107, 183, 0.15) !important;
   }
 
