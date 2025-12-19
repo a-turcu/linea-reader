@@ -12,6 +12,9 @@ let extensionEnabled = false;
 // Store processed elements for enable/disable toggling
 const processedElements = new Set();
 
+// Current source language (default to Dutch)
+let sourceLanguage = 'Dutch';
+
 /**
  * Initialize extension on page load
  */
@@ -28,6 +31,15 @@ function initializeExtension() {
   chrome.storage.local.get(['extensionEnabled'], (result) => {
     if (result.extensionEnabled === true) {
       enableExtension();
+    }
+  });
+
+  // Load saved language preference
+  chrome.storage.sync.get(['sourceLanguage'], (result) => {
+    if (result.sourceLanguage) {
+      // Capitalize first letter for use in translation service
+      sourceLanguage = result.sourceLanguage.charAt(0).toUpperCase() + result.sourceLanguage.slice(1);
+      console.log('Interlinear Translator: Source language set to', sourceLanguage);
     }
   });
 }
@@ -116,8 +128,8 @@ async function handleElementClick(event) {
   try {
     console.log('Interlinear Translator: Translating:', sentenceText);
 
-    // Call translation service
-    const result = await translate(sentenceText, 'Dutch', 'English');
+    // Call translation service with current source language
+    const result = await translate(sentenceText, sourceLanguage, 'English');
 
     console.log('Interlinear Translator: Translation result:', result);
 
@@ -404,6 +416,12 @@ function handleMessage(message, sender, sendResponse) {
   } else if (message.action === 'getState') {
     // Return current state
     sendResponse({ enabled: extensionEnabled });
+  } else if (message.action === 'languageChanged') {
+    // Update source language
+    const language = message.language;
+    sourceLanguage = language.charAt(0).toUpperCase() + language.slice(1);
+    console.log('Interlinear Translator: Source language changed to', sourceLanguage);
+    sendResponse({ success: true });
   }
 
   return true; // Keep message channel open for async response

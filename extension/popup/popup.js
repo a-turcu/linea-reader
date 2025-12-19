@@ -7,6 +7,7 @@
 const toggleBtn = document.getElementById('toggle-btn');
 const clearAllBtn = document.getElementById('clear-all-btn');
 const statusMessage = document.getElementById('status-message');
+const sourceLanguageSelect = document.getElementById('source-language');
 
 /**
  * Initialize popup
@@ -15,6 +16,12 @@ async function initializePopup() {
   // Add click handlers
   toggleBtn.addEventListener('click', handleToggle);
   clearAllBtn.addEventListener('click', handleClearAll);
+
+  // Add language selector handler
+  sourceLanguageSelect.addEventListener('change', handleLanguageChange);
+
+  // Load saved language preference
+  await loadLanguagePreference();
 
   // Get current state and update UI
   await updateToggleState();
@@ -197,6 +204,53 @@ function resetClearButton() {
     </svg>
     Clear All Translations
   `;
+}
+
+/**
+ * Loads the saved language preference from storage
+ */
+async function loadLanguagePreference() {
+  try {
+    const result = await chrome.storage.sync.get(['sourceLanguage']);
+    const savedLanguage = result.sourceLanguage || 'dutch';
+    sourceLanguageSelect.value = savedLanguage;
+  } catch (error) {
+    console.error('Error loading language preference:', error);
+    sourceLanguageSelect.value = 'dutch';
+  }
+}
+
+/**
+ * Handles language selection change
+ */
+async function handleLanguageChange() {
+  try {
+    const selectedLanguage = sourceLanguageSelect.value;
+
+    // Save to storage
+    await chrome.storage.sync.set({ sourceLanguage: selectedLanguage });
+
+    // Show confirmation
+    const languageName = selectedLanguage.charAt(0).toUpperCase() + selectedLanguage.slice(1);
+    showStatus(`Language changed to ${languageName}`, 'success');
+
+    // Notify content script of language change
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab) {
+      chrome.tabs.sendMessage(
+        tab.id,
+        { action: 'languageChanged', language: selectedLanguage },
+        (response) => {
+          if (chrome.runtime.lastError) {
+            console.log('Content script not ready yet, language will be applied on next page load');
+          }
+        }
+      );
+    }
+  } catch (error) {
+    console.error('Error saving language preference:', error);
+    showStatus('Error: Failed to save language preference', 'error');
+  }
 }
 
 // Initialize when DOM is ready
