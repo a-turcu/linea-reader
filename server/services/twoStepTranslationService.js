@@ -14,7 +14,7 @@ const path = require("path");
 
 // Load prompt template for two-step translation with alignment
 const PROMPT_TEMPLATE = fs.readFileSync(
-  path.join(__dirname, "../../prompts/two_step_no_examples.txt"),
+  path.join(__dirname, "../../prompts/two_step_new.txt"),
   "utf-8"
 );
 
