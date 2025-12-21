@@ -6,28 +6,43 @@
 // Track translated sentences
 const translatedSentences = new Set();
 
-// Extension enabled state
+// Extension enabled state (starts DISABLED)
 let extensionEnabled = false;
+
+// Store processed elements for enable/disable toggling
+const processedElements = new Set();
+
+// Current source language (default to Dutch)
+let sourceLanguage = 'Dutch';
 
 /**
  * Initialize extension on page load
  */
 function initializeExtension() {
-  console.log('Interlinear Translator: Extension loaded');
+  console.log('Interlinear Translator: Extension loaded (inactive)');
 
-  // Make sentences clickable on the page
-  makeSentencesClickable();
+  // Find and prepare all clickable elements (but don't activate them yet)
+  prepareElements();
 
   // Listen for messages from popup
   chrome.runtime.onMessage.addListener(handleMessage);
+
+  // Load saved language preference
+  chrome.storage.sync.get(['sourceLanguage'], (result) => {
+    if (result.sourceLanguage) {
+      // Capitalize first letter for use in translation service
+      sourceLanguage = result.sourceLanguage.charAt(0).toUpperCase() + result.sourceLanguage.slice(1);
+      console.log('Interlinear Translator: Source language set to', sourceLanguage);
+    }
+  });
 }
 
 /**
- * Makes sentences on the page clickable
+ * Prepares elements without activating them
  */
-function makeSentencesClickable() {
-  // Find all paragraph-like elements
-  const textElements = document.querySelectorAll('p, div, article, section, li, td, th, blockquote, dd, dt');
+function prepareElements() {
+  // Find only paragraph elements (actual text content)
+  const textElements = document.querySelectorAll('p');
 
   textElements.forEach(element => {
     // Skip if already processed or empty
@@ -38,12 +53,40 @@ function makeSentencesClickable() {
     // Mark as processed
     element.setAttribute('data-interlinear-processed', 'true');
 
-    // Make the element clickable for sentence selection
+    // Add click handler (but it will check extensionEnabled before acting)
     element.addEventListener('click', handleElementClick);
-    element.style.cursor = 'pointer';
+
+    // Store reference
+    processedElements.add(element);
+  });
+}
+
+/**
+ * Enables the extension (adds visual cues)
+ */
+function enableExtension() {
+  extensionEnabled = true;
+
+  // Add active class to all processed elements
+  processedElements.forEach(element => {
+    element.classList.add('interlinear-active');
   });
 
-  extensionEnabled = true;
+  console.log('Interlinear Translator: ENABLED');
+}
+
+/**
+ * Disables the extension (removes visual cues)
+ */
+function disableExtension() {
+  extensionEnabled = false;
+
+  // Remove active class from all processed elements
+  processedElements.forEach(element => {
+    element.classList.remove('interlinear-active');
+  });
+
+  console.log('Interlinear Translator: DISABLED');
 }
 
 /**
@@ -78,8 +121,8 @@ async function handleElementClick(event) {
   try {
     console.log('Interlinear Translator: Translating:', sentenceText);
 
-    // Call translation service
-    const result = await translate(sentenceText, 'Dutch', 'English');
+    // Call translation service with current source language
+    const result = await translate(sentenceText, sourceLanguage, 'English');
 
     console.log('Interlinear Translator: Translation result:', result);
 
@@ -139,28 +182,11 @@ function renderTranslationInPlace(element, result) {
       const phraseWords = words.slice(wordIndex, wordIndex + phraseLength);
       const phraseKey = phraseWords.join(' ');  // Use space, not +
 
-      // Try exact match first (normalize spaces and plus signs)
       let translation = null;
       const normalizedPhraseKey = phraseKey.replace(/\+/g, ' ').trim();
 
-      for (const [key, value] of Object.entries(result.alignments)) {
-        const normalizedKey = key.replace(/\+/g, ' ').trim();
-
-        // Try exact match
-        if (normalizedKey === normalizedPhraseKey) {
-          translation = value;
-          break;
-        }
-
-        // Try case-insensitive match
-        if (normalizedKey.toLowerCase() === normalizedPhraseKey.toLowerCase()) {
-          translation = value;
-          break;
-        }
-      }
-
-      // If no translation found and phrase is a single word, try with position marker
-      if (!translation && phraseLength === 1) {
+      // For single words, try position marker first (more specific)
+      if (phraseLength === 1) {
         const word = phraseWords[0];
         const normalizedWord = word.toLowerCase();
 
@@ -169,26 +195,65 @@ function renderTranslationInPlace(element, result) {
           wordOccurrenceIndex[normalizedWord] = 1;
         }
 
-        // Check if there are multiple occurrences of this word
-        if (wordOccurrences[normalizedWord] > 1) {
-          const positionMarkerKey = `${word}_${wordOccurrenceIndex[normalizedWord]}`;
+        // Try position marker matching first (e.g., "het_2")
+        const positionMarkerKey = `${word}_${wordOccurrenceIndex[normalizedWord]}`;
 
-          for (const [key, value] of Object.entries(result.alignments)) {
-            const normalizedKey = key.replace(/\+/g, ' ').trim();
+        for (const [key, value] of Object.entries(result.alignments)) {
+          // Normalize: replace + with spaces, strip trailing/leading punctuation
+          const normalizedKey = key.replace(/\+/g, ' ')
+            .replace(/[.,!?;:'")\]]+$/g, '')  // Remove trailing punctuation
+            .replace(/^[.,!?;:'"(\[]+/g, '')   // Remove leading punctuation
+            .trim();
 
-            // Try exact match with position marker
-            if (normalizedKey === positionMarkerKey) {
-              translation = value;
-              wordOccurrenceIndex[normalizedWord]++;
-              break;
+          // Try exact match with position marker
+          if (normalizedKey === positionMarkerKey) {
+            translation = value;
+            wordOccurrenceIndex[normalizedWord]++;
+            break;
+          }
+
+          // Try case-insensitive match with position marker
+          if (normalizedKey.toLowerCase() === positionMarkerKey.toLowerCase()) {
+            translation = value;
+            wordOccurrenceIndex[normalizedWord]++;
+            break;
+          }
+        }
+      }
+
+      // If no translation found yet, try direct match (without position marker)
+      if (!translation) {
+        for (const [key, value] of Object.entries(result.alignments)) {
+          // Normalize: replace + with spaces, strip trailing/leading punctuation
+          const normalizedKey = key.replace(/\+/g, ' ')
+            .replace(/[.,!?;:'")\]]+$/g, '')  // Remove trailing punctuation
+            .replace(/^[.,!?;:'"(\[]+/g, '')   // Remove leading punctuation
+            .trim();
+
+          // Try exact match
+          if (normalizedKey === normalizedPhraseKey) {
+            translation = value;
+            // Increment occurrence index for single words even on direct match
+            if (phraseLength === 1) {
+              const normalizedWord = phraseWords[0].toLowerCase();
+              if (wordOccurrenceIndex[normalizedWord]) {
+                wordOccurrenceIndex[normalizedWord]++;
+              }
             }
+            break;
+          }
 
-            // Try case-insensitive match with position marker
-            if (normalizedKey.toLowerCase() === positionMarkerKey.toLowerCase()) {
-              translation = value;
-              wordOccurrenceIndex[normalizedWord]++;
-              break;
+          // Try case-insensitive match
+          if (normalizedKey.toLowerCase() === normalizedPhraseKey.toLowerCase()) {
+            translation = value;
+            // Increment occurrence index for single words even on direct match
+            if (phraseLength === 1) {
+              const normalizedWord = phraseWords[0].toLowerCase();
+              if (wordOccurrenceIndex[normalizedWord]) {
+                wordOccurrenceIndex[normalizedWord]++;
+              }
             }
+            break;
           }
         }
       }
@@ -396,8 +461,26 @@ function handleMessage(message, sender, sendResponse) {
     clearAllTranslations();
     sendResponse({ success: true });
   } else if (message.action === 'toggle') {
-    extensionEnabled = !extensionEnabled;
+    // Toggle the extension state
+    if (extensionEnabled) {
+      disableExtension();
+    } else {
+      enableExtension();
+    }
+
+    // Save state to storage
+    chrome.storage.local.set({ extensionEnabled: extensionEnabled });
+
     sendResponse({ success: true, enabled: extensionEnabled });
+  } else if (message.action === 'getState') {
+    // Return current state
+    sendResponse({ enabled: extensionEnabled });
+  } else if (message.action === 'languageChanged') {
+    // Update source language
+    const language = message.language;
+    sourceLanguage = language.charAt(0).toUpperCase() + language.slice(1);
+    console.log('Interlinear Translator: Source language changed to', sourceLanguage);
+    sendResponse({ success: true });
   }
 
   return true; // Keep message channel open for async response

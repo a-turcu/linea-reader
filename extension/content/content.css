@@ -15,12 +15,17 @@
   box-sizing: border-box;
 }
 
-/* Clickable sentences - subtle hover effect */
+/* Clickable sentences - NO effects when inactive */
 [data-interlinear-processed] {
-  transition: background-color 0.2s ease;
+  transition: background-color 0.2s ease, cursor 0.2s ease;
 }
 
-[data-interlinear-processed]:hover {
+/* Active state - show visual cues only when extension is enabled */
+[data-interlinear-processed].interlinear-active {
+  cursor: pointer !important;
+}
+
+[data-interlinear-processed].interlinear-active:hover {
   background-color: rgba(139, 107, 183, 0.08) !important;
 }
 
@@ -131,7 +136,7 @@
 
 /* Dark mode support */
 @media (prefers-color-scheme: dark) {
-  [data-interlinear-processed]:hover {
+  [data-interlinear-processed].interlinear-active:hover {
     background-color: rgba(139, 107, 183, 0.15) !important;
   }
 

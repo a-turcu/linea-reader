@@ -44,7 +44,7 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English') {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: "openai/gpt-oss-20b",
+        model: "openai/gpt-oss-120b",
         messages: [
           {
             role: "system",
