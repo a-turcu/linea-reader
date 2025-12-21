@@ -165,7 +165,17 @@ function renderTranslationInPlace(element, result) {
   // Use unicode-aware regex to handle accented characters like "én" and hyphens like "interim-trainer"
   const words = originalText.match(/[\p{L}\p{N}'-]+/gu) || [];
 
-  // 3. Build fragments by matching words with alignments
+  // 3. Track word occurrences for position markers
+  const wordOccurrences = {};
+  words.forEach(word => {
+    const normalizedWord = word.toLowerCase();
+    wordOccurrences[normalizedWord] = (wordOccurrences[normalizedWord] || 0) + 1;
+  });
+
+  // Track which occurrence we're at for each word
+  const wordOccurrenceIndex = {};
+
+  // 4. Build fragments by matching words with alignments
   const fragments = [];
   let wordIndex = 0;
   let textPosition = 0;
@@ -196,6 +206,40 @@ function renderTranslationInPlace(element, result) {
         if (normalizedKey.toLowerCase() === normalizedPhraseKey.toLowerCase()) {
           translation = value;
           break;
+        }
+      }
+
+      // If no translation found and phrase is a single word, try with position marker
+      if (!translation && phraseLength === 1) {
+        const word = phraseWords[0];
+        const normalizedWord = word.toLowerCase();
+
+        // Get current occurrence index for this word
+        if (!wordOccurrenceIndex[normalizedWord]) {
+          wordOccurrenceIndex[normalizedWord] = 1;
+        }
+
+        // Check if there are multiple occurrences of this word
+        if (wordOccurrences[normalizedWord] > 1) {
+          const positionMarkerKey = `${word}_${wordOccurrenceIndex[normalizedWord]}`;
+
+          for (const [key, value] of Object.entries(result.alignments)) {
+            const normalizedKey = key.replace(/\+/g, ' ').trim();
+
+            // Try exact match with position marker
+            if (normalizedKey === positionMarkerKey) {
+              translation = value;
+              wordOccurrenceIndex[normalizedWord]++;
+              break;
+            }
+
+            // Try case-insensitive match with position marker
+            if (normalizedKey.toLowerCase() === positionMarkerKey.toLowerCase()) {
+              translation = value;
+              wordOccurrenceIndex[normalizedWord]++;
+              break;
+            }
+          }
         }
       }
 
