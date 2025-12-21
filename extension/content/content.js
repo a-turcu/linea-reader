@@ -225,10 +225,16 @@ function renderTranslationInPlace(element, result) {
       if (!translation) {
         for (const [key, value] of Object.entries(result.alignments)) {
           // Normalize: replace + with spaces, strip trailing/leading punctuation
-          const normalizedKey = key.replace(/\+/g, ' ')
+          let normalizedKey = key.replace(/\+/g, ' ')
             .replace(/[.,!?;:'")\]]+$/g, '')  // Remove trailing punctuation
             .replace(/^[.,!?;:'"(\[]+/g, '')   // Remove leading punctuation
             .trim();
+
+          // Check if key is truncated (ends with "...")
+          const isTruncated = normalizedKey.endsWith('...');
+          if (isTruncated) {
+            normalizedKey = normalizedKey.slice(0, -3); // Remove "..."
+          }
 
           // Try exact match
           if (normalizedKey === normalizedPhraseKey) {
@@ -254,6 +260,22 @@ function renderTranslationInPlace(element, result) {
               }
             }
             break;
+          }
+
+          // Try prefix match for truncated keys
+          if (phraseLength === 1 && isTruncated) {
+            const keyLower = normalizedKey.toLowerCase();
+            const phraseLower = normalizedPhraseKey.toLowerCase();
+
+            // Prefix match (for truncated keys like "gepas..." matching "gepasseerd")
+            if (phraseLower.startsWith(keyLower)) {
+              translation = value;
+              const normalizedWord = phraseWords[0].toLowerCase();
+              if (wordOccurrenceIndex[normalizedWord]) {
+                wordOccurrenceIndex[normalizedWord]++;
+              }
+              break;
+            }
           }
         }
       }
