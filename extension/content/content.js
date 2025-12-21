@@ -27,13 +27,6 @@ function initializeExtension() {
   // Listen for messages from popup
   chrome.runtime.onMessage.addListener(handleMessage);
 
-  // Load saved state from storage
-  chrome.storage.local.get(['extensionEnabled'], (result) => {
-    if (result.extensionEnabled === true) {
-      enableExtension();
-    }
-  });
-
   // Load saved language preference
   chrome.storage.sync.get(['sourceLanguage'], (result) => {
     if (result.sourceLanguage) {
@@ -189,28 +182,11 @@ function renderTranslationInPlace(element, result) {
       const phraseWords = words.slice(wordIndex, wordIndex + phraseLength);
       const phraseKey = phraseWords.join(' ');  // Use space, not +
 
-      // Try exact match first (normalize spaces and plus signs)
       let translation = null;
       const normalizedPhraseKey = phraseKey.replace(/\+/g, ' ').trim();
 
-      for (const [key, value] of Object.entries(result.alignments)) {
-        const normalizedKey = key.replace(/\+/g, ' ').trim();
-
-        // Try exact match
-        if (normalizedKey === normalizedPhraseKey) {
-          translation = value;
-          break;
-        }
-
-        // Try case-insensitive match
-        if (normalizedKey.toLowerCase() === normalizedPhraseKey.toLowerCase()) {
-          translation = value;
-          break;
-        }
-      }
-
-      // If no translation found and phrase is a single word, try with position marker
-      if (!translation && phraseLength === 1) {
+      // For single words, try position marker first (more specific)
+      if (phraseLength === 1) {
         const word = phraseWords[0];
         const normalizedWord = word.toLowerCase();
 
@@ -219,26 +195,65 @@ function renderTranslationInPlace(element, result) {
           wordOccurrenceIndex[normalizedWord] = 1;
         }
 
-        // Check if there are multiple occurrences of this word
-        if (wordOccurrences[normalizedWord] > 1) {
-          const positionMarkerKey = `${word}_${wordOccurrenceIndex[normalizedWord]}`;
+        // Try position marker matching first (e.g., "het_2")
+        const positionMarkerKey = `${word}_${wordOccurrenceIndex[normalizedWord]}`;
 
-          for (const [key, value] of Object.entries(result.alignments)) {
-            const normalizedKey = key.replace(/\+/g, ' ').trim();
+        for (const [key, value] of Object.entries(result.alignments)) {
+          // Normalize: replace + with spaces, strip trailing/leading punctuation
+          const normalizedKey = key.replace(/\+/g, ' ')
+            .replace(/[.,!?;:'")\]]+$/g, '')  // Remove trailing punctuation
+            .replace(/^[.,!?;:'"(\[]+/g, '')   // Remove leading punctuation
+            .trim();
 
-            // Try exact match with position marker
-            if (normalizedKey === positionMarkerKey) {
-              translation = value;
-              wordOccurrenceIndex[normalizedWord]++;
-              break;
+          // Try exact match with position marker
+          if (normalizedKey === positionMarkerKey) {
+            translation = value;
+            wordOccurrenceIndex[normalizedWord]++;
+            break;
+          }
+
+          // Try case-insensitive match with position marker
+          if (normalizedKey.toLowerCase() === positionMarkerKey.toLowerCase()) {
+            translation = value;
+            wordOccurrenceIndex[normalizedWord]++;
+            break;
+          }
+        }
+      }
+
+      // If no translation found yet, try direct match (without position marker)
+      if (!translation) {
+        for (const [key, value] of Object.entries(result.alignments)) {
+          // Normalize: replace + with spaces, strip trailing/leading punctuation
+          const normalizedKey = key.replace(/\+/g, ' ')
+            .replace(/[.,!?;:'")\]]+$/g, '')  // Remove trailing punctuation
+            .replace(/^[.,!?;:'"(\[]+/g, '')   // Remove leading punctuation
+            .trim();
+
+          // Try exact match
+          if (normalizedKey === normalizedPhraseKey) {
+            translation = value;
+            // Increment occurrence index for single words even on direct match
+            if (phraseLength === 1) {
+              const normalizedWord = phraseWords[0].toLowerCase();
+              if (wordOccurrenceIndex[normalizedWord]) {
+                wordOccurrenceIndex[normalizedWord]++;
+              }
             }
+            break;
+          }
 
-            // Try case-insensitive match with position marker
-            if (normalizedKey.toLowerCase() === positionMarkerKey.toLowerCase()) {
-              translation = value;
-              wordOccurrenceIndex[normalizedWord]++;
-              break;
+          // Try case-insensitive match
+          if (normalizedKey.toLowerCase() === normalizedPhraseKey.toLowerCase()) {
+            translation = value;
+            // Increment occurrence index for single words even on direct match
+            if (phraseLength === 1) {
+              const normalizedWord = phraseWords[0].toLowerCase();
+              if (wordOccurrenceIndex[normalizedWord]) {
+                wordOccurrenceIndex[normalizedWord]++;
+              }
             }
+            break;
           }
         }
       }
