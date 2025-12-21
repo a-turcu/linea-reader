@@ -15,54 +15,84 @@ STEP 2 - ALIGN EVERY WORD:
 After translating, create alignments for EVERY SINGLE WORD in the original text. No word should be skipped.
 
 CRITICAL RULE - ACCOUNT FOR EVERY WORD:
-- Every word in the source text MUST appear in the alignments object
-- If a word appears multiple times, it MUST appear multiple times in alignments
-- Use unique keys for repeated words by adding position markers: "een_1", "een_2", "een_3"
-- Articles, prepositions, conjunctions - ALL words must be included
+- Every word in the source text MUST appear in the alignments object (either individually or as part of a group)
+- If a word appears multiple times separately, use position markers: "een_1", "een_2", "een_3"
+- Count words carefully: if source has 30 words and you group into 15 units, you should have 15 alignment entries
 
-DEFAULT BEHAVIOR - KEEP WORDS SEPARATE:
-Your default approach should be to align individual words separately. Only group words together when absolutely necessary for meaning.
+GROUPING PHILOSOPHY:
+Group words together generously to create meaningful semantic chunks. The goal is to show learners how phrases and expressions work as units, not just individual words. When in doubt, GROUP rather than separate.
 
-WHEN TO GROUP WORDS (use "+" to join):
+WHEN TO GROUP SOURCE WORDS (use "+" to join):
 
-Group ONLY in these specific cases:
-
-1. **Separable verbs**: When verb parts are separated in the sentence
+1. **All separable verbs**: Always group separated verb parts together
    - "kom ... terug" → "kom+terug": "come+back"
    - "stond ... te wachten" → "stond+te+wachten": "was+waiting"
+   - "haal ... op" → "haal+op": "pick+up"
 
-2. **Infinitive constructions**: "te + verb" when translating to "to + verb"
+2. **All infinitive constructions with "te"**: 
    - "te strompelen" → "te+strompelen": "to+stagger"
    - "te gaan" → "te+gaan": "to+go"
+   - "te eten" → "te+eten": "to+eat"
 
-3. **Fixed idioms**: Multi-word expressions with non-literal meanings
+3. **Verb phrases with multiple elements**:
+   - "stond te wachten" → "stond+te+wachten": "was+waiting"
+   - "ging zitten" → "ging+zitten": "sat+down"
+   - "komt kijken" → "komt+kijken": "comes+to+look"
+
+4. **Prepositional phrases with pronouns**:
+   - "op ze" → "op+ze": "for+them"
+   - "met hem" → "met+hem": "with+him"
+   - "naar haar" → "naar+haar": "to+her"
+   - "aan mij" → "aan+mij": "to+me"
+
+5. **Fixed expressions, idioms, and common multi-word units**:
    - "het eiereten niet" → "het+eiereten+niet": "not+easy"
-   - "op de hoogte" → "op+de+hoogte": "aware"
+   - "met andere woorden" → "met+andere+woorden": "in+other+words"
+   - "een beetje" → "een+beetje": "a+little"
+   - "een paar" → "een+paar": "a+few"
+   - "een heleboel" → "een+heleboel": "a+lot+of"
 
-4. **Grammatical contractions or merged meanings**: When source grammar requires grouping
-   - "op ze" (Dutch for "for them") → "op+ze": "for+them"
-   - Single compound words needing multiple target words: "zondagmiddag" → "Sunday+afternoon"
+6. **Time and quantity expressions**:
+   - "een tijdje" → "een+tijdje": "a+while"
+   - "lang genoeg" → "lang+genoeg": "long+enough"
+   - "zo veel" → "zo+veel": "so+much"
 
-DO NOT GROUP:
-- Regular noun phrases (keep "een gewond dier" as separate: "een": "a", "gewond": "wounded", "dier": "animal")
-- Regular prepositional phrases (keep "richting de Klassieker" separate)
-- Coordinated elements (keep "Amsterdam én Rotterdam" separate)
-- Adverbial phrases (keep "voor een lange tijd" separate)
-- Time expressions unless they form a single compound word
+7. **Preposition + article combinations** (when they function as a unit):
+   - "naar de" → "naar+de": "to+the"
+   - "van het" → "van+het": "of+the"
+   - "in de" → "in+de": "in+the"
+
+8. **Complex adverbial and verbal constructions**:
+   - "nu toch weer" → "nu+toch+weer": "now+again"
+   - "ligt ... anders" → "ligt+anders": "is+different"
+   - "voelt ... aan" → "voelt+aan": "feels"
+
+9. **Multi-word subjects or objects that form a conceptual unit**:
+   - "een gewond dier" → "een+gewond+dier": "a+wounded+animal"
+   - "een hongerig Feyenoord" → "een+hongerig+Feyenoord": "a+hungry+Feyenoord"
+
+10. **Long prepositional or adverbial phrases** that modify as a unit:
+    - "na een paar veelbewogen weken" → "na+een+paar+veelbewogen+weken": "after+a+few+eventful+weeks"
+    - "in Amsterdam en Rotterdam" → "in+Amsterdam+en+Rotterdam": "in+Amsterdam+and+Rotterdam"
+
+11. **Complex sentence constructions** with particles and modifiers:
+    - "net wat anders" → "net+wat+anders": "just+a+bit+different"
+    - "nog steeds niet" → "nog+steeds+niet": "still+not"
+
+KEEP SEPARATE (minimal - only in these cases):
+- Single proper nouns when standing alone: "Ajax", "Feyenoord", "Amsterdam" (unless part of larger phrase)
+- Simple coordinating conjunctions when connecting independent clauses: "Maar": "But"
+- Stand-alone demonstratives or pronouns with clear one-to-one mapping: "Dat": "That"
+
+WHEN TO GROUP TARGET WORDS:
+If a single source word or group requires multiple target words:
+- "zondagmiddag" → "Sunday+afternoon"
+- "stond+te+wachten" → "was+waiting"
 
 HANDLING REPEATED WORDS:
-When the same word appears multiple times in the source text, use position suffixes:
-- First occurrence: "een_1": "a"
-- Second occurrence: "een_2": "a"
-- Third occurrence: "een_3": "a"
-
-This ensures every word is accounted for and learners can see each instance.
-
-GROUPING PRINCIPLES:
-- **Minimize grouping**: When in doubt, keep words separate
-- **One-to-one is best**: Most alignments should be single word to single word
-- **Preserve learning value**: Learners benefit from seeing individual word meanings
-- **No skipped words**: Check that your alignment count matches the source word count
+Only use position markers for words that appear separately (not in groups):
+- "Amsterdam_1": "Amsterdam" (first mention alone)
+- "Amsterdam_2": "Amsterdam" (second mention alone)
 
 OUTPUT FORMAT:
 Return ONLY a valid JSON object:
@@ -70,76 +100,64 @@ Return ONLY a valid JSON object:
 {
   "full_translation": "your complete high-quality translation from Step 1",
   "alignments": {
-    "word1": "trans1",
-    "word2_1": "trans2",
-    "word3": "trans3",
-    "word2_2": "trans4",
-    "word4+word5": "trans5+trans6"
+    "word1+word2": "trans1+trans2",
+    "word3+word4+word5": "trans3+trans4+trans5",
+    "word6": "trans6"
   }
 }
 
 EXAMPLES:
 
-Example 1 - Repeated words with position markers:
-Input: "Ik heb een hond en een kat"
+Example 1 - Aggressive grouping of phrases:
+Input: "waar een hongerig Feyenoord op ze stond te wachten"
 {
-  "full_translation": "I have a dog and a cat",
+  "full_translation": "where a hungry Feyenoord was waiting for them",
   "alignments": {
-    "Ik": "I",
-    "heb": "have",
-    "een_1": "a",
-    "hond": "dog",
-    "en": "and",
-    "een_2": "a",
-    "kat": "cat"
+    "waar+een+hongerig+Feyenoord": "where+a+hungry+Feyenoord",
+    "op+ze": "for+them",
+    "stond+te+wachten": "was+waiting"
   }
 }
 
-Example 2 - Keep words separate (noun phrase):
-Input: "een gewond dier"
-{
-  "full_translation": "a wounded animal",
-  "alignments": {
-    "een": "a",
-    "gewond": "wounded",
-    "dier": "animal"
-  }
-}
-
-Example 3 - Separable verb (must group):
-Input: "Ik kom morgen terug"
-{
-  "full_translation": "I'm coming back tomorrow",
-  "alignments": {
-    "Ik": "I",
-    "kom+terug": "come+back",
-    "morgen": "tomorrow"
-  }
-}
-
-Example 4 - Complex sentence with repeated words:
+Example 2 - Group time expressions and prepositional phrases:
 Input: "na een paar veelbewogen weken in Amsterdam en Rotterdam"
 {
   "full_translation": "after a few eventful weeks in Amsterdam and Rotterdam",
   "alignments": {
-    "na": "after",
-    "een": "a",
-    "paar": "few",
-    "veelbewogen": "eventful",
-    "weken": "weeks",
-    "in_1": "in",
-    "Amsterdam": "Amsterdam",
-    "en": "and",
-    "in_2": "in",
-    "Rotterdam": "Rotterdam"
+    "na+een+paar+veelbewogen+weken": "after+a+few+eventful+weeks",
+    "in+Amsterdam+en+Rotterdam": "in+Amsterdam+and+Rotterdam"
+  }
+}
+
+Example 3 - Group adverbial constructions:
+Input: "ligt dat nu toch weer net wat anders"
+{
+  "full_translation": "now it feels just a bit different again",
+  "alignments": {
+    "ligt+dat+nu+toch+weer+net+wat+anders": "now+it+feels+just+a+bit+different+again"
+  }
+}
+
+Example 4 - Full sentence with aggressive grouping:
+Input: "Lang leek Ajax als een gewond dier richting de Klassieker te strompelen"
+{
+  "full_translation": "For a long time Ajax seemed to stagger towards the Klassieker like a wounded animal",
+  "alignments": {
+    "Lang": "For+a+long+time",
+    "leek": "seemed",
+    "Ajax": "Ajax",
+    "als+een+gewond+dier": "like+a+wounded+animal",
+    "richting+de+Klassieker": "towards+the+Klassieker",
+    "te+strompelen": "to+stagger"
   }
 }
 
 VERIFICATION CHECKLIST (before responding):
-1. Count the words in the source text
-2. Count the keys in your alignments object (counting grouped words as one)
+1. Count total words in source text
+2. Count individual words + words in groups in your alignments
 3. These numbers MUST match
-4. Every repeated word has a position marker (_1, _2, etc.)
+4. Ask yourself: Can I group more? (Default answer should be YES)
+5. Only very simple words should stand alone
 
 Respond ONLY with the JSON object, no additional text.`;
 
