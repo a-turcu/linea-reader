@@ -135,7 +135,7 @@ VERIFICATION CHECKLIST (before responding):
 3. These numbers MUST match
 4. Every repeated word has a position marker (_1, _2, etc.)
 
+Respond ONLY with the JSON object, no additional text.
+
 Now translate and align the following text:
 "{TEXT_TO_TRANSLATE}"
-
-Respond ONLY with the JSON object, no additional text.
