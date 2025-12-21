@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const path = require('path');
-const twoStepTranslationService = require('./services/twoStepTranslationService');
+const openaiTranslationService = require('./services/openaiTranslationService');
 
 // Load environment variables
 dotenv.config();
@@ -28,18 +28,18 @@ app.post('/api/translate', async (req, res) => {
     }
 
     // Check for API key
-    if (!process.env.GROQ_API_KEY) {
+    if (!process.env.OPENAI_API_KEY) {
       return res.status(500).json({
-        error: 'Server configuration error: Missing Groq API key.'
+        error: 'Server configuration error: Missing OpenAI API key.'
       });
     }
 
-    // Translate using two-step translation service (returns grouped alignments)
-    const result = await twoStepTranslationService.translate(
+    // Translate using OpenAI GPT-5 Nano translation service (returns grouped alignments)
+    const result = await openaiTranslationService.translate(
       text,
       'Dutch',
       'English',
-      process.env.GROQ_API_KEY
+      process.env.OPENAI_API_KEY
     );
 
     // Convert alignments object to array format

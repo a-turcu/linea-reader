@@ -4,8 +4,8 @@
  *
  * Uses two-step translation: translate naturally, then align words/phrases
  *
- * Note: PROMPT_TEMPLATE is loaded from prompts/twoStepTranslationPrompt.js
- * via manifest.json content_scripts
+ * Note: SYSTEM_PROMPT_TEMPLATE and USER_MESSAGE_TEMPLATE are loaded from
+ * prompts/twoStepTranslationPrompt.js via manifest.json content_scripts
  */
 
 // Embedded API key (development only - not secure for production)
@@ -24,8 +24,13 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English') {
     throw new Error('No text provided for translation');
   }
 
-  // Build prompt from template (no tokenization needed)
-  const prompt = PROMPT_TEMPLATE
+  // Build system prompt from template
+  const systemPrompt = SYSTEM_PROMPT_TEMPLATE
+    .replace(/{SOURCE_LANGUAGE}/g, sourceLang)
+    .replace(/{TARGET_LANGUAGE}/g, targetLang);
+
+  // Build user message from template
+  const userMessage = USER_MESSAGE_TEMPLATE
     .replace(/{SOURCE_LANGUAGE}/g, sourceLang)
     .replace(/{TARGET_LANGUAGE}/g, targetLang)
     .replace(/{TEXT_TO_TRANSLATE}/g, text);
@@ -39,15 +44,19 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English') {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: "openai/gpt-oss-120b",
+        model: "openai/gpt-oss-20b",
         messages: [
           {
+            role: "system",
+            content: systemPrompt
+          },
+          {
             role: "user",
-            content: prompt
+            content: userMessage
           }
         ],
         temperature: 0.1,
-        max_completion_tokens: 2048,
+        max_completion_tokens: 4000,
         top_p: 1,
         reasoning_effort: "low",
         stream: false,

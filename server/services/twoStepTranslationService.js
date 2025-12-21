@@ -12,9 +12,9 @@
 const fs = require("fs");
 const path = require("path");
 
-// Load prompt template for two-step translation with alignment
-const PROMPT_TEMPLATE = fs.readFileSync(
-  path.join(__dirname, "../../prompts/two_step_no_examples.txt"),
+// Load system prompt template for two-step translation with alignment
+const SYSTEM_PROMPT_TEMPLATE = fs.readFileSync(
+  path.join(__dirname, "../../prompts/two_step_system_prompt.txt"),
   "utf-8"
 );
 
@@ -36,11 +36,13 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English', api
     throw new Error('No text provided for translation');
   }
 
-  // Build prompt from template (no tokenization needed)
-  const prompt = PROMPT_TEMPLATE
+  // Build system prompt from template
+  const systemPrompt = SYSTEM_PROMPT_TEMPLATE
     .replace(/{SOURCE_LANGUAGE}/g, sourceLang)
-    .replace(/{TARGET_LANGUAGE}/g, targetLang)
-    .replace(/{TEXT_TO_TRANSLATE}/g, text);
+    .replace(/{TARGET_LANGUAGE}/g, targetLang);
+
+  // Build user message with just the text to translate
+  const userMessage = `Translate the following ${sourceLang} text to ${targetLang}:\n\n${text}`;
 
   try {
     // Call Groq API using fetch (same as extension)
@@ -54,12 +56,16 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English', api
         model: "openai/gpt-oss-120b",
         messages: [
           {
+            role: "system",
+            content: systemPrompt
+          },
+          {
             role: "user",
-            content: prompt
+            content: userMessage
           }
         ],
         temperature: 0.1,
-        max_completion_tokens: 2048,
+        max_completion_tokens: 4000,
         top_p: 1,
         reasoning_effort: "low",
         stream: false,
