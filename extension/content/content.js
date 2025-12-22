@@ -230,14 +230,15 @@ function renderTranslationInPlace(element, result) {
             .replace(/^[.,!?;:'"(\[]+/g, '')   // Remove leading punctuation
             .trim();
 
+          // Strip position markers (_1, _2, etc.) for fallback matching
+          const keyWithoutPosition = normalizedKey.replace(/_\d+$/, '');
+
           // Check if key is truncated (ends with "...")
-          const isTruncated = normalizedKey.endsWith('...');
-          if (isTruncated) {
-            normalizedKey = normalizedKey.slice(0, -3); // Remove "..."
-          }
+          const isTruncated = keyWithoutPosition.endsWith('...');
+          const finalKey = isTruncated ? keyWithoutPosition.slice(0, -3) : keyWithoutPosition;
 
           // Try exact match
-          if (normalizedKey === normalizedPhraseKey) {
+          if (finalKey === normalizedPhraseKey) {
             translation = value;
             // Increment occurrence index for single words even on direct match
             if (phraseLength === 1) {
@@ -250,7 +251,7 @@ function renderTranslationInPlace(element, result) {
           }
 
           // Try case-insensitive match
-          if (normalizedKey.toLowerCase() === normalizedPhraseKey.toLowerCase()) {
+          if (finalKey.toLowerCase() === normalizedPhraseKey.toLowerCase()) {
             translation = value;
             // Increment occurrence index for single words even on direct match
             if (phraseLength === 1) {
@@ -264,7 +265,7 @@ function renderTranslationInPlace(element, result) {
 
           // Try prefix match for truncated keys
           if (phraseLength === 1 && isTruncated) {
-            const keyLower = normalizedKey.toLowerCase();
+            const keyLower = finalKey.toLowerCase();
             const phraseLower = normalizedPhraseKey.toLowerCase();
 
             // Prefix match (for truncated keys like "gepas..." matching "gepasseerd")
@@ -275,6 +276,53 @@ function renderTranslationInPlace(element, result) {
                 wordOccurrenceIndex[normalizedWord]++;
               }
               break;
+            }
+          }
+        }
+      }
+
+      // FUZZY MATCHING FALLBACK - for LLM transcription errors
+      // Only try fuzzy matching if we haven't found a translation yet
+      if (!translation) {
+        let bestMatch = null;
+        let bestSimilarity = 0;
+        const SIMILARITY_THRESHOLD = 0.75; // 75% similar
+
+        for (const [key, value] of Object.entries(result.alignments)) {
+          // Normalize the key (strip punctuation, position markers, and + symbols)
+          let normalizedKey = key.replace(/\+/g, ' ')
+            .replace(/[.,!?;:'")\]]+$/g, '')
+            .replace(/^[.,!?;:'"(\[]+/g, '')
+            .replace(/_\d+$/, '')
+            .trim();
+
+          // CRITICAL: Only fuzzy match phrases with the same word count
+          // This prevents false matches like "werkgever Ik" matching "werkgever"
+          const keyWordCount = normalizedKey.split(/\s+/).length;
+          if (keyWordCount !== phraseLength) {
+            continue; // Skip if word counts don't match
+          }
+
+          // Calculate similarity
+          const similarity = similarityRatio(normalizedKey, normalizedPhraseKey);
+
+          // Track best match
+          if (similarity > bestSimilarity && similarity >= SIMILARITY_THRESHOLD) {
+            bestSimilarity = similarity;
+            bestMatch = value;
+          }
+        }
+
+        // Use best fuzzy match if found
+        if (bestMatch) {
+          translation = bestMatch;
+          console.log(`Interlinear Translator: Fuzzy match found for "${normalizedPhraseKey}" (${(bestSimilarity * 100).toFixed(1)}% similar)`);
+
+          // Increment occurrence index for single words
+          if (phraseLength === 1) {
+            const normalizedWord = phraseWords[0].toLowerCase();
+            if (wordOccurrenceIndex[normalizedWord]) {
+              wordOccurrenceIndex[normalizedWord]++;
             }
           }
         }
@@ -363,6 +411,54 @@ function showError(element, message) {
   setTimeout(() => {
     errorDiv.remove();
   }, 5000);
+}
+
+/**
+ * Calculates Levenshtein distance between two strings (edit distance)
+ * @param {string} a - First string
+ * @param {string} b - Second string
+ * @returns {number} - Edit distance
+ */
+function levenshteinDistance(a, b) {
+  const matrix = [];
+
+  // Initialize matrix
+  for (let i = 0; i <= b.length; i++) {
+    matrix[i] = [i];
+  }
+  for (let j = 0; j <= a.length; j++) {
+    matrix[0][j] = j;
+  }
+
+  // Fill matrix
+  for (let i = 1; i <= b.length; i++) {
+    for (let j = 1; j <= a.length; j++) {
+      if (b.charAt(i - 1) === a.charAt(j - 1)) {
+        matrix[i][j] = matrix[i - 1][j - 1];
+      } else {
+        matrix[i][j] = Math.min(
+          matrix[i - 1][j - 1] + 1, // substitution
+          matrix[i][j - 1] + 1,     // insertion
+          matrix[i - 1][j] + 1      // deletion
+        );
+      }
+    }
+  }
+
+  return matrix[b.length][a.length];
+}
+
+/**
+ * Calculates similarity ratio between two strings (0-1)
+ * @param {string} a - First string
+ * @param {string} b - Second string
+ * @returns {number} - Similarity ratio (1 = identical, 0 = completely different)
+ */
+function similarityRatio(a, b) {
+  const maxLen = Math.max(a.length, b.length);
+  if (maxLen === 0) return 1.0;
+  const distance = levenshteinDistance(a.toLowerCase(), b.toLowerCase());
+  return 1.0 - (distance / maxLen);
 }
 
 /**

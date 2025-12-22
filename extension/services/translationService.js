@@ -55,7 +55,7 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English') {
             content: userMessage
           }
         ],
-        temperature: 0.1,
+        temperature: 0.01,
         max_completion_tokens: 4000,
         top_p: 1,
         reasoning_effort: "low",
