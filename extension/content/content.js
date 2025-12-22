@@ -145,6 +145,18 @@ async function handleElementClick(event) {
 }
 
 /**
+ * Normalizes a word for matching by stripping punctuation and converting to lowercase
+ * @param {string} word - The word to normalize
+ * @returns {string} - Normalized word
+ */
+function normalizeWordForMatching(word) {
+  return word
+    .replace(/[.,!?;:'")\]]+$/g, '')  // Remove trailing punctuation
+    .replace(/^[.,!?;:'"(\[]+/g, '')  // Remove leading punctuation
+    .toLowerCase();
+}
+
+/**
  * Renders translation in-place within the paragraph element
  * @param {HTMLElement} element - The paragraph element
  * @param {Object} result - Translation result with fullTranslation and alignments object
@@ -183,12 +195,17 @@ function renderTranslationInPlace(element, result) {
       const phraseKey = phraseWords.join(' ');  // Use space, not +
 
       let translation = null;
-      const normalizedPhraseKey = phraseKey.replace(/\+/g, ' ').trim();
+      // Normalize phrase key: replace +, strip leading/trailing punctuation
+      const normalizedPhraseKey = phraseKey
+        .replace(/\+/g, ' ')
+        .replace(/[.,!?;:'")\]]+$/g, '')  // Remove trailing punctuation
+        .replace(/^[.,!?;:'"(\[]+/g, '')  // Remove leading punctuation
+        .trim();
 
       // For single words, try position marker first (more specific)
       if (phraseLength === 1) {
         const word = phraseWords[0];
-        const normalizedWord = word.toLowerCase();
+        const normalizedWord = normalizeWordForMatching(word);
 
         // Get current occurrence index for this word
         if (!wordOccurrenceIndex[normalizedWord]) {
@@ -196,7 +213,11 @@ function renderTranslationInPlace(element, result) {
         }
 
         // Try position marker matching first (e.g., "het_2")
-        const positionMarkerKey = `${word}_${wordOccurrenceIndex[normalizedWord]}`;
+        // Use word without punctuation for the key (reconstruct from normalized)
+        const wordWithoutPunct = word
+          .replace(/[.,!?;:'")\]]+$/g, '')
+          .replace(/^[.,!?;:'"(\[]+/g, '');
+        const positionMarkerKey = `${wordWithoutPunct}_${wordOccurrenceIndex[normalizedWord]}`;
 
         for (const [key, value] of Object.entries(result.alignments)) {
           // Normalize: replace + with spaces, strip trailing/leading punctuation
@@ -242,7 +263,7 @@ function renderTranslationInPlace(element, result) {
             translation = value;
             // Increment occurrence index for single words even on direct match
             if (phraseLength === 1) {
-              const normalizedWord = phraseWords[0].toLowerCase();
+              const normalizedWord = normalizeWordForMatching(phraseWords[0]);
               if (wordOccurrenceIndex[normalizedWord]) {
                 wordOccurrenceIndex[normalizedWord]++;
               }
@@ -255,7 +276,7 @@ function renderTranslationInPlace(element, result) {
             translation = value;
             // Increment occurrence index for single words even on direct match
             if (phraseLength === 1) {
-              const normalizedWord = phraseWords[0].toLowerCase();
+              const normalizedWord = normalizeWordForMatching(phraseWords[0]);
               if (wordOccurrenceIndex[normalizedWord]) {
                 wordOccurrenceIndex[normalizedWord]++;
               }
@@ -271,7 +292,7 @@ function renderTranslationInPlace(element, result) {
             // Prefix match (for truncated keys like "gepas..." matching "gepasseerd")
             if (phraseLower.startsWith(keyLower)) {
               translation = value;
-              const normalizedWord = phraseWords[0].toLowerCase();
+              const normalizedWord = normalizeWordForMatching(phraseWords[0]);
               if (wordOccurrenceIndex[normalizedWord]) {
                 wordOccurrenceIndex[normalizedWord]++;
               }
@@ -320,7 +341,7 @@ function renderTranslationInPlace(element, result) {
 
           // Increment occurrence index for single words
           if (phraseLength === 1) {
-            const normalizedWord = phraseWords[0].toLowerCase();
+            const normalizedWord = normalizeWordForMatching(phraseWords[0]);
             if (wordOccurrenceIndex[normalizedWord]) {
               wordOccurrenceIndex[normalizedWord]++;
             }
