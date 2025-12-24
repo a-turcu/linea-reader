@@ -1,0 +1,11 @@
+[project]
+name = "alignment-test"
+version = "0.1.0"
+description = "Test word alignment using simalign"
+requires-python = ">=3.8"
+dependencies = [
+    "simalign>=0.4.0",
+    "transformers>=4.0.0",
+    "torch>=2.0.0",
+    "numpy>=1.20.0",
+]
