@@ -30,9 +30,10 @@ function normalizeWord(word) {
     return '';
   }
 
-  // Match the tokenizer regex: \b[\w']+\b
-  // Use 'u' flag for Unicode support (é, ë, ï, etc.)
-  const match = word.match(/[\w']+/u);
+  // Match the tokenizer regex using Unicode property escapes
+  // \p{L} = any Unicode letter, \p{N} = any Unicode number
+  // This properly handles accented characters (é, ë, ï, ö, ü, etc.)
+  const match = word.match(/[\p{L}\p{N}']+/u);
   return match ? match[0] : word;
 }
 

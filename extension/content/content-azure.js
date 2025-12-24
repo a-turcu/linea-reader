@@ -421,6 +421,11 @@ function buildSegmentedLine(text, tokens, type, primaryAlignments, secondaryAlig
     segment.className = 'hybrid-word-segment';
     segment.textContent = token;
 
+    // Debug: Log segments with special characters
+    if (/[^\x00-\x7F]/.test(token)) {
+      console.log(`Building ${type} segment ${idx}: "${token}" (${token.length} chars, codes: ${[...token].map(c => c.charCodeAt(0)).join(', ')})`);
+    }
+
     // Collect alignment group IDs
     const groupIds = [];
 

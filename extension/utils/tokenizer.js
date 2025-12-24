@@ -21,10 +21,10 @@ function tokenize(sentence) {
   }
 
   // Remove punctuation and split by whitespace
-  // This regex matches word characters (letters, numbers, apostrophes within words)
-  // Use 'u' flag for Unicode support (é, ë, ï, ö, ü, etc.)
+  // Use Unicode property escapes: \p{L} = any letter, \p{N} = any number
+  // This properly handles accented characters (é, ë, ï, ö, ü, etc.)
   const tokens = sentence
-    .match(/\b[\w']+\b/gu) || [];
+    .match(/[\p{L}\p{N}']+/gu) || [];
 
   // Debug: Log tokens with special characters
   tokens.forEach((token, idx) => {
