@@ -31,6 +31,12 @@
   border-radius: 2px !important;
 }
 
+/* Remove hover glow after translation */
+.interlinear-sentence.interlinear-translated:hover {
+  background-color: transparent !important;
+  cursor: default !important;
+}
+
 /* Main container - inline display */
 .hybrid-translation-inline {
   display: inline !important;
@@ -72,9 +78,12 @@
 
 /* Highlight on hover */
 .hybrid-word-segment.highlighted {
-  background-color: var(--highlight-color, rgba(139, 107, 183, 0.2)) !important;
-  font-weight: 500 !important;
-  transform: translateY(-1px) !important;
+  text-decoration: underline !important;
+  text-decoration-color: #374151 !important;
+  text-decoration-thickness: 3px !important;
+  text-underline-offset: 5px !important;
+  text-decoration-skip-ink: none !important;
+  font-weight: 600 !important;
 }
 
 /* Error message styling */
@@ -143,6 +152,16 @@
 
   .interlinear-sentence.interlinear-active:hover {
     background-color: rgba(167, 139, 250, 0.15) !important;
+  }
+
+  /* Remove hover glow after translation in dark mode */
+  .interlinear-sentence.interlinear-translated:hover {
+    background-color: transparent !important;
+  }
+
+  /* Lighter underline for dark mode */
+  .hybrid-word-segment.highlighted {
+    text-decoration-color: #9ca3af !important;
   }
 }
 
