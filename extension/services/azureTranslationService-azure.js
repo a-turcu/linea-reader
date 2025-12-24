@@ -127,21 +127,21 @@ async function translateAzure(text, sourceLang, targetLang) {
 }
 
 /**
- * Translates text using Groq LLM for word-for-word translation
+ * Translates text using Groq LLM for word-for-word translation with alignments
  *
  * @param {string} text - Text to translate
  * @param {string} sourceLang - Source language
  * @param {string} targetLang - Target language
- * @returns {Promise<Object>} - { wordForWord }
+ * @returns {Promise<Object>} - { wordForWord, alignments }
  */
 async function translateGroq(text, sourceLang, targetLang) {
-  // Build system prompt from template
-  const systemPrompt = SYSTEM_PROMPT_TEMPLATE
+  // Build system prompt from template (loaded from wordForWordTranslationAlignment.js)
+  const systemPrompt = WFW_SYSTEM_PROMPT_TEMPLATE
     .replace(/{SOURCE_LANGUAGE}/g, sourceLang)
     .replace(/{TARGET_LANGUAGE}/g, targetLang);
 
   // Build user message from template
-  const userMessage = USER_MESSAGE_TEMPLATE
+  const userMessage = WFW_USER_MESSAGE_TEMPLATE
     .replace(/{SOURCE_LANGUAGE}/g, sourceLang)
     .replace(/{TARGET_LANGUAGE}/g, targetLang)
     .replace(/{TEXT_TO_TRANSLATE}/g, text);
@@ -186,18 +186,23 @@ async function translateGroq(text, sourceLang, targetLang) {
       throw new Error('Empty response from Groq API');
     }
 
-    console.log('Groq response content:', responseContent);
+    console.log('Groq word-for-word response content:', responseContent);
 
     // Parse the JSON response
     const result = JSON.parse(responseContent.trim());
 
     // Validate response structure
     if (!result.word_for_word) {
-      throw new Error('Invalid response format: expected {word_for_word}');
+      throw new Error('Invalid response format: expected {word_for_word, alignments}');
+    }
+
+    if (!result.alignments) {
+      console.warn('No alignments provided in word-for-word response');
     }
 
     return {
-      wordForWord: result.word_for_word
+      wordForWord: result.word_for_word,
+      alignments: result.alignments || {}
     };
   } catch (error) {
     if (error instanceof SyntaxError) {

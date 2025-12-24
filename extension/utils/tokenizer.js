@@ -22,8 +22,16 @@ function tokenize(sentence) {
 
   // Remove punctuation and split by whitespace
   // This regex matches word characters (letters, numbers, apostrophes within words)
+  // Use 'u' flag for Unicode support (é, ë, ï, ö, ü, etc.)
   const tokens = sentence
-    .match(/\b[\w']+\b/g) || [];
+    .match(/\b[\w']+\b/gu) || [];
+
+  // Debug: Log tokens with special characters
+  tokens.forEach((token, idx) => {
+    if (/[^\x00-\x7F]/.test(token)) {
+      console.log(`Token ${idx}: "${token}" (${token.length} chars, codes: ${[...token].map(c => c.charCodeAt(0)).join(', ')})`);
+    }
+  });
 
   return tokens;
 }

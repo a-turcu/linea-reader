@@ -187,44 +187,205 @@ async function handleSentenceClick(event) {
 }
 
 /**
- * Renders word-for-word translation below the sentence
+ * Renders word-for-word translation below the sentence with alignment highlighting
  * @param {HTMLElement} sentenceSpan - The sentence span element
- * @param {Object} result - Translation result with wordForWord
+ * @param {Object} result - Translation result with wordForWord and alignments
  * @param {string} originalText - The original sentence text
  */
 function renderTranslationInPlace(sentenceSpan, result, originalText) {
   // Save original text to data attribute (for untranslate)
   sentenceSpan.setAttribute('data-interlinear-original', originalText);
 
+  // If no alignments, render simple version
+  if (!result.alignments || Object.keys(result.alignments).length === 0) {
+    renderSimpleTranslation(sentenceSpan, result, originalText);
+    return;
+  }
+
+  // Parse alignments
+  const alignmentGroups = parseWordForWordAlignment(
+    originalText,
+    result.wordForWord,
+    result.alignments
+  );
+
+  // Tokenize both texts
+  const sourceTokens = tokenize(originalText);
+  const targetTokens = tokenize(result.wordForWord);
+
   // Create inline container
   const container = document.createElement('span');
   container.className = 'wfw-translation-inline';
 
-  // Original text
-  const originalSpan = document.createElement('span');
-  originalSpan.className = 'wfw-original-text';
-  originalSpan.textContent = originalText;
+  // Build segmented original line
+  const originalLine = buildSegmentedLine(
+    originalText,
+    sourceTokens,
+    'original',
+    alignmentGroups,
+    'source'
+  );
 
-  // Line break
-  const br = document.createElement('br');
+  // Build segmented translation line
+  const translationLine = buildSegmentedLine(
+    result.wordForWord,
+    targetTokens,
+    'translation',
+    alignmentGroups,
+    'target'
+  );
 
-  // Word-for-word translation
-  const translationSpan = document.createElement('span');
-  translationSpan.className = 'wfw-translation-text';
-  translationSpan.textContent = result.wordForWord;
+  // Assemble with line breaks
+  container.appendChild(originalLine);
+  container.appendChild(document.createElement('br'));
+  container.appendChild(translationLine);
+  container.appendChild(document.createElement('br'));
 
-  // Line break after translation (sentence separator)
-  const br2 = document.createElement('br');
-
-  // Build container
-  container.appendChild(originalSpan);
-  container.appendChild(br);
-  container.appendChild(translationSpan);
-  container.appendChild(br2);
+  // Add hover listeners
+  addAlignmentHoverListeners(container);
 
   // Replace sentence span content
   sentenceSpan.innerHTML = '';
   sentenceSpan.appendChild(container);
+}
+
+/**
+ * Renders simple translation without alignment highlighting (fallback)
+ * @param {HTMLElement} sentenceSpan - The sentence span element
+ * @param {Object} result - Translation result
+ * @param {string} originalText - The original sentence text
+ */
+function renderSimpleTranslation(sentenceSpan, result, originalText) {
+  const container = document.createElement('span');
+  container.className = 'wfw-translation-inline';
+
+  const originalSpan = document.createElement('span');
+  originalSpan.className = 'wfw-original-text';
+  originalSpan.textContent = originalText;
+
+  const translationSpan = document.createElement('span');
+  translationSpan.className = 'wfw-translation-text';
+  translationSpan.textContent = result.wordForWord;
+
+  container.appendChild(originalSpan);
+  container.appendChild(document.createElement('br'));
+  container.appendChild(translationSpan);
+  container.appendChild(document.createElement('br'));
+
+  sentenceSpan.innerHTML = '';
+  sentenceSpan.appendChild(container);
+}
+
+/**
+ * Build segmented line with alignment data
+ *
+ * @param {string} text - The text to segment
+ * @param {Array<string>} tokens - Word tokens
+ * @param {string} type - Line type: 'original' or 'translation'
+ * @param {Array} alignments - Alignment groups
+ * @param {string} role - 'source' or 'target' - determines which side of alignment to use
+ * @returns {HTMLElement} - Span element with segmented words
+ */
+function buildSegmentedLine(text, tokens, type, alignments, role) {
+  const line = document.createElement('span');
+  line.className = `wfw-${type}-text`;
+
+  tokens.forEach((token, idx) => {
+    const segment = document.createElement('span');
+    segment.className = 'wfw-word-segment';
+    segment.textContent = token;
+
+    // Get alignment group IDs for this word
+    const groupIds = getGroupIdsForWord(idx, alignments, role);
+
+    // Attach data attributes
+    segment.setAttribute('data-groups', JSON.stringify(groupIds));
+    segment.setAttribute('data-word-index', idx);
+    segment.setAttribute('data-line-type', type);
+
+    line.appendChild(segment);
+
+    // Add space between words (but not after last word)
+    if (idx < tokens.length - 1) {
+      line.appendChild(document.createTextNode(' '));
+    }
+  });
+
+  return line;
+}
+
+/**
+ * Get alignment group IDs for a specific word index
+ *
+ * @param {number} wordIdx - The word index to find groups for
+ * @param {Array} alignments - Array of alignment groups
+ * @param {string} role - 'source' or 'target'
+ * @returns {Array<number>} - Array of group indices
+ */
+function getGroupIdsForWord(wordIdx, alignments, role) {
+  const groupIds = [];
+
+  alignments.forEach((group, groupIdx) => {
+    const wordsToCheck = role === 'source' ? group.sourceWords : group.targetWords;
+
+    if (wordsToCheck && wordsToCheck.includes(wordIdx)) {
+      groupIds.push(groupIdx);
+    }
+  });
+
+  return groupIds;
+}
+
+/**
+ * Add hover event listeners for alignment highlighting
+ */
+function addAlignmentHoverListeners(container) {
+  const segments = container.querySelectorAll('.wfw-word-segment');
+
+  segments.forEach(segment => {
+    segment.addEventListener('mouseenter', (e) => {
+      const groups = JSON.parse(e.target.getAttribute('data-groups') || '[]');
+      highlightAlignedSegments(container, groups);
+    });
+
+    segment.addEventListener('mouseleave', () => {
+      clearHighlights(container);
+    });
+  });
+}
+
+/**
+ * Highlight all segments that share alignment groups
+ */
+function highlightAlignedSegments(container, groupIds) {
+  if (!groupIds || groupIds.length === 0) return;
+
+  const segments = container.querySelectorAll('.wfw-word-segment');
+
+  segments.forEach(seg => {
+    const segGroups = JSON.parse(seg.getAttribute('data-groups') || '[]');
+    const hasOverlap = groupIds.some(id => segGroups.includes(id));
+
+    if (hasOverlap) {
+      seg.classList.add('highlighted');
+
+      // Set color from first matching group
+      const matchingGroup = groupIds.find(id => segGroups.includes(id));
+      const color = getWfwGroupColor(matchingGroup);
+      seg.style.setProperty('--highlight-color', color);
+    }
+  });
+}
+
+/**
+ * Clear all highlights
+ */
+function clearHighlights(container) {
+  const segments = container.querySelectorAll('.wfw-word-segment.highlighted');
+  segments.forEach(seg => {
+    seg.classList.remove('highlighted');
+    seg.style.removeProperty('--highlight-color');
+  });
 }
 
 /**

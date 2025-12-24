@@ -18,7 +18,9 @@
       "js": [
         "utils/tokenizer.js",
         "prompts/dualTranslationPrompt.js",
+        "prompts/wordForWordTranslationAlignment.js",
         "utils/alignmentParser-azure.js",
+        "utils/alignmentParser-wordforword.js",
         "services/azureTranslationService-azure.js",
         "content/content-azure.js"
       ],

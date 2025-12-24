@@ -1,21 +1,21 @@
 /**
- * Word-for-Word Translation Service
- * Simplified service that only requests literal translation
+ * Word-for-Word Translation Service with Alignments
+ * Uses the new alignment-aware prompt to get both translation and word mappings
  *
  * Note: SYSTEM_PROMPT_TEMPLATE and USER_MESSAGE_TEMPLATE are loaded from
- * prompts/wordForWordPrompt.js via manifest.json content_scripts
+ * prompts/wordForWordTranslationAlignment.js via manifest.json content_scripts
  */
 
 // Embedded API key (development only - not secure for production)
 const GROQ_API_KEY = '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';
 
 /**
- * Translates text using Groq API with word-for-word approach
+ * Translates text using Groq API with word-for-word approach and alignments
  *
  * @param {string} text - The text to translate (full sentence)
  * @param {string} sourceLang - Source language (e.g., 'Dutch')
  * @param {string} targetLang - Target language (e.g., 'English')
- * @returns {Promise<{wordForWord: string}>} - Word-for-word translation
+ * @returns {Promise<{wordForWord: string, alignments: Object}>} - Translation with word alignments
  */
 async function translateWordForWord(text, sourceLang = 'Dutch', targetLang = 'English') {
   if (!text || text.trim().length === 0) {
@@ -73,20 +73,25 @@ async function translateWordForWord(text, sourceLang = 'Dutch', targetLang = 'En
       throw new Error('Empty response from Groq API');
     }
 
-    console.log('Response content:', responseContent);
+    console.log('Word-for-word response content:', responseContent);
 
     // Parse the JSON response
     const result = JSON.parse(responseContent.trim());
 
     // Validate response structure
     if (!result.word_for_word) {
-      throw new Error('Invalid response format: expected {word_for_word}');
+      throw new Error('Invalid response format: expected {word_for_word, alignments}');
+    }
+
+    if (!result.alignments) {
+      console.warn('No alignments provided, returning translation only');
     }
 
     console.log('Final processed result:', result);
 
     return {
-      wordForWord: result.word_for_word
+      wordForWord: result.word_for_word,
+      alignments: result.alignments || {}
     };
   } catch (error) {
     if (error instanceof SyntaxError) {

@@ -266,7 +266,18 @@ function renderHybridTranslation(sentenceSpan, result, originalText) {
 
   const sourceTokens = tokenize(originalText);
   const wordTokens = tokenize(result.wordForWord.wordForWord);
-  const wordAlignments = createIndexBasedAlignment(sourceTokens, wordTokens);
+
+  // Parse word-for-word alignments if available, otherwise fall back to index-based
+  let wordAlignments;
+  if (result.wordForWord.alignments && Object.keys(result.wordForWord.alignments).length > 0) {
+    wordAlignments = parseWordForWordAlignment(
+      originalText,
+      result.wordForWord.wordForWord,
+      result.wordForWord.alignments
+    );
+  } else {
+    wordAlignments = createIndexBasedAlignment(sourceTokens, wordTokens);
+  }
 
   // Build three segmented lines
   const container = document.createElement('span');
@@ -294,12 +305,13 @@ function renderHybridTranslation(sentenceSpan, result, originalText) {
   );
 
   // Word-for-word line
+  // Use wordAlignments as SECONDARY to match the original line's secondary grouping
   const wordLine = buildSegmentedLine(
     result.wordForWord.wordForWord,
     wordTokens,
     'word',
-    wordAlignments,
     null,
+    wordAlignments,  // Pass as secondary to match original line
     'target'
   );
 
@@ -313,6 +325,25 @@ function renderHybridTranslation(sentenceSpan, result, originalText) {
 
   // Add hover listeners
   addAlignmentHoverListeners(container);
+
+  // Debug: Log all segments and their groups
+  console.log('=== ORIGINAL LINE SEGMENTS DEBUG ===');
+  const originalSegments = originalLine.querySelectorAll('.hybrid-word-segment');
+  originalSegments.forEach((seg, idx) => {
+    const groups = seg.getAttribute('data-groups');
+    const wordIdx = seg.getAttribute('data-word-index');
+    const text = seg.textContent;
+    console.log(`Segment ${idx}: "${text}" (word-index=${wordIdx}, groups=${groups})`);
+  });
+
+  console.log('=== WORD-FOR-WORD SEGMENTS DEBUG ===');
+  const wordSegments = wordLine.querySelectorAll('.hybrid-word-segment');
+  wordSegments.forEach((seg, idx) => {
+    const groups = seg.getAttribute('data-groups');
+    const wordIdx = seg.getAttribute('data-word-index');
+    const text = seg.textContent;
+    console.log(`Segment ${idx}: "${text}" (word-index=${wordIdx}, groups=${groups})`);
+  });
 
   sentenceSpan.innerHTML = '';
   sentenceSpan.appendChild(container);

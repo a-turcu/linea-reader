@@ -37,9 +37,17 @@ function parseAzureAlignmentToWordLevel(sourceText, targetText, alignmentString)
   }
 
   try {
+    console.log('=== AZURE ALIGNMENT PARSING ===');
+    console.log('Source text:', sourceText);
+    console.log('Target text:', targetText);
+    console.log('Alignment string:', alignmentString);
+
     // 1. Tokenize both sentences
     const sourceTokens = tokenize(sourceText);
     const targetTokens = tokenize(targetText);
+
+    console.log('Source tokens:', sourceTokens);
+    console.log('Target tokens:', targetTokens);
 
     if (sourceTokens.length === 0 || targetTokens.length === 0) {
       console.warn('Tokenization failed, returning empty array');
@@ -50,9 +58,14 @@ function parseAzureAlignmentToWordLevel(sourceText, targetText, alignmentString)
     const sourceCharToWordIndex = buildCharToWordMap(sourceText, sourceTokens);
     const targetCharToWordIndex = buildCharToWordMap(targetText, targetTokens);
 
+    console.log('Source char-to-word map:', sourceCharToWordIndex);
+    console.log('Target char-to-word map:', targetCharToWordIndex);
+
     // 3. Parse alignment string
     const charMappings = alignmentString.trim().split(' ');
     const wordMappings = new Map(); // Map<sourceWordIndex, Set<targetWordIndex>>
+
+    console.log('Processing', charMappings.length, 'character mappings...');
 
     for (const mapping of charMappings) {
       if (!mapping || !mapping.includes('-')) continue;
@@ -76,6 +89,13 @@ function parseAzureAlignmentToWordLevel(sourceText, targetText, alignmentString)
       const sourceWordIndices = getWordIndicesInRange(sourceCharToWordIndex, srcStart, srcEnd);
       const targetWordIndices = getWordIndicesInRange(targetCharToWordIndex, tgtStart, tgtEnd);
 
+      // Debug log for each mapping
+      const sourceWords = Array.from(sourceWordIndices).map(i => sourceTokens[i]);
+      const targetWords = Array.from(targetWordIndices).map(i => targetTokens[i]);
+
+      console.log(`Char ${srcStart}:${srcEnd} [${sourceText.substring(srcStart, srcEnd + 1)}] → ${tgtStart}:${tgtEnd} [${targetText.substring(tgtStart, tgtEnd + 1)}]`);
+      console.log(`  → Word indices: [${Array.from(sourceWordIndices)}] (${sourceWords}) → [${Array.from(targetWordIndices)}] (${targetWords})`);
+
       // Record mappings
       for (const srcIdx of sourceWordIndices) {
         if (!wordMappings.has(srcIdx)) {
@@ -88,7 +108,18 @@ function parseAzureAlignmentToWordLevel(sourceText, targetText, alignmentString)
     }
 
     // 4. Convert to alignment groups with colors
-    return createAlignmentGroups(wordMappings, HIGHLIGHT_COLORS);
+    const groups = createAlignmentGroups(wordMappings, HIGHLIGHT_COLORS);
+
+    console.log('=== AZURE ALIGNMENT GROUPS ===');
+    groups.forEach((group, idx) => {
+      console.log(`Azure Group ${idx}:`, {
+        sourceWords: group.sourceWords,
+        targetWords: group.targetWords,
+        color: group.color
+      });
+    });
+
+    return groups;
   } catch (error) {
     console.error('Error parsing Azure alignment:', error);
     return [];
@@ -151,25 +182,23 @@ function getWordIndicesInRange(charToWordMap, startChar, endChar) {
 
 /**
  * Creates colored alignment groups from word mappings
+ * IMPORTANT: Group index matches source word index (may create sparse array)
+ * This ensures consistent group IDs even when some words have no alignment
  *
  * @param {Map} wordMappings - Map of source word index to Set of target word indices
  * @param {Array<string>} colorPalette - Array of color hex codes
- * @returns {Array} - Array of alignment groups
+ * @returns {Array} - Sparse array where groups[sourceIdx] = alignment group
  */
 function createAlignmentGroups(wordMappings, colorPalette) {
   const groups = [];
-  let colorIndex = 0;
 
-  // Convert Map to sorted array for consistent ordering
-  const sortedMappings = Array.from(wordMappings.entries()).sort((a, b) => a[0] - b[0]);
-
-  for (const [sourceWordIdx, targetWordIndices] of sortedMappings) {
-    groups.push({
+  // Create sparse array where index = source word index
+  for (const [sourceWordIdx, targetWordIndices] of wordMappings.entries()) {
+    groups[sourceWordIdx] = {
       sourceWords: [sourceWordIdx],
       targetWords: Array.from(targetWordIndices).sort((a, b) => a - b),
-      color: colorPalette[colorIndex % colorPalette.length]
-    });
-    colorIndex++;
+      color: colorPalette[sourceWordIdx % colorPalette.length]
+    };
   }
 
   return groups;

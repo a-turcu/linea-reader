@@ -77,6 +77,25 @@
   opacity: 0.95 !important;
 }
 
+/* Word segments for alignment highlighting */
+.wfw-word-segment {
+  display: inline !important;
+  padding: 2px 3px !important;
+  border-radius: 3px !important;
+  transition: background-color 0.2s ease !important;
+  cursor: default !important;
+}
+
+.wfw-word-segment:hover {
+  background-color: rgba(139, 107, 183, 0.1) !important;
+}
+
+/* Highlighted aligned words */
+.wfw-word-segment.highlighted {
+  background-color: var(--highlight-color, rgba(139, 107, 183, 0.2)) !important;
+  font-weight: 600 !important;
+}
+
 /* Error message */
 .interlinear-error {
   display: block !important;
