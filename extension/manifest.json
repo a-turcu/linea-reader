@@ -4,7 +4,10 @@
   "version": "1.0.0",
   "description": "Click sentences to see word-by-word translations appear below",
   "permissions": ["activeTab", "storage"],
-  "host_permissions": ["https://api.groq.com/*"],
+  "host_permissions": [
+    "https://api.groq.com/*",
+    "https://api.cognitive.microsofttranslator.com/*"
+  ],
   "action": {
     "default_popup": "popup/popup.html",
     "default_title": "Interlinear Translator"
@@ -12,8 +15,14 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["prompts/twoStepTranslationPrompt.js", "utils/sentenceDetector.js", "services/translationService.js", "content/content.js"],
-      "css": ["content/content.css"],
+      "js": [
+        "utils/tokenizer.js",
+        "prompts/dualTranslationPrompt.js",
+        "utils/alignmentParser-azure.js",
+        "services/azureTranslationService-azure.js",
+        "content/content-azure.js"
+      ],
+      "css": ["content/content-azure.css"],
       "run_at": "document_idle"
     }
   ],

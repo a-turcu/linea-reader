@@ -7,7 +7,8 @@
       "Bash(npm install)",
       "Bash(npm start)",
       "Bash(curl:*)",
-      "Bash(uv add:*)"
+      "Bash(uv add:*)",
+      "Bash(git checkout:*)"
     ],
     "deny": [],
     "ask": []

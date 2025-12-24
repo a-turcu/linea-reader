@@ -1,0 +1,159 @@
+/**
+ * Hybrid Azure + Groq Translation Display Styles
+ * Inline display with hover-based alignment highlighting
+ */
+
+/* Color palette for alignment groups */
+:root {
+  --highlight-0: #FFE5B4; /* Peach */
+  --highlight-1: #B4E5FF; /* Light Blue */
+  --highlight-2: #C7FFB4; /* Light Green */
+  --highlight-3: #FFB4E5; /* Light Pink */
+  --highlight-4: #E5B4FF; /* Light Purple */
+  --highlight-5: #B4FFE5; /* Mint */
+  --highlight-6: #FFD4B4; /* Coral */
+  --highlight-7: #D4B4FF; /* Lavender */
+}
+
+/* Clickable sentence spans */
+.interlinear-sentence {
+  display: inline !important;
+  cursor: default !important;
+  transition: background-color 0.15s ease !important;
+}
+
+.interlinear-sentence.interlinear-active {
+  cursor: pointer !important;
+}
+
+.interlinear-sentence.interlinear-active:hover {
+  background-color: rgba(139, 107, 183, 0.1) !important;
+  border-radius: 2px !important;
+}
+
+/* Main container - inline display */
+.hybrid-translation-inline {
+  display: inline !important;
+}
+
+/* Original text line */
+.hybrid-original-text {
+  display: inline !important;
+  font-weight: inherit !important;
+  color: inherit !important;
+}
+
+/* Thought-for-thought line (natural translation) */
+.hybrid-thought-text {
+  display: inline !important;
+  font-size: 0.9em !important;
+  color: #059669 !important; /* Green */
+  font-style: italic !important;
+  margin-left: 1em !important;
+}
+
+/* Word-for-word line (literal translation) */
+.hybrid-word-text {
+  display: inline !important;
+  font-size: 0.85em !important;
+  color: #8b6bb7 !important; /* Purple */
+  font-style: italic !important;
+  margin-left: 1em !important;
+}
+
+/* Hoverable word segments */
+.hybrid-word-segment {
+  display: inline !important;
+  cursor: pointer !important;
+  padding: 1px 3px !important;
+  border-radius: 2px !important;
+  transition: background-color 0.15s ease, transform 0.1s ease !important;
+}
+
+/* Highlight on hover */
+.hybrid-word-segment.highlighted {
+  background-color: var(--highlight-color, rgba(139, 107, 183, 0.2)) !important;
+  font-weight: 500 !important;
+  transform: translateY(-1px) !important;
+}
+
+/* Error message styling */
+.hybrid-error-message {
+  display: inline !important;
+  font-size: 0.9em !important;
+  color: #dc2626 !important; /* Red */
+  font-style: italic !important;
+  margin-left: 1em !important;
+}
+
+/* Loading state */
+.hybrid-loading {
+  display: inline !important;
+  font-size: 0.9em !important;
+  color: #6b7280 !important; /* Gray */
+  font-style: italic !important;
+  margin-left: 1em !important;
+}
+
+/* Untranslate button */
+.hybrid-untranslate {
+  display: inline !important;
+  font-size: 0.75em !important;
+  color: #6b7280 !important;
+  cursor: pointer !important;
+  margin-left: 0.5em !important;
+  padding: 2px 6px !important;
+  border-radius: 3px !important;
+  background-color: rgba(107, 114, 128, 0.1) !important;
+  transition: background-color 0.15s ease !important;
+}
+
+.hybrid-untranslate:hover {
+  background-color: rgba(107, 114, 128, 0.2) !important;
+  color: #374151 !important;
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+  .hybrid-thought-text {
+    color: #34d399 !important; /* Lighter green for dark mode */
+  }
+
+  .hybrid-word-text {
+    color: #a78bfa !important; /* Lighter purple for dark mode */
+  }
+
+  .hybrid-error-message {
+    color: #ef4444 !important; /* Lighter red for dark mode */
+  }
+
+  .hybrid-loading {
+    color: #9ca3af !important; /* Lighter gray for dark mode */
+  }
+
+  .hybrid-untranslate {
+    color: #9ca3af !important;
+    background-color: rgba(156, 163, 175, 0.15) !important;
+  }
+
+  .hybrid-untranslate:hover {
+    background-color: rgba(156, 163, 175, 0.25) !important;
+    color: #d1d5db !important;
+  }
+
+  .interlinear-sentence.interlinear-active:hover {
+    background-color: rgba(167, 139, 250, 0.15) !important;
+  }
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .hybrid-thought-text,
+  .hybrid-word-text {
+    font-size: 0.85em !important;
+  }
+
+  .hybrid-word-segment {
+    padding: 2px 4px !important;
+  }
+}
