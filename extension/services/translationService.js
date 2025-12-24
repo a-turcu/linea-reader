@@ -1,8 +1,8 @@
 /**
  * Translation Service for Chrome Extension
- * Adapted from server/services/twoStepTranslationService.js for browser use
+ * Adapted from server/services/dualTranslationService.js for browser use
  *
- * Uses two-step translation: translate naturally, then align words/phrases
+ * Uses dual translation: thought-for-thought and word-for-word
  *
  * Note: SYSTEM_PROMPT_TEMPLATE and USER_MESSAGE_TEMPLATE are loaded from
  * prompts/twoStepTranslationPrompt.js via manifest.json content_scripts
@@ -12,12 +12,12 @@
 const GROQ_API_KEY = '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';
 
 /**
- * Translates text using Groq API with two-step approach
+ * Translates text using Groq API with dual translation approach
  *
  * @param {string} text - The text to translate (full sentence)
  * @param {string} sourceLang - Source language (e.g., 'Dutch')
  * @param {string} targetLang - Target language (e.g., 'English')
- * @returns {Promise<{fullTranslation: string, alignments: Object}>} - Full translation and grouped alignments
+ * @returns {Promise<{thoughtForThought: string, wordForWord: string}>} - Two types of translations
  */
 async function translate(text, sourceLang = 'Dutch', targetLang = 'English') {
   if (!text || text.trim().length === 0) {
@@ -55,7 +55,7 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English') {
             content: userMessage
           }
         ],
-        temperature: 0.01,
+        temperature: 0.1,
         max_completion_tokens: 4000,
         top_p: 1,
         reasoning_effort: "low",
@@ -81,26 +81,15 @@ async function translate(text, sourceLang = 'Dutch', targetLang = 'English') {
     const result = JSON.parse(responseContent.trim());
 
     // Validate response structure
-    if (!result.full_translation || !result.alignments || typeof result.alignments !== 'object') {
-      throw new Error('Invalid response format: expected {full_translation, alignments{}}');
-    }
-
-    // Validate that alignments is not an array
-    if (Array.isArray(result.alignments)) {
-      throw new Error('Invalid response format: alignments should be an object/dictionary, not an array');
-    }
-
-    // Validate we got at least some alignments
-    const alignmentKeys = Object.keys(result.alignments);
-    if (alignmentKeys.length === 0) {
-      throw new Error('No word alignments found in response');
+    if (!result.thought_for_thought || !result.word_for_word) {
+      throw new Error('Invalid response format: expected {thought_for_thought, word_for_word}');
     }
 
     console.log('Final processed result:', result);
 
     return {
-      fullTranslation: result.full_translation,
-      alignments: result.alignments
+      thoughtForThought: result.thought_for_thought,
+      wordForWord: result.word_for_word
     };
   } catch (error) {
     if (error instanceof SyntaxError) {
