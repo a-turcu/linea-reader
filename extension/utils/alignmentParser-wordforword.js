@@ -32,8 +32,9 @@ function normalizeWord(word) {
 
   // Match the tokenizer regex using Unicode property escapes
   // \p{L} = any Unicode letter, \p{N} = any Unicode number
+  // Include hyphens and apostrophes for compound words
   // This properly handles accented characters (é, ë, ï, ö, ü, etc.)
-  const match = word.match(/[\p{L}\p{N}']+/u);
+  const match = word.match(/[\p{L}\p{N}'-]+/u);
   return match ? match[0] : word;
 }
 
@@ -67,17 +68,18 @@ function normalizeAlignments(rawAlignments) {
         .map(v => normalizeWord(v))
         .filter(v => v.length > 0);
     } else if (typeof value === 'string') {
-      // Check if value contains hyphens or spaces (multi-word)
-      // e.g., "much-moved" or "come back"
-      const words = value.split(/[\s-]+/).filter(w => w.length > 0);
+      // Check if value contains spaces (multi-word, but keep hyphens!)
+      // e.g., "come back" → ["come", "back"]
+      // but "much-moved" → "much-moved" (single token)
+      const words = value.split(/\s+/).filter(w => w.length > 0);
 
       if (words.length > 1) {
-        // Multi-word value - normalize each word
+        // Multi-word value separated by spaces - normalize each word
         normalized[normalizedKey] = words
           .map(w => normalizeWord(w))
           .filter(w => w.length > 0);
       } else {
-        // Single word
+        // Single word (may contain hyphens like "much-moved")
         const normalizedValue = normalizeWord(value);
         if (normalizedValue) {
           normalized[normalizedKey] = normalizedValue;

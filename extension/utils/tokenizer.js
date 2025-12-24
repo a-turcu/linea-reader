@@ -22,9 +22,10 @@ function tokenize(sentence) {
 
   // Remove punctuation and split by whitespace
   // Use Unicode property escapes: \p{L} = any letter, \p{N} = any number
+  // Include hyphens and apostrophes for compound words (much-moved, don't)
   // This properly handles accented characters (é, ë, ï, ö, ü, etc.)
   const tokens = sentence
-    .match(/[\p{L}\p{N}']+/gu) || [];
+    .match(/[\p{L}\p{N}'-]+/gu) || [];
 
   // Debug: Log tokens with special characters
   tokens.forEach((token, idx) => {
