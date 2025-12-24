@@ -402,7 +402,57 @@ function renderWordOnly(sentenceSpan, result, originalText) {
 }
 
 /**
- * Build segmented line with alignment data
+ * Extracts punctuation positions from text
+ * Returns object with beforeFirst (string) and afterTokens (array)
+ *
+ * @param {string} text - Original text with punctuation
+ * @param {Array<string>} tokens - Tokenized words (without punctuation)
+ * @returns {Object} - {beforeFirst: string, afterTokens: Array<{afterTokenIndex, punct}>}
+ */
+function extractPunctuation(text, tokens) {
+  const punctuationMap = {
+    beforeFirst: '',
+    afterTokens: []
+  };
+
+  if (tokens.length === 0) return punctuationMap;
+
+  let searchPos = 0;
+
+  // Check for punctuation before first token (e.g., opening quotes)
+  const firstTokenPos = text.indexOf(tokens[0]);
+  if (firstTokenPos > 0) {
+    const beforeFirst = text.substring(0, firstTokenPos).replace(/\s+/g, '');
+    if (beforeFirst) {
+      punctuationMap.beforeFirst = beforeFirst;
+    }
+  }
+
+  tokens.forEach((token, idx) => {
+    // Find this token in the text
+    const tokenPos = text.indexOf(token, searchPos);
+    if (tokenPos === -1) return;
+
+    const tokenEnd = tokenPos + token.length;
+
+    // Check what comes after the token (before next token or end of text)
+    const nextTokenPos = idx < tokens.length - 1 ? text.indexOf(tokens[idx + 1], tokenEnd) : text.length;
+    const afterToken = text.substring(tokenEnd, nextTokenPos);
+
+    // Extract punctuation (excluding spaces)
+    const punct = afterToken.replace(/\s+/g, '');
+    if (punct) {
+      punctuationMap.afterTokens.push({ afterTokenIndex: idx, punct });
+    }
+
+    searchPos = tokenEnd;
+  });
+
+  return punctuationMap;
+}
+
+/**
+ * Build segmented line with alignment data and punctuation
  *
  * @param {string} text - The text to segment
  * @param {Array<string>} tokens - Word tokens
@@ -415,6 +465,14 @@ function renderWordOnly(sentenceSpan, result, originalText) {
 function buildSegmentedLine(text, tokens, type, primaryAlignments, secondaryAlignments = null, role = 'source') {
   const line = document.createElement('span');
   line.className = `hybrid-${type}-text`;
+
+  // Extract punctuation positions
+  const punctuationMap = extractPunctuation(text, tokens);
+
+  // Add punctuation before first token (e.g., opening quotes)
+  if (punctuationMap.beforeFirst) {
+    line.appendChild(document.createTextNode(punctuationMap.beforeFirst));
+  }
 
   tokens.forEach((token, idx) => {
     const segment = document.createElement('span');
@@ -448,8 +506,17 @@ function buildSegmentedLine(text, tokens, type, primaryAlignments, secondaryAlig
 
     line.appendChild(segment);
 
-    // Add space between words (but not after last word)
-    if (idx < tokens.length - 1) {
+    // Add punctuation after this token if it exists
+    const punctEntry = punctuationMap.afterTokens.find(p => p.afterTokenIndex === idx);
+    if (punctEntry) {
+      line.appendChild(document.createTextNode(punctEntry.punct));
+    }
+
+    // Add space between words (but not after last word or if punctuation was added)
+    if (idx < tokens.length - 1 && !punctEntry) {
+      line.appendChild(document.createTextNode(' '));
+    } else if (idx < tokens.length - 1 && punctEntry) {
+      // Add space after punctuation (e.g., "word, " not "word,")
       line.appendChild(document.createTextNode(' '));
     }
   });
