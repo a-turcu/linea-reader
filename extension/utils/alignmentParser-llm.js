@@ -12,7 +12,7 @@
  */
 
 // Color palette for alignment groups (same as Azure parser)
-const HIGHLIGHT_COLORS = [
+const LLM_HIGHLIGHT_COLORS = [
   '#FFE5B4', // Peach
   '#B4E5FF', // Light Blue
   '#C7FFB4', // Light Green
@@ -72,7 +72,7 @@ function parseLLMAlignmentToWordLevel(sourceText, targetText, alignments) {
     for (const [key, value] of Object.entries(alignments)) {
       // Remove position markers (_1, _2, etc.) for matching
       const baseKey = key.replace(/_\d+$/, '');
-      const normalizedKey = normalizeWord(baseKey);
+      const normalizedKey = normalizeLLMWord(baseKey);
 
       // Keep track of which instance this is
       const instanceMatch = key.match(/_(\d+)$/);
@@ -89,7 +89,7 @@ function parseLLMAlignmentToWordLevel(sourceText, targetText, alignments) {
     // 3. Build source word index map with instance tracking
     const sourceWordToIndices = new Map(); // Map<normalizedWord, [indices]>
     sourceTokens.forEach((word, index) => {
-      const normalized = normalizeWord(word);
+      const normalized = normalizeLLMWord(word);
       if (!sourceWordToIndices.has(normalized)) {
         sourceWordToIndices.set(normalized, []);
       }
@@ -103,7 +103,7 @@ function parseLLMAlignmentToWordLevel(sourceText, targetText, alignments) {
 
     // For single word matches
     targetTokens.forEach((word, index) => {
-      const normalized = normalizeWord(word);
+      const normalized = normalizeLLMWord(word);
       if (!targetPhraseToIndices.has(normalized)) {
         targetPhraseToIndices.set(normalized, [index]);
       }
@@ -113,7 +113,7 @@ function parseLLMAlignmentToWordLevel(sourceText, targetText, alignments) {
     for (let length = 2; length <= targetTokens.length; length++) {
       for (let start = 0; start <= targetTokens.length - length; start++) {
         const phrase = targetTokens.slice(start, start + length).join(' ');
-        const normalized = normalizeWord(phrase);
+        const normalized = normalizeLLMWord(phrase);
         const indices = Array.from({ length }, (_, i) => start + i);
         targetPhraseToIndices.set(normalized, indices);
       }
@@ -134,7 +134,7 @@ function parseLLMAlignmentToWordLevel(sourceText, targetText, alignments) {
           return;
         }
 
-        const normalizedValue = normalizeWord(value);
+        const normalizedValue = normalizeLLMWord(value);
 
         if (!phraseGroups.has(normalizedValue)) {
           phraseGroups.set(normalizedValue, new Set());
@@ -165,14 +165,14 @@ function parseLLMAlignmentToWordLevel(sourceText, targetText, alignments) {
         alignmentGroups.push({
           sourceWords: sourceIndices,
           targetWords: targetIndices,
-          color: HIGHLIGHT_COLORS[colorIndex % HIGHLIGHT_COLORS.length]
+          color: LLM_HIGHLIGHT_COLORS[colorIndex % LLM_HIGHLIGHT_COLORS.length]
         });
 
         console.log(`Group ${colorIndex}:`,
           sourceIndices.map(i => sourceTokens[i]),
           '→',
           targetIndices.map(i => targetTokens[i]),
-          HIGHLIGHT_COLORS[colorIndex % HIGHLIGHT_COLORS.length]
+          LLM_HIGHLIGHT_COLORS[colorIndex % LLM_HIGHLIGHT_COLORS.length]
         );
 
         colorIndex++;
@@ -195,7 +195,7 @@ function parseLLMAlignmentToWordLevel(sourceText, targetText, alignments) {
  * @param {string} text - Word or phrase to normalize
  * @returns {string} - Normalized text
  */
-function normalizeWord(text) {
+function normalizeLLMWord(text) {
   if (!text || typeof text !== 'string') return '';
 
   return text
