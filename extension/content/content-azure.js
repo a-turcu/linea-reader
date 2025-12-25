@@ -257,11 +257,11 @@ function renderHybridTranslation(sentenceSpan, result, originalText) {
   // Save original for untranslate
   sentenceSpan.setAttribute('data-hybrid-original', originalText);
 
-  // Parse alignments
-  const thoughtAlignments = parseAzureAlignmentToWordLevel(
+  // Parse alignments using LLM-based alignment
+  const thoughtAlignments = parseLLMAlignmentToWordLevel(
     originalText,
     result.thoughtForThought.translated,
-    result.thoughtForThought.alignment.proj
+    result.thoughtForThought.alignments
   );
 
   const sourceTokens = tokenize(originalText);
