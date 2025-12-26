@@ -21,6 +21,7 @@ const WFW_HIGHLIGHT_COLORS = [
  * - Removes punctuation (except apostrophes within words)
  * - Preserves special characters (ë, ï, ö, ü, é, è, à, ç, ä, ß, etc.)
  * - Preserves capitalization
+ * - Preserves position markers (_1, _2, _3, etc.)
  *
  * @param {string} word - The word to normalize
  * @returns {string} - Normalized word matching tokenizer output
@@ -30,6 +31,20 @@ function normalizeWord(word) {
     return '';
   }
 
+  // Check if word has position marker (e.g., "een_2", "te_3")
+  const markerMatch = word.match(/^(.+)_(\d+)$/);
+
+  if (markerMatch) {
+    // Has position marker - normalize base word and preserve marker
+    const baseWord = markerMatch[1];
+    const marker = markerMatch[2];
+
+    // Normalize the base word
+    const normalizedBase = baseWord.match(/[\p{L}\p{N}'-]+/u);
+    return normalizedBase ? `${normalizedBase[0]}_${marker}` : word;
+  }
+
+  // No position marker - normalize normally
   // Match the tokenizer regex using Unicode property escapes
   // \p{L} = any Unicode letter, \p{N} = any Unicode number
   // Include hyphens and apostrophes for compound words
@@ -262,7 +277,77 @@ function buildTokenIndexMap(tokens) {
 }
 
 /**
+ * Calculates Levenshtein distance between two strings
+ * Used for fuzzy matching when LLM misspells source words
+ *
+ * @param {string} a - First string
+ * @param {string} b - Second string
+ * @returns {number} - Edit distance
+ */
+function levenshteinDistance(a, b) {
+  const matrix = [];
+
+  for (let i = 0; i <= b.length; i++) {
+    matrix[i] = [i];
+  }
+
+  for (let j = 0; j <= a.length; j++) {
+    matrix[0][j] = j;
+  }
+
+  for (let i = 1; i <= b.length; i++) {
+    for (let j = 1; j <= a.length; j++) {
+      if (b.charAt(i - 1) === a.charAt(j - 1)) {
+        matrix[i][j] = matrix[i - 1][j - 1];
+      } else {
+        matrix[i][j] = Math.min(
+          matrix[i - 1][j - 1] + 1, // substitution
+          matrix[i][j - 1] + 1,     // insertion
+          matrix[i - 1][j] + 1      // deletion
+        );
+      }
+    }
+  }
+
+  return matrix[b.length][a.length];
+}
+
+/**
+ * Finds the closest matching token using fuzzy matching
+ *
+ * @param {string} key - The key to match
+ * @param {Map<string, Array<number>>} tokenMap - Map of tokens to indices
+ * @returns {string|null} - Closest matching token or null
+ */
+function findClosestMatch(key, tokenMap) {
+  const normalizedKey = key.toLowerCase();
+  let bestMatch = null;
+  let bestDistance = Infinity;
+
+  for (const token of tokenMap.keys()) {
+    const distance = levenshteinDistance(normalizedKey, token);
+
+    // Only consider matches with distance <= 2 (1-2 character difference)
+    // And the match must be at least 50% similar in length
+    const lengthRatio = Math.min(normalizedKey.length, token.length) /
+                       Math.max(normalizedKey.length, token.length);
+
+    if (distance <= 2 && distance < bestDistance && lengthRatio >= 0.5) {
+      bestDistance = distance;
+      bestMatch = token;
+    }
+  }
+
+  if (bestMatch) {
+    console.warn(`⚠️ Fuzzy match: LLM used "${key}" but closest source word is "${bestMatch}" (distance: ${bestDistance})`);
+  }
+
+  return bestMatch;
+}
+
+/**
  * Gets indices for a key, handling duplicate suffixes like "_2", "_3"
+ * Now includes fuzzy matching for LLM spelling errors
  *
  * @param {string} key - The key from alignments (e.g., "de", "de_2")
  * @param {Map<string, Array<number>>} tokenMap - Map of tokens to indices
@@ -277,7 +362,16 @@ function getIndicesForKey(key, tokenMap) {
     const baseWord = match[1].toLowerCase();
     const occurrenceNum = parseInt(match[2], 10);
 
-    const indices = tokenMap.get(baseWord);
+    let indices = tokenMap.get(baseWord);
+
+    // If exact match not found, try fuzzy matching
+    if (!indices) {
+      const closestMatch = findClosestMatch(baseWord, tokenMap);
+      if (closestMatch) {
+        indices = tokenMap.get(closestMatch);
+      }
+    }
+
     if (indices && indices.length >= occurrenceNum) {
       // Return the nth occurrence (0-indexed, so occurrence 2 = index 1)
       return [indices[occurrenceNum - 1]];
@@ -285,7 +379,16 @@ function getIndicesForKey(key, tokenMap) {
   } else {
     // No suffix - get first occurrence
     const normalizedKey = key.toLowerCase();
-    const indices = tokenMap.get(normalizedKey);
+    let indices = tokenMap.get(normalizedKey);
+
+    // If exact match not found, try fuzzy matching
+    if (!indices) {
+      const closestMatch = findClosestMatch(normalizedKey, tokenMap);
+      if (closestMatch) {
+        indices = tokenMap.get(closestMatch);
+      }
+    }
+
     if (indices && indices.length > 0) {
       return [indices[0]];
     }
