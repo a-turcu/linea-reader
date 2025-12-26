@@ -16,13 +16,15 @@ IMPORTANT RULES:
 6. Some grammatical words may have no direct correspondent
 
 ALIGNMENT RULES:
-1. Create a separate key for EACH word in the original sentence 
+1. Create a separate key for EACH word in the original sentence
 2. If a source word corresponds to a single target word, use a string value
 3. If a source word corresponds to multiple target words, use a space-separated string
 4. If multiple source words correspond to the same target word/phrase, give them the SAME VALUE
 5. If a source word has no direct translation equivalent (absorbed into other words or omitted), set to null
 6. For duplicate words in the original, append "_1", "_2", "_3", etc. to track each instance separately
-7. Values can be single words ("dog") or multi-word phrases ("come back") but keys are always individual words
+7. For duplicate words in the TRANSLATION, also append "_1", "_2", "_3", etc. to track each instance
+8. When a source word with a position marker maps to a repeated target word, use the SAME position number (e.g., "de_1": "the_1", "de_2": "the_2")
+9. Values can be single words ("dog") or multi-word phrases ("come back") but keys are always individual words
 
 **Examples:**
 
@@ -76,6 +78,19 @@ English: "It's raining cats and dogs."
   }
 }
 Explanation: Idiomatic expression - "pijpenstelen" (pipe stems) maps to the idiomatic phrase "cats and dogs"
+
+Dutch: "De man ziet de vrouw."
+English: "The man sees the woman."
+{
+  "alignments": {
+    "De_1": "The_1",
+    "man": "man",
+    "ziet": "sees",
+    "de_2": "the_2",
+    "vrouw": "woman"
+  }
+}
+Explanation: Both "de" instances translate to "the", so we use matching position markers on source and target to link them correctly.
 
 Output format:
 {

@@ -8,7 +8,10 @@
       "Bash(npm start)",
       "Bash(curl:*)",
       "Bash(uv add:*)",
-      "Bash(git checkout:*)"
+      "Bash(git checkout:*)",
+      "Bash(cat:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
     ],
     "deny": [],
     "ask": []

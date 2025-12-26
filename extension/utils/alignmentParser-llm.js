@@ -98,18 +98,20 @@ function parseLLMAlignmentToWordLevel(sourceText, targetText, alignments) {
 
     console.log('Source word to indices map:', Array.from(sourceWordToIndices.entries()));
 
-    // 4. Build target phrase to indices map
-    const targetPhraseToIndices = new Map(); // Map<normalizedPhrase, [indices]>
+    // 4. Build target word to indices map (tracks ALL occurrences of each word)
+    const targetWordToIndices = new Map(); // Map<normalizedWord, [indices]>
 
-    // For single word matches
+    // For single word matches - track ALL occurrences
     targetTokens.forEach((word, index) => {
       const normalized = normalizeLLMWord(word);
-      if (!targetPhraseToIndices.has(normalized)) {
-        targetPhraseToIndices.set(normalized, [index]);
+      if (!targetWordToIndices.has(normalized)) {
+        targetWordToIndices.set(normalized, []);
       }
+      targetWordToIndices.get(normalized).push(index);
     });
 
     // For multi-word phrases, build all possible n-grams
+    const targetPhraseToIndices = new Map(); // Map<normalizedPhrase, [indices]>
     for (let length = 2; length <= targetTokens.length; length++) {
       for (let start = 0; start <= targetTokens.length - length; start++) {
         const phrase = targetTokens.slice(start, start + length).join(' ');
@@ -119,57 +121,83 @@ function parseLLMAlignmentToWordLevel(sourceText, targetText, alignments) {
       }
     }
 
+    console.log('Target word to indices map:', Array.from(targetWordToIndices.entries()));
     console.log('Target phrase to indices map (sample):',
       Array.from(targetPhraseToIndices.entries()).slice(0, 10));
 
-    // 5. Group alignments by target phrase value
-    const phraseGroups = new Map(); // Map<targetPhrase, Set<sourceWordIndices>>
+    // 5. Build alignment groups - ONE PER SOURCE WORD (not grouped by target)
+    // This fixes the issue where repeated words with same translation share highlights
+    const alignmentGroups = [];
+    let colorIndex = 0;
+
+    // Track which target indices have been used for each normalized target word
+    const usedTargetIndices = new Map(); // Map<normalizedWord, Set<usedIndices>>
+
+    // First, build a list of alignments with their source indices for sorting
+    const sortedAlignments = [];
 
     for (const [normalizedSourceWord, instances] of Object.entries(normalizedAlignments)) {
       const sourceIndices = sourceWordToIndices.get(normalizedSourceWord) || [];
 
-      instances.forEach(({ value, instance }) => {
-        if (value === null) {
-          // Skip null alignments
-          return;
-        }
+      instances.forEach(({ value, instance, originalKey }) => {
+        if (value === null) return; // Skip null alignments
 
-        const normalizedValue = normalizeLLMWord(value);
-
-        if (!phraseGroups.has(normalizedValue)) {
-          phraseGroups.set(normalizedValue, new Set());
-        }
-
-        // Add the specific instance index
         const instanceIndex = instance - 1; // Convert to 0-based
-        if (sourceIndices[instanceIndex] !== undefined) {
-          phraseGroups.get(normalizedValue).add(sourceIndices[instanceIndex]);
-        } else if (sourceIndices.length === 1) {
-          // Only one occurrence, use it
-          phraseGroups.get(normalizedValue).add(sourceIndices[0]);
-        }
+        const sourceIdx = sourceIndices[instanceIndex] !== undefined
+          ? sourceIndices[instanceIndex]
+          : (sourceIndices.length === 1 ? sourceIndices[0] : null);
+
+        if (sourceIdx === null) return;
+
+        // Check if target value has position marker (e.g., "the_1", "the_2")
+        const targetMarkerMatch = value.match(/_(\d+)$/);
+        const hasTargetMarker = !!targetMarkerMatch;
+        const targetMarkerNum = hasTargetMarker ? parseInt(targetMarkerMatch[1], 10) : null;
+        const baseTargetValue = hasTargetMarker ? value.replace(/_\d+$/, '') : value;
+
+        sortedAlignments.push({
+          sourceIdx,
+          targetValue: value,
+          baseTargetValue: normalizeLLMWord(baseTargetValue),
+          hasTargetMarker,
+          targetMarkerNum,
+          originalKey
+        });
       });
     }
 
-    console.log('Phrase groups:', Array.from(phraseGroups.entries()));
+    // Sort by source index to process in source word order
+    sortedAlignments.sort((a, b) => a.sourceIdx - b.sourceIdx);
 
-    // 6. Build final alignment groups with colors
-    const alignmentGroups = [];
-    let colorIndex = 0;
+    console.log('Sorted alignments:', sortedAlignments);
 
-    for (const [targetPhrase, sourceIndicesSet] of phraseGroups) {
-      const sourceIndices = Array.from(sourceIndicesSet).sort((a, b) => a - b);
-      const targetIndices = targetPhraseToIndices.get(targetPhrase) || [];
+    // Process each alignment to create groups
+    for (const alignment of sortedAlignments) {
+      const { sourceIdx, baseTargetValue, hasTargetMarker, targetMarkerNum } = alignment;
 
-      if (sourceIndices.length > 0 && targetIndices.length > 0) {
+      let targetIndices;
+
+      // Check if it's a multi-word phrase first
+      if (baseTargetValue.includes(' ')) {
+        // Multi-word phrase - look up in phrase map
+        targetIndices = targetPhraseToIndices.get(baseTargetValue) || [];
+      } else if (hasTargetMarker) {
+        // LLM provided explicit target position - use it directly
+        targetIndices = getTargetIndicesByMarker(baseTargetValue, targetMarkerNum, targetWordToIndices);
+      } else {
+        // No target marker - use sequential assignment based on source order
+        targetIndices = getNextAvailableTargetIndices(baseTargetValue, targetWordToIndices, usedTargetIndices);
+      }
+
+      if (targetIndices.length > 0) {
         alignmentGroups.push({
-          sourceWords: sourceIndices,
+          sourceWords: [sourceIdx],
           targetWords: targetIndices,
           color: LLM_HIGHLIGHT_COLORS[colorIndex % LLM_HIGHLIGHT_COLORS.length]
         });
 
         console.log(`Group ${colorIndex}:`,
-          sourceIndices.map(i => sourceTokens[i]),
+          [sourceTokens[sourceIdx]],
           '→',
           targetIndices.map(i => targetTokens[i]),
           LLM_HIGHLIGHT_COLORS[colorIndex % LLM_HIGHLIGHT_COLORS.length]
@@ -203,4 +231,57 @@ function normalizeLLMWord(text) {
     .trim()
     .replace(/[^\w\s\u00C0-\u017F'-]/g, '') // Remove punctuation except apostrophes, preserve accented characters
     .replace(/\s+/g, ' '); // Normalize multiple spaces to single space
+}
+
+/**
+ * Get target indices using explicit position marker from LLM
+ *
+ * @param {string} normalizedWord - The base target word (without marker)
+ * @param {number} markerNum - The position marker number (1-based)
+ * @param {Map} targetWordToIndices - Map of words to all their indices
+ * @returns {Array<number>} - Array with single matching target index
+ */
+function getTargetIndicesByMarker(normalizedWord, markerNum, targetWordToIndices) {
+  const allIndices = targetWordToIndices.get(normalizedWord);
+  if (!allIndices || allIndices.length === 0) return [];
+
+  // markerNum is 1-based, array is 0-based
+  const targetIndex = markerNum - 1;
+  if (targetIndex >= 0 && targetIndex < allIndices.length) {
+    return [allIndices[targetIndex]];
+  }
+
+  // Fallback to first available if marker position doesn't exist
+  return [allIndices[0]];
+}
+
+/**
+ * Get next available target indices using sequential assignment
+ * This is the fallback when LLM doesn't provide target markers
+ *
+ * @param {string} normalizedWord - The target word to find
+ * @param {Map} targetWordToIndices - Map of words to all their indices
+ * @param {Map} usedIndices - Track of already-used indices per word
+ * @returns {Array<number>} - Array with single matching index
+ */
+function getNextAvailableTargetIndices(normalizedWord, targetWordToIndices, usedIndices) {
+  const allIndices = targetWordToIndices.get(normalizedWord);
+  if (!allIndices || allIndices.length === 0) return [];
+
+  // Get set of already-used indices for this word
+  if (!usedIndices.has(normalizedWord)) {
+    usedIndices.set(normalizedWord, new Set());
+  }
+  const used = usedIndices.get(normalizedWord);
+
+  // Find first unused index
+  for (const idx of allIndices) {
+    if (!used.has(idx)) {
+      used.add(idx); // Mark as used
+      return [idx];
+    }
+  }
+
+  // All indices used - return last one as fallback
+  return [allIndices[allIndices.length - 1]];
 }

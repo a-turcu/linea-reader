@@ -146,77 +146,79 @@ function parseWordForWordAlignment(sourceText, targetText, alignments) {
     console.log('Source token map:', sourceTokenToIndices);
     console.log('Target token map:', targetTokenToIndices);
 
-    // 4. Process alignments to create groups
-    const groups = [];
-    let colorIndex = 0;
-
-    // Keep track of which source words we've processed
-    const processedSourceIndices = new Set();
-
-    // Track which target indices have been used (for handling duplicate target words)
-    const usedTargetIndices = new Map(); // Map<word, Set<usedIndices>>
+    // 4. Process alignments IN SOURCE WORD ORDER
+    // First, collect all alignments with their source indices for sorting
+    const alignmentEntries = [];
 
     for (const [sourceKey, targetValue] of Object.entries(normalizedAlignments)) {
-      // Handle null values (no translation)
-      if (targetValue === null) {
-        // Find source word index
-        const sourceIndices = getIndicesForKey(sourceKey, sourceTokenToIndices);
-        if (sourceIndices.length > 0) {
-          const sourceIdx = sourceIndices[0];
-          if (!processedSourceIndices.has(sourceIdx)) {
-            groups.push({
-              sourceWords: [sourceIdx],
-              targetWords: [], // No target word
-              color: WFW_HIGHLIGHT_COLORS[colorIndex % WFW_HIGHLIGHT_COLORS.length]
-            });
-            processedSourceIndices.add(sourceIdx);
-            colorIndex++;
-          }
-        }
+      const sourceIndices = getIndicesForKey(sourceKey, sourceTokenToIndices);
+      if (sourceIndices.length === 0) continue;
+
+      alignmentEntries.push({
+        sourceKey,
+        targetValue,
+        sourceIdx: sourceIndices[0]
+      });
+    }
+
+    // Sort by source index to ensure sequential processing matches source word order
+    alignmentEntries.sort((a, b) => a.sourceIdx - b.sourceIdx);
+
+    console.log('Sorted alignment entries:', alignmentEntries);
+
+    // Now process in source word order
+    const groups = [];
+    let colorIndex = 0;
+    const processedSourceIndices = new Set();
+    const usedTargetIndices = new Map(); // Map<word, Set<usedIndices>>
+
+    for (const { sourceKey, targetValue, sourceIdx } of alignmentEntries) {
+      if (processedSourceIndices.has(sourceIdx)) {
+        console.log(`  ✗ Source index ${sourceIdx} already processed`);
         continue;
       }
 
-      // Get source word indices
-      const sourceIndices = getIndicesForKey(sourceKey, sourceTokenToIndices);
+      // Handle null values (no translation)
+      if (targetValue === null) {
+        groups.push({
+          sourceWords: [sourceIdx],
+          targetWords: [], // No target word
+          color: WFW_HIGHLIGHT_COLORS[colorIndex % WFW_HIGHLIGHT_COLORS.length]
+        });
+        processedSourceIndices.add(sourceIdx);
+        colorIndex++;
+        continue;
+      }
 
-      console.log(`Processing "${sourceKey}":`, {
-        sourceIndices,
-        targetValue
-      });
+      console.log(`Processing "${sourceKey}":`, { sourceIdx, targetValue });
 
       // Get target word indices (could be string or array)
       let targetIndices = [];
       if (Array.isArray(targetValue)) {
         // Multiple target words
         for (const targetWord of targetValue) {
-          const indices = getNextAvailableIndices(targetWord, targetTokenToIndices, usedTargetIndices);
+          const indices = getNextAvailableIndicesWithMarkerSupport(
+            targetWord, targetTokenToIndices, usedTargetIndices
+          );
           targetIndices.push(...indices);
         }
       } else {
-        // Single target word - use smart lookup to handle duplicates
-        targetIndices = getNextAvailableIndices(targetValue, targetTokenToIndices, usedTargetIndices);
+        // Single target word - use smart lookup with marker support
+        targetIndices = getNextAvailableIndicesWithMarkerSupport(
+          targetValue, targetTokenToIndices, usedTargetIndices
+        );
       }
 
-      console.log(`  → sourceIndices: [${sourceIndices}], targetIndices: [${targetIndices}]`);
+      console.log(`  → sourceIdx: ${sourceIdx}, targetIndices: [${targetIndices}]`);
 
-      // Create alignment group
-      if (sourceIndices.length > 0) {
-        const sourceIdx = sourceIndices[0];
-        if (!processedSourceIndices.has(sourceIdx)) {
-          groups.push({
-            sourceWords: [sourceIdx],
-            targetWords: targetIndices.sort((a, b) => a - b),
-            color: WFW_HIGHLIGHT_COLORS[colorIndex % WFW_HIGHLIGHT_COLORS.length]
-          });
-          processedSourceIndices.add(sourceIdx);
-          colorIndex++;
-          console.log(`  ✓ Created group ${colorIndex - 1}`);
-        } else {
-          console.log(`  ✗ Source index ${sourceIdx} already processed`);
-        }
-      } else {
-        console.log(`  ✗ No source indices found for "${sourceKey}"`);
-      }
+      groups.push({
+        sourceWords: [sourceIdx],
+        targetWords: targetIndices.sort((a, b) => a - b),
+        color: WFW_HIGHLIGHT_COLORS[colorIndex % WFW_HIGHLIGHT_COLORS.length]
+      });
+      processedSourceIndices.add(sourceIdx);
+      colorIndex++;
+      console.log(`  ✓ Created group ${colorIndex - 1}`);
     }
 
     console.log('=== FINAL ALIGNMENT GROUPS ===');
@@ -325,6 +327,35 @@ function getNextAvailableIndices(word, tokenMap, usedIndices) {
 
   // All indices used - return last one as fallback
   return [allIndices[allIndices.length - 1]];
+}
+
+/**
+ * Gets target indices with support for explicit position markers
+ * Falls back to sequential assignment if no marker present
+ *
+ * @param {string} word - The word to look up (may have _1, _2 suffix)
+ * @param {Map<string, Array<number>>} tokenMap - Map of tokens to indices
+ * @param {Map<string, Set<number>>} usedIndices - Map tracking which indices have been used
+ * @returns {Array<number>} - Array with single matching index
+ */
+function getNextAvailableIndicesWithMarkerSupport(word, tokenMap, usedIndices) {
+  // Check if word has position marker (e.g., "the_1", "the_2")
+  const markerMatch = word.match(/^(.+)_(\d+)$/);
+
+  if (markerMatch) {
+    // Explicit marker - use specific position
+    const baseWord = markerMatch[1].toLowerCase();
+    const markerNum = parseInt(markerMatch[2], 10);
+    const allIndices = tokenMap.get(baseWord);
+
+    if (allIndices && allIndices.length >= markerNum) {
+      // markerNum is 1-based, array is 0-based
+      return [allIndices[markerNum - 1]];
+    }
+  }
+
+  // No marker or marker position not found - use sequential assignment
+  return getNextAvailableIndices(word, tokenMap, usedIndices);
 }
 
 /**

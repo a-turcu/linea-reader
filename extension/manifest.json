@@ -23,7 +23,7 @@
         "utils/alignmentParser-azure.js",
         "utils/alignmentParser-wordforword.js",
         "utils/alignmentParser-llm.js",
-        "services/azureTranslationService-llm-alignment.js",
+        "services/azureTranslationService-azure.js",
         "content/content-azure.js"
       ],
       "css": ["content/content-azure.css"],
