@@ -474,7 +474,14 @@ function buildSegmentedLine(text, tokens, type, primaryAlignments, secondaryAlig
     line.appendChild(document.createTextNode(punctuationMap.beforeFirst));
   }
 
+  let lastRenderedIdx = -1;
+
   tokens.forEach((token, idx) => {
+    // Skip null tokens (when LLM returns "null" as a word for missing alignments)
+    if (token === 'null' && type === 'word') {
+      return;
+    }
+
     const segment = document.createElement('span');
     segment.className = 'hybrid-word-segment';
     segment.textContent = token;
@@ -514,11 +521,24 @@ function buildSegmentedLine(text, tokens, type, primaryAlignments, secondaryAlig
 
     // Add space between words (but not after last word or if punctuation was added)
     if (idx < tokens.length - 1 && !punctEntry) {
-      line.appendChild(document.createTextNode(' '));
+      // Check if there's a next non-null token
+      const hasNextToken = tokens.slice(idx + 1).some((t, nextIdx) =>
+        !(t === 'null' && type === 'word')
+      );
+      if (hasNextToken) {
+        line.appendChild(document.createTextNode(' '));
+      }
     } else if (idx < tokens.length - 1 && punctEntry) {
       // Add space after punctuation (e.g., "word, " not "word,")
-      line.appendChild(document.createTextNode(' '));
+      const hasNextToken = tokens.slice(idx + 1).some((t, nextIdx) =>
+        !(t === 'null' && type === 'word')
+      );
+      if (hasNextToken) {
+        line.appendChild(document.createTextNode(' '));
+      }
     }
+
+    lastRenderedIdx = idx;
   });
 
   return line;

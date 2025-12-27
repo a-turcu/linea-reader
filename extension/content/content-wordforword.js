@@ -290,7 +290,14 @@ function buildSegmentedLine(text, tokens, type, alignments, role) {
   const line = document.createElement('span');
   line.className = `wfw-${type}-text`;
 
+  let renderedCount = 0;
+
   tokens.forEach((token, idx) => {
+    // Skip null tokens (when LLM returns "null" as a word for missing alignments)
+    if (token === 'null' && type === 'translation') {
+      return;
+    }
+
     const segment = document.createElement('span');
     segment.className = 'wfw-word-segment';
     segment.textContent = token;
@@ -306,8 +313,15 @@ function buildSegmentedLine(text, tokens, type, alignments, role) {
     line.appendChild(segment);
 
     // Add space between words (but not after last word)
-    if (idx < tokens.length - 1) {
-      line.appendChild(document.createTextNode(' '));
+    renderedCount++;
+    if (renderedCount < tokens.length) {
+      // Check if next token will be rendered
+      const hasNextToken = tokens.slice(idx + 1).some((t, nextIdx) =>
+        !(t === 'null' && type === 'translation')
+      );
+      if (hasNextToken) {
+        line.appendChild(document.createTextNode(' '));
+      }
     }
   });
 
