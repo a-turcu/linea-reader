@@ -8,7 +8,7 @@ from simalign import SentenceAligner
 def test_alignment_tokenized():
     # Initialize the aligner with mBERT model
     print("Initializing SentenceAligner...")
-    myaligner = SentenceAligner(model="setu4993/LaBSE", token_type="bpe", matching_methods="r")
+    myaligner = SentenceAligner(model="setu4993/LaBSE", token_type="bpe", matching_methods="fri")
 
     # Source text (Dutch) - tokenized to words
     src_sentence = ["Lang", "leek", "Ajax", "als", "een", "gewond", "dier", "richting",
@@ -20,10 +20,10 @@ def test_alignment_tokenized():
                     "like", "a", "wounded", "animal", "towards", "the", "Classic", "where", "a",
                      "hungry", "Feyenoord", "was", "waiting", "for", "them"]
 
-    # Translation 2: Word-for-word/literal translation - tokenized to words
-    trg_sentence2 = ["Long", "seemed", "Ajax", "as", "a", "wounded", "animal", "towards",
-                     "the", "Classic", "to", "stagger", "where", "a", "hungry",
-                     "Feyenoord", "on", "them", "stood", "to", "wait"]
+    # # Translation 2: Word-for-word/literal translation - tokenized to words
+    # trg_sentence2 = ["Long", "seemed", "Ajax", "as", "a", "wounded", "animal", "towards",
+    #                  "the", "Classic", "to", "stagger", "where", "a", "hungry",
+    #                  "Feyenoord", "on", "them", "stood", "to", "wait"]
 
     print("\n" + "="*80)
     print("SOURCE TEXT (Dutch):")

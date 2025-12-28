@@ -28,7 +28,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "numpy", specifier = ">=1.20.0" },
-    { name = "simalign", specifier = ">=0.4.0" },
+    { name = "simalign", editable = "../simalign" },
     { name = "torch", specifier = ">=2.0.0" },
     { name = "transformers", specifier = ">=4.0.0" },
 ]
@@ -2040,7 +2040,7 @@ wheels = [
 [[package]]
 name = "simalign"
 version = "0.4"
-source = { registry = "https://pypi.org/simple" }
+source = { editable = "../simalign" }
 dependencies = [
     { name = "networkx", version = "3.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.9'" },
     { name = "networkx", version = "3.2.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.9.*'" },
@@ -2066,9 +2066,16 @@ dependencies = [
     { name = "transformers", version = "4.46.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.9'" },
     { name = "transformers", version = "4.57.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.9'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c4/23/160b158e2b70ded0a91afd5d75bd8e431a8b4a6512a817946b7501640518/simalign-0.4.tar.gz", hash = "sha256:7010699c15987a102860df136ca6b2fd761401b06e8df6138e2033f560bb4039", size = 7553 }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/06/76/b122f58e411c79c3ec335e9c606ab57142506b704feb276697754b90f226/simalign-0.4-py3-none-any.whl", hash = "sha256:e28942b861d99416788c773f0694257aec99b6e976bc96b61ea474d51495d99e", size = 8077 },
+
+[package.metadata]
+requires-dist = [
+    { name = "networkx" },
+    { name = "numpy" },
+    { name = "regex" },
+    { name = "scikit-learn" },
+    { name = "scipy" },
+    { name = "torch" },
+    { name = "transformers" },
 ]
 
 [[package]]
