@@ -46,6 +46,7 @@ async function getSimAlignments(sourceWords, targetWords) {
  * Convert simalign alignments to alignment groups for rendering
  * Uses reverse alignments as primary (allows many-to-one)
  * Uses forward alignments as fallback for unaligned source words
+ * Groups source words together when they share overlapping target words
  *
  * @param {Object} simalignResult - Result from getSimAlignments
  * @param {string[]} sourceTokens - Source word tokens
@@ -55,17 +56,8 @@ async function getSimAlignments(sourceWords, targetWords) {
 function convertSimAlignToGroups(simalignResult, sourceTokens, targetTokens) {
   const { fwd = [], rev = [] } = simalignResult;
 
-  // Color palette for alignment groups
-  const colors = [
-    '#FFE5B4', // Peach
-    '#B4E5FF', // Light Blue
-    '#C7FFB4', // Light Green
-    '#FFB4E5', // Light Pink
-    '#E5B4FF', // Light Purple
-    '#B4FFE5', // Mint
-    '#FFD4B4', // Coral
-    '#D4B4FF'  // Lavender
-  ];
+  // Single highlight color for all alignment groups
+  const highlightColor = 'rgba(139, 107, 183, 0.3)'; // Purple highlight
 
   // Build reverse alignment map: source_idx -> [target_indices]
   // In rev: each target picks its best source, so we need to invert
@@ -90,32 +82,102 @@ function convertSimAlignToGroups(simalignResult, sourceTokens, targetTokens) {
     }
   }
 
-  // Create alignment groups
-  const groups = [];
-  let colorIndex = 0;
+  // Group source words that share overlapping target words using Union-Find
+  const parent = new Map();
 
-  // Sort by source index for consistent ordering
-  const sortedSources = Array.from(sourceToTargets.keys()).sort((a, b) => a - b);
-
-  for (const srcIdx of sortedSources) {
-    const targets = Array.from(sourceToTargets.get(srcIdx)).sort((a, b) => a - b);
-
-    groups[srcIdx] = {
-      sourceWords: [srcIdx],
-      targetWords: targets,
-      color: colors[colorIndex % colors.length]
-    };
-
-    colorIndex++;
+  // Initialize each source as its own parent
+  for (const srcIdx of sourceToTargets.keys()) {
+    parent.set(srcIdx, srcIdx);
   }
 
-  console.log('=== SIMALIGN ALIGNMENT GROUPS ===');
-  groups.forEach((group, idx) => {
-    if (group) {
-      const srcWords = group.sourceWords.map(i => sourceTokens[i]);
-      const tgtWords = group.targetWords.map(i => targetTokens[i]);
-      console.log(`Group ${idx}: ${srcWords.join(' ')} -> ${tgtWords.join(' ')}`);
+  // Find with path compression
+  function find(x) {
+    if (parent.get(x) !== x) {
+      parent.set(x, find(parent.get(x)));
     }
+    return parent.get(x);
+  }
+
+  // Union two sources into the same group
+  function union(x, y) {
+    const rootX = find(x);
+    const rootY = find(y);
+    if (rootX !== rootY) {
+      // Always use the smaller index as root for consistent ordering
+      if (rootX < rootY) {
+        parent.set(rootY, rootX);
+      } else {
+        parent.set(rootX, rootY);
+      }
+    }
+  }
+
+  // Build target -> sources map to find overlaps
+  const targetToSources = new Map();
+  for (const [srcIdx, targets] of sourceToTargets.entries()) {
+    for (const tgtIdx of targets) {
+      if (!targetToSources.has(tgtIdx)) {
+        targetToSources.set(tgtIdx, []);
+      }
+      targetToSources.get(tgtIdx).push(srcIdx);
+    }
+  }
+
+  // Union sources that share the same target word
+  for (const sources of targetToSources.values()) {
+    if (sources.length > 1) {
+      for (let i = 1; i < sources.length; i++) {
+        union(sources[0], sources[i]);
+      }
+    }
+  }
+
+  // Collect sources by their root to form groups
+  const rootToSources = new Map();
+  for (const srcIdx of sourceToTargets.keys()) {
+    const root = find(srcIdx);
+    if (!rootToSources.has(root)) {
+      rootToSources.set(root, []);
+    }
+    rootToSources.get(root).push(srcIdx);
+  }
+
+  // Create merged alignment groups
+  const mergedGroups = [];
+  for (const sources of rootToSources.values()) {
+    // Merge all targets from all sources in this group
+    const allTargets = new Set();
+    for (const srcIdx of sources) {
+      for (const tgtIdx of sourceToTargets.get(srcIdx)) {
+        allTargets.add(tgtIdx);
+      }
+    }
+
+    mergedGroups.push({
+      sourceWords: sources.sort((a, b) => a - b),
+      targetWords: Array.from(allTargets).sort((a, b) => a - b)
+    });
+  }
+
+  // Sort groups by first source index for consistent ordering
+  mergedGroups.sort((a, b) => a.sourceWords[0] - b.sourceWords[0]);
+
+  // Assign group IDs and build sparse array indexed by source position
+  const groups = [];
+  mergedGroups.forEach((group, groupIndex) => {
+    group.color = highlightColor; // Same color for all groups
+    group.groupId = groupIndex; // Unique ID for this merged group
+    // Store the same group reference for each source word in the group
+    for (const srcIdx of group.sourceWords) {
+      groups[srcIdx] = group;
+    }
+  });
+
+  console.log('=== SIMALIGN ALIGNMENT GROUPS (MERGED) ===');
+  mergedGroups.forEach((group, idx) => {
+    const srcWords = group.sourceWords.map(i => sourceTokens[i]);
+    const tgtWords = group.targetWords.map(i => targetTokens[i]);
+    console.log(`Group ${idx}: [${srcWords.join(', ')}] -> [${tgtWords.join(', ')}]`);
   });
 
   return groups;

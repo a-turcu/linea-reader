@@ -431,17 +431,24 @@ function buildSimalignSegmentedLine(text, tokens, type, primaryAlignments, secon
 
 /**
  * Get alignment group IDs for a specific word index
+ * Uses the group's unique groupId to ensure merged groups share the same ID
  */
 function getSimalignGroupIdsForWord(wordIdx, alignments, role) {
   const groupIds = [];
+  const seenGroupIds = new Set();
 
-  alignments.forEach((group, groupIdx) => {
+  alignments.forEach((group) => {
     if (!group) return;
 
     const wordsToCheck = role === 'source' ? group.sourceWords : group.targetWords;
 
     if (wordsToCheck && wordsToCheck.includes(wordIdx)) {
-      groupIds.push(groupIdx);
+      // Use the group's unique groupId instead of array index
+      const gid = group.groupId !== undefined ? group.groupId : 0;
+      if (!seenGroupIds.has(gid)) {
+        seenGroupIds.add(gid);
+        groupIds.push(gid);
+      }
     }
   });
 
@@ -500,26 +507,10 @@ function clearSimalignHighlights(container) {
 }
 
 /**
- * Get color for alignment group
+ * Get color for alignment group (single color for all groups)
  */
 function getSimalignGroupColor(groupId) {
-  const match = groupId.match(/(\d+)$/);
-  if (!match) return 'rgba(139, 107, 183, 0.2)';
-
-  const groupIndex = parseInt(match[1], 10);
-
-  const colors = [
-    '#FFE5B4', // Peach
-    '#B4E5FF', // Light Blue
-    '#C7FFB4', // Light Green
-    '#FFB4E5', // Light Pink
-    '#E5B4FF', // Light Purple
-    '#B4FFE5', // Mint
-    '#FFD4B4', // Coral
-    '#D4B4FF'  // Lavender
-  ];
-
-  return colors[groupIndex % colors.length];
+  return 'rgba(139, 107, 183, 0.3)'; // Purple highlight for all groups
 }
 
 /**
