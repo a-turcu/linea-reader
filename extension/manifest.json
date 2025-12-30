@@ -6,8 +6,12 @@
   "permissions": ["activeTab", "storage"],
   "host_permissions": [
     "https://api.groq.com/*",
-    "https://api.cognitive.microsofttranslator.com/*"
+    "https://api.cognitive.microsofttranslator.com/*",
+    "http://localhost:8000/*"
   ],
+  "background": {
+    "service_worker": "background/background.js"
+  },
   "action": {
     "default_popup": "popup/popup.html",
     "default_title": "Interlinear Translator"
@@ -17,16 +21,12 @@
       "matches": ["<all_urls>"],
       "js": [
         "utils/tokenizer.js",
-        "prompts/dualTranslationPrompt.js",
-        "prompts/wordForWordTranslationAlignment.js",
-        "prompts/thoughtForThoughtAlignment.js",
-        "utils/alignmentParser-azure.js",
-        "utils/alignmentParser-wordforword.js",
-        "utils/alignmentParser-llm.js",
-        "services/azureTranslationService-azure.js",
-        "content/content-azure.js"
+        "prompts/wordOnlyTranslationPrompt.js",
+        "utils/simalignClient.js",
+        "services/simalignTranslationService.js",
+        "content/content-simalign.js"
       ],
-      "css": ["content/content-azure.css"],
+      "css": ["content/content-simalign.css"],
       "run_at": "document_idle"
     }
   ],

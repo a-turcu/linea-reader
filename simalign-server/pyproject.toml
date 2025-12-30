@@ -1,0 +1,20 @@
+[project]
+name = "simalign-server"
+version = "1.0.0"
+description = "FastAPI server for simalign word alignment"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.109.0",
+    "uvicorn>=0.27.0",
+    "pydantic>=2.0.0",
+    "numpy>=1.20.0",
+    "torch>=2.0.0",
+    "transformers>=4.0.0",
+    "scipy>=1.0.0",
+    "scikit-learn>=1.0.0",
+    "networkx>=2.0",
+    "simalign",
+]
+
+[tool.uv.sources]
+simalign = { path = "../simalign", editable = true }
