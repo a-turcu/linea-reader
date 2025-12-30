@@ -20,15 +20,16 @@ reader/
 │   ├── background/         # Service worker for API routing
 │   ├── content/           # Content script + CSS
 │   ├── services/          # Translation service
-│   ├── utils/             # Tokenizer, simalign client
+│   ├── utils/             # Tokenizer, alignment client
 │   ├── prompts/           # LLM prompts
 │   ├── popup/             # Extension popup UI
 │   └── icons/             # Extension icons
+├── server/                # FastAPI backend (alignment, translation proxy)
+│   ├── server.py
+│   ├── pyproject.toml
+│   └── .env               # API keys (gitignored)
 ├── simalign/              # SimAlign Python library (local)
 │   └── simalign/          # Core alignment algorithm
-├── simalign-server/       # FastAPI server for simalign
-│   ├── server.py
-│   └── pyproject.toml
 └── brainstorm/            # Planning & documentation
 ```
 
@@ -53,10 +54,10 @@ reader/
 # 4. After changes: click refresh icon on extension card
 ```
 
-### SimAlign Server
+### Server
 
 ```bash
-cd simalign-server
+cd server
 
 # Create environment and install dependencies
 uv sync
@@ -65,7 +66,7 @@ uv sync
 uv run python server.py
 ```
 
-The server must be running for word alignments to work. Without it, translations will still appear but without hover highlighting.
+The server must be running for translations and alignments to work.
 
 ## Key Files
 
@@ -74,7 +75,7 @@ The server must be running for word alignments to work. Without it, translations
 | File | Purpose |
 |------|---------|
 | `manifest.json` | Extension config, permissions, content script loading |
-| `background/background.js` | Routes simalign API calls (avoids mixed content) |
+| `background/background.js` | Routes API calls to server (avoids mixed content) |
 | `content/content-simalign.js` | Main content script: sentence detection, rendering |
 | `content/content-simalign.css` | Styling for translations and highlighting |
 | `services/simalignTranslationService.js` | Orchestrates Azure + Groq + SimAlign calls |
@@ -83,19 +84,19 @@ The server must be running for word alignments to work. Without it, translations
 | `prompts/wordOnlyTranslationPrompt.js` | Groq prompt for word-for-word translation |
 | `popup/popup.js` | Toggle, language selection, clear button |
 
-### SimAlign
+### Server
 
 | File | Purpose |
 |------|---------|
-| `simalign-server/server.py` | FastAPI server exposing `/align` endpoint |
+| `server/server.py` | FastAPI server for alignment and translation proxy |
 | `simalign/simalign/simalign.py` | Core alignment algorithm (LaBSE model) |
 
 ## API Keys
 
-API keys are stored server-side in `simalign-server/.env` (gitignored). The extension makes no direct API calls - all requests are proxied through the local server.
+API keys are stored server-side in `server/.env` (gitignored). The extension makes no direct API calls - all requests are proxied through the local server.
 
 ```bash
-cd simalign-server
+cd server
 
 # Copy the example config
 cp .env.example .env
@@ -108,7 +109,7 @@ Required keys in `.env`:
 - `AZURE_API_KEY` - Azure Translator API key
 - `AZURE_REGION` - Azure region (default: westeurope)
 
-## SimAlign Server API
+## Server API
 
 ### POST /align
 
@@ -139,7 +140,7 @@ Language selection in extension popup, stored via `chrome.storage.sync`.
 
 ## Testing
 
-1. Start simalign server: `cd simalign-server && uv run python server.py`
+1. Start server: `cd server && uv run python server.py`
 2. Load extension in Chrome
 3. Navigate to Dutch/Italian webpage
 4. Click any sentence
@@ -151,13 +152,13 @@ Language selection in extension popup, stored via `chrome.storage.sync`.
 ## Troubleshooting
 
 **Alignments not working**
-- Verify simalign server is running on port 8000
-- Check browser console for "SimAlign API call failed" errors
+- Verify server is running on port 8000
+- Check browser console for API errors
 - Test server: `curl http://localhost:8000/health`
 
 **Translation failed**
-- Check API keys in `simalignTranslationService.js`
-- Verify network access to api.groq.com and api.cognitive.microsofttranslator.com
+- Check API keys in `server/.env`
+- Verify server is running and keys are configured
 
 **Extension not active**
 - Click extension icon → toggle to activate

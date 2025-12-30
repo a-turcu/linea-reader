@@ -1,7 +1,8 @@
 """
-SimAlign FastAPI Server
-Local server for word alignment using simalign "fr" method
-Also serves as API proxy for Azure Translator and Groq LLM
+Interlinear Reader API Server
+Backend for the Chrome extension and webapp
+- Word alignment using simalign
+- Translation proxy for Azure Translator and Groq LLM
 """
 
 import sys
@@ -50,8 +51,8 @@ async def lifespan(app: FastAPI):
     aligner = None
 
 app = FastAPI(
-    title="SimAlign API",
-    description="Word alignment API using simalign 'fr' method (reverse + forward with threshold)",
+    title="Interlinear Reader API",
+    description="Backend API for word alignment, translation, and language learning",
     version="1.0.0",
     lifespan=lifespan
 )

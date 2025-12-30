@@ -1,7 +1,7 @@
 [project]
-name = "simalign-server"
+name = "reader-server"
 version = "1.0.0"
-description = "FastAPI server for simalign word alignment"
+description = "FastAPI backend for Interlinear Reader extension and webapp"
 requires-python = ">=3.10"
 dependencies = [
     "fastapi>=0.109.0",

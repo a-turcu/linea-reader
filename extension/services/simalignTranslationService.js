@@ -5,8 +5,8 @@
  * Uses SimAlign API for alignments on both translations
  */
 
-// API calls are proxied through the background service worker -> simalign-server
-// API keys are stored in simalign-server/.env (not in extension)
+// API calls are proxied through the background service worker -> server
+// API keys are stored in server/.env (not in extension)
 
 // Language code mapping
 const SIMALIGN_LANGUAGE_CODES = {
