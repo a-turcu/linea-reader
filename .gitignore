@@ -2,4 +2,10 @@ brainstorm/*
 key.txt
 .claude/*
 .env
-node_modules/*
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
