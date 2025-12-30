@@ -1,0 +1,154 @@
+/**
+ * SimAlign Translation Display Styles
+ * Inline display with hover-based alignment highlighting
+ * Uses SimAlign for word alignments
+ */
+
+/* Color palette for alignment groups */
+:root {
+  --highlight-0: #FFE5B4; /* Peach */
+  --highlight-1: #B4E5FF; /* Light Blue */
+  --highlight-2: #C7FFB4; /* Light Green */
+  --highlight-3: #FFB4E5; /* Light Pink */
+  --highlight-4: #E5B4FF; /* Light Purple */
+  --highlight-5: #B4FFE5; /* Mint */
+  --highlight-6: #FFD4B4; /* Coral */
+  --highlight-7: #D4B4FF; /* Lavender */
+}
+
+/* Clickable sentence spans */
+.simalign-sentence {
+  display: inline !important;
+  cursor: default !important;
+  transition: background-color 0.15s ease !important;
+}
+
+.simalign-sentence.simalign-active {
+  cursor: pointer !important;
+}
+
+.simalign-sentence.simalign-active:hover {
+  background-color: rgba(139, 107, 183, 0.1) !important;
+  border-radius: 2px !important;
+}
+
+/* Remove hover glow after translation */
+.simalign-sentence.simalign-translated:hover {
+  background-color: transparent !important;
+  cursor: default !important;
+}
+
+/* Loading state */
+.simalign-sentence.simalign-loading {
+  opacity: 0.6 !important;
+  cursor: wait !important;
+}
+
+.simalign-sentence.simalign-loading::after {
+  content: " ..." !important;
+  animation: simalign-pulse 1s infinite !important;
+}
+
+@keyframes simalign-pulse {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+
+/* Main container - inline display */
+.simalign-translation-inline {
+  display: inline !important;
+}
+
+/* Original text line */
+.simalign-original-text {
+  display: inline !important;
+  font-weight: inherit !important;
+  color: inherit !important;
+}
+
+/* Thought-for-thought line (natural translation) */
+.simalign-thought-text {
+  display: inline !important;
+  font-size: 0.9em !important;
+  color: #059669 !important; /* Green */
+  font-style: italic !important;
+  margin-left: 1em !important;
+}
+
+/* Word-for-word line (literal translation) */
+.simalign-word-text {
+  display: inline !important;
+  font-size: 0.85em !important;
+  color: #8b6bb7 !important; /* Purple */
+  font-style: italic !important;
+  margin-left: 1em !important;
+}
+
+/* Hoverable word segments */
+.simalign-word-segment {
+  display: inline !important;
+  cursor: pointer !important;
+  padding: 1px 3px !important;
+  border-radius: 2px !important;
+  transition: background-color 0.15s ease, transform 0.1s ease !important;
+}
+
+/* Highlight on hover */
+.simalign-word-segment.highlighted {
+  text-decoration: underline !important;
+  text-decoration-color: #374151 !important;
+  text-decoration-thickness: 3px !important;
+  text-underline-offset: 5px !important;
+  text-decoration-skip-ink: none !important;
+  font-weight: 600 !important;
+}
+
+/* Error message styling */
+.simalign-error-message {
+  display: inline !important;
+  font-size: 0.9em !important;
+  color: #dc2626 !important; /* Red */
+  font-style: italic !important;
+  margin-left: 1em !important;
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+  .simalign-thought-text {
+    color: #34d399 !important; /* Lighter green for dark mode */
+  }
+
+  .simalign-word-text {
+    color: #a78bfa !important; /* Lighter purple for dark mode */
+  }
+
+  .simalign-error-message {
+    color: #ef4444 !important; /* Lighter red for dark mode */
+  }
+
+  .simalign-sentence.simalign-active:hover {
+    background-color: rgba(167, 139, 250, 0.15) !important;
+  }
+
+  /* Remove hover glow after translation in dark mode */
+  .simalign-sentence.simalign-translated:hover {
+    background-color: transparent !important;
+  }
+
+  /* Lighter underline for dark mode */
+  .simalign-word-segment.highlighted {
+    text-decoration-color: #9ca3af !important;
+  }
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .simalign-thought-text,
+  .simalign-word-text {
+    font-size: 0.85em !important;
+  }
+
+  .simalign-word-segment {
+    padding: 2px 4px !important;
+  }
+}

@@ -4,7 +4,12 @@
   "version": "1.0.0",
   "description": "Click sentences to see word-by-word translations appear below",
   "permissions": ["activeTab", "storage"],
-  "host_permissions": ["https://api.groq.com/*"],
+  "host_permissions": [
+    "http://localhost:8000/*"
+  ],
+  "background": {
+    "service_worker": "background/background.js"
+  },
   "action": {
     "default_popup": "popup/popup.html",
     "default_title": "Interlinear Translator"
@@ -12,8 +17,14 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["prompts/twoStepTranslationPrompt.js", "utils/sentenceDetector.js", "services/translationService.js", "content/content.js"],
-      "css": ["content/content.css"],
+      "js": [
+        "utils/tokenizer.js",
+        "prompts/wordOnlyTranslationPrompt.js",
+        "utils/simalignClient.js",
+        "services/simalignTranslationService.js",
+        "content/content-simalign.js"
+      ],
+      "css": ["content/content-simalign.css"],
       "run_at": "document_idle"
     }
   ],

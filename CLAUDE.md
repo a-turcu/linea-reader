@@ -4,190 +4,162 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Interlinear Reader is a Dutch-to-English language learning tool that provides word-by-word translations while preserving the original word order. The project has two main components:
+Interlinear Reader is a Chrome extension for language learning that provides word-by-word translations while preserving the original word order. Currently supports Dutch and Italian to English translation.
 
-1. **Web Application** (`server/`, `public/`): A standalone web app for testing and debugging interlinear translations
-2. **Chrome Extension** (`extension/`): A browser extension that enables on-page interlinear translations on any webpage
+The extension uses a hybrid approach:
+- **Azure Translator API**: For thought-for-thought translation
+- **Groq LLM API**: For word-for-word translation
+- **SimAlign**: For word alignment on both translations (local Python server)
 
-## Core Architecture
+## Architecture
 
-### Translation Pipeline
-
-The system uses Groq's GPT-OSS 120B model with a two-step translation approach:
-
-1. **Natural Translation**: First translates the full sentence naturally for best quality
-2. **Intelligent Alignment** (`server/services/twoStepTranslationService.js`): Then aligns and groups words by semantic meaning
-3. **Response Format**: Returns a full translation plus grouped word alignments with `+` separators for multi-word phrases
-4. **Order Preservation**: Maintains original word order (critical for interlinear reading)
-
-### Key Design Pattern: Two-Step Translation with Grouping
-
-The service uses `prompts/two_step_no_examples.txt` which instructs the LLM to:
-1. Translate the full sentence naturally
-2. Align source and target words/phrases, grouping semantically related words together
-
-Response format:
-```json
-{
-  "full_translation": "complete natural translation",
-  "alignments": {
-    "source_word": "target_word",
-    "multi+word+phrase": "corresponding+translation",
-    ...
-  }
-}
+```
+reader/
+├── extension/              # Chrome Extension (Manifest V3)
+│   ├── manifest.json
+│   ├── background/         # Service worker for API routing
+│   ├── content/           # Content script + CSS
+│   ├── services/          # Translation service
+│   ├── utils/             # Tokenizer, alignment client
+│   ├── prompts/           # LLM prompts
+│   ├── popup/             # Extension popup UI
+│   └── icons/             # Extension icons
+├── server/                # FastAPI backend (alignment, translation proxy)
+│   ├── server.py
+│   ├── pyproject.toml
+│   └── .env               # API keys (gitignored)
+├── simalign/              # SimAlign Python library (local)
+│   └── simalign/          # Core alignment algorithm
+└── brainstorm/            # Planning & documentation
 ```
 
-This eliminates the need for pre-tokenization and allows the LLM to make intelligent decisions about word grouping (e.g., "als een" → "like a" as a single semantic unit).
+## How It Works
 
-## Development Commands
+1. User clicks a sentence on any webpage
+2. Extension sends text to Azure + Groq APIs in parallel:
+   - Azure returns thought-for-thought translation
+   - Groq returns word-for-word translation (using `wordOnlyTranslationPrompt.js`)
+3. Both translations sent to local SimAlign server for word alignment
+4. Alignments rendered with hover highlighting (connected source ↔ target words)
 
-### Web Application
-
-```bash
-# Install dependencies
-npm install
-
-# Start development server with auto-reload
-npm run dev
-
-# Start production server
-npm start
-```
-
-The server runs on `http://localhost:3000` (configurable via `PORT` environment variable).
-
-### Testing Translation Service
-
-```bash
-# CLI test script for quick translation testing
-node test-two-step.js "Ik wil een boterham eten."
-```
-
-This bypasses the web UI and directly calls the translation service, displaying grouped word alignments in the terminal.
+## Development
 
 ### Chrome Extension
 
-1. Load unpacked extension from `extension/` folder in Chrome (`chrome://extensions/`)
-2. Make changes to extension files
-3. Click refresh icon on extension card in `chrome://extensions/`
-4. Reload any test webpage to see changes
-
-## Environment Variables
-
-Required in `.env` file:
-
-```
-GROQ_API_KEY=your_groq_api_key_here
-PORT=3000  # optional, defaults to 3000
+```bash
+# Load unpacked extension from extension/ folder
+# 1. Go to chrome://extensions/
+# 2. Enable Developer mode
+# 3. Click "Load unpacked" → select extension/ folder
+# 4. After changes: click refresh icon on extension card
 ```
 
-**Note**: The Chrome extension has a hardcoded API key in `extension/services/translationService.js:12` (for development only, not secure for production).
+### Server
 
-## File Structure
+```bash
+cd server
 
-### Server (Node.js + Express)
-- `server/index.js`: Express server with `/api/translate` endpoint
-- `server/services/twoStepTranslationService.js`: Core two-step translation logic using Groq API
+# Create environment and install dependencies
+uv sync
 
-### Frontend (Vanilla JavaScript)
-- `public/index.html`: Web UI for translation testing
-- `public/app.js`: Frontend logic for calling API and rendering interlinear display
-- `public/styles.css`: Styling for interlinear word pairs
+# Start server (runs on http://localhost:8000)
+uv run python server.py
+```
 
-### Chrome Extension
-- `extension/manifest.json`: Chrome Extension v3 manifest
-- `extension/content/content.js`: Content script injected into webpages
-- `extension/services/translationService.js`: Groq API integration (adapted from server version for browser use)
-- `extension/utils/sentenceDetector.js`: Utility to detect sentence boundaries
-- `extension/utils/tokenizer.js`: Word tokenization utility (used for display purposes)
-- `extension/prompts/`: Prompt templates loaded via content scripts
-- `extension/popup/`: Extension popup UI for settings/controls
+The server must be running for translations and alignments to work.
 
-### Prompts
-- `prompts/two_step_no_examples.txt`: **Primary prompt** used by the server translation service
-- `prompts/two_step_translation_alignment_semantic_unit.txt`: Alternative two-step prompt variant
-- `extension/prompts/twoStepTranslationPrompt.js`: Prompt template used by the Chrome extension
+## Key Files
 
-## Important Implementation Details
+### Extension
 
-### Two-Step Translation Approach
+| File | Purpose |
+|------|---------|
+| `manifest.json` | Extension config, permissions, content script loading |
+| `background/background.js` | Routes API calls to server (avoids mixed content) |
+| `content/content-simalign.js` | Main content script: sentence detection, rendering |
+| `content/content-simalign.css` | Styling for translations and highlighting |
+| `services/simalignTranslationService.js` | Orchestrates Azure + Groq + SimAlign calls |
+| `utils/simalignClient.js` | Client for simalign server + alignment conversion |
+| `utils/tokenizer.js` | Unicode-aware word tokenization |
+| `prompts/wordOnlyTranslationPrompt.js` | Groq prompt for word-for-word translation |
+| `popup/popup.js` | Toggle, language selection, clear button |
 
-The translation service uses a two-step approach:
-1. **Step 1 - Natural Translation**: Produces a high-quality, natural translation of the full sentence
-2. **Step 2 - Semantic Alignment**: Intelligently aligns and groups source/target words by semantic meaning
+### Server
 
-This approach allows the LLM to:
-- Make context-aware translation decisions
-- Group multi-word expressions (e.g., "als een" → "like a")
-- Maintain semantic coherence while preserving word order
+| File | Purpose |
+|------|---------|
+| `server/server.py` | FastAPI server for alignment and translation proxy |
+| `simalign/simalign/simalign.py` | Core alignment algorithm (LaBSE model) |
 
-### Grouped Alignments with `+` Separator
+## API Keys
 
-Words that form semantic units are joined with `+` symbols:
-- Single words: `"hond": "dog"`
-- Multi-word phrases: `"als+een": "like+a"`
-- The server converts these back to spaces in the API response for display
+API keys are stored server-side in `server/.env` (gitignored). The extension makes no direct API calls - all requests are proxied through the local server.
 
-### Error Handling
+```bash
+cd server
 
-- `twoStepTranslationService.js`: Validates response structure and alignment format
-- `twoStepTranslationService.js`: Catches JSON parsing errors from malformed LLM responses
-- `server/index.js`: Validates GROQ_API_KEY before processing requests
+# Copy the example config
+cp .env.example .env
 
-## API Endpoints
+# Edit .env with your API keys
+```
 
-### POST /api/translate
+Required keys in `.env`:
+- `GROQ_API_KEY` - Groq API key
+- `AZURE_API_KEY` - Azure Translator API key
+- `AZURE_REGION` - Azure region (default: westeurope)
 
-**Request:**
+## Server API
+
+### POST /align
+
 ```json
+// Request
 {
-  "text": "Dutch text to translate"
+  "src_words": ["Ik", "eet", "brood"],
+  "trg_words": ["I", "eat", "bread"]
+}
+
+// Response
+{
+  "fwd": [[0, 0], [1, 1], [2, 2]],  // Forward alignments
+  "rev": [[0, 0], [1, 1], [2, 2]],  // Reverse alignments (primary)
+  "sim_matrix": [[...]]             // Similarity scores
 }
 ```
 
-**Response:**
-```json
-{
-  "original": "original text",
-  "translated": "full natural translation",
-  "aligned": [
-    { "original": "word1", "translation": "translation1", "wordCount": 1 },
-    { "original": "multi word phrase", "translation": "corresponding translation", "wordCount": 3 }
-  ]
-}
-```
+The extension uses "fr" method: reverse as primary, forward with 0.85 threshold as fallback.
 
-Note: The `aligned` array contains grouped semantic units. The `wordCount` field indicates how many source words are in each group. The `+` separators from the LLM response are converted back to spaces for display.
+## Language Support
 
-### GET /api/health
+- Dutch → English (primary)
+- Italian → English
+- Infrastructure for: German, French, Spanish
 
-Health check endpoint returning `{ status: 'ok', timestamp: ... }`.
+Language selection in extension popup, stored via `chrome.storage.sync`.
 
-## Language Learning Context
+## Testing
 
-This tool is designed for **interlinear reading**, a language learning technique where:
-- Original text order is preserved (not reordered to match target language grammar)
-- Each source word shows its meaning directly below
-- Learners gradually build vocabulary while maintaining grammatical awareness of the source language
+1. Start server: `cd server && uv run python server.py`
+2. Load extension in Chrome
+3. Navigate to Dutch/Italian webpage
+4. Click any sentence
+5. Verify:
+   - Three lines appear: original, thought translation, word translation
+   - Hover over words to see alignment highlighting
+   - Check browser console for errors
 
-**Do not** reorder words to create grammatically correct English sentences. The goal is to help learners understand Dutch word-by-word structure.
+## Troubleshooting
 
-## Chrome Extension Architecture
+**Alignments not working**
+- Verify server is running on port 8000
+- Check browser console for API errors
+- Test server: `curl http://localhost:8000/health`
 
-The extension has a different architecture than the web app:
-- No backend server - calls Groq API directly from content script
-- Content script (`extension/content/content.js`) adds click handlers to page elements
-- Translations are injected into the DOM below clicked sentences
-- Uses same two-step translation approach as server version
-- Has its own prompt template in `extension/prompts/twoStepTranslationPrompt.js`
+**Translation failed**
+- Check API keys in `server/.env`
+- Verify server is running and keys are configured
 
-## Testing Strategy
-
-When testing translations, use examples that demonstrate:
-- Simple subject-verb-object sentences: "Ik eet brood"
-- Compound verbs: "Ik kom morgen terug"
-- Multi-word expressions: "Ik heb geen idee"
-- Idioms that shouldn't be translated literally
-
-The `test-two-step.js` script is the fastest way to verify translation quality without UI overhead.
+**Extension not active**
+- Click extension icon → toggle to activate
+- Refresh the webpage after enabling
