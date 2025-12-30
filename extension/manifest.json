@@ -5,8 +5,6 @@
   "description": "Click sentences to see word-by-word translations appear below",
   "permissions": ["activeTab", "storage"],
   "host_permissions": [
-    "https://api.groq.com/*",
-    "https://api.cognitive.microsofttranslator.com/*",
     "http://localhost:8000/*"
   ],
   "background": {

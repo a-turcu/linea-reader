@@ -92,11 +92,21 @@ The server must be running for word alignments to work. Without it, translations
 
 ## API Keys
 
-The extension has hardcoded API keys in `simalignTranslationService.js` (development only):
-- `SIMALIGN_GROQ_API_KEY` - Groq API
-- `SIMALIGN_AZURE_API_KEY` - Azure Translator
+API keys are stored server-side in `simalign-server/.env` (gitignored). The extension makes no direct API calls - all requests are proxied through the local server.
 
-**Not secure for production**. For production, use a backend proxy.
+```bash
+cd simalign-server
+
+# Copy the example config
+cp .env.example .env
+
+# Edit .env with your API keys
+```
+
+Required keys in `.env`:
+- `GROQ_API_KEY` - Groq API key
+- `AZURE_API_KEY` - Azure Translator API key
+- `AZURE_REGION` - Azure region (default: westeurope)
 
 ## SimAlign Server API
 

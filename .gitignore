@@ -2,6 +2,7 @@ brainstorm/*
 key.txt
 .claude/*
 .env
+simalign-server/.env
 
 # Python
 .venv/

@@ -1,21 +1,32 @@
 """
 SimAlign FastAPI Server
 Local server for word alignment using simalign "fr" method
-Easily adaptable for RunPod deployment
+Also serves as API proxy for Azure Translator and Groq LLM
 """
 
 import sys
 import os
+import uuid
 from contextlib import asynccontextmanager
 
 # Add parent directory to path to import local simalign
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'simalign'))
 
+from dotenv import load_dotenv
+import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Tuple, Optional
 import numpy as np
+
+# Load environment variables
+load_dotenv()
+
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+AZURE_API_KEY = os.getenv("AZURE_API_KEY")
+AZURE_REGION = os.getenv("AZURE_REGION", "westeurope")
+AZURE_ENDPOINT = "https://api.cognitive.microsofttranslator.com/translate"
 
 # Import simalign after path setup
 from simalign import SentenceAligner
@@ -109,8 +120,124 @@ async def health_check():
     """Health check endpoint"""
     return {
         "status": "ok",
-        "model_loaded": aligner is not None
+        "model_loaded": aligner is not None,
+        "azure_configured": AZURE_API_KEY is not None,
+        "groq_configured": GROQ_API_KEY is not None
     }
+
+
+# ============== Translation Proxy Endpoints ==============
+
+class AzureTranslateRequest(BaseModel):
+    text: str
+    source_lang: str = "nl"
+    target_lang: str = "en"
+
+
+class AzureTranslateResponse(BaseModel):
+    translated: str
+
+
+@app.post("/translate/azure", response_model=AzureTranslateResponse)
+async def translate_azure(request: AzureTranslateRequest):
+    """Proxy endpoint for Azure Translator API"""
+    if not AZURE_API_KEY:
+        raise HTTPException(status_code=500, detail="Azure API key not configured")
+
+    url = f"{AZURE_ENDPOINT}?api-version=3.0&from={request.source_lang}&to={request.target_lang}"
+
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.post(
+                url,
+                headers={
+                    "Ocp-Apim-Subscription-Key": AZURE_API_KEY,
+                    "Ocp-Apim-Subscription-Region": AZURE_REGION,
+                    "Content-Type": "application/json",
+                    "X-ClientTraceId": str(uuid.uuid4())
+                },
+                json=[{"text": request.text}],
+                timeout=30.0
+            )
+            response.raise_for_status()
+            data = response.json()
+
+            if not data or not data[0].get("translations"):
+                raise HTTPException(status_code=500, detail="Invalid Azure response")
+
+            return AzureTranslateResponse(
+                translated=data[0]["translations"][0]["text"]
+            )
+        except httpx.HTTPStatusError as e:
+            raise HTTPException(status_code=e.response.status_code, detail=f"Azure API error: {e}")
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Azure translation error: {str(e)}")
+
+
+class GroqTranslateRequest(BaseModel):
+    text: str
+    source_lang: str = "Dutch"
+    target_lang: str = "English"
+    system_prompt: str
+    user_template: str
+
+
+class GroqTranslateResponse(BaseModel):
+    word_for_word: str
+
+
+@app.post("/translate/groq", response_model=GroqTranslateResponse)
+async def translate_groq(request: GroqTranslateRequest):
+    """Proxy endpoint for Groq LLM API"""
+    if not GROQ_API_KEY:
+        raise HTTPException(status_code=500, detail="Groq API key not configured")
+
+    user_message = (request.user_template
+        .replace("{SOURCE_LANGUAGE}", request.source_lang)
+        .replace("{TARGET_LANGUAGE}", request.target_lang)
+        .replace("{TEXT_TO_TRANSLATE}", request.text))
+
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {GROQ_API_KEY}",
+                    "Content-Type": "application/json"
+                },
+                json={
+                    "model": "llama-3.3-70b-versatile",
+                    "messages": [
+                        {"role": "system", "content": request.system_prompt},
+                        {"role": "user", "content": user_message}
+                    ],
+                    "temperature": 0.1,
+                    "max_tokens": 2000
+                },
+                timeout=60.0
+            )
+            response.raise_for_status()
+            data = response.json()
+
+            content = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+            if not content:
+                raise HTTPException(status_code=500, detail="Empty Groq response")
+
+            # Parse JSON response
+            import json
+            result = json.loads(content.strip())
+
+            if "word_for_word" not in result:
+                raise HTTPException(status_code=500, detail="Invalid Groq response format")
+
+            return GroqTranslateResponse(word_for_word=result["word_for_word"])
+
+        except httpx.HTTPStatusError as e:
+            raise HTTPException(status_code=e.response.status_code, detail=f"Groq API error: {e}")
+        except json.JSONDecodeError as e:
+            raise HTTPException(status_code=500, detail=f"Failed to parse Groq response: {str(e)}")
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Groq translation error: {str(e)}")
 
 
 if __name__ == "__main__":
