@@ -70,7 +70,7 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   flex-direction: column !important;
   align-items: center !important;
   vertical-align: baseline !important; /* Align first item (word) with text baseline */
-  margin: 0 1px !important;
+  margin: 0 4px !important; /* Increased spacing between word-translation pairs */
   position: relative !important;
 }
 
@@ -80,10 +80,10 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   font-family: inherit !important;
 }
 
-/* Group wrapper - adds underline */
+/* Group wrapper - no underline, spacing only */
 .simalign-group-words-wrapper {
   display: inline !important;
-  border-bottom: 2px solid rgba(139, 107, 183, 0.4) !important;
+  /* border-bottom: 2px solid rgba(139, 107, 183, 0.4) !important; */
   padding-bottom: 0px !important;
   text-align: center !important;
 }
@@ -93,7 +93,7 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   display: block !important;
   font-size: 0.7em !important; /* Smaller font */
   color: #666 !important; /* Grey text */
-  margin-top: 2px !important;
+  margin-top: 0px !important; /* Tighter spacing between word and translation */
   line-height: 1.1 !important;
   text-align: center !important;
   white-space: nowrap !important; /* Prevent wrapping */
@@ -180,9 +180,9 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
     color: #93c5fd !important;
   }
 
-  .simalign-group-words-wrapper {
+  /* .simalign-group-words-wrapper {
     border-bottom-color: rgba(167, 139, 250, 0.5) !important;
-  }
+  } */
 
   .simalign-subtitle {
     color: #aaa !important;

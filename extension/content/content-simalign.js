@@ -430,26 +430,22 @@ function renderSubtitleTranslation(sentenceSpan, result) {
         // RENDER INDIVIDUAL WORD (or part of non-consecutive group)
         const wordContainer = document.createElement('span');
         wordContainer.className = 'simalign-word-container';
-        
+
         const wordSpan = document.createElement('span');
         wordSpan.textContent = sourceTokens[i];
         wordSpan.className = 'simalign-original-word';
-        wordContainer.appendChild(wordSpan);
-        
+
         if (group) {
+            // Word has alignment - wrap in underline wrapper for visual clarity
+            const wordWrapper = document.createElement('span');
+            wordWrapper.className = 'simalign-group-words-wrapper';
+            wordWrapper.appendChild(wordSpan);
+            wordContainer.appendChild(wordWrapper);
+
             // It has an alignment (either 1-to-1, or non-consecutive)
             const translationText = group.targetWords.map(ti => targetTokens[ti]).join(' ');
             const subtitle = document.createElement('span');
-            
-            // If it was part of a consecutive group but we are not at start, we shouldn't be here (logic above handles start)
-            // So this must be:
-            // 1. Single word alignment (1-1 or 1-many) -> Consecutive check passes (length 1 is consecutive), so it enters above logic?
-            // Wait, checkConsecutive length > 1 check above? 
-            // Yes: `if (group && group.sourceWords && group.sourceWords.length > 1)`
-            
-            // So if length == 1, it falls here.
-            // If length > 1 but NOT consecutive, it falls here.
-            
+
             if (group.sourceWords.length === 1) {
                  subtitle.className = 'simalign-subtitle centered';
                  subtitle.textContent = translationText;
@@ -459,8 +455,16 @@ function renderSubtitleTranslation(sentenceSpan, result) {
                  subtitle.textContent = `(${translationText})`;
             }
             wordContainer.appendChild(subtitle);
+        } else {
+            // No alignment - show dash to indicate no correspondent
+            wordContainer.appendChild(wordSpan);
+
+            const subtitle = document.createElement('span');
+            subtitle.className = 'simalign-subtitle centered';
+            subtitle.textContent = '-';
+            wordContainer.appendChild(subtitle);
         }
-        
+
         container.appendChild(wordContainer);
         
         const p = punctMap.afterTokens.find(p => p.afterTokenIndex === i);

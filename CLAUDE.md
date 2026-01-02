@@ -6,10 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Interlinear Reader is a Chrome extension for language learning that provides word-by-word translations while preserving the original word order. Currently supports Dutch and Italian to English translation.
 
-The extension uses a hybrid approach:
-- **Azure Translator API**: For thought-for-thought translation
-- **Groq LLM API**: For word-for-word translation
-- **SimAlign**: For word alignment on both translations (local Python server)
+The extension uses:
+- **Azure Translator API**: For sentence translation
+- **SimAlign**: For word alignment (local Python server)
 
 ## Architecture
 
@@ -36,11 +35,13 @@ reader/
 ## How It Works
 
 1. User clicks a sentence on any webpage
-2. Extension sends text to Azure + Groq APIs in parallel:
-   - Azure returns thought-for-thought translation
-   - Groq returns word-for-word translation (using `wordOnlyTranslationPrompt.js`)
-3. Both translations sent to local SimAlign server for word alignment
-4. Alignments rendered with hover highlighting (connected source ↔ target words)
+2. Extension sends text to Azure Translator API for translation
+3. Translation sent to local SimAlign server for word alignment
+4. Sentence replaced with subtitle-style display:
+   - Original words shown with purple underlines
+   - Translations appear as subtitles below each word/group
+   - Consecutive aligned words are grouped under a single underline
+   - Click translated sentence to restore original
 
 ## Development
 
