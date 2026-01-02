@@ -1,6 +1,6 @@
 /**
  * SimAlign Translation Display Styles
- * Sentence-level selection with hover highlighting
+ * Subtitle-style interlinear display
  */
 
 /* Sentence spans - clickable when extension is active */
@@ -12,13 +12,12 @@
   text-decoration: none !important;
 }
 
-
 /* Purple hover tint on sentences */
 body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hover {
   background-color: rgba(139, 107, 183, 0.15) !important;
 }
 
-/* Link words within sentences - blue underlined text */
+/* Link words within sentences */
 .simalign-link-word {
   color: #2563eb !important;
   text-decoration: underline !important;
@@ -31,7 +30,7 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
 
 /* No hover effect on translated sentences */
 .simalign-sentence.simalign-translated {
-  cursor: pointer !important;
+  cursor: text !important;
   background-color: transparent !important;
 }
 
@@ -55,61 +54,68 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   50% { opacity: 1; }
 }
 
-/* Translation container */
+/* 
+   Subtitle Layout Styles 
+*/
+
 .simalign-translation-container {
   display: inline !important;
+  line-height: 2.2 !important; /* Reserve space for subtitles */
 }
 
-/* Original line - normal text style */
-.simalign-original-line {
-  display: inline !important;
-  font-style: normal !important;
-  font-weight: inherit !important;
+/* Containers for words/groups */
+.simalign-group-container,
+.simalign-word-container {
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  vertical-align: baseline !important; /* Align first item (word) with text baseline */
+  margin: 0 1px !important;
+  position: relative !important;
+}
+
+/* Original text styles */
+.simalign-original-word {
   color: inherit !important;
+  font-family: inherit !important;
 }
 
-/* Thought-for-thought line */
-.simalign-thought-line {
+/* Group wrapper - adds underline */
+.simalign-group-words-wrapper {
   display: inline !important;
-  font-size: 0.9em !important;
-  color: #059669 !important;
+  border-bottom: 2px solid rgba(139, 107, 183, 0.4) !important;
+  padding-bottom: 0px !important;
+  text-align: center !important;
+}
+
+/* Subtitle styles */
+.simalign-subtitle {
+  display: block !important;
+  font-size: 0.7em !important; /* Smaller font */
+  color: #666 !important; /* Grey text */
+  margin-top: 2px !important;
+  line-height: 1.1 !important;
+  text-align: center !important;
+  white-space: nowrap !important; /* Prevent wrapping */
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  font-weight: normal !important;
+  font-style: normal !important;
+}
+
+/* Parenthesized subtitles (for non-consecutive or individual words) */
+.simalign-subtitle.parenthesized {
   font-style: italic !important;
-}
-
-/* Word-for-word line */
-.simalign-word-line {
-  display: inline !important;
-  font-size: 0.85em !important;
-  color: #8b6bb7 !important;
-  font-style: italic !important;
-}
-
-/* Hoverable word segments in translation lines */
-.simalign-word-segment {
-  display: inline !important;
-  cursor: pointer !important;
-  padding: 1px 2px !important;
-  border-radius: 2px !important;
-  transition: background-color 0.1s ease !important;
-}
-
-/* Alignment highlight on hover - underline only */
-.simalign-word-segment.simalign-highlighted {
-  text-decoration: underline !important;
-  text-decoration-color: #6b5b8a !important;
-  text-decoration-thickness: 2px !important;
-  text-underline-offset: 2px !important;
+  color: #888 !important;
 }
 
 /* Error message */
 .simalign-error-message {
-  display: inline !important;
-  font-size: 0.9em !important;
   color: #dc2626 !important;
+  font-size: 0.9em !important;
   font-style: italic !important;
 }
 
-/* Link popup */
+/* Link popup (preserved) */
 .simalign-link-popup {
   position: absolute !important;
   z-index: 2147483647 !important;
@@ -169,25 +175,25 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   .simalign-link-word {
     color: #60a5fa !important;
   }
-
+  
   .simalign-link-word:hover {
     color: #93c5fd !important;
   }
 
-  .simalign-thought-line {
-    color: #34d399 !important;
+  .simalign-group-words-wrapper {
+    border-bottom-color: rgba(167, 139, 250, 0.5) !important;
   }
 
-  .simalign-word-line {
-    color: #a78bfa !important;
+  .simalign-subtitle {
+    color: #aaa !important;
+  }
+  
+  .simalign-subtitle.parenthesized {
+    color: #888 !important;
   }
 
   .simalign-error-message {
     color: #ef4444 !important;
-  }
-
-  .simalign-word-segment.simalign-highlighted {
-    text-decoration-color: #a78bfa !important;
   }
 
   .simalign-link-popup {
@@ -199,24 +205,8 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   .simalign-link-popup-url {
     color: #60a5fa !important;
   }
-
+  
   .simalign-link-popup-url:hover {
     color: #93c5fd !important;
-  }
-}
-
-/* Responsive adjustments */
-@media (max-width: 768px) {
-  .simalign-thought-line,
-  .simalign-word-line {
-    font-size: 0.85em !important;
-  }
-
-  .simalign-word-segment {
-    padding: 2px 4px !important;
-  }
-
-  .simalign-link-popup {
-    max-width: 280px !important;
   }
 }

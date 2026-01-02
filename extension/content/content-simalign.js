@@ -324,20 +324,7 @@ async function handleSentenceClick(event) {
 
     console.log('SimAlign Translator: Translation result:', result);
 
-    if (result.errors && result.errors.length > 0) {
-      console.warn('Translation errors:', result.errors);
-    }
-
-    // Render translation
-    if (result.thoughtForThought && result.wordForWord) {
-      renderHybridTranslation(sentenceSpan, result);
-    } else if (result.thoughtForThought) {
-      renderThoughtOnly(sentenceSpan, result);
-    } else if (result.wordForWord) {
-      renderWordOnly(sentenceSpan, result);
-    } else {
-      throw new Error('No translations available');
-    }
+    renderSubtitleTranslation(sentenceSpan, result);
 
     sentenceSpan.classList.add('simalign-translated');
     simalignTranslatedSentences.add(sentenceSpan);
@@ -371,215 +358,133 @@ function untranslateSentence(sentenceSpan) {
 }
 
 /**
- * Render hybrid translation
+ * Render subtitle style translation
  */
-function renderHybridTranslation(sentenceSpan, result) {
-  const originalHTML = sentenceSpan.getAttribute('data-original-html');
-  const originalText = sentenceSpan.textContent.trim();
-
-  const sourceTokens = tokenize(originalText);
-  const thoughtTokens = tokenize(result.thoughtForThought.translated);
-  const wordTokens = tokenize(result.wordForWord.wordForWord);
-
-  const thoughtAlignments = result.thoughtAlignments || [];
-  const wordAlignments = result.wordAlignments || [];
-
+function renderSubtitleTranslation(sentenceSpan, result) {
+  const { sourceTokens, targetTokens, alignmentGroups } = result;
+  
   const container = document.createElement('span');
   container.className = 'simalign-translation-container';
-
-  // Original line - segmented for alignment (source role, both alignment sets)
-  const originalLine = buildSegmentedLineWithDualAlignments(
-    originalText,
-    sourceTokens,
-    'original',
-    thoughtAlignments,
-    wordAlignments,
-    'source'
-  );
-
-  // Thought-for-thought line
-  const thoughtLine = buildSegmentedLine(
-    result.thoughtForThought.translated,
-    thoughtTokens,
-    'thought',
-    thoughtAlignments,
-    'target'
-  );
-
-  // Word-for-word line
-  const wordLine = buildSegmentedLine(
-    result.wordForWord.wordForWord,
-    wordTokens,
-    'word',
-    wordAlignments,
-    'target'
-  );
-
-  container.appendChild(originalLine);
-  container.appendChild(document.createElement('br'));
-  container.appendChild(thoughtLine);
-  container.appendChild(document.createElement('br'));
-  container.appendChild(wordLine);
-  container.appendChild(document.createElement('br'));
-
-  // Add hover listeners for word alignment highlighting
-  addAlignmentHoverListeners(container);
-
-  sentenceSpan.innerHTML = '';
-  sentenceSpan.appendChild(container);
-}
-
-/**
- * Render thought-for-thought only
- */
-function renderThoughtOnly(sentenceSpan, result) {
-  const originalHTML = sentenceSpan.getAttribute('data-original-html');
-
-  const container = document.createElement('span');
-  container.className = 'simalign-translation-container';
-
-  const originalLine = document.createElement('span');
-  originalLine.className = 'simalign-original-line';
-  originalLine.innerHTML = originalHTML;
-
-  const thoughtLine = document.createElement('span');
-  thoughtLine.className = 'simalign-thought-line';
-  thoughtLine.textContent = result.thoughtForThought.translated;
-
-  container.appendChild(originalLine);
-  container.appendChild(document.createElement('br'));
-  container.appendChild(thoughtLine);
-  container.appendChild(document.createElement('br'));
-
-  sentenceSpan.innerHTML = '';
-  sentenceSpan.appendChild(container);
-}
-
-/**
- * Render word-for-word only
- */
-function renderWordOnly(sentenceSpan, result) {
-  const originalHTML = sentenceSpan.getAttribute('data-original-html');
-
-  const container = document.createElement('span');
-  container.className = 'simalign-translation-container';
-
-  const originalLine = document.createElement('span');
-  originalLine.className = 'simalign-original-line';
-  originalLine.innerHTML = originalHTML;
-
-  const wordLine = document.createElement('span');
-  wordLine.className = 'simalign-word-line';
-  wordLine.textContent = result.wordForWord.wordForWord;
-
-  container.appendChild(originalLine);
-  container.appendChild(document.createElement('br'));
-  container.appendChild(wordLine);
-  container.appendChild(document.createElement('br'));
-
-  sentenceSpan.innerHTML = '';
-  sentenceSpan.appendChild(container);
-}
-
-/**
- * Build segmented line for original text with dual alignments (thought + word)
- */
-function buildSegmentedLineWithDualAlignments(text, tokens, type, thoughtAlignments, wordAlignments, role) {
-  const line = document.createElement('span');
-  line.className = `simalign-${type}-line`;
-
-  const punctuationMap = extractPunctuation(text, tokens);
-
-  if (punctuationMap.beforeFirst) {
-    line.appendChild(document.createTextNode(punctuationMap.beforeFirst));
+  
+  const punctMap = extractPunctuation(result.original, sourceTokens);
+  
+  if (punctMap.beforeFirst) {
+    container.appendChild(document.createTextNode(punctMap.beforeFirst));
   }
 
-  tokens.forEach((token, idx) => {
-    const segment = document.createElement('span');
-    segment.className = 'simalign-word-segment';
-    segment.textContent = token;
-
-    // Store alignment group IDs for BOTH thought and word alignments
-    const groupIds = [];
-
-    if (thoughtAlignments && thoughtAlignments.length > 0) {
-      const groups = getGroupIdsForWord(idx, thoughtAlignments, role);
-      groupIds.push(...groups.map(g => `thought-${g}`));
+  let i = 0;
+  while (i < sourceTokens.length) {
+    const group = alignmentGroups[i];
+    
+    // Check if we have a consecutive group starting at i
+    let isConsecutiveGroupStart = false;
+    if (group && group.sourceWords && group.sourceWords.length > 1) {
+       const indices = group.sourceWords;
+       if (checkConsecutive(indices) && indices[0] === i) {
+           isConsecutiveGroupStart = true;
+       }
     }
 
-    if (wordAlignments && wordAlignments.length > 0) {
-      const groups = getGroupIdsForWord(idx, wordAlignments, role);
-      groupIds.push(...groups.map(g => `word-${g}`));
+    if (isConsecutiveGroupStart) {
+        // RENDER CONSECUTIVE GROUP
+        const indices = group.sourceWords;
+        const groupContainer = document.createElement('span');
+        groupContainer.className = 'simalign-group-container';
+        
+        // Wrapper for words to keep them horizontal
+        const wordsWrapper = document.createElement('span');
+        wordsWrapper.className = 'simalign-group-words-wrapper';
+        
+        // Add words and punctuation
+        indices.forEach((idx, groupIdx) => {
+           const wordSpan = document.createElement('span');
+           wordSpan.textContent = sourceTokens[idx];
+           wordSpan.className = 'simalign-original-word';
+           wordsWrapper.appendChild(wordSpan);
+           
+           const p = punctMap.afterTokens.find(p => p.afterTokenIndex === idx);
+           if (p) {
+               wordsWrapper.appendChild(document.createTextNode(p.punct));
+           }
+           
+           if (groupIdx < indices.length - 1) {
+               wordsWrapper.appendChild(document.createTextNode(' '));
+           }
+        });
+        
+        groupContainer.appendChild(wordsWrapper);
+        
+        // Translation Subtitle
+        const translationText = group.targetWords.map(ti => targetTokens[ti]).join(' ');
+        const subtitle = document.createElement('span');
+        subtitle.className = 'simalign-subtitle centered';
+        subtitle.textContent = translationText;
+        groupContainer.appendChild(subtitle);
+        
+        container.appendChild(groupContainer);
+        
+        // Advance i to end of group
+        i = indices[indices.length - 1] + 1;
+
+    } else {
+        // RENDER INDIVIDUAL WORD (or part of non-consecutive group)
+        const wordContainer = document.createElement('span');
+        wordContainer.className = 'simalign-word-container';
+        
+        const wordSpan = document.createElement('span');
+        wordSpan.textContent = sourceTokens[i];
+        wordSpan.className = 'simalign-original-word';
+        wordContainer.appendChild(wordSpan);
+        
+        if (group) {
+            // It has an alignment (either 1-to-1, or non-consecutive)
+            const translationText = group.targetWords.map(ti => targetTokens[ti]).join(' ');
+            const subtitle = document.createElement('span');
+            
+            // If it was part of a consecutive group but we are not at start, we shouldn't be here (logic above handles start)
+            // So this must be:
+            // 1. Single word alignment (1-1 or 1-many) -> Consecutive check passes (length 1 is consecutive), so it enters above logic?
+            // Wait, checkConsecutive length > 1 check above? 
+            // Yes: `if (group && group.sourceWords && group.sourceWords.length > 1)`
+            
+            // So if length == 1, it falls here.
+            // If length > 1 but NOT consecutive, it falls here.
+            
+            if (group.sourceWords.length === 1) {
+                 subtitle.className = 'simalign-subtitle centered';
+                 subtitle.textContent = translationText;
+            } else {
+                 // Non-consecutive group
+                 subtitle.className = 'simalign-subtitle parenthesized';
+                 subtitle.textContent = `(${translationText})`;
+            }
+            wordContainer.appendChild(subtitle);
+        }
+        
+        container.appendChild(wordContainer);
+        
+        const p = punctMap.afterTokens.find(p => p.afterTokenIndex === i);
+        if (p) {
+            container.appendChild(document.createTextNode(p.punct));
+        }
+        
+        i++;
     }
 
-    segment.setAttribute('data-groups', JSON.stringify(groupIds));
-    segment.setAttribute('data-word-index', idx.toString());
-    segment.setAttribute('data-line-type', type);
-
-    line.appendChild(segment);
-
-    const punctEntry = punctuationMap.afterTokens.find(p => p.afterTokenIndex === idx);
-    if (punctEntry) {
-      line.appendChild(document.createTextNode(punctEntry.punct));
+    if (i < sourceTokens.length) {
+        container.appendChild(document.createTextNode(' '));
     }
-
-    if (idx < tokens.length - 1) {
-      line.appendChild(document.createTextNode(' '));
-    }
-  });
-
-  return line;
+  }
+  
+  sentenceSpan.innerHTML = '';
+  sentenceSpan.appendChild(container);
 }
 
-/**
- * Build segmented line for translations with alignment data
- */
-function buildSegmentedLine(text, tokens, type, alignments, role) {
-  const line = document.createElement('span');
-  line.className = `simalign-${type}-line`;
-
-  const punctuationMap = extractPunctuation(text, tokens);
-
-  if (punctuationMap.beforeFirst) {
-    line.appendChild(document.createTextNode(punctuationMap.beforeFirst));
-  }
-
-  tokens.forEach((token, idx) => {
-    if (token === 'null' && type === 'word') {
-      return;
+function checkConsecutive(indices) {
+    for (let k = 0; k < indices.length - 1; k++) {
+        if (indices[k+1] !== indices[k] + 1) return false;
     }
-
-    const segment = document.createElement('span');
-    segment.className = 'simalign-word-segment';
-    segment.textContent = token;
-
-    // Store alignment group IDs
-    const groupIds = [];
-    if (alignments && alignments.length > 0) {
-      const groups = getGroupIdsForWord(idx, alignments, role);
-      groupIds.push(...groups.map(g => `${type}-${g}`));
-    }
-
-    segment.setAttribute('data-groups', JSON.stringify(groupIds));
-    segment.setAttribute('data-word-index', idx.toString());
-    segment.setAttribute('data-line-type', type);
-
-    line.appendChild(segment);
-
-    const punctEntry = punctuationMap.afterTokens.find(p => p.afterTokenIndex === idx);
-    if (punctEntry) {
-      line.appendChild(document.createTextNode(punctEntry.punct));
-    }
-
-    if (idx < tokens.length - 1) {
-      const hasNextToken = tokens.slice(idx + 1).some((t) => !(t === 'null' && type === 'word'));
-      if (hasNextToken) {
-        line.appendChild(document.createTextNode(' '));
-      }
-    }
-  });
-
-  return line;
+    return true;
 }
 
 /**
@@ -617,80 +522,6 @@ function extractPunctuation(text, tokens) {
   });
 
   return punctuationMap;
-}
-
-/**
- * Get group IDs for a word based on alignments
- */
-function getGroupIdsForWord(wordIdx, alignments, role) {
-  const groupIds = [];
-  const seenGroupIds = new Set();
-
-  alignments.forEach((group) => {
-    if (!group) return;
-
-    const wordsToCheck = role === 'source' ? group.sourceWords : group.targetWords;
-
-    if (wordsToCheck && wordsToCheck.includes(wordIdx)) {
-      const gid = group.groupId !== undefined ? group.groupId : 0;
-      if (!seenGroupIds.has(gid)) {
-        seenGroupIds.add(gid);
-        groupIds.push(gid);
-      }
-    }
-  });
-
-  return groupIds;
-}
-
-/**
- * Add hover listeners for alignment highlighting
- */
-function addAlignmentHoverListeners(container) {
-  const segments = container.querySelectorAll('.simalign-word-segment');
-
-  segments.forEach(segment => {
-    segment.addEventListener('mouseenter', function(e) {
-      e.stopPropagation();
-      const groups = JSON.parse(this.getAttribute('data-groups') || '[]');
-      if (groups.length > 0) {
-        highlightAlignedSegments(container, groups);
-      }
-    });
-
-    segment.addEventListener('mouseleave', function(e) {
-      e.stopPropagation();
-      clearAlignmentHighlights(container);
-    });
-  });
-}
-
-/**
- * Highlight segments that share alignment groups
- */
-function highlightAlignedSegments(container, groupIds) {
-  if (!groupIds || groupIds.length === 0) return;
-
-  const segments = container.querySelectorAll('.simalign-word-segment');
-
-  segments.forEach(seg => {
-    const segGroups = JSON.parse(seg.getAttribute('data-groups') || '[]');
-    const hasOverlap = groupIds.some(id => segGroups.includes(id));
-
-    if (hasOverlap) {
-      seg.classList.add('simalign-highlighted');
-    }
-  });
-}
-
-/**
- * Clear all alignment highlights
- */
-function clearAlignmentHighlights(container) {
-  const segments = container.querySelectorAll('.simalign-word-segment.simalign-highlighted');
-  segments.forEach(seg => {
-    seg.classList.remove('simalign-highlighted');
-  });
 }
 
 /**
