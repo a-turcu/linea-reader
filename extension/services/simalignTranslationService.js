@@ -19,11 +19,12 @@ const SIMALIGN_LANGUAGE_CODES = {
 
 /**
  * Main entry point: Get translations and alignments using simalign
+ * Now fetches both Azure and Groq translations
  *
  * @param {string} text - The text to translate
  * @param {string} sourceLang - Source language (e.g., 'Dutch')
  * @param {string} targetLang - Target language (e.g., 'English')
- * @returns {Promise<Object>} - Result with translation and alignments
+ * @returns {Promise<Object>} - Result with both translations and alignments
  */
 async function translateWithSimAlign(text, sourceLang = 'Dutch', targetLang = 'English') {
   if (!text || text.trim().length === 0) {
@@ -31,18 +32,31 @@ async function translateWithSimAlign(text, sourceLang = 'Dutch', targetLang = 'E
   }
 
   try {
-    // Step 1: Get Azure translation
-    const azureResult = await translateAzureNoAlignment(text, sourceLang, targetLang);
-    const translatedText = azureResult.translated;
+    // Step 1: Get both Azure and Groq translations in parallel
+    const [azureResult, groqResult] = await Promise.all([
+      translateAzureNoAlignment(text, sourceLang, targetLang),
+      translateGroqNoAlignment(text, sourceLang, targetLang)
+    ]);
 
-    // Step 2: Get alignments using SimAlign
+    const azureTranslation = azureResult.translated;
+    const groqTranslation = groqResult.translated;
+
+    // Step 2: Get alignments for both translations
     const sourceTokens = tokenize(text);
-    const targetTokens = tokenize(translatedText);
-    
-    let alignmentGroups = [];
+    const azureTokens = tokenize(azureTranslation);
+    const groqTokens = tokenize(groqTranslation);
+
+    let azureAlignmentGroups = [];
+    let groqAlignmentGroups = [];
+
     try {
-      const alignResult = await getSimAlignments(sourceTokens, targetTokens);
-      alignmentGroups = convertSimAlignToGroups(alignResult, sourceTokens, targetTokens);
+      const [azureAlignResult, groqAlignResult] = await Promise.all([
+        getSimAlignments(sourceTokens, azureTokens),
+        getSimAlignments(sourceTokens, groqTokens)
+      ]);
+
+      azureAlignmentGroups = convertSimAlignToGroups(azureAlignResult, sourceTokens, azureTokens);
+      groqAlignmentGroups = convertSimAlignToGroups(groqAlignResult, sourceTokens, groqTokens);
     } catch (alignError) {
       console.error('SimAlign alignment failed:', alignError);
       // Continue with empty alignments
@@ -50,10 +64,19 @@ async function translateWithSimAlign(text, sourceLang = 'Dutch', targetLang = 'E
 
     return {
       original: text,
-      translated: translatedText,
-      alignmentGroups: alignmentGroups,
-      sourceTokens: sourceTokens,
-      targetTokens: targetTokens
+      translations: {
+        azure: {
+          translated: azureTranslation,
+          alignmentGroups: azureAlignmentGroups,
+          targetTokens: azureTokens
+        },
+        groq: {
+          translated: groqTranslation,
+          alignmentGroups: groqAlignmentGroups,
+          targetTokens: groqTokens
+        }
+      },
+      sourceTokens: sourceTokens
     };
   } catch (error) {
     console.error('Translation error:', error);
@@ -93,6 +116,43 @@ async function translateAzureNoAlignment(text, sourceLang, targetLang) {
           resolve({ translated: response.data.translated });
         } else {
           reject(new Error(response?.error || 'Azure translation failed'));
+        }
+      }
+    );
+  });
+}
+
+/**
+ * Translate using Groq LLM API via local proxy (word-for-word translation)
+ * Routes through background service worker
+ *
+ * @param {string} text - Text to translate
+ * @param {string} sourceLang - Source language (e.g., 'Dutch')
+ * @param {string} targetLang - Target language (e.g., 'English')
+ * @returns {Promise<Object>} - { translated: string }
+ */
+async function translateGroqNoAlignment(text, sourceLang, targetLang) {
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage(
+      {
+        action: 'translateGroq',
+        data: {
+          text: text,
+          source_lang: sourceLang,
+          target_lang: targetLang,
+          system_prompt: WORD_ONLY_SYSTEM_PROMPT,
+          user_template: WORD_ONLY_USER_TEMPLATE
+        }
+      },
+      (response) => {
+        if (chrome.runtime.lastError) {
+          reject(new Error(chrome.runtime.lastError.message));
+          return;
+        }
+        if (response && response.success) {
+          resolve({ translated: response.data.word_for_word });
+        } else {
+          reject(new Error(response?.error || 'Groq translation failed'));
         }
       }
     );

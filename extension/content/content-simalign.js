@@ -254,6 +254,16 @@ function setupSentenceListeners(sentenceSpan) {
   // Click handler - translate on click
   sentenceSpan.addEventListener('click', handleSentenceClick);
 
+  // Context menu handler - prevent default on translated sentences and allow untranslating
+  sentenceSpan.addEventListener('contextmenu', (e) => {
+    if (!simalignExtensionEnabled) return;
+    if (sentenceSpan.classList.contains('simalign-translated')) {
+      e.preventDefault();
+      e.stopPropagation();
+      untranslateSentence(sentenceSpan);
+    }
+  });
+
   // Hover handlers for link popup (on .simalign-link-word elements)
   sentenceSpan.addEventListener('mouseover', (e) => {
     if (!simalignExtensionEnabled) return;
@@ -286,7 +296,7 @@ function setupSentenceListeners(sentenceSpan) {
 }
 
 /**
- * Handle sentence click - translate or toggle
+ * Handle sentence click - translate or cycle translation type
  */
 async function handleSentenceClick(event) {
   if (!simalignExtensionEnabled) return;
@@ -297,9 +307,9 @@ async function handleSentenceClick(event) {
   event.preventDefault();
   event.stopPropagation();
 
-  // Toggle: if already translated, untranslate
+  // If already translated, cycle between translation types
   if (sentenceSpan.classList.contains('simalign-translated')) {
-    untranslateSentence(sentenceSpan);
+    cycleTranslationType(sentenceSpan);
     return;
   }
 
@@ -324,7 +334,11 @@ async function handleSentenceClick(event) {
 
     console.log('SimAlign Translator: Translation result:', result);
 
-    renderSubtitleTranslation(sentenceSpan, result);
+    // Store both translations in the element
+    sentenceSpan.translationData = result;
+    sentenceSpan.currentTranslationType = 'azure'; // Start with Azure translation
+
+    renderSubtitleTranslation(sentenceSpan, result.sourceTokens, result.translations.azure, 'azure');
 
     sentenceSpan.classList.add('simalign-translated');
     simalignTranslatedSentences.add(sentenceSpan);
@@ -345,6 +359,22 @@ async function handleSentenceClick(event) {
 }
 
 /**
+ * Cycle between translation types (Azure <-> Groq)
+ */
+function cycleTranslationType(sentenceSpan) {
+  if (!sentenceSpan.translationData) return;
+
+  // Toggle between azure and groq
+  const newType = sentenceSpan.currentTranslationType === 'azure' ? 'groq' : 'azure';
+  sentenceSpan.currentTranslationType = newType;
+
+  const translationData = sentenceSpan.translationData.translations[newType];
+  renderSubtitleTranslation(sentenceSpan, sentenceSpan.translationData.sourceTokens, translationData, newType);
+
+  console.log('SimAlign Translator: Switched to', newType, 'translation');
+}
+
+/**
  * Untranslate a sentence - restore original HTML
  */
 function untranslateSentence(sentenceSpan) {
@@ -359,14 +389,27 @@ function untranslateSentence(sentenceSpan) {
 
 /**
  * Render subtitle style translation
+ * @param {HTMLElement} sentenceSpan - The sentence span element
+ * @param {string[]} sourceTokens - Source language tokens
+ * @param {Object} translationData - Translation data with targetTokens and alignmentGroups
+ * @param {string} translationType - Type of translation ('azure' or 'groq')
  */
-function renderSubtitleTranslation(sentenceSpan, result) {
-  const { sourceTokens, targetTokens, alignmentGroups } = result;
+function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, translationType) {
+  const { targetTokens, alignmentGroups } = translationData;
 
   const container = document.createElement('span');
   container.className = 'simalign-translation-container';
 
-  const punctMap = extractPunctuation(result.original, sourceTokens);
+  // Add translation type indicator
+  const indicator = document.createElement('span');
+  indicator.className = 'simalign-translation-type-indicator';
+  indicator.textContent = translationType === 'azure' ? 'Thought-for-Thought' : 'Word-for-Word';
+  indicator.title = 'Click to cycle between translation types';
+  container.appendChild(indicator);
+
+  // Reconstruct original text from source tokens for punctuation extraction
+  const originalText = sentenceSpan.translationData ? sentenceSpan.translationData.original : sourceTokens.join(' ');
+  const punctMap = extractPunctuation(originalText, sourceTokens);
 
   // Identify non-consecutive groups and assign colors
   const nonConsecutiveGroupColors = new Map();

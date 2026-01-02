@@ -28,14 +28,14 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   color: #1d4ed8 !important;
 }
 
-/* No hover effect on translated sentences */
+/* Translated sentences are clickable to cycle translation types */
 .simalign-sentence.simalign-translated {
-  cursor: text !important;
+  cursor: pointer !important;
   background-color: transparent !important;
 }
 
 .simalign-sentence.simalign-translated:hover {
-  background-color: transparent !important;
+  background-color: rgba(139, 107, 183, 0.08) !important;
 }
 
 /* Loading state */
@@ -293,4 +293,36 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
     display: inline !important;
     border: 1px solid rgba(250, 204, 21, 0.4) !important;
   }
+
+  .simalign-translation-type-indicator {
+    background: rgba(139, 92, 246, 0.8) !important;
+    border-color: rgba(167, 139, 250, 0.6) !important;
+    color: #f3f4f6 !important;
+  }
+
+  .simalign-translation-type-indicator:hover {
+    background: rgba(139, 92, 246, 1) !important;
+  }
+}
+
+/* Translation type indicator */
+.simalign-translation-type-indicator {
+  display: inline-block !important;
+  font-size: 0.65em !important;
+  padding: 2px 8px !important;
+  margin-right: 8px !important;
+  background: rgba(139, 107, 183, 0.8) !important;
+  color: #ffffff !important;
+  border-radius: 12px !important;
+  font-weight: 500 !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  cursor: pointer !important;
+  transition: background-color 0.2s ease !important;
+  border: 1px solid rgba(139, 107, 183, 0.5) !important;
+  white-space: nowrap !important;
+  vertical-align: middle !important;
+}
+
+.simalign-translation-type-indicator:hover {
+  background: rgba(139, 107, 183, 1) !important;
 }
