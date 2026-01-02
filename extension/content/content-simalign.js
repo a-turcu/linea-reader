@@ -362,12 +362,27 @@ function untranslateSentence(sentenceSpan) {
  */
 function renderSubtitleTranslation(sentenceSpan, result) {
   const { sourceTokens, targetTokens, alignmentGroups } = result;
-  
+
   const container = document.createElement('span');
   container.className = 'simalign-translation-container';
-  
+
   const punctMap = extractPunctuation(result.original, sourceTokens);
-  
+
+  // Identify non-consecutive groups and assign colors
+  const nonConsecutiveGroupColors = new Map();
+  let colorIndex = 0;
+  const seenGroupIds = new Set();
+
+  alignmentGroups.forEach(group => {
+    if (group && group.sourceWords && group.sourceWords.length > 1) {
+      if (!checkConsecutive(group.sourceWords) && !seenGroupIds.has(group.groupId)) {
+        nonConsecutiveGroupColors.set(group.groupId, colorIndex % 5);
+        colorIndex++;
+        seenGroupIds.add(group.groupId);
+      }
+    }
+  });
+
   if (punctMap.beforeFirst) {
     container.appendChild(document.createTextNode(punctMap.beforeFirst));
   }
@@ -439,6 +454,15 @@ function renderSubtitleTranslation(sentenceSpan, result) {
             // Word has alignment - wrap in underline wrapper for visual clarity
             const wordWrapper = document.createElement('span');
             wordWrapper.className = 'simalign-group-words-wrapper';
+
+            // Check if this is a non-consecutive group and apply color
+            if (group.sourceWords.length > 1 && !checkConsecutive(group.sourceWords)) {
+                const colorIdx = nonConsecutiveGroupColors.get(group.groupId);
+                if (colorIdx !== undefined) {
+                    wordWrapper.classList.add(`simalign-group-color-${colorIdx}`);
+                }
+            }
+
             wordWrapper.appendChild(wordSpan);
             wordContainer.appendChild(wordWrapper);
 
@@ -451,8 +475,8 @@ function renderSubtitleTranslation(sentenceSpan, result) {
                  subtitle.textContent = translationText;
             } else {
                  // Non-consecutive group
-                 subtitle.className = 'simalign-subtitle parenthesized';
-                 subtitle.textContent = `(${translationText})`;
+                 subtitle.className = 'simalign-subtitle centered';
+                 subtitle.textContent = translationText;
             }
             wordContainer.appendChild(subtitle);
         } else {
@@ -460,7 +484,7 @@ function renderSubtitleTranslation(sentenceSpan, result) {
             wordContainer.appendChild(wordSpan);
 
             const subtitle = document.createElement('span');
-            subtitle.className = 'simalign-subtitle centered';
+            subtitle.className = 'simalign-subtitle centered simalign-dash';
             subtitle.textContent = '-';
             wordContainer.appendChild(subtitle);
         }
