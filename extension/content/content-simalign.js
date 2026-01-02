@@ -112,17 +112,43 @@ function disableSimalignExtension() {
 function wrapSentencesInElement(element) {
   const text = element.textContent;
 
-  // Find sentence boundaries
-  const sentenceRegex = /[^.!?]*[.!?]+(?:\s|$)|[^.!?]+$/g;
+  // Find sentence boundaries - split on .!? followed by whitespace and capital letter
+  // This avoids splitting on periods inside parentheses like (red.) or abbreviations
   const sentences = [];
-  let match;
 
-  while ((match = sentenceRegex.exec(text)) !== null) {
-    if (match[0].trim()) {
+  // Pattern: sentence-ending punctuation followed by whitespace and uppercase letter
+  // Uses positive lookahead to not consume the capital letter
+  // Allows optional opening quotes/punctuation before the capital letter
+  const splitPoints = [];
+  const splitRegex = /[.!?]+\s+(?=["'"'\u201C\u201D(]*[A-Z\u00C0-\u00DC])/g;
+  let splitMatch;
+
+  while ((splitMatch = splitRegex.exec(text)) !== null) {
+    splitPoints.push(splitMatch.index + splitMatch[0].length);
+  }
+
+  // Build sentences from split points
+  let lastEnd = 0;
+  splitPoints.forEach(point => {
+    const sentenceText = text.substring(lastEnd, point).trim();
+    if (sentenceText) {
       sentences.push({
-        text: match[0],
-        start: match.index,
-        end: match.index + match[0].length
+        text: text.substring(lastEnd, point),
+        start: lastEnd,
+        end: point
+      });
+    }
+    lastEnd = point;
+  });
+
+  // Add remaining text as final sentence
+  if (lastEnd < text.length) {
+    const remaining = text.substring(lastEnd);
+    if (remaining.trim()) {
+      sentences.push({
+        text: remaining,
+        start: lastEnd,
+        end: text.length
       });
     }
   }
