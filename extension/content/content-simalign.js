@@ -8,18 +8,22 @@
 let simalignSourceLanguage = 'Dutch';
 let simalignExtensionEnabled = false;
 
-// Store processed elements and translated sentences
-const simalignProcessedElements = new Set();
+// Store original HTML for elements before sentence wrapping
+const simalignOriginalHTML = new WeakMap();
+// Store translated sentence spans
 const simalignTranslatedSentences = new Set();
+// Track processed elements
+const simalignProcessedElements = new Set();
+// Global link popup element
+let simalignLinkPopup = null;
+// Track current hovered link for popup
+let simalignCurrentHoveredLink = null;
 
 /**
  * Initialize extension on page load
  */
 function initializeSimalignExtension() {
   console.log('SimAlign Translator: Extension loaded (inactive)');
-
-  // Prepare elements without activating them
-  prepareSimalignElements();
 
   // Listen for messages from popup
   chrome.runtime.onMessage.addListener(handleSimalignMessage);
@@ -34,131 +38,242 @@ function initializeSimalignExtension() {
 }
 
 /**
- * Prepares elements without activating them
+ * Get text container selectors - simplified to paragraphs and headers only
  */
-function prepareSimalignElements() {
-  const textElements = document.querySelectorAll('p');
-
-  textElements.forEach(element => {
-    if (element.hasAttribute('data-simalign-processed') || !element.textContent.trim()) {
-      return;
-    }
-
-    element.setAttribute('data-simalign-processed', 'true');
-    wrapSimalignSentences(element);
-    simalignProcessedElements.add(element);
-  });
+function getTextContainerSelector() {
+  return 'p, h1, h2, h3, h4, h5, h6';
 }
 
 /**
- * Enables the extension
+ * Check if element has significant child block elements
+ */
+function hasSignificantChildBlocks(element) {
+  const blockTags = ['P', 'DIV', 'ARTICLE', 'SECTION', 'BLOCKQUOTE', 'UL', 'OL', 'TABLE'];
+  for (const child of element.children) {
+    if (blockTags.includes(child.tagName)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Enables the extension - wrap sentences and activate
  */
 function enableSimalignExtension() {
   simalignExtensionEnabled = true;
-  document.querySelectorAll('.simalign-sentence').forEach(sentence => {
-    sentence.classList.add('simalign-active');
+  document.body.classList.add('simalign-extension-active');
+
+  // Process paragraphs and headers only
+  const textElements = document.querySelectorAll(getTextContainerSelector());
+
+  textElements.forEach(element => {
+    if (simalignProcessedElements.has(element)) return;
+    if (!element.textContent.trim()) return;
+    if (element.textContent.trim().length < 5) return;
+    if (hasSignificantChildBlocks(element)) return;
+
+    // Store original HTML before modifying
+    simalignOriginalHTML.set(element, element.innerHTML);
+
+    // Wrap sentences
+    wrapSentencesInElement(element);
+    simalignProcessedElements.add(element);
   });
+
   console.log('SimAlign Translator: ENABLED');
 }
 
 /**
- * Disables the extension
+ * Disables the extension - restore original HTML
  */
 function disableSimalignExtension() {
   simalignExtensionEnabled = false;
-  document.querySelectorAll('.simalign-sentence').forEach(sentence => {
-    sentence.classList.remove('simalign-active');
+  document.body.classList.remove('simalign-extension-active');
+
+  // Restore all processed elements to original HTML
+  simalignProcessedElements.forEach(element => {
+    const originalHTML = simalignOriginalHTML.get(element);
+    if (originalHTML !== undefined) {
+      element.innerHTML = originalHTML;
+    }
   });
+
+  simalignProcessedElements.clear();
+  simalignTranslatedSentences.clear();
+  hideLinkPopup();
+
   console.log('SimAlign Translator: DISABLED');
 }
 
 /**
- * Handles messages from popup
+ * Wrap sentences in an element with clickable spans
  */
-function handleSimalignMessage(message, sender, sendResponse) {
-  if (message.action === 'clearAll') {
-    clearAllSimalignTranslations();
-    sendResponse({ success: true });
-  } else if (message.action === 'toggle') {
-    if (simalignExtensionEnabled) {
-      disableSimalignExtension();
-    } else {
-      enableSimalignExtension();
+function wrapSentencesInElement(element) {
+  const text = element.textContent;
+
+  // Find sentence boundaries
+  const sentenceRegex = /[^.!?]*[.!?]+(?:\s|$)|[^.!?]+$/g;
+  const sentences = [];
+  let match;
+
+  while ((match = sentenceRegex.exec(text)) !== null) {
+    if (match[0].trim()) {
+      sentences.push({
+        text: match[0],
+        start: match.index,
+        end: match.index + match[0].length
+      });
     }
-    chrome.storage.local.set({ extensionEnabled: simalignExtensionEnabled });
-    sendResponse({ success: true, enabled: simalignExtensionEnabled });
-  } else if (message.action === 'getState') {
-    sendResponse({ enabled: simalignExtensionEnabled });
-  } else if (message.action === 'languageChanged') {
-    const language = message.language;
-    simalignSourceLanguage = language.charAt(0).toUpperCase() + language.slice(1);
-    console.log('SimAlign Translator: Source language changed to', simalignSourceLanguage);
-    sendResponse({ success: true });
   }
-  return true;
-}
 
-/**
- * Clears all translations from the page
- */
-function clearAllSimalignTranslations() {
-  simalignTranslatedSentences.forEach(sentenceSpan => {
-    untranslateSimalignSentence(sentenceSpan);
-  });
-  simalignTranslatedSentences.clear();
-  console.log('SimAlign Translator: All translations cleared');
-}
+  if (sentences.length === 0) {
+    sentences.push({ text: text, start: 0, end: text.length });
+  }
 
-/**
- * Wrap individual sentences in clickable spans
- */
-function wrapSimalignSentences(paragraph) {
-  const text = paragraph.textContent;
-
-  if (!text || text.trim().length === 0) {
+  // If only one sentence, wrap the entire element content
+  if (sentences.length === 1) {
+    const wrapper = document.createElement('span');
+    wrapper.className = 'simalign-sentence';
+    const sentenceContent = extractContentForRange(element, 0, text.length);
+    wrapper.innerHTML = sentenceContent;
+    setupSentenceListeners(wrapper);
+    element.innerHTML = '';
+    element.appendChild(wrapper);
     return;
   }
 
-  const sentenceRegex = /[^.!?]+[.!?]+(?:\s|$)/g;
-  const sentences = text.match(sentenceRegex);
+  // Multiple sentences
+  const fragment = document.createDocumentFragment();
 
-  if (!sentences || sentences.length === 0) {
-    const span = document.createElement('span');
-    span.className = 'simalign-sentence';
-    span.textContent = text;
-    span.addEventListener('click', handleSimalignSentenceClick);
-    paragraph.innerHTML = '';
-    paragraph.appendChild(span);
-    return;
+  sentences.forEach((sentence, idx) => {
+    const wrapper = document.createElement('span');
+    wrapper.className = 'simalign-sentence';
+
+    const sentenceContent = extractContentForRange(element, sentence.start, sentence.end);
+    wrapper.innerHTML = sentenceContent;
+
+    setupSentenceListeners(wrapper);
+    fragment.appendChild(wrapper);
+
+    if (idx < sentences.length - 1) {
+      const spaceMatch = text.substring(sentence.end).match(/^\s+/);
+      if (spaceMatch) {
+        fragment.appendChild(document.createTextNode(spaceMatch[0]));
+      }
+    }
+  });
+
+  element.innerHTML = '';
+  element.appendChild(fragment);
+}
+
+/**
+ * Extract text content for a range, converting links to marked spans
+ * Links become <span class="simalign-link-word" data-href="...">text</span>
+ */
+function extractContentForRange(element, start, end) {
+  const result = [];
+  let currentPos = 0;
+
+  function walkNode(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const nodeText = node.textContent;
+      const nodeStart = currentPos;
+      const nodeEnd = currentPos + nodeText.length;
+
+      if (nodeEnd > start && nodeStart < end) {
+        const overlapStart = Math.max(0, start - nodeStart);
+        const overlapEnd = Math.min(nodeText.length, end - nodeStart);
+        result.push(escapeHtml(nodeText.substring(overlapStart, overlapEnd)));
+      }
+
+      currentPos = nodeEnd;
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      const savedResultLength = result.length;
+
+      for (const child of node.childNodes) {
+        walkNode(child);
+      }
+
+      // If this is a link and we extracted content from it, wrap in a marked span
+      if (node.tagName === 'A' && result.length > savedResultLength) {
+        const href = node.href || node.getAttribute('href') || '';
+        const extractedContent = result.splice(savedResultLength).join('');
+        result.push(`<span class="simalign-link-word" data-href="${escapeHtml(href)}">${extractedContent}</span>`);
+      }
+    }
   }
 
-  paragraph.innerHTML = '';
+  for (const child of element.childNodes) {
+    walkNode(child);
+  }
 
-  sentences.forEach((sentence, index) => {
-    const span = document.createElement('span');
-    span.className = 'simalign-sentence';
-    span.textContent = sentence;
-    span.addEventListener('click', handleSimalignSentenceClick);
-    paragraph.appendChild(span);
+  return result.join('');
+}
 
-    if (index < sentences.length - 1) {
-      paragraph.appendChild(document.createTextNode(' '));
+/**
+ * Escape HTML special characters
+ */
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+/**
+ * Setup all listeners for a sentence span
+ */
+function setupSentenceListeners(sentenceSpan) {
+  // Click handler - translate on click
+  sentenceSpan.addEventListener('click', handleSentenceClick);
+
+  // Hover handlers for link popup (on .simalign-link-word elements)
+  sentenceSpan.addEventListener('mouseover', (e) => {
+    if (!simalignExtensionEnabled) return;
+    // Don't show popup on translated sentences
+    if (sentenceSpan.classList.contains('simalign-translated')) return;
+
+    const linkWord = e.target.closest('.simalign-link-word');
+    if (linkWord && sentenceSpan.contains(linkWord)) {
+      const href = linkWord.getAttribute('data-href');
+      if (href) {
+        simalignCurrentHoveredLink = linkWord;
+        showLinkPopup(linkWord, href);
+      }
+    }
+  });
+
+  sentenceSpan.addEventListener('mouseout', (e) => {
+    const linkWord = e.target.closest('.simalign-link-word');
+    if (linkWord) {
+      setTimeout(() => {
+        if (simalignLinkPopup &&
+            !simalignLinkPopup.matches(':hover') &&
+            simalignCurrentHoveredLink === linkWord) {
+          hideLinkPopup();
+          simalignCurrentHoveredLink = null;
+        }
+      }, 300);
     }
   });
 }
 
 /**
- * Handle sentence click: translate and render
+ * Handle sentence click - translate or toggle
  */
-async function handleSimalignSentenceClick(event) {
+async function handleSentenceClick(event) {
   if (!simalignExtensionEnabled) return;
 
   const sentenceSpan = event.currentTarget;
+
+  // Prevent event bubbling
+  event.preventDefault();
   event.stopPropagation();
 
   // Toggle: if already translated, untranslate
   if (sentenceSpan.classList.contains('simalign-translated')) {
-    untranslateSimalignSentence(sentenceSpan);
+    untranslateSentence(sentenceSpan);
     return;
   }
 
@@ -169,13 +284,16 @@ async function handleSimalignSentenceClick(event) {
     return;
   }
 
+  // Hide link popup when translating
+  hideLinkPopup();
+
+  // Store original HTML before translation
+  sentenceSpan.setAttribute('data-original-html', sentenceSpan.innerHTML);
   sentenceSpan.classList.add('simalign-loading');
-  const originalText = sentenceSpan.textContent;
 
   try {
     console.log('SimAlign Translator: Translating:', sentenceText);
 
-    // Call simalign translation service
     const result = await translateWithSimAlign(sentenceText, simalignSourceLanguage, 'English');
 
     console.log('SimAlign Translator: Translation result:', result);
@@ -184,13 +302,13 @@ async function handleSimalignSentenceClick(event) {
       console.warn('Translation errors:', result.errors);
     }
 
-    // Render based on available translations
+    // Render translation
     if (result.thoughtForThought && result.wordForWord) {
-      renderSimalignHybridTranslation(sentenceSpan, result, originalText);
+      renderHybridTranslation(sentenceSpan, result);
     } else if (result.thoughtForThought) {
-      renderSimalignThoughtOnly(sentenceSpan, result, originalText);
+      renderThoughtOnly(sentenceSpan, result);
     } else if (result.wordForWord) {
-      renderSimalignWordOnly(sentenceSpan, result, originalText);
+      renderWordOnly(sentenceSpan, result);
     } else {
       throw new Error('No translations available');
     }
@@ -201,12 +319,12 @@ async function handleSimalignSentenceClick(event) {
   } catch (error) {
     console.error('SimAlign Translator: Translation error:', error);
 
+    const originalHTML = sentenceSpan.getAttribute('data-original-html');
+    sentenceSpan.innerHTML = originalHTML;
+
     const errorSpan = document.createElement('span');
     errorSpan.className = 'simalign-error-message';
-    errorSpan.textContent = 'Translation failed: ' + error.message;
-
-    sentenceSpan.innerHTML = originalText;
-    sentenceSpan.appendChild(document.createElement('br'));
+    errorSpan.textContent = ' [Translation failed]';
     sentenceSpan.appendChild(errorSpan);
   } finally {
     sentenceSpan.classList.remove('simalign-loading');
@@ -214,25 +332,37 @@ async function handleSimalignSentenceClick(event) {
 }
 
 /**
- * Render full hybrid translation with both thought-for-thought and word-for-word
+ * Untranslate a sentence - restore original HTML
  */
-function renderSimalignHybridTranslation(sentenceSpan, result, originalText) {
-  sentenceSpan.setAttribute('data-simalign-original', originalText);
+function untranslateSentence(sentenceSpan) {
+  const originalHTML = sentenceSpan.getAttribute('data-original-html');
+  if (originalHTML) {
+    sentenceSpan.innerHTML = originalHTML;
+    sentenceSpan.classList.remove('simalign-translated');
+    sentenceSpan.removeAttribute('data-original-html');
+    simalignTranslatedSentences.delete(sentenceSpan);
+  }
+}
+
+/**
+ * Render hybrid translation
+ */
+function renderHybridTranslation(sentenceSpan, result) {
+  const originalHTML = sentenceSpan.getAttribute('data-original-html');
+  const originalText = sentenceSpan.textContent.trim();
 
   const sourceTokens = tokenize(originalText);
   const thoughtTokens = tokenize(result.thoughtForThought.translated);
   const wordTokens = tokenize(result.wordForWord.wordForWord);
 
-  // Use simalign alignments
   const thoughtAlignments = result.thoughtAlignments || [];
   const wordAlignments = result.wordAlignments || [];
 
-  // Build three segmented lines
   const container = document.createElement('span');
-  container.className = 'simalign-translation-inline';
+  container.className = 'simalign-translation-container';
 
-  // Original line (with both alignment sets)
-  const originalLine = buildSimalignSegmentedLine(
+  // Original line - segmented for alignment (source role, both alignment sets)
+  const originalLine = buildSegmentedLineWithDualAlignments(
     originalText,
     sourceTokens,
     'original',
@@ -242,26 +372,23 @@ function renderSimalignHybridTranslation(sentenceSpan, result, originalText) {
   );
 
   // Thought-for-thought line
-  const thoughtLine = buildSimalignSegmentedLine(
+  const thoughtLine = buildSegmentedLine(
     result.thoughtForThought.translated,
     thoughtTokens,
     'thought',
     thoughtAlignments,
-    null,
     'target'
   );
 
   // Word-for-word line
-  const wordLine = buildSimalignSegmentedLine(
+  const wordLine = buildSegmentedLine(
     result.wordForWord.wordForWord,
     wordTokens,
     'word',
-    null,
     wordAlignments,
     'target'
   );
 
-  // Assemble with line breaks
   container.appendChild(originalLine);
   container.appendChild(document.createElement('br'));
   container.appendChild(thoughtLine);
@@ -269,8 +396,8 @@ function renderSimalignHybridTranslation(sentenceSpan, result, originalText) {
   container.appendChild(wordLine);
   container.appendChild(document.createElement('br'));
 
-  // Add hover listeners
-  addSimalignHoverListeners(container);
+  // Add hover listeners for word alignment highlighting
+  addAlignmentHoverListeners(container);
 
   sentenceSpan.innerHTML = '';
   sentenceSpan.appendChild(container);
@@ -279,23 +406,23 @@ function renderSimalignHybridTranslation(sentenceSpan, result, originalText) {
 /**
  * Render thought-for-thought only
  */
-function renderSimalignThoughtOnly(sentenceSpan, result, originalText) {
-  sentenceSpan.setAttribute('data-simalign-original', originalText);
+function renderThoughtOnly(sentenceSpan, result) {
+  const originalHTML = sentenceSpan.getAttribute('data-original-html');
 
   const container = document.createElement('span');
-  container.className = 'simalign-translation-inline';
+  container.className = 'simalign-translation-container';
 
-  const originalSpan = document.createElement('span');
-  originalSpan.className = 'simalign-original-text';
-  originalSpan.textContent = originalText;
+  const originalLine = document.createElement('span');
+  originalLine.className = 'simalign-original-line';
+  originalLine.innerHTML = originalHTML;
 
-  const thoughtSpan = document.createElement('span');
-  thoughtSpan.className = 'simalign-thought-text';
-  thoughtSpan.textContent = result.thoughtForThought.translated;
+  const thoughtLine = document.createElement('span');
+  thoughtLine.className = 'simalign-thought-line';
+  thoughtLine.textContent = result.thoughtForThought.translated;
 
-  container.appendChild(originalSpan);
+  container.appendChild(originalLine);
   container.appendChild(document.createElement('br'));
-  container.appendChild(thoughtSpan);
+  container.appendChild(thoughtLine);
   container.appendChild(document.createElement('br'));
 
   sentenceSpan.innerHTML = '';
@@ -305,23 +432,23 @@ function renderSimalignThoughtOnly(sentenceSpan, result, originalText) {
 /**
  * Render word-for-word only
  */
-function renderSimalignWordOnly(sentenceSpan, result, originalText) {
-  sentenceSpan.setAttribute('data-simalign-original', originalText);
+function renderWordOnly(sentenceSpan, result) {
+  const originalHTML = sentenceSpan.getAttribute('data-original-html');
 
   const container = document.createElement('span');
-  container.className = 'simalign-translation-inline';
+  container.className = 'simalign-translation-container';
 
-  const originalSpan = document.createElement('span');
-  originalSpan.className = 'simalign-original-text';
-  originalSpan.textContent = originalText;
+  const originalLine = document.createElement('span');
+  originalLine.className = 'simalign-original-line';
+  originalLine.innerHTML = originalHTML;
 
-  const wordSpan = document.createElement('span');
-  wordSpan.className = 'simalign-word-text';
-  wordSpan.textContent = result.wordForWord.wordForWord;
+  const wordLine = document.createElement('span');
+  wordLine.className = 'simalign-word-line';
+  wordLine.textContent = result.wordForWord.wordForWord;
 
-  container.appendChild(originalSpan);
+  container.appendChild(originalLine);
   container.appendChild(document.createElement('br'));
-  container.appendChild(wordSpan);
+  container.appendChild(wordLine);
   container.appendChild(document.createElement('br'));
 
   sentenceSpan.innerHTML = '';
@@ -329,13 +456,111 @@ function renderSimalignWordOnly(sentenceSpan, result, originalText) {
 }
 
 /**
- * Extract punctuation positions from text
+ * Build segmented line for original text with dual alignments (thought + word)
  */
-function extractSimalignPunctuation(text, tokens) {
-  const punctuationMap = {
-    beforeFirst: '',
-    afterTokens: []
-  };
+function buildSegmentedLineWithDualAlignments(text, tokens, type, thoughtAlignments, wordAlignments, role) {
+  const line = document.createElement('span');
+  line.className = `simalign-${type}-line`;
+
+  const punctuationMap = extractPunctuation(text, tokens);
+
+  if (punctuationMap.beforeFirst) {
+    line.appendChild(document.createTextNode(punctuationMap.beforeFirst));
+  }
+
+  tokens.forEach((token, idx) => {
+    const segment = document.createElement('span');
+    segment.className = 'simalign-word-segment';
+    segment.textContent = token;
+
+    // Store alignment group IDs for BOTH thought and word alignments
+    const groupIds = [];
+
+    if (thoughtAlignments && thoughtAlignments.length > 0) {
+      const groups = getGroupIdsForWord(idx, thoughtAlignments, role);
+      groupIds.push(...groups.map(g => `thought-${g}`));
+    }
+
+    if (wordAlignments && wordAlignments.length > 0) {
+      const groups = getGroupIdsForWord(idx, wordAlignments, role);
+      groupIds.push(...groups.map(g => `word-${g}`));
+    }
+
+    segment.setAttribute('data-groups', JSON.stringify(groupIds));
+    segment.setAttribute('data-word-index', idx.toString());
+    segment.setAttribute('data-line-type', type);
+
+    line.appendChild(segment);
+
+    const punctEntry = punctuationMap.afterTokens.find(p => p.afterTokenIndex === idx);
+    if (punctEntry) {
+      line.appendChild(document.createTextNode(punctEntry.punct));
+    }
+
+    if (idx < tokens.length - 1) {
+      line.appendChild(document.createTextNode(' '));
+    }
+  });
+
+  return line;
+}
+
+/**
+ * Build segmented line for translations with alignment data
+ */
+function buildSegmentedLine(text, tokens, type, alignments, role) {
+  const line = document.createElement('span');
+  line.className = `simalign-${type}-line`;
+
+  const punctuationMap = extractPunctuation(text, tokens);
+
+  if (punctuationMap.beforeFirst) {
+    line.appendChild(document.createTextNode(punctuationMap.beforeFirst));
+  }
+
+  tokens.forEach((token, idx) => {
+    if (token === 'null' && type === 'word') {
+      return;
+    }
+
+    const segment = document.createElement('span');
+    segment.className = 'simalign-word-segment';
+    segment.textContent = token;
+
+    // Store alignment group IDs
+    const groupIds = [];
+    if (alignments && alignments.length > 0) {
+      const groups = getGroupIdsForWord(idx, alignments, role);
+      groupIds.push(...groups.map(g => `${type}-${g}`));
+    }
+
+    segment.setAttribute('data-groups', JSON.stringify(groupIds));
+    segment.setAttribute('data-word-index', idx.toString());
+    segment.setAttribute('data-line-type', type);
+
+    line.appendChild(segment);
+
+    const punctEntry = punctuationMap.afterTokens.find(p => p.afterTokenIndex === idx);
+    if (punctEntry) {
+      line.appendChild(document.createTextNode(punctEntry.punct));
+    }
+
+    if (idx < tokens.length - 1) {
+      const hasNextToken = tokens.slice(idx + 1).some((t) => !(t === 'null' && type === 'word'));
+      if (hasNextToken) {
+        line.appendChild(document.createTextNode(' '));
+      }
+    }
+  });
+
+  return line;
+}
+
+/**
+ * Extract punctuation from text
+ */
+function extractPunctuation(text, tokens) {
+  const punctuationMap = { beforeFirst: '', afterTokens: [] };
 
   if (tokens.length === 0) return punctuationMap;
 
@@ -369,71 +594,9 @@ function extractSimalignPunctuation(text, tokens) {
 }
 
 /**
- * Build segmented line with alignment data and punctuation
+ * Get group IDs for a word based on alignments
  */
-function buildSimalignSegmentedLine(text, tokens, type, primaryAlignments, secondaryAlignments = null, role = 'source') {
-  const line = document.createElement('span');
-  line.className = `simalign-${type}-text`;
-
-  const punctuationMap = extractSimalignPunctuation(text, tokens);
-
-  if (punctuationMap.beforeFirst) {
-    line.appendChild(document.createTextNode(punctuationMap.beforeFirst));
-  }
-
-  tokens.forEach((token, idx) => {
-    if (token === 'null' && type === 'word') {
-      return;
-    }
-
-    const segment = document.createElement('span');
-    segment.className = 'simalign-word-segment';
-    segment.textContent = token;
-
-    const groupIds = [];
-
-    if (primaryAlignments && primaryAlignments.length > 0) {
-      const primaryGroups = getSimalignGroupIdsForWord(idx, primaryAlignments, role);
-      groupIds.push(...primaryGroups.map(g => `primary-${g}`));
-    }
-
-    if (secondaryAlignments && secondaryAlignments.length > 0) {
-      const secondaryGroups = getSimalignGroupIdsForWord(idx, secondaryAlignments, role);
-      groupIds.push(...secondaryGroups.map(g => `secondary-${g}`));
-    }
-
-    segment.setAttribute('data-groups', JSON.stringify(groupIds));
-    segment.setAttribute('data-word-index', idx);
-    segment.setAttribute('data-line-type', type);
-
-    line.appendChild(segment);
-
-    const punctEntry = punctuationMap.afterTokens.find(p => p.afterTokenIndex === idx);
-    if (punctEntry) {
-      line.appendChild(document.createTextNode(punctEntry.punct));
-    }
-
-    if (idx < tokens.length - 1 && !punctEntry) {
-      const hasNextToken = tokens.slice(idx + 1).some((t) => !(t === 'null' && type === 'word'));
-      if (hasNextToken) {
-        line.appendChild(document.createTextNode(' '));
-      }
-    } else if (idx < tokens.length - 1 && punctEntry) {
-      const hasNextToken = tokens.slice(idx + 1).some((t) => !(t === 'null' && type === 'word'));
-      if (hasNextToken) {
-        line.appendChild(document.createTextNode(' '));
-      }
-    }
-  });
-
-  return line;
-}
-
-/**
- * Get alignment group IDs for a specific word index
- * Uses the group's unique groupId to ensure merged groups share the same ID
- */
-function getSimalignGroupIdsForWord(wordIdx, alignments, role) {
+function getGroupIdsForWord(wordIdx, alignments, role) {
   const groupIds = [];
   const seenGroupIds = new Set();
 
@@ -443,7 +606,6 @@ function getSimalignGroupIdsForWord(wordIdx, alignments, role) {
     const wordsToCheck = role === 'source' ? group.sourceWords : group.targetWords;
 
     if (wordsToCheck && wordsToCheck.includes(wordIdx)) {
-      // Use the group's unique groupId instead of array index
       const gid = group.groupId !== undefined ? group.groupId : 0;
       if (!seenGroupIds.has(gid)) {
         seenGroupIds.add(gid);
@@ -456,27 +618,31 @@ function getSimalignGroupIdsForWord(wordIdx, alignments, role) {
 }
 
 /**
- * Add hover event listeners for alignment highlighting
+ * Add hover listeners for alignment highlighting
  */
-function addSimalignHoverListeners(container) {
+function addAlignmentHoverListeners(container) {
   const segments = container.querySelectorAll('.simalign-word-segment');
 
   segments.forEach(segment => {
-    segment.addEventListener('mouseenter', (e) => {
-      const groups = JSON.parse(e.target.getAttribute('data-groups') || '[]');
-      highlightSimalignSegments(container, groups);
+    segment.addEventListener('mouseenter', function(e) {
+      e.stopPropagation();
+      const groups = JSON.parse(this.getAttribute('data-groups') || '[]');
+      if (groups.length > 0) {
+        highlightAlignedSegments(container, groups);
+      }
     });
 
-    segment.addEventListener('mouseleave', () => {
-      clearSimalignHighlights(container);
+    segment.addEventListener('mouseleave', function(e) {
+      e.stopPropagation();
+      clearAlignmentHighlights(container);
     });
   });
 }
 
 /**
- * Highlight all segments that share alignment groups
+ * Highlight segments that share alignment groups
  */
-function highlightSimalignSegments(container, groupIds) {
+function highlightAlignedSegments(container, groupIds) {
   if (!groupIds || groupIds.length === 0) return;
 
   const segments = container.querySelectorAll('.simalign-word-segment');
@@ -486,44 +652,119 @@ function highlightSimalignSegments(container, groupIds) {
     const hasOverlap = groupIds.some(id => segGroups.includes(id));
 
     if (hasOverlap) {
-      seg.classList.add('highlighted');
-
-      const matchingGroup = groupIds.find(id => segGroups.includes(id));
-      const color = getSimalignGroupColor(matchingGroup);
-      seg.style.setProperty('--highlight-color', color);
+      seg.classList.add('simalign-highlighted');
     }
   });
 }
 
 /**
- * Clear all highlights
+ * Clear all alignment highlights
  */
-function clearSimalignHighlights(container) {
-  const segments = container.querySelectorAll('.simalign-word-segment.highlighted');
+function clearAlignmentHighlights(container) {
+  const segments = container.querySelectorAll('.simalign-word-segment.simalign-highlighted');
   segments.forEach(seg => {
-    seg.classList.remove('highlighted');
-    seg.style.removeProperty('--highlight-color');
+    seg.classList.remove('simalign-highlighted');
   });
 }
 
 /**
- * Get color for alignment group (single color for all groups)
+ * Handles messages from popup
  */
-function getSimalignGroupColor(groupId) {
-  return 'rgba(139, 107, 183, 0.3)'; // Purple highlight for all groups
+function handleSimalignMessage(message, sender, sendResponse) {
+  if (message.action === 'clearAll') {
+    clearAllTranslations();
+    sendResponse({ success: true });
+  } else if (message.action === 'toggle') {
+    if (simalignExtensionEnabled) {
+      disableSimalignExtension();
+    } else {
+      enableSimalignExtension();
+    }
+    chrome.storage.local.set({ extensionEnabled: simalignExtensionEnabled });
+    sendResponse({ success: true, enabled: simalignExtensionEnabled });
+  } else if (message.action === 'getState') {
+    sendResponse({ enabled: simalignExtensionEnabled });
+  } else if (message.action === 'languageChanged') {
+    const language = message.language;
+    simalignSourceLanguage = language.charAt(0).toUpperCase() + language.slice(1);
+    console.log('SimAlign Translator: Source language changed to', simalignSourceLanguage);
+    sendResponse({ success: true });
+  }
+  return true;
 }
 
 /**
- * Untranslate sentence: restore original text
+ * Clear all translations
  */
-function untranslateSimalignSentence(sentenceSpan) {
-  const original = sentenceSpan.getAttribute('data-simalign-original');
+function clearAllTranslations() {
+  simalignTranslatedSentences.forEach(sentenceSpan => {
+    untranslateSentence(sentenceSpan);
+  });
+  simalignTranslatedSentences.clear();
+  console.log('SimAlign Translator: All translations cleared');
+}
 
-  if (original) {
-    sentenceSpan.textContent = original;
-    sentenceSpan.removeAttribute('data-simalign-original');
-    sentenceSpan.classList.remove('simalign-translated');
-    simalignTranslatedSentences.delete(sentenceSpan);
+/**
+ * Create link popup
+ */
+function ensureLinkPopupExists() {
+  if (simalignLinkPopup) return;
+
+  simalignLinkPopup = document.createElement('div');
+  simalignLinkPopup.className = 'simalign-link-popup';
+  simalignLinkPopup.innerHTML = `
+    <a class="simalign-link-popup-url" href="#" target="_blank" rel="noopener noreferrer">
+      <span class="simalign-link-popup-icon">🔗</span>
+      <span class="simalign-link-popup-text">Open link</span>
+    </a>
+  `;
+  document.body.appendChild(simalignLinkPopup);
+
+  // Keep popup visible when hovering
+  simalignLinkPopup.addEventListener('mouseenter', () => {
+    simalignLinkPopup.classList.add('simalign-link-popup-visible');
+  });
+
+  simalignLinkPopup.addEventListener('mouseleave', () => {
+    hideLinkPopup();
+    simalignCurrentHoveredLink = null;
+  });
+
+  // Prevent clicks from bubbling
+  simalignLinkPopup.addEventListener('click', (e) => {
+    e.stopPropagation();
+  });
+}
+
+/**
+ * Show link popup at lower right of the link element
+ */
+function showLinkPopup(element, href) {
+  ensureLinkPopupExists();
+
+  const link = simalignLinkPopup.querySelector('.simalign-link-popup-url');
+  link.href = href;
+
+  // Always show "Open link" text
+  simalignLinkPopup.querySelector('.simalign-link-popup-text').textContent = 'Open link';
+
+  const rect = element.getBoundingClientRect();
+  const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+  const scrollLeft = window.pageXOffset || document.documentElement.scrollLeft;
+
+  // Position popup just below the link, aligned to its start
+  simalignLinkPopup.style.top = (rect.bottom + scrollTop + 2) + 'px';
+  simalignLinkPopup.style.left = (rect.left + scrollLeft) + 'px';
+
+  simalignLinkPopup.classList.add('simalign-link-popup-visible');
+}
+
+/**
+ * Hide link popup
+ */
+function hideLinkPopup() {
+  if (simalignLinkPopup) {
+    simalignLinkPopup.classList.remove('simalign-link-popup-visible');
   }
 }
 

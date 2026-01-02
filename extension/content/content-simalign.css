@@ -1,41 +1,42 @@
 /**
  * SimAlign Translation Display Styles
- * Inline display with hover-based alignment highlighting
- * Uses SimAlign for word alignments
+ * Sentence-level selection with hover highlighting
  */
 
-/* Color palette for alignment groups */
-:root {
-  --highlight-0: #FFE5B4; /* Peach */
-  --highlight-1: #B4E5FF; /* Light Blue */
-  --highlight-2: #C7FFB4; /* Light Green */
-  --highlight-3: #FFB4E5; /* Light Pink */
-  --highlight-4: #E5B4FF; /* Light Purple */
-  --highlight-5: #B4FFE5; /* Mint */
-  --highlight-6: #FFD4B4; /* Coral */
-  --highlight-7: #D4B4FF; /* Lavender */
-}
-
-/* Clickable sentence spans */
+/* Sentence spans - clickable when extension is active */
 .simalign-sentence {
   display: inline !important;
-  cursor: default !important;
+  cursor: pointer !important;
+  border-radius: 2px !important;
   transition: background-color 0.15s ease !important;
+  text-decoration: none !important;
 }
 
-.simalign-sentence.simalign-active {
+
+/* Purple hover tint on sentences */
+body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hover {
+  background-color: rgba(139, 107, 183, 0.15) !important;
+}
+
+/* Link words within sentences - blue underlined text */
+.simalign-link-word {
+  color: #2563eb !important;
+  text-decoration: underline !important;
   cursor: pointer !important;
 }
 
-.simalign-sentence.simalign-active:hover {
-  background-color: rgba(139, 107, 183, 0.1) !important;
-  border-radius: 2px !important;
+.simalign-link-word:hover {
+  color: #1d4ed8 !important;
 }
 
-/* Remove hover glow after translation */
+/* No hover effect on translated sentences */
+.simalign-sentence.simalign-translated {
+  cursor: pointer !important;
+  background-color: transparent !important;
+}
+
 .simalign-sentence.simalign-translated:hover {
   background-color: transparent !important;
-  cursor: default !important;
 }
 
 /* Loading state */
@@ -54,101 +55,168 @@
   50% { opacity: 1; }
 }
 
-/* Main container - inline display */
-.simalign-translation-inline {
+/* Translation container */
+.simalign-translation-container {
   display: inline !important;
 }
 
-/* Original text line */
-.simalign-original-text {
+/* Original line - normal text style */
+.simalign-original-line {
   display: inline !important;
+  font-style: normal !important;
   font-weight: inherit !important;
   color: inherit !important;
 }
 
-/* Thought-for-thought line (natural translation) */
-.simalign-thought-text {
+/* Thought-for-thought line */
+.simalign-thought-line {
   display: inline !important;
   font-size: 0.9em !important;
-  color: #059669 !important; /* Green */
+  color: #059669 !important;
   font-style: italic !important;
-  margin-left: 1em !important;
 }
 
-/* Word-for-word line (literal translation) */
-.simalign-word-text {
+/* Word-for-word line */
+.simalign-word-line {
   display: inline !important;
   font-size: 0.85em !important;
-  color: #8b6bb7 !important; /* Purple */
+  color: #8b6bb7 !important;
   font-style: italic !important;
-  margin-left: 1em !important;
 }
 
-/* Hoverable word segments */
+/* Hoverable word segments in translation lines */
 .simalign-word-segment {
   display: inline !important;
   cursor: pointer !important;
-  padding: 1px 3px !important;
+  padding: 1px 2px !important;
   border-radius: 2px !important;
-  transition: background-color 0.15s ease, transform 0.1s ease !important;
+  transition: background-color 0.1s ease !important;
 }
 
-/* Highlight on hover */
-.simalign-word-segment.highlighted {
+/* Alignment highlight on hover - underline only */
+.simalign-word-segment.simalign-highlighted {
   text-decoration: underline !important;
-  text-decoration-color: #374151 !important;
-  text-decoration-thickness: 3px !important;
-  text-underline-offset: 5px !important;
-  text-decoration-skip-ink: none !important;
-  font-weight: 600 !important;
+  text-decoration-color: #6b5b8a !important;
+  text-decoration-thickness: 2px !important;
+  text-underline-offset: 2px !important;
 }
 
-/* Error message styling */
+/* Error message */
 .simalign-error-message {
   display: inline !important;
   font-size: 0.9em !important;
-  color: #dc2626 !important; /* Red */
+  color: #dc2626 !important;
   font-style: italic !important;
-  margin-left: 1em !important;
+}
+
+/* Link popup */
+.simalign-link-popup {
+  position: absolute !important;
+  z-index: 2147483647 !important;
+  background: #ffffff !important;
+  border: 1px solid #d1d5db !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15) !important;
+  padding: 10px 14px !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: opacity 0.2s ease, visibility 0.2s ease !important;
+  pointer-events: none !important;
+  max-width: 400px !important;
+  min-width: 120px !important;
+}
+
+.simalign-link-popup.simalign-link-popup-visible {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+.simalign-link-popup-url {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  text-decoration: none !important;
+  color: #2563eb !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  line-height: 1.4 !important;
+}
+
+.simalign-link-popup-url:hover {
+  color: #1d4ed8 !important;
+  text-decoration: underline !important;
+}
+
+.simalign-link-popup-icon {
+  font-size: 18px !important;
+  flex-shrink: 0 !important;
+}
+
+.simalign-link-popup-text {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
 }
 
 /* Dark mode support */
 @media (prefers-color-scheme: dark) {
-  .simalign-thought-text {
-    color: #34d399 !important; /* Lighter green for dark mode */
+  body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hover {
+    background-color: rgba(167, 139, 250, 0.2) !important;
   }
 
-  .simalign-word-text {
-    color: #a78bfa !important; /* Lighter purple for dark mode */
+  .simalign-link-word {
+    color: #60a5fa !important;
+  }
+
+  .simalign-link-word:hover {
+    color: #93c5fd !important;
+  }
+
+  .simalign-thought-line {
+    color: #34d399 !important;
+  }
+
+  .simalign-word-line {
+    color: #a78bfa !important;
   }
 
   .simalign-error-message {
-    color: #ef4444 !important; /* Lighter red for dark mode */
+    color: #ef4444 !important;
   }
 
-  .simalign-sentence.simalign-active:hover {
-    background-color: rgba(167, 139, 250, 0.15) !important;
+  .simalign-word-segment.simalign-highlighted {
+    text-decoration-color: #a78bfa !important;
   }
 
-  /* Remove hover glow after translation in dark mode */
-  .simalign-sentence.simalign-translated:hover {
-    background-color: transparent !important;
+  .simalign-link-popup {
+    background: #1f2937 !important;
+    border-color: #374151 !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
   }
 
-  /* Lighter underline for dark mode */
-  .simalign-word-segment.highlighted {
-    text-decoration-color: #9ca3af !important;
+  .simalign-link-popup-url {
+    color: #60a5fa !important;
+  }
+
+  .simalign-link-popup-url:hover {
+    color: #93c5fd !important;
   }
 }
 
 /* Responsive adjustments */
 @media (max-width: 768px) {
-  .simalign-thought-text,
-  .simalign-word-text {
+  .simalign-thought-line,
+  .simalign-word-line {
     font-size: 0.85em !important;
   }
 
   .simalign-word-segment {
     padding: 2px 4px !important;
+  }
+
+  .simalign-link-popup {
+    max-width: 280px !important;
   }
 }

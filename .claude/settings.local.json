@@ -17,7 +17,8 @@
       "Bash(uv run python:*)",
       "Bash(dir /s /b)",
       "Bash(dir:*)",
-      "Bash(done)"
+      "Bash(done)",
+      "Bash(git -C /c/Users/alexa/Documents/Projects/reader branch:*)"
     ],
     "deny": [],
     "ask": []
