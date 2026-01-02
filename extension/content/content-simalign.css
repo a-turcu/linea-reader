@@ -95,7 +95,7 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   display: block !important;
   font-size: 0.7em !important; /* Smaller font */
   color: #666 !important; /* Grey text */
-  margin-top: -2px !important; /* Negative margin to pull subtitle closer */
+  margin-top: -1px !important; /* Negative margin to pull subtitle closer */
   line-height: 1 !important;
   text-align: center !important;
   white-space: nowrap !important; /* Prevent wrapping */
