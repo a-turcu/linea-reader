@@ -7,6 +7,8 @@
 // Global state
 let simalignSourceLanguage = 'Dutch';
 let simalignExtensionEnabled = false;
+let simalignGlobalTranslationType = 'azure'; // Global translation type (default)
+let simalignOverlayElement = null; // Reference to injected overlay
 
 // Store original HTML for elements before sentence wrapping
 const simalignOriginalHTML = new WeakMap();
@@ -34,6 +36,12 @@ function initializeSimalignExtension() {
       simalignSourceLanguage = result.sourceLanguage.charAt(0).toUpperCase() + result.sourceLanguage.slice(1);
       console.log('SimAlign Translator: Source language set to', simalignSourceLanguage);
     }
+  });
+
+  // Load saved translation type preference (but don't auto-enable extension)
+  chrome.storage.local.get(['currentTranslationType'], (result) => {
+    simalignGlobalTranslationType = result.currentTranslationType || 'azure';
+    console.log('SimAlign Translator: Translation type set to', simalignGlobalTranslationType);
   });
 }
 
@@ -336,9 +344,14 @@ async function handleSentenceClick(event) {
 
     // Store both translations in the element
     sentenceSpan.translationData = result;
-    sentenceSpan.currentTranslationType = 'azure'; // Start with Azure translation
+    sentenceSpan.currentTranslationType = simalignGlobalTranslationType; // Use global translation type
 
-    renderSubtitleTranslation(sentenceSpan, result.sourceTokens, result.translations.azure, 'azure');
+    renderSubtitleTranslation(
+      sentenceSpan,
+      result.sourceTokens,
+      result.translations[simalignGlobalTranslationType],
+      simalignGlobalTranslationType
+    );
 
     sentenceSpan.classList.add('simalign-translated');
     simalignTranslatedSentences.add(sentenceSpan);
@@ -360,18 +373,11 @@ async function handleSentenceClick(event) {
 
 /**
  * Cycle between translation types (Azure <-> Groq)
+ * Now cycles ALL sentences globally
  */
 function cycleTranslationType(sentenceSpan) {
-  if (!sentenceSpan.translationData) return;
-
-  // Toggle between azure and groq
-  const newType = sentenceSpan.currentTranslationType === 'azure' ? 'groq' : 'azure';
-  sentenceSpan.currentTranslationType = newType;
-
-  const translationData = sentenceSpan.translationData.translations[newType];
-  renderSubtitleTranslation(sentenceSpan, sentenceSpan.translationData.sourceTokens, translationData, newType);
-
-  console.log('SimAlign Translator: Switched to', newType, 'translation');
+  // Clicking any translated sentence now cycles ALL sentences globally
+  cycleAllTranslations();
 }
 
 /**
@@ -399,13 +405,6 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
 
   const container = document.createElement('span');
   container.className = 'simalign-translation-container';
-
-  // Add translation type indicator
-  const indicator = document.createElement('span');
-  indicator.className = 'simalign-translation-type-indicator';
-  indicator.textContent = translationType === 'azure' ? 'Thought-for-Thought' : 'Word-for-Word';
-  indicator.title = 'Click to cycle between translation types';
-  container.appendChild(indicator);
 
   // Reconstruct original text from source tokens for punctuation extraction
   const originalText = sentenceSpan.translationData ? sentenceSpan.translationData.original : sourceTokens.join(' ');
@@ -599,16 +598,39 @@ function extractPunctuation(text, tokens) {
  * Handles messages from popup
  */
 function handleSimalignMessage(message, sender, sendResponse) {
+  // Handle extension toggle from icon click
+  if (message.action === 'toggleExtension') {
+    if (simalignExtensionEnabled) {
+      disableSimalignExtension();
+      hideOverlay();
+    } else {
+      enableSimalignExtension();
+      showOverlay();
+    }
+    sendResponse({ success: true, enabled: simalignExtensionEnabled });
+    return true;
+  }
+
+  // Handle global translation type cycling
+  if (message.action === 'cycleTranslationType') {
+    cycleAllTranslations();
+    sendResponse({ success: true });
+    return true;
+  }
+
+  // EXISTING handlers below
   if (message.action === 'clearAll') {
     clearAllTranslations();
     sendResponse({ success: true });
   } else if (message.action === 'toggle') {
+    // Keep for backwards compatibility with old popup
     if (simalignExtensionEnabled) {
       disableSimalignExtension();
+      hideOverlay();
     } else {
       enableSimalignExtension();
+      showOverlay();
     }
-    chrome.storage.local.set({ extensionEnabled: simalignExtensionEnabled });
     sendResponse({ success: true, enabled: simalignExtensionEnabled });
   } else if (message.action === 'getState') {
     sendResponse({ enabled: simalignExtensionEnabled });
@@ -630,6 +652,138 @@ function clearAllTranslations() {
   });
   simalignTranslatedSentences.clear();
   console.log('SimAlign Translator: All translations cleared');
+}
+
+/**
+ * Create on-page overlay with language selector and translation type indicator
+ */
+function createOverlay() {
+  const overlay = document.createElement('div');
+  overlay.className = 'simalign-overlay';
+
+  overlay.innerHTML = `
+    <div class="simalign-overlay-header">
+      <span>Interlinear Reader</span>
+      <button class="simalign-overlay-close">×</button>
+    </div>
+    <div class="simalign-overlay-language">
+      <label>Source:</label>
+      <select class="simalign-overlay-language-select">
+        <option value="dutch">Dutch</option>
+        <option value="italian">Italian</option>
+      </select>
+    </div>
+    <div class="simalign-overlay-type">
+      <span class="simalign-overlay-type-label">Type:</span>
+      <span class="simalign-overlay-type-badge">Thought-for-Thought</span>
+      <button class="simalign-overlay-cycle-btn">↻</button>
+    </div>
+  `;
+
+  return overlay;
+}
+
+/**
+ * Show the on-page overlay
+ */
+function showOverlay() {
+  if (!simalignOverlayElement) {
+    simalignOverlayElement = createOverlay();
+    document.body.appendChild(simalignOverlayElement);
+    attachOverlayListeners();
+  }
+
+  // Load saved language and set select value
+  chrome.storage.sync.get(['sourceLanguage'], (result) => {
+    const languageSelect = simalignOverlayElement.querySelector('.simalign-overlay-language-select');
+    if (languageSelect) {
+      languageSelect.value = result.sourceLanguage || 'dutch';
+    }
+  });
+
+  updateOverlayTypeDisplay();
+}
+
+/**
+ * Hide and remove the on-page overlay
+ */
+function hideOverlay() {
+  if (simalignOverlayElement) {
+    simalignOverlayElement.remove();
+    simalignOverlayElement = null;
+  }
+}
+
+/**
+ * Attach event listeners to overlay elements
+ */
+function attachOverlayListeners() {
+  // Close button - turns extension OFF
+  const closeBtn = simalignOverlayElement.querySelector('.simalign-overlay-close');
+  closeBtn.addEventListener('click', () => {
+    disableSimalignExtension();
+    hideOverlay();
+  });
+
+  // Language selector
+  const languageSelect = simalignOverlayElement.querySelector('.simalign-overlay-language-select');
+  languageSelect.addEventListener('change', (e) => {
+    const newLang = e.target.value;
+    simalignSourceLanguage = newLang.charAt(0).toUpperCase() + newLang.slice(1);
+    chrome.storage.sync.set({ sourceLanguage: newLang });
+  });
+
+  // Cycle button
+  const cycleBtn = simalignOverlayElement.querySelector('.simalign-overlay-cycle-btn');
+  cycleBtn.addEventListener('click', () => {
+    cycleAllTranslations();
+  });
+}
+
+/**
+ * Update the translation type badge in the overlay
+ */
+function updateOverlayTypeDisplay() {
+  if (!simalignOverlayElement) return;
+
+  const badge = simalignOverlayElement.querySelector('.simalign-overlay-type-badge');
+  if (badge) {
+    badge.textContent = simalignGlobalTranslationType === 'azure'
+      ? 'Thought-for-Thought'
+      : 'Word-for-Word';
+  }
+}
+
+/**
+ * Cycle all translated sentences to the next translation type globally
+ */
+function cycleAllTranslations() {
+  // Toggle global type
+  simalignGlobalTranslationType =
+    simalignGlobalTranslationType === 'azure' ? 'groq' : 'azure';
+
+  // Save to storage
+  chrome.storage.local.set({ currentTranslationType: simalignGlobalTranslationType });
+
+  // Update overlay display
+  updateOverlayTypeDisplay();
+
+  // Re-render all translated sentences
+  simalignTranslatedSentences.forEach(sentenceSpan => {
+    if (!sentenceSpan.translationData) return;
+
+    sentenceSpan.currentTranslationType = simalignGlobalTranslationType;
+    const translationData = sentenceSpan.translationData.translations[simalignGlobalTranslationType];
+
+    renderSubtitleTranslation(
+      sentenceSpan,
+      sentenceSpan.translationData.sourceTokens,
+      translationData,
+      simalignGlobalTranslationType
+    );
+  });
+
+  console.log('SimAlign Translator: Cycled all translations to:', simalignGlobalTranslationType);
 }
 
 /**

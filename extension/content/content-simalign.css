@@ -293,36 +293,152 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
     display: inline !important;
     border: 1px solid rgba(250, 204, 21, 0.4) !important;
   }
+}
 
-  .simalign-translation-type-indicator {
-    background: rgba(139, 92, 246, 0.8) !important;
-    border-color: rgba(167, 139, 250, 0.6) !important;
+/* On-page overlay */
+.simalign-overlay {
+  position: fixed !important;
+  top: 20px !important;
+  right: 20px !important;
+  z-index: 2147483646 !important;
+  background: white !important;
+  border: 1px solid #d1d5db !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15) !important;
+  padding: 12px !important;
+  width: 260px !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  font-size: 14px !important;
+}
+
+.simalign-overlay-header {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  margin-bottom: 12px !important;
+  font-weight: 600 !important;
+  color: #8b6bb7 !important;
+}
+
+.simalign-overlay-close {
+  background: none !important;
+  border: none !important;
+  font-size: 24px !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  color: #6b7280 !important;
+  padding: 0 !important;
+  width: 24px !important;
+  height: 24px !important;
+}
+
+.simalign-overlay-close:hover {
+  color: #374151 !important;
+}
+
+.simalign-overlay-language {
+  margin-bottom: 12px !important;
+}
+
+.simalign-overlay-language label {
+  display: block !important;
+  margin-bottom: 4px !important;
+  font-size: 12px !important;
+  color: #6b7280 !important;
+}
+
+.simalign-overlay-language-select {
+  width: 100% !important;
+  padding: 6px 8px !important;
+  border: 1px solid #d1d5db !important;
+  border-radius: 4px !important;
+  font-size: 14px !important;
+  background: white !important;
+  cursor: pointer !important;
+}
+
+.simalign-overlay-type {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.simalign-overlay-type-label {
+  font-size: 12px !important;
+  color: #6b7280 !important;
+}
+
+.simalign-overlay-type-badge {
+  flex: 1 !important;
+  padding: 4px 8px !important;
+  background: rgba(139, 107, 183, 0.15) !important;
+  color: #8b6bb7 !important;
+  border-radius: 4px !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  text-align: center !important;
+}
+
+.simalign-overlay-cycle-btn {
+  background: #8b6bb7 !important;
+  border: none !important;
+  color: white !important;
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 4px !important;
+  cursor: pointer !important;
+  font-size: 16px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: background 0.2s ease !important;
+}
+
+.simalign-overlay-cycle-btn:hover {
+  background: #7a5ca6 !important;
+}
+
+/* Dark mode support for overlay */
+@media (prefers-color-scheme: dark) {
+  .simalign-overlay {
+    background: #1f2937 !important;
+    border-color: #374151 !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+  }
+
+  .simalign-overlay-header {
+    color: #a68cc7 !important;
+  }
+
+  .simalign-overlay-close {
+    color: #9ca3af !important;
+  }
+
+  .simalign-overlay-close:hover {
+    color: #d1d5db !important;
+  }
+
+  .simalign-overlay-language label,
+  .simalign-overlay-type-label {
+    color: #9ca3af !important;
+  }
+
+  .simalign-overlay-language-select {
+    background: #374151 !important;
+    border-color: #4b5563 !important;
     color: #f3f4f6 !important;
   }
 
-  .simalign-translation-type-indicator:hover {
-    background: rgba(139, 92, 246, 1) !important;
+  .simalign-overlay-type-badge {
+    background: rgba(167, 139, 250, 0.2) !important;
+    color: #a78bfa !important;
   }
-}
 
-/* Translation type indicator */
-.simalign-translation-type-indicator {
-  display: inline-block !important;
-  font-size: 0.65em !important;
-  padding: 2px 8px !important;
-  margin-right: 8px !important;
-  background: rgba(139, 107, 183, 0.8) !important;
-  color: #ffffff !important;
-  border-radius: 12px !important;
-  font-weight: 500 !important;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-  cursor: pointer !important;
-  transition: background-color 0.2s ease !important;
-  border: 1px solid rgba(139, 107, 183, 0.5) !important;
-  white-space: nowrap !important;
-  vertical-align: middle !important;
-}
+  .simalign-overlay-cycle-btn {
+    background: #a68cc7 !important;
+  }
 
-.simalign-translation-type-indicator:hover {
-  background: rgba(139, 107, 183, 1) !important;
+  .simalign-overlay-cycle-btn:hover {
+    background: #b89ad4 !important;
+  }
 }

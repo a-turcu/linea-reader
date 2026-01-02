@@ -82,3 +82,28 @@ async function handleGroqRequest(data) {
 
   return await response.json();
 }
+
+/**
+ * Extension icon click handler - toggles extension on/off
+ */
+chrome.action.onClicked.addListener((tab) => {
+  chrome.tabs.sendMessage(tab.id, { action: 'toggleExtension' }, (response) => {
+    if (chrome.runtime.lastError) {
+      console.error('Toggle failed:', chrome.runtime.lastError);
+      return;
+    }
+  });
+});
+
+/**
+ * Keyboard shortcut handler
+ */
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === 'cycle-translation-type') {
+    chrome.tabs.sendMessage(tab.id, { action: 'cycleTranslationType' }, (response) => {
+      if (chrome.runtime.lastError) {
+        console.error('Cycle failed:', chrome.runtime.lastError);
+      }
+    });
+  }
+});

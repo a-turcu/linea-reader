@@ -11,8 +11,16 @@
     "service_worker": "background/background.js"
   },
   "action": {
-    "default_popup": "popup/popup.html",
     "default_title": "Interlinear Translator"
+  },
+  "commands": {
+    "cycle-translation-type": {
+      "suggested_key": {
+        "default": "Alt+Shift+T",
+        "mac": "Alt+Shift+T"
+      },
+      "description": "Cycle translation type for all sentences"
+    }
   },
   "content_scripts": [
     {
