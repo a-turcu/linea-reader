@@ -427,28 +427,142 @@ function untranslateSentence(sentenceSpan) {
 }
 
 /**
+ * Render original text with aligned view formatting (word containers, underlines) but no subtitles
+ * @param {HTMLElement} sentenceSpan - The sentence span element
+ * @param {string[]} sourceTokens - Source language tokens
+ * @param {Object} azureData - Azure translation data with targetTokens and alignmentGroups
+ * @returns {HTMLElement} - Container with formatted original text
+ */
+function renderOriginalWithAlignedFormatting(sentenceSpan, sourceTokens, azureData) {
+  const { alignmentGroups } = azureData;
+
+  const container = document.createElement('span');
+  container.className = 'simalign-translation-container';
+
+  // Reconstruct original text from source tokens for punctuation extraction
+  const originalText = sentenceSpan.translationData ? sentenceSpan.translationData.original : sourceTokens.join(' ');
+  const punctMap = extractPunctuation(originalText, sourceTokens);
+
+  if (punctMap.beforeFirst) {
+    container.appendChild(document.createTextNode(punctMap.beforeFirst));
+  }
+
+  let i = 0;
+  while (i < sourceTokens.length) {
+    const group = alignmentGroups[i];
+
+    // Check if we have a consecutive group starting at i
+    let isConsecutiveGroupStart = false;
+    if (group && group.sourceWords && group.sourceWords.length > 1) {
+       const indices = group.sourceWords;
+       if (checkConsecutive(indices) && indices[0] === i) {
+           isConsecutiveGroupStart = true;
+       }
+    }
+
+    if (isConsecutiveGroupStart) {
+        // RENDER CONSECUTIVE GROUP
+        const indices = group.sourceWords;
+        const groupContainer = document.createElement('span');
+        groupContainer.className = 'simalign-group-container-simple';
+
+        // Wrapper for words to keep them horizontal
+        const wordsWrapper = document.createElement('span');
+        wordsWrapper.className = 'simalign-group-words-wrapper';
+
+        // Add words and punctuation
+        indices.forEach((idx, groupIdx) => {
+           const wordSpan = document.createElement('span');
+           wordSpan.textContent = sourceTokens[idx];
+           wordSpan.className = 'simalign-original-word';
+           wordSpan.setAttribute('data-source-idx', idx);
+
+           // Add hover handlers for thought translation alignment
+           addSourceWordHoverHandlers(wordSpan, idx);
+
+           wordsWrapper.appendChild(wordSpan);
+
+           const p = punctMap.afterTokens.find(p => p.afterTokenIndex === idx);
+           if (p) {
+               wordsWrapper.appendChild(document.createTextNode(p.punct));
+           }
+
+           if (groupIdx < indices.length - 1) {
+               wordsWrapper.appendChild(document.createTextNode(' '));
+           }
+        });
+
+        groupContainer.appendChild(wordsWrapper);
+        container.appendChild(groupContainer);
+
+        // Advance i to end of group
+        i = indices[indices.length - 1] + 1;
+
+    } else {
+        // RENDER INDIVIDUAL WORD (or part of non-consecutive group)
+        const wordContainer = document.createElement('span');
+        wordContainer.className = 'simalign-word-container-simple';
+
+        const wordSpan = document.createElement('span');
+        wordSpan.textContent = sourceTokens[i];
+        wordSpan.className = 'simalign-original-word';
+        wordSpan.setAttribute('data-source-idx', i);
+
+        // Add hover handlers for thought translation alignment
+        addSourceWordHoverHandlers(wordSpan, i);
+
+        if (group) {
+            // Word has alignment - wrap in underline wrapper for visual clarity
+            const wordWrapper = document.createElement('span');
+            wordWrapper.className = 'simalign-group-words-wrapper';
+            wordWrapper.appendChild(wordSpan);
+            wordContainer.appendChild(wordWrapper);
+        } else {
+            // No alignment - just add word without wrapper
+            wordContainer.appendChild(wordSpan);
+        }
+
+        container.appendChild(wordContainer);
+
+        const p = punctMap.afterTokens.find(p => p.afterTokenIndex === i);
+        if (p) {
+            container.appendChild(document.createTextNode(p.punct));
+        }
+
+        i++;
+    }
+
+    if (i < sourceTokens.length) {
+        container.appendChild(document.createTextNode(' '));
+    }
+  }
+
+  return container;
+}
+
+/**
  * Render simple two-line translation view
- * Shows original sentence and Azure translation only
+ * Shows original sentence with aligned formatting and Azure translation with alignment highlighting
  * @param {HTMLElement} sentenceSpan - The sentence span element
  * @param {string} originalText - Original sentence text
- * @param {string} translatedText - Azure translation text
+ * @param {string} translatedText - Azure translation text (unused, kept for compatibility)
+ * @param {string[]} sourceTokens - Source language tokens
+ * @param {Object} azureData - Azure translation data with targetTokens and alignmentGroups
  */
-function renderSimpleTranslation(sentenceSpan, originalText, translatedText) {
+function renderSimpleTranslation(sentenceSpan, originalText, translatedText, sourceTokens, azureData) {
   const container = document.createElement('div');
   container.className = 'simalign-simple-translation-container';
 
-  // Original line
-  const originalLine = document.createElement('div');
-  originalLine.className = 'simalign-simple-original';
-  originalLine.textContent = originalText;
+  // Original line - with aligned view formatting (word containers, underlines) but no subtitles
+  const originalFormatted = renderOriginalWithAlignedFormatting(sentenceSpan, sourceTokens, azureData);
 
-  // Translation line
-  const translatedLine = document.createElement('div');
-  translatedLine.className = 'simalign-simple-translated';
-  translatedLine.textContent = translatedText;
+  // Translation line - use the same function that creates hoverable words
+  const translationLine = renderThoughtTranslationWithAlignment(sourceTokens, azureData);
+  translationLine.classList.remove('simalign-thought-translation');
+  translationLine.classList.add('simalign-simple-translated');
 
-  container.appendChild(originalLine);
-  container.appendChild(translatedLine);
+  container.appendChild(originalFormatted);
+  container.appendChild(translationLine);
 
   sentenceSpan.innerHTML = '';
   sentenceSpan.appendChild(container);
@@ -486,8 +600,14 @@ async function handleFirstClick(sentenceSpan) {
     sentenceSpan.viewMode = 'simple';
     sentenceSpan.setAttribute('data-view-mode', 'simple');
 
-    // Render simple view (original + Azure translation only)
-    renderSimpleTranslation(sentenceSpan, result.original, result.translations.azure.translated);
+    // Render simple view (original + Azure translation with alignment highlighting)
+    renderSimpleTranslation(
+      sentenceSpan,
+      result.original,
+      result.translations.azure.translated,
+      result.sourceTokens,
+      result.translations.azure
+    );
 
     sentenceSpan.classList.add('simalign-translated');
     simalignTranslatedSentences.add(sentenceSpan);
@@ -712,11 +832,13 @@ function toggleToSimpleView(sentenceSpan) {
   sentenceSpan.viewMode = 'simple';
   sentenceSpan.setAttribute('data-view-mode', 'simple');
 
-  // Re-render simple view (original + thought-for-thought translation only)
+  // Re-render simple view (original + thought-for-thought translation with alignment highlighting)
   renderSimpleTranslation(
     sentenceSpan,
     sentenceSpan.translationData.original,
-    sentenceSpan.translationData.translations.azure.translated
+    sentenceSpan.translationData.translations.azure.translated,
+    sentenceSpan.translationData.sourceTokens,
+    sentenceSpan.translationData.translations.azure
   );
 
   console.log('SimAlign Translator: Toggled back to simple view');
