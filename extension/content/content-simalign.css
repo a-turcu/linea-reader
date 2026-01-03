@@ -99,11 +99,21 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   gap: 0px !important; /* Control spacing between word and subtitle */
 }
 
-/* Simple view containers (no subtitles, just inline) */
-.simalign-group-container-simple,
-.simalign-word-container-simple {
-  display: inline !important;
-  vertical-align: baseline !important;
+/* Hidden subtitles wrapper - hides subtitles and collapses their height */
+.simalign-hidden-subtitles-wrapper .simalign-subtitle {
+  display: none !important;
+  /* Completely remove from layout to prevent height/baseline issues */
+}
+
+/* Reduce spacing between words in simple view */
+.simalign-hidden-subtitles-wrapper .simalign-group-container,
+.simalign-hidden-subtitles-wrapper .simalign-word-container {
+  margin: 0 1px !important; /* Reduced from 4px to 1px */
+}
+
+/* Remove extra vertical space in simple view containers */
+.simalign-hidden-subtitles-wrapper .simalign-translation-container {
+  line-height: 1.5 !important; /* Normal line height without subtitle spacing */
 }
 
 /* Original text styles */
@@ -220,25 +230,9 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   cursor: pointer !important;
 }
 
-/* Override line-height for translation-container in simple view */
-.simalign-simple-translation-container .simalign-translation-container {
-  line-height: 1.5 !important; /* Normal line height since no subtitles */
+.simalign-hidden-subtitles-wrapper {
   display: block !important;
   margin-bottom: 8px !important;
-}
-
-.simalign-simple-original {
-  font-size: 1em !important;
-  color: inherit !important;
-  font-weight: 500 !important;
-  margin-bottom: 4px !important;
-  line-height: 1.5 !important;
-}
-
-.simalign-simple-original-word {
-  cursor: pointer !important;
-  transition: border-bottom 0.2s ease !important;
-  display: inline !important;
 }
 
 .simalign-simple-translated {
