@@ -29,11 +29,20 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
 }
 
 /* Translated sentences are clickable to cycle translation types */
-/* Purple pointer cursor for translated sentences */
 .simalign-sentence.simalign-translated {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M7 2l10 10-4 1 3 5-2 1-3-5-3 3z' fill='%238b6bb7' stroke='%23ffffff' stroke-width='1'/%3E%3C/svg%3E") 7 2, pointer !important;
+  cursor: pointer !important;
   background-color: transparent !important;
   position: relative !important;
+}
+
+/* Simple view: + cursor */
+.simalign-sentence.simalign-translated[data-view-mode="simple"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ctext x='16' y='24' font-family='Arial' font-size='28' font-weight='bold' fill='%23ffffff' stroke='%23000000' stroke-width='1.5' text-anchor='middle'%3E+%3C/text%3E%3C/svg%3E") 16 16, pointer !important;
+}
+
+/* Aligned view: − cursor */
+.simalign-sentence.simalign-translated[data-view-mode="aligned"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ctext x='16' y='24' font-family='Arial' font-size='28' font-weight='bold' fill='%23ffffff' stroke='%23000000' stroke-width='1.5' text-anchor='middle'%3E−%3C/text%3E%3C/svg%3E") 16 16, pointer !important;
 }
 
 /* Child elements in translated sentences inherit cursor */
