@@ -20,6 +20,13 @@ let simalignLinkPopup = null;
 // Track current hovered link for popup
 let simalignCurrentHoveredLink = null;
 
+// Concentration mode state
+let concentrationModeActive = false;
+let concentrationHoverTimeout = null;
+let concentrationDimOverlay = null;
+let concentrationFocusedElement = null;
+const CONCENTRATION_HOVER_DELAY = 500; // 0.5 seconds
+
 /**
  * Initialize extension on page load
  */
@@ -91,6 +98,9 @@ function enableSimalignExtension() {
 function disableSimalignExtension() {
   simalignExtensionEnabled = false;
   document.body.classList.remove('simalign-extension-active');
+
+  // Clean up concentration mode
+  cleanupConcentrationMode();
 
   // Restore all processed elements to original HTML
   simalignProcessedElements.forEach(element => {
@@ -294,6 +304,15 @@ function setupSentenceListeners(sentenceSpan) {
       }, 300);
     }
   });
+
+  // Concentration mode hover handlers
+  sentenceSpan.addEventListener('mouseenter', () => {
+    handleConcentrationMouseEnter(sentenceSpan);
+  });
+
+  sentenceSpan.addEventListener('mouseleave', () => {
+    handleConcentrationMouseLeave(sentenceSpan);
+  });
 }
 
 /**
@@ -447,6 +466,11 @@ async function handleFirstClick(sentenceSpan) {
 
     sentenceSpan.classList.add('simalign-translated');
     simalignTranslatedSentences.add(sentenceSpan);
+
+    // Start concentration mode timer only if cursor is still over the element
+    if (sentenceSpan.matches(':hover')) {
+      handleConcentrationMouseEnter(sentenceSpan);
+    }
 
   } catch (error) {
     console.error('SimAlign Translator: Translation error:', error);
@@ -1096,6 +1120,130 @@ function hideLinkPopup() {
 function isOverTranslation(element) {
   // Check if element or any parent is a translation element
   return element.closest('.simalign-simple-translated, .simalign-thought-translation') !== null;
+}
+
+/**
+ * Create the concentration mode dim overlay
+ */
+function createConcentrationOverlay() {
+  if (concentrationDimOverlay) return;
+
+  concentrationDimOverlay = document.createElement('div');
+  concentrationDimOverlay.className = 'simalign-concentration-overlay';
+  document.body.appendChild(concentrationDimOverlay);
+
+  // Click on overlay exits concentration mode
+  concentrationDimOverlay.addEventListener('click', exitConcentrationMode);
+}
+
+/**
+ * Enter concentration mode - dim everything except the focused element
+ * @param {HTMLElement} element - The sentence element to focus on
+ */
+function enterConcentrationMode(element) {
+  if (concentrationModeActive && concentrationFocusedElement === element) return;
+
+  createConcentrationOverlay();
+
+  // If already focused on something else, remove its highlight first
+  if (concentrationFocusedElement && concentrationFocusedElement !== element) {
+    concentrationFocusedElement.classList.remove('simalign-concentration-focus');
+  }
+
+  concentrationFocusedElement = element;
+  concentrationModeActive = true;
+
+  // Add focus class to the element
+  element.classList.add('simalign-concentration-focus');
+
+  // Activate the dim overlay with gradual fade
+  requestAnimationFrame(() => {
+    concentrationDimOverlay.classList.add('simalign-concentration-active');
+  });
+
+  console.log('SimAlign Translator: Entered concentration mode');
+}
+
+/**
+ * Exit concentration mode - restore normal view
+ */
+function exitConcentrationMode() {
+  if (!concentrationModeActive) return;
+
+  // Clear any pending hover timeout
+  if (concentrationHoverTimeout) {
+    clearTimeout(concentrationHoverTimeout);
+    concentrationHoverTimeout = null;
+  }
+
+  // Remove focus from current element
+  if (concentrationFocusedElement) {
+    concentrationFocusedElement.classList.remove('simalign-concentration-focus');
+    concentrationFocusedElement = null;
+  }
+
+  // Fade out the overlay
+  if (concentrationDimOverlay) {
+    concentrationDimOverlay.classList.remove('simalign-concentration-active');
+  }
+
+  concentrationModeActive = false;
+  console.log('SimAlign Translator: Exited concentration mode');
+}
+
+/**
+ * Handle mouse enter on translated sentence for concentration mode
+ * @param {HTMLElement} sentenceSpan - The sentence span element
+ */
+function handleConcentrationMouseEnter(sentenceSpan) {
+  // Only trigger for translated sentences in simple view (view 1)
+  if (!sentenceSpan.classList.contains('simalign-translated')) return;
+  if (sentenceSpan.viewMode !== 'simple') return;
+
+  // Clear any existing timeout
+  if (concentrationHoverTimeout) {
+    clearTimeout(concentrationHoverTimeout);
+  }
+
+  // If concentration mode is already active, switch focus immediately
+  if (concentrationModeActive) {
+    enterConcentrationMode(sentenceSpan);
+    return;
+  }
+
+  // Set timeout to enter concentration mode after delay
+  concentrationHoverTimeout = setTimeout(() => {
+    enterConcentrationMode(sentenceSpan);
+  }, CONCENTRATION_HOVER_DELAY);
+}
+
+/**
+ * Handle mouse leave on translated sentence
+ * @param {HTMLElement} sentenceSpan - The sentence span element
+ */
+function handleConcentrationMouseLeave(sentenceSpan) {
+  // Clear the hover timeout if we leave before it triggers
+  if (concentrationHoverTimeout) {
+    clearTimeout(concentrationHoverTimeout);
+    concentrationHoverTimeout = null;
+  }
+
+  // Exit concentration mode immediately when leaving the focused element
+  if (concentrationModeActive && concentrationFocusedElement === sentenceSpan) {
+    exitConcentrationMode();
+  }
+}
+
+/**
+ * Clean up concentration mode when extension is disabled
+ */
+function cleanupConcentrationMode() {
+  exitConcentrationMode();
+
+  if (concentrationDimOverlay) {
+    concentrationDimOverlay.remove();
+    concentrationDimOverlay = null;
+  }
 }
 
 // Initialize on page load

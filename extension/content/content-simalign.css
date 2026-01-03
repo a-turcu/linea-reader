@@ -511,3 +511,41 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
     color: #f3f4f6 !important;
   }
 }
+
+/* ============================================
+   Concentration Mode Styles
+   ============================================ */
+
+/* Full-page dim overlay */
+.simalign-concentration-overlay {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background-color: rgba(0, 0, 0, 0) !important;
+  z-index: 2147483640 !important;
+  pointer-events: none !important;
+  transition: background-color 0.4s ease-out !important;
+}
+
+/* Active state - dim the page */
+.simalign-concentration-overlay.simalign-concentration-active {
+  background-color: rgba(0, 0, 0, 0.7) !important;
+  pointer-events: auto !important;
+}
+
+/* Focused element - appears above the overlay */
+.simalign-sentence.simalign-concentration-focus {
+  position: relative !important;
+  z-index: 2147483641 !important;
+}
+
+/* Dark mode concentration styles */
+@media (prefers-color-scheme: dark) {
+  .simalign-concentration-overlay.simalign-concentration-active {
+    background-color: rgba(0, 0, 0, 0.8) !important;
+  }
+}
