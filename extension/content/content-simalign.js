@@ -394,6 +394,78 @@ function untranslateSentence(sentenceSpan) {
 }
 
 /**
+ * Measure text width using a temporary element
+ * @param {string} text - The text to measure
+ * @param {string} className - CSS class to apply for accurate measurement
+ * @returns {number} Width in pixels
+ */
+function measureTextWidth(text, className) {
+  const measureEl = document.createElement('span');
+  measureEl.className = className;
+  measureEl.style.visibility = 'hidden';
+  measureEl.style.position = 'absolute';
+  measureEl.style.whiteSpace = 'nowrap';
+  measureEl.textContent = text;
+  document.body.appendChild(measureEl);
+  const width = measureEl.offsetWidth;
+  document.body.removeChild(measureEl);
+  return width;
+}
+
+/**
+ * Precompute max widths for all word/group containers across both translation types
+ * @param {string[]} sourceTokens - Source language tokens
+ * @param {Object} azureData - Azure translation data with targetTokens and alignmentGroups
+ * @param {Object} groqData - Groq translation data with targetTokens and alignmentGroups
+ * @returns {number[]} Array of max widths for each source token position
+ */
+function precomputeMaxWidths(sourceTokens, azureData, groqData) {
+  const maxWidths = new Array(sourceTokens.length).fill(0);
+
+  // Process each word/group position
+  let i = 0;
+  while (i < sourceTokens.length) {
+    const azureGroup = azureData.alignmentGroups[i];
+    const groqGroup = groqData.alignmentGroups[i];
+
+    // Check if this is a consecutive group starting at i
+    let groupLength = 1;
+    if (azureGroup && azureGroup.sourceWords && azureGroup.sourceWords.length > 1) {
+      const indices = azureGroup.sourceWords;
+      if (checkConsecutive(indices) && indices[0] === i) {
+        groupLength = indices.length;
+      }
+    } else if (groqGroup && groqGroup.sourceWords && groqGroup.sourceWords.length > 1) {
+      const indices = groqGroup.sourceWords;
+      if (checkConsecutive(indices) && indices[0] === i) {
+        groupLength = indices.length;
+      }
+    }
+
+    // Measure both translation widths for this position
+    const azureText = azureGroup && azureGroup.targetWords
+      ? azureGroup.targetWords.map(ti => azureData.targetTokens[ti]).join(' ')
+      : '-';
+    const groqText = groqGroup && groqGroup.targetWords
+      ? groqGroup.targetWords.map(ti => groqData.targetTokens[ti]).join(' ')
+      : '-';
+
+    const azureWidth = measureTextWidth(azureText, 'simalign-subtitle');
+    const groqWidth = measureTextWidth(groqText, 'simalign-subtitle');
+    const maxWidth = Math.max(azureWidth, groqWidth);
+
+    // Apply max width to all positions in this group
+    for (let j = 0; j < groupLength; j++) {
+      maxWidths[i + j] = maxWidth;
+    }
+
+    i += groupLength;
+  }
+
+  return maxWidths;
+}
+
+/**
  * Render subtitle style translation
  * @param {HTMLElement} sentenceSpan - The sentence span element
  * @param {string[]} sourceTokens - Source language tokens
@@ -402,6 +474,14 @@ function untranslateSentence(sentenceSpan) {
  */
 function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, translationType) {
   const { targetTokens, alignmentGroups } = translationData;
+
+  // Precompute max widths across both translation types to prevent layout shift
+  const allTranslations = sentenceSpan.translationData.translations;
+  const maxWidths = precomputeMaxWidths(
+    sourceTokens,
+    allTranslations.azure,
+    allTranslations.groq
+  );
 
   const container = document.createElement('span');
   container.className = 'simalign-translation-container';
@@ -447,7 +527,12 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
         const indices = group.sourceWords;
         const groupContainer = document.createElement('span');
         groupContainer.className = 'simalign-group-container';
-        
+
+        // Apply precomputed max width to prevent layout shift
+        if (maxWidths[i] > 0) {
+          groupContainer.style.minWidth = maxWidths[i] + 'px';
+        }
+
         // Wrapper for words to keep them horizontal
         const wordsWrapper = document.createElement('span');
         wordsWrapper.className = 'simalign-group-words-wrapper';
@@ -487,6 +572,11 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
         // RENDER INDIVIDUAL WORD (or part of non-consecutive group)
         const wordContainer = document.createElement('span');
         wordContainer.className = 'simalign-word-container';
+
+        // Apply precomputed max width to prevent layout shift
+        if (maxWidths[i] > 0) {
+          wordContainer.style.minWidth = maxWidths[i] + 'px';
+        }
 
         const wordSpan = document.createElement('span');
         wordSpan.textContent = sourceTokens[i];
