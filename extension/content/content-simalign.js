@@ -527,12 +527,14 @@ function renderThoughtTranslationWithAlignment(sourceTokens, azureData) {
     wordSpan.setAttribute('data-target-idx', targetIdx);
 
     // Add hover handlers for alignment highlighting
-    wordSpan.addEventListener('mouseenter', () => {
-      highlightAlignedWords(sourceTokens, alignmentGroups, targetIdx, 'target');
+    wordSpan.addEventListener('mouseenter', (e) => {
+      const sentenceSpan = e.target.closest('.simalign-sentence');
+      highlightAlignedWords(sourceTokens, alignmentGroups, targetIdx, 'target', sentenceSpan);
     });
 
-    wordSpan.addEventListener('mouseleave', () => {
-      clearAlignmentHighlights();
+    wordSpan.addEventListener('mouseleave', (e) => {
+      const sentenceSpan = e.target.closest('.simalign-sentence');
+      clearAlignmentHighlights(sentenceSpan);
     });
 
     container.appendChild(wordSpan);
@@ -552,10 +554,13 @@ function renderThoughtTranslationWithAlignment(sourceTokens, azureData) {
  * @param {Array} alignmentGroups - Alignment groups
  * @param {number} hoveredIdx - Index of hovered word
  * @param {string} type - 'source' or 'target'
+ * @param {HTMLElement} sentenceSpan - The sentence container to scope the highlighting
  */
-function highlightAlignedWords(sourceTokens, alignmentGroups, hoveredIdx, type) {
+function highlightAlignedWords(sourceTokens, alignmentGroups, hoveredIdx, type, sentenceSpan) {
+  if (!sentenceSpan) return;
+
   // Clear any existing highlights first
-  clearAlignmentHighlights();
+  clearAlignmentHighlights(sentenceSpan);
 
   if (type === 'target') {
     // Find source words aligned to this target word
@@ -566,16 +571,16 @@ function highlightAlignedWords(sourceTokens, alignmentGroups, hoveredIdx, type) 
       }
     });
 
-    // Highlight source words
+    // Highlight source words (only within this sentence)
+    const sourceWords = sentenceSpan.querySelectorAll(`.simalign-original-word`);
     sourceIndices.forEach(sourceIdx => {
-      const sourceWords = document.querySelectorAll(`.simalign-original-word`);
       if (sourceWords[sourceIdx]) {
         sourceWords[sourceIdx].classList.add('simalign-alignment-highlight');
       }
     });
 
-    // Highlight the hovered target word
-    const thoughtWords = document.querySelectorAll('.simalign-thought-word');
+    // Highlight the hovered target word (only within this sentence)
+    const thoughtWords = sentenceSpan.querySelectorAll('.simalign-thought-word');
     thoughtWords.forEach(word => {
       if (parseInt(word.getAttribute('data-target-idx')) === hoveredIdx) {
         word.classList.add('simalign-alignment-highlight');
@@ -585,8 +590,8 @@ function highlightAlignedWords(sourceTokens, alignmentGroups, hoveredIdx, type) 
     // Find target words aligned to this source word
     const group = alignmentGroups[hoveredIdx];
     if (group && group.targetWords) {
-      // Highlight target words in thought translation
-      const thoughtWords = document.querySelectorAll('.simalign-thought-word');
+      // Highlight target words in thought translation (only within this sentence)
+      const thoughtWords = sentenceSpan.querySelectorAll('.simalign-thought-word');
       group.targetWords.forEach(targetIdx => {
         thoughtWords.forEach(word => {
           if (parseInt(word.getAttribute('data-target-idx')) === targetIdx) {
@@ -595,9 +600,9 @@ function highlightAlignedWords(sourceTokens, alignmentGroups, hoveredIdx, type) 
         });
       });
 
-      // Highlight all source words in this group
+      // Highlight all source words in this group (only within this sentence)
       if (group.sourceWords) {
-        const sourceWords = document.querySelectorAll(`.simalign-original-word`);
+        const sourceWords = sentenceSpan.querySelectorAll(`.simalign-original-word`);
         group.sourceWords.forEach(sourceIdx => {
           if (sourceWords[sourceIdx]) {
             sourceWords[sourceIdx].classList.add('simalign-alignment-highlight');
@@ -609,10 +614,13 @@ function highlightAlignedWords(sourceTokens, alignmentGroups, hoveredIdx, type) 
 }
 
 /**
- * Clear all alignment highlights
+ * Clear all alignment highlights within a sentence
+ * @param {HTMLElement} sentenceSpan - The sentence container to scope the clearing
  */
-function clearAlignmentHighlights() {
-  document.querySelectorAll('.simalign-alignment-highlight').forEach(el => {
+function clearAlignmentHighlights(sentenceSpan) {
+  if (!sentenceSpan) return;
+
+  sentenceSpan.querySelectorAll('.simalign-alignment-highlight').forEach(el => {
     el.classList.remove('simalign-alignment-highlight');
   });
 }
@@ -629,12 +637,13 @@ function addSourceWordHoverHandlers(wordSpan, sourceIdx) {
     if (sentenceSpan && sentenceSpan.translationData) {
       const sourceTokens = sentenceSpan.translationData.sourceTokens;
       const azureData = sentenceSpan.translationData.translations.azure;
-      highlightAlignedWords(sourceTokens, azureData.alignmentGroups, sourceIdx, 'source');
+      highlightAlignedWords(sourceTokens, azureData.alignmentGroups, sourceIdx, 'source', sentenceSpan);
     }
   });
 
   wordSpan.addEventListener('mouseleave', () => {
-    clearAlignmentHighlights();
+    const sentenceSpan = wordSpan.closest('.simalign-sentence');
+    clearAlignmentHighlights(sentenceSpan);
   });
 }
 
@@ -810,20 +819,20 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
   const originalText = sentenceSpan.translationData ? sentenceSpan.translationData.original : sourceTokens.join(' ');
   const punctMap = extractPunctuation(originalText, sourceTokens);
 
-  // Identify all groups and assign colors
-  const groupColors = new Map();
-  let colorIndex = 0;
-  const seenGroupIds = new Set();
+  // DISABLED: Identify all groups and assign colors
+  // const groupColors = new Map();
+  // let colorIndex = 0;
+  // const seenGroupIds = new Set();
 
-  alignmentGroups.forEach(group => {
-    if (group && group.sourceWords && group.sourceWords.length > 1) {
-      if (!seenGroupIds.has(group.groupId)) {
-        groupColors.set(group.groupId, colorIndex % 5);
-        colorIndex++;
-        seenGroupIds.add(group.groupId);
-      }
-    }
-  });
+  // alignmentGroups.forEach(group => {
+  //   if (group && group.sourceWords && group.sourceWords.length > 1) {
+  //     if (!seenGroupIds.has(group.groupId)) {
+  //       groupColors.set(group.groupId, colorIndex % 5);
+  //       colorIndex++;
+  //       seenGroupIds.add(group.groupId);
+  //     }
+  //   }
+  // });
 
   if (punctMap.beforeFirst) {
     container.appendChild(document.createTextNode(punctMap.beforeFirst));
@@ -857,13 +866,13 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
         const wordsWrapper = document.createElement('span');
         wordsWrapper.className = 'simalign-group-words-wrapper';
 
-        // Apply color to consecutive groups
-        if (group.sourceWords.length > 1) {
-            const colorIdx = groupColors.get(group.groupId);
-            if (colorIdx !== undefined) {
-                wordsWrapper.classList.add(`simalign-group-color-${colorIdx}`);
-            }
-        }
+        // DISABLED: Apply color to consecutive groups
+        // if (group.sourceWords.length > 1) {
+        //     const colorIdx = groupColors.get(group.groupId);
+        //     if (colorIdx !== undefined) {
+        //         wordsWrapper.classList.add(`simalign-group-color-${colorIdx}`);
+        //     }
+        // }
         
         // Add words and punctuation
         indices.forEach((idx, groupIdx) => {
@@ -924,13 +933,13 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
             const wordWrapper = document.createElement('span');
             wordWrapper.className = 'simalign-group-words-wrapper';
 
-            // Check if this is a group and apply color
-            if (group.sourceWords.length > 1) {
-                const colorIdx = groupColors.get(group.groupId);
-                if (colorIdx !== undefined) {
-                    wordWrapper.classList.add(`simalign-group-color-${colorIdx}`);
-                }
-            }
+            // DISABLED: Check if this is a group and apply color
+            // if (group.sourceWords.length > 1) {
+            //     const colorIdx = groupColors.get(group.groupId);
+            //     if (colorIdx !== undefined) {
+            //         wordWrapper.classList.add(`simalign-group-color-${colorIdx}`);
+            //     }
+            // }
 
             wordWrapper.appendChild(wordSpan);
             wordContainer.appendChild(wordWrapper);
