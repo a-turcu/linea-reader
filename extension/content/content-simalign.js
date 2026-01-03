@@ -22,6 +22,7 @@ let simalignCurrentHoveredLink = null;
 
 // Concentration mode state
 let concentrationModeActive = false;
+let concentrationModeEnabled = false; // User preference
 let concentrationHoverTimeout = null;
 let concentrationDimOverlay = null;
 let concentrationFocusedElement = null;
@@ -36,12 +37,14 @@ function initializeSimalignExtension() {
   // Listen for messages from popup
   chrome.runtime.onMessage.addListener(handleSimalignMessage);
 
-  // Load saved language preference
-  chrome.storage.sync.get(['sourceLanguage'], (result) => {
+  // Load saved preferences
+  chrome.storage.sync.get(['sourceLanguage', 'concentrationMode'], (result) => {
     if (result.sourceLanguage) {
       simalignSourceLanguage = result.sourceLanguage.charAt(0).toUpperCase() + result.sourceLanguage.slice(1);
       console.log('SimAlign Translator: Source language set to', simalignSourceLanguage);
     }
+    concentrationModeEnabled = result.concentrationMode || false;
+    console.log('SimAlign Translator: Concentration mode', concentrationModeEnabled ? 'enabled' : 'disabled');
   });
 }
 
@@ -961,6 +964,14 @@ function handleSimalignMessage(message, sender, sendResponse) {
     simalignSourceLanguage = language.charAt(0).toUpperCase() + language.slice(1);
     console.log('SimAlign Translator: Source language changed to', simalignSourceLanguage);
     sendResponse({ success: true });
+  } else if (message.action === 'concentrationModeChanged') {
+    concentrationModeEnabled = message.enabled;
+    console.log('SimAlign Translator: Concentration mode', concentrationModeEnabled ? 'enabled' : 'disabled');
+    // Exit concentration mode if it was active and is now disabled
+    if (!concentrationModeEnabled && concentrationModeActive) {
+      exitConcentrationMode();
+    }
+    sendResponse({ success: true });
   }
   return true;
 }
@@ -995,6 +1006,11 @@ function createOverlay() {
         <option value="italian">Italian</option>
       </select>
     </div>
+    <label class="simalign-overlay-checkbox">
+      <input type="checkbox" class="simalign-overlay-concentration" />
+      <span>Concentration mode</span>
+    </label>
+    <button class="simalign-overlay-clear">Clear all</button>
   `;
 
   return overlay;
@@ -1010,11 +1026,15 @@ function showOverlay() {
     attachOverlayListeners();
   }
 
-  // Load saved language and set select value
-  chrome.storage.sync.get(['sourceLanguage'], (result) => {
+  // Load saved settings
+  chrome.storage.sync.get(['sourceLanguage', 'concentrationMode'], (result) => {
     const languageSelect = simalignOverlayElement.querySelector('.simalign-overlay-language-select');
     if (languageSelect) {
       languageSelect.value = result.sourceLanguage || 'dutch';
+    }
+    const concentrationCheckbox = simalignOverlayElement.querySelector('.simalign-overlay-concentration');
+    if (concentrationCheckbox) {
+      concentrationCheckbox.checked = result.concentrationMode || false;
     }
   });
 }
@@ -1046,6 +1066,22 @@ function attachOverlayListeners() {
     const newLang = e.target.value;
     simalignSourceLanguage = newLang.charAt(0).toUpperCase() + newLang.slice(1);
     chrome.storage.sync.set({ sourceLanguage: newLang });
+  });
+
+  // Concentration mode checkbox
+  const concentrationCheckbox = simalignOverlayElement.querySelector('.simalign-overlay-concentration');
+  concentrationCheckbox.addEventListener('change', (e) => {
+    concentrationModeEnabled = e.target.checked;
+    chrome.storage.sync.set({ concentrationMode: concentrationModeEnabled });
+    if (!concentrationModeEnabled && concentrationModeActive) {
+      exitConcentrationMode();
+    }
+  });
+
+  // Clear all button
+  const clearBtn = simalignOverlayElement.querySelector('.simalign-overlay-clear');
+  clearBtn.addEventListener('click', () => {
+    clearAllTranslations();
   });
 }
 
@@ -1196,6 +1232,9 @@ function exitConcentrationMode() {
  * @param {HTMLElement} sentenceSpan - The sentence span element
  */
 function handleConcentrationMouseEnter(sentenceSpan) {
+  // Check if concentration mode is enabled by user
+  if (!concentrationModeEnabled) return;
+
   // Only trigger for translated sentences in simple view (view 1)
   if (!sentenceSpan.classList.contains('simalign-translated')) return;
   if (sentenceSpan.viewMode !== 'simple') return;

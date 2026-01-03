@@ -481,6 +481,39 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   cursor: pointer !important;
 }
 
+.simalign-overlay-checkbox {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin-bottom: 12px !important;
+  font-size: 13px !important;
+  color: #374151 !important;
+  cursor: pointer !important;
+}
+
+.simalign-overlay-checkbox input {
+  width: 16px !important;
+  height: 16px !important;
+  accent-color: #8b6bb7 !important;
+  cursor: pointer !important;
+}
+
+.simalign-overlay-clear {
+  width: 100% !important;
+  padding: 8px 12px !important;
+  background: #f3f4f6 !important;
+  border: 1px solid #d1d5db !important;
+  border-radius: 4px !important;
+  font-size: 13px !important;
+  color: #374151 !important;
+  cursor: pointer !important;
+  transition: background-color 0.15s ease !important;
+}
+
+.simalign-overlay-clear:hover {
+  background: #e5e7eb !important;
+}
+
 /* Dark mode support for overlay */
 @media (prefers-color-scheme: dark) {
   .simalign-overlay {
@@ -509,6 +542,20 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
     background: #374151 !important;
     border-color: #4b5563 !important;
     color: #f3f4f6 !important;
+  }
+
+  .simalign-overlay-checkbox {
+    color: #d1d5db !important;
+  }
+
+  .simalign-overlay-clear {
+    background: #374151 !important;
+    border-color: #4b5563 !important;
+    color: #d1d5db !important;
+  }
+
+  .simalign-overlay-clear:hover {
+    background: #4b5563 !important;
   }
 }
 
