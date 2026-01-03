@@ -103,6 +103,15 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
 .simalign-original-word {
   color: inherit !important;
   font-family: inherit !important;
+  cursor: pointer !important;
+  transition: border-bottom 0.2s ease !important;
+}
+
+/* Alignment highlight - purple underline */
+.simalign-alignment-highlight {
+  border-bottom: 2px solid rgba(139, 107, 183, 0.8) !important;
+  background-color: rgba(139, 107, 183, 0.1) !important;
+  border-radius: 2px !important;
 }
 
 /* Group wrapper - no underline, spacing only */
@@ -236,8 +245,13 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   margin-top: 8px !important;
   padding: 6px 8px !important;
   border-left: 2px solid rgba(139, 107, 183, 0.3) !important;
-  pointer-events: none !important;
-  cursor: default !important;
+}
+
+/* Individual words in thought translation */
+.simalign-thought-word {
+  cursor: pointer !important;
+  transition: border-bottom 0.2s ease !important;
+  display: inline !important;
 }
 
 /* Link popup (preserved) */
@@ -325,6 +339,12 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   .simalign-thought-translation {
     color: #aaa !important;
     border-left-color: rgba(167, 139, 250, 0.4) !important;
+  }
+
+  /* Alignment highlight in dark mode */
+  .simalign-alignment-highlight {
+    border-bottom-color: rgba(167, 139, 250, 0.9) !important;
+    background-color: rgba(167, 139, 250, 0.15) !important;
   }
 
   .simalign-link-popup {

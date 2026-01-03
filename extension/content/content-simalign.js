@@ -508,6 +508,137 @@ async function handleFirstClick(sentenceSpan) {
 }
 
 /**
+ * Render thought translation with alignment highlighting on hover
+ * @param {string[]} sourceTokens - Source language tokens
+ * @param {Object} azureData - Azure translation data with targetTokens and alignmentGroups
+ * @returns {HTMLElement} - Thought translation div with hoverable words
+ */
+function renderThoughtTranslationWithAlignment(sourceTokens, azureData) {
+  const container = document.createElement('div');
+  container.className = 'simalign-thought-translation';
+
+  const { targetTokens, alignmentGroups } = azureData;
+
+  // Create spans for each target word
+  targetTokens.forEach((word, targetIdx) => {
+    const wordSpan = document.createElement('span');
+    wordSpan.className = 'simalign-thought-word';
+    wordSpan.textContent = word;
+    wordSpan.setAttribute('data-target-idx', targetIdx);
+
+    // Add hover handlers for alignment highlighting
+    wordSpan.addEventListener('mouseenter', () => {
+      highlightAlignedWords(sourceTokens, alignmentGroups, targetIdx, 'target');
+    });
+
+    wordSpan.addEventListener('mouseleave', () => {
+      clearAlignmentHighlights();
+    });
+
+    container.appendChild(wordSpan);
+
+    // Add space after each word except the last
+    if (targetIdx < targetTokens.length - 1) {
+      container.appendChild(document.createTextNode(' '));
+    }
+  });
+
+  return container;
+}
+
+/**
+ * Highlight aligned words when hovering over source or target
+ * @param {string[]} sourceTokens - Source tokens
+ * @param {Array} alignmentGroups - Alignment groups
+ * @param {number} hoveredIdx - Index of hovered word
+ * @param {string} type - 'source' or 'target'
+ */
+function highlightAlignedWords(sourceTokens, alignmentGroups, hoveredIdx, type) {
+  // Clear any existing highlights first
+  clearAlignmentHighlights();
+
+  if (type === 'target') {
+    // Find source words aligned to this target word
+    const sourceIndices = [];
+    alignmentGroups.forEach(group => {
+      if (group && group.targetWords && group.targetWords.includes(hoveredIdx)) {
+        sourceIndices.push(...group.sourceWords);
+      }
+    });
+
+    // Highlight source words
+    sourceIndices.forEach(sourceIdx => {
+      const sourceWords = document.querySelectorAll(`.simalign-original-word`);
+      if (sourceWords[sourceIdx]) {
+        sourceWords[sourceIdx].classList.add('simalign-alignment-highlight');
+      }
+    });
+
+    // Highlight the hovered target word
+    const thoughtWords = document.querySelectorAll('.simalign-thought-word');
+    thoughtWords.forEach(word => {
+      if (parseInt(word.getAttribute('data-target-idx')) === hoveredIdx) {
+        word.classList.add('simalign-alignment-highlight');
+      }
+    });
+  } else if (type === 'source') {
+    // Find target words aligned to this source word
+    const group = alignmentGroups[hoveredIdx];
+    if (group && group.targetWords) {
+      // Highlight target words in thought translation
+      const thoughtWords = document.querySelectorAll('.simalign-thought-word');
+      group.targetWords.forEach(targetIdx => {
+        thoughtWords.forEach(word => {
+          if (parseInt(word.getAttribute('data-target-idx')) === targetIdx) {
+            word.classList.add('simalign-alignment-highlight');
+          }
+        });
+      });
+
+      // Highlight all source words in this group
+      if (group.sourceWords) {
+        const sourceWords = document.querySelectorAll(`.simalign-original-word`);
+        group.sourceWords.forEach(sourceIdx => {
+          if (sourceWords[sourceIdx]) {
+            sourceWords[sourceIdx].classList.add('simalign-alignment-highlight');
+          }
+        });
+      }
+    }
+  }
+}
+
+/**
+ * Clear all alignment highlights
+ */
+function clearAlignmentHighlights() {
+  document.querySelectorAll('.simalign-alignment-highlight').forEach(el => {
+    el.classList.remove('simalign-alignment-highlight');
+  });
+}
+
+/**
+ * Add hover handlers to a source word for thought translation alignment
+ * @param {HTMLElement} wordSpan - The word span element
+ * @param {number} sourceIdx - Source word index
+ */
+function addSourceWordHoverHandlers(wordSpan, sourceIdx) {
+  wordSpan.addEventListener('mouseenter', () => {
+    // Get the sentence span to access alignment data
+    const sentenceSpan = wordSpan.closest('.simalign-sentence');
+    if (sentenceSpan && sentenceSpan.translationData) {
+      const sourceTokens = sentenceSpan.translationData.sourceTokens;
+      const azureData = sentenceSpan.translationData.translations.azure;
+      highlightAlignedWords(sourceTokens, azureData.alignmentGroups, sourceIdx, 'source');
+    }
+  });
+
+  wordSpan.addEventListener('mouseleave', () => {
+    clearAlignmentHighlights();
+  });
+}
+
+/**
  * Handle second click - add aligned view while keeping thought-for-thought translation
  * @param {HTMLElement} sentenceSpan - The sentence span element
  */
@@ -544,10 +675,11 @@ function handleSecondClick(sentenceSpan) {
     combinedContainer.appendChild(tempSpan.firstChild);
   }
 
-  // Add thought-for-thought translation (Azure) at the bottom
-  const thoughtTranslation = document.createElement('div');
-  thoughtTranslation.className = 'simalign-thought-translation';
-  thoughtTranslation.textContent = sentenceSpan.translationData.translations.azure.translated;
+  // Add thought-for-thought translation (Azure) at the bottom with alignment highlighting
+  const thoughtTranslation = renderThoughtTranslationWithAlignment(
+    sentenceSpan.translationData.sourceTokens,
+    sentenceSpan.translationData.translations.azure
+  );
   combinedContainer.appendChild(thoughtTranslation);
 
   // Replace sentence content with combined view
@@ -738,6 +870,11 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
            const wordSpan = document.createElement('span');
            wordSpan.textContent = sourceTokens[idx];
            wordSpan.className = 'simalign-original-word';
+           wordSpan.setAttribute('data-source-idx', idx);
+
+           // Add hover handlers for thought translation alignment
+           addSourceWordHoverHandlers(wordSpan, idx);
+
            wordsWrapper.appendChild(wordSpan);
            
            const p = punctMap.afterTokens.find(p => p.afterTokenIndex === idx);
@@ -777,6 +914,10 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
         const wordSpan = document.createElement('span');
         wordSpan.textContent = sourceTokens[i];
         wordSpan.className = 'simalign-original-word';
+        wordSpan.setAttribute('data-source-idx', i);
+
+        // Add hover handlers for thought translation alignment
+        addSourceWordHoverHandlers(wordSpan, i);
 
         if (group) {
             // Word has alignment - wrap in underline wrapper for visual clarity
@@ -1084,10 +1225,11 @@ function cycleAllTranslations() {
         combinedContainer.appendChild(tempSpan.firstChild);
       }
 
-      // Add thought-for-thought translation (always Azure) at the bottom
-      const thoughtTranslation = document.createElement('div');
-      thoughtTranslation.className = 'simalign-thought-translation';
-      thoughtTranslation.textContent = sentenceSpan.translationData.translations.azure.translated;
+      // Add thought-for-thought translation (always Azure) at the bottom with alignment highlighting
+      const thoughtTranslation = renderThoughtTranslationWithAlignment(
+        sentenceSpan.translationData.sourceTokens,
+        sentenceSpan.translationData.translations.azure
+      );
       combinedContainer.appendChild(thoughtTranslation);
 
       // Replace sentence content with updated combined view
