@@ -20,6 +20,10 @@ const simalignProcessedElements = new Set();
 let simalignLinkPopup = null;
 // Track current hovered link for popup
 let simalignCurrentHoveredLink = null;
+// Global cursor tooltip element
+let simalignCursorTooltip = null;
+// Tooltip auto-hide timer
+let simalignTooltipTimer = null;
 
 /**
  * Initialize extension on page load
@@ -301,73 +305,97 @@ function setupSentenceListeners(sentenceSpan) {
       }, 300);
     }
   });
+
+  // Cursor tooltip handlers for translated sentences
+  sentenceSpan.addEventListener('mouseenter', (e) => {
+    if (!simalignExtensionEnabled) return;
+    if (!sentenceSpan.classList.contains('simalign-translated')) return;
+
+    // Check what's actually under the cursor (pointer-events:none passes through)
+    const elementUnderCursor = document.elementFromPoint(e.clientX, e.clientY);
+    if (isOverTranslation(elementUnderCursor)) return;
+
+    const viewMode = sentenceSpan.getAttribute('data-view-mode');
+    if (viewMode === 'simple') {
+      showCursorTooltip('+word');
+    } else if (viewMode === 'aligned') {
+      showCursorTooltip('-word');
+    }
+  });
+
+  sentenceSpan.addEventListener('mousemove', (e) => {
+    if (!simalignExtensionEnabled) return;
+    if (!sentenceSpan.classList.contains('simalign-translated')) return;
+
+    // Check what's actually under the cursor
+    const elementUnderCursor = document.elementFromPoint(e.clientX, e.clientY);
+    if (isOverTranslation(elementUnderCursor)) {
+      hideCursorTooltip();
+      return;
+    }
+
+    // Show tooltip if not already visible
+    const viewMode = sentenceSpan.getAttribute('data-view-mode');
+    if (viewMode === 'simple') {
+      showCursorTooltip('+word');
+    } else if (viewMode === 'aligned') {
+      showCursorTooltip('-word');
+    }
+
+    updateCursorTooltipPosition(e.clientX, e.clientY);
+  });
+
+  sentenceSpan.addEventListener('mouseleave', (e) => {
+    if (!simalignExtensionEnabled) return;
+    hideCursorTooltip();
+  });
 }
 
 /**
- * Handle sentence click - translate or cycle translation type
+ * Handle sentence click - state machine for two-stage translation
  */
 async function handleSentenceClick(event) {
   if (!simalignExtensionEnabled) return;
 
   const sentenceSpan = event.currentTarget;
 
+  // Only respond to clicks on original text, not translations
+  // Note: pointer-events:none on translations means clicks pass through,
+  // but we check event.target to see what was actually clicked
+  if (sentenceSpan.classList.contains('simalign-translated')) {
+    // For translated sentences, check if click target is a translation element
+    // Use elementFromPoint to check what's actually under the click
+    const clickedElement = document.elementFromPoint(event.clientX, event.clientY);
+    if (isOverTranslation(clickedElement)) {
+      return; // Don't handle clicks on translation elements
+    }
+  }
+
   // Prevent event bubbling
   event.preventDefault();
   event.stopPropagation();
 
-  // If already translated, cycle between translation types
-  if (sentenceSpan.classList.contains('simalign-translated')) {
-    cycleTranslationType(sentenceSpan);
+  // Hide cursor tooltip during click
+  hideCursorTooltip();
+
+  // Prevent rapid clicking
+  if (sentenceSpan.classList.contains('simalign-loading')) {
     return;
   }
 
-  const sentenceText = sentenceSpan.textContent.trim();
+  // Get current view mode
+  const currentViewMode = sentenceSpan.viewMode || null;
 
-  if (!sentenceText || sentenceText.length < 5) {
-    console.log('SimAlign Translator: Text too short to translate');
-    return;
-  }
-
-  // Hide link popup when translating
-  hideLinkPopup();
-
-  // Store original HTML before translation
-  sentenceSpan.setAttribute('data-original-html', sentenceSpan.innerHTML);
-  sentenceSpan.classList.add('simalign-loading');
-
-  try {
-    console.log('SimAlign Translator: Translating:', sentenceText);
-
-    const result = await translateWithSimAlign(sentenceText, simalignSourceLanguage, 'English');
-
-    console.log('SimAlign Translator: Translation result:', result);
-
-    // Store both translations in the element
-    sentenceSpan.translationData = result;
-    sentenceSpan.currentTranslationType = simalignGlobalTranslationType; // Use global translation type
-
-    renderSubtitleTranslation(
-      sentenceSpan,
-      result.sourceTokens,
-      result.translations[simalignGlobalTranslationType],
-      simalignGlobalTranslationType
-    );
-
-    sentenceSpan.classList.add('simalign-translated');
-    simalignTranslatedSentences.add(sentenceSpan);
-
-  } catch (error) {
-    console.error('SimAlign Translator: Translation error:', error);
-
-    const originalHTML = sentenceSpan.getAttribute('data-original-html');
-    sentenceSpan.innerHTML = originalHTML;
-
-    const errorSpan = document.createElement('span');
-    errorSpan.className = 'simalign-error-message';
-    errorSpan.textContent = ' [Translation failed]';
-    sentenceSpan.appendChild(errorSpan);
-  } finally {
-    sentenceSpan.classList.remove('simalign-loading');
+  // State machine for view transitions
+  if (currentViewMode === null || currentViewMode === undefined) {
+    // First click: null → simple
+    await handleFirstClick(sentenceSpan);
+  } else if (currentViewMode === 'simple') {
+    // Second click: simple → aligned
+    handleSecondClick(sentenceSpan);
+  } else if (currentViewMode === 'aligned') {
+    // Third+ click: aligned → simple (toggle back to hide word-for-word)
+    toggleToSimpleView(sentenceSpan);
   }
 }
 
@@ -389,8 +417,168 @@ function untranslateSentence(sentenceSpan) {
     sentenceSpan.innerHTML = originalHTML;
     sentenceSpan.classList.remove('simalign-translated');
     sentenceSpan.removeAttribute('data-original-html');
+
+    // Clean up new properties
+    delete sentenceSpan.viewMode;
+    delete sentenceSpan.translationData;
+
     simalignTranslatedSentences.delete(sentenceSpan);
   }
+}
+
+/**
+ * Render simple two-line translation view
+ * Shows original sentence and Azure translation only
+ * @param {HTMLElement} sentenceSpan - The sentence span element
+ * @param {string} originalText - Original sentence text
+ * @param {string} translatedText - Azure translation text
+ */
+function renderSimpleTranslation(sentenceSpan, originalText, translatedText) {
+  const container = document.createElement('div');
+  container.className = 'simalign-simple-translation-container';
+
+  // Original line
+  const originalLine = document.createElement('div');
+  originalLine.className = 'simalign-simple-original';
+  originalLine.textContent = originalText;
+
+  // Translation line
+  const translatedLine = document.createElement('div');
+  translatedLine.className = 'simalign-simple-translated';
+  translatedLine.textContent = translatedText;
+
+  container.appendChild(originalLine);
+  container.appendChild(translatedLine);
+
+  sentenceSpan.innerHTML = '';
+  sentenceSpan.appendChild(container);
+}
+
+/**
+ * Handle first click - fetch translations and show simple view
+ * @param {HTMLElement} sentenceSpan - The sentence span element
+ */
+async function handleFirstClick(sentenceSpan) {
+  const sentenceText = sentenceSpan.textContent.trim();
+
+  if (!sentenceText || sentenceText.length < 5) {
+    console.log('SimAlign Translator: Text too short to translate');
+    return;
+  }
+
+  // Hide link popup when translating
+  hideLinkPopup();
+
+  // Store original HTML before translation
+  sentenceSpan.setAttribute('data-original-html', sentenceSpan.innerHTML);
+  sentenceSpan.classList.add('simalign-loading');
+
+  try {
+    console.log('SimAlign Translator: Fetching translations (simple view):', sentenceText);
+
+    // Fetch BOTH translations (for instant second click)
+    const result = await translateWithSimAlign(sentenceText, simalignSourceLanguage, 'English');
+
+    console.log('SimAlign Translator: Translation result:', result);
+
+    // Store translation data for later use
+    sentenceSpan.translationData = result;
+    sentenceSpan.viewMode = 'simple';
+    sentenceSpan.setAttribute('data-view-mode', 'simple');
+
+    // Render simple view (original + Azure translation only)
+    renderSimpleTranslation(sentenceSpan, result.original, result.translations.azure.translated);
+
+    sentenceSpan.classList.add('simalign-translated');
+    simalignTranslatedSentences.add(sentenceSpan);
+
+  } catch (error) {
+    console.error('SimAlign Translator: Translation error:', error);
+
+    const originalHTML = sentenceSpan.getAttribute('data-original-html');
+    sentenceSpan.innerHTML = originalHTML;
+
+    const errorSpan = document.createElement('span');
+    errorSpan.className = 'simalign-error-message';
+    errorSpan.textContent = ' [Translation failed]';
+    sentenceSpan.appendChild(errorSpan);
+  } finally {
+    sentenceSpan.classList.remove('simalign-loading');
+  }
+}
+
+/**
+ * Handle second click - add aligned view while keeping thought-for-thought translation
+ * @param {HTMLElement} sentenceSpan - The sentence span element
+ */
+function handleSecondClick(sentenceSpan) {
+  // Transition from simple to aligned view
+  if (!sentenceSpan.translationData) {
+    console.error('No translation data available');
+    return;
+  }
+
+  // Update view mode
+  sentenceSpan.viewMode = 'aligned';
+  sentenceSpan.setAttribute('data-view-mode', 'aligned');
+
+  // Create container for combined view
+  const combinedContainer = document.createElement('div');
+  combinedContainer.className = 'simalign-combined-translation-container';
+
+  // Create a temporary container for the aligned view
+  const tempSpan = document.createElement('span');
+  // Copy translation data so renderSubtitleTranslation can access it
+  tempSpan.translationData = sentenceSpan.translationData;
+  const translationData = sentenceSpan.translationData.translations[simalignGlobalTranslationType];
+
+  renderSubtitleTranslation(
+    tempSpan,
+    sentenceSpan.translationData.sourceTokens,
+    translationData,
+    simalignGlobalTranslationType
+  );
+
+  // Extract all children from tempSpan and add to combined container
+  while (tempSpan.firstChild) {
+    combinedContainer.appendChild(tempSpan.firstChild);
+  }
+
+  // Add thought-for-thought translation (Azure) at the bottom
+  const thoughtTranslation = document.createElement('div');
+  thoughtTranslation.className = 'simalign-thought-translation';
+  thoughtTranslation.textContent = sentenceSpan.translationData.translations.azure.translated;
+  combinedContainer.appendChild(thoughtTranslation);
+
+  // Replace sentence content with combined view
+  sentenceSpan.innerHTML = '';
+  sentenceSpan.appendChild(combinedContainer);
+
+  console.log('SimAlign Translator: Switched to aligned view with thought-for-thought');
+}
+
+/**
+ * Toggle from aligned view back to simple view (hide word-for-word)
+ * @param {HTMLElement} sentenceSpan - The sentence span element
+ */
+function toggleToSimpleView(sentenceSpan) {
+  if (!sentenceSpan.translationData) {
+    console.error('No translation data available');
+    return;
+  }
+
+  // Update view mode back to simple
+  sentenceSpan.viewMode = 'simple';
+  sentenceSpan.setAttribute('data-view-mode', 'simple');
+
+  // Re-render simple view (original + thought-for-thought translation only)
+  renderSimpleTranslation(
+    sentenceSpan,
+    sentenceSpan.translationData.original,
+    sentenceSpan.translationData.translations.azure.translated
+  );
+
+  console.log('SimAlign Translator: Toggled back to simple view');
 }
 
 /**
@@ -866,19 +1054,47 @@ function cycleAllTranslations() {
   // Update overlay display
   updateOverlayTypeDisplay();
 
-  // Re-render all translated sentences
+  // Re-render all translated sentences that are in ALIGNED mode
   simalignTranslatedSentences.forEach(sentenceSpan => {
     if (!sentenceSpan.translationData) return;
 
-    sentenceSpan.currentTranslationType = simalignGlobalTranslationType;
-    const translationData = sentenceSpan.translationData.translations[simalignGlobalTranslationType];
+    // Only update sentences in aligned view
+    if (sentenceSpan.viewMode === 'aligned') {
+      sentenceSpan.currentTranslationType = simalignGlobalTranslationType;
 
-    renderSubtitleTranslation(
-      sentenceSpan,
-      sentenceSpan.translationData.sourceTokens,
-      translationData,
-      simalignGlobalTranslationType
-    );
+      // Re-create the combined view with updated translation type
+      const combinedContainer = document.createElement('div');
+      combinedContainer.className = 'simalign-combined-translation-container';
+
+      // Create temporary container for aligned view with selected translation type
+      const tempSpan = document.createElement('span');
+      // Copy translation data so renderSubtitleTranslation can access it
+      tempSpan.translationData = sentenceSpan.translationData;
+      const translationData = sentenceSpan.translationData.translations[simalignGlobalTranslationType];
+
+      renderSubtitleTranslation(
+        tempSpan,
+        sentenceSpan.translationData.sourceTokens,
+        translationData,
+        simalignGlobalTranslationType
+      );
+
+      // Extract all children from tempSpan and add to combined container
+      while (tempSpan.firstChild) {
+        combinedContainer.appendChild(tempSpan.firstChild);
+      }
+
+      // Add thought-for-thought translation (always Azure) at the bottom
+      const thoughtTranslation = document.createElement('div');
+      thoughtTranslation.className = 'simalign-thought-translation';
+      thoughtTranslation.textContent = sentenceSpan.translationData.translations.azure.translated;
+      combinedContainer.appendChild(thoughtTranslation);
+
+      // Replace sentence content with updated combined view
+      sentenceSpan.innerHTML = '';
+      sentenceSpan.appendChild(combinedContainer);
+    }
+    // Simple view sentences remain unchanged (they only show Azure)
   });
 
   console.log('SimAlign Translator: Cycled all translations to:', simalignGlobalTranslationType);
@@ -945,6 +1161,70 @@ function showLinkPopup(element, href) {
 function hideLinkPopup() {
   if (simalignLinkPopup) {
     simalignLinkPopup.classList.remove('simalign-link-popup-visible');
+  }
+}
+
+/**
+ * Check if element is a translation element (should not show tooltip/be clickable)
+ */
+function isOverTranslation(element) {
+  // Check if element or any parent is a translation element
+  return element.closest('.simalign-simple-translated, .simalign-thought-translation') !== null;
+}
+
+/**
+ * Create cursor tooltip element
+ */
+function ensureCursorTooltipExists() {
+  if (simalignCursorTooltip) return;
+
+  simalignCursorTooltip = document.createElement('div');
+  simalignCursorTooltip.className = 'simalign-cursor-tooltip';
+  document.body.appendChild(simalignCursorTooltip);
+}
+
+/**
+ * Show cursor tooltip with text
+ */
+function showCursorTooltip(text) {
+  ensureCursorTooltipExists();
+  simalignCursorTooltip.textContent = text;
+  simalignCursorTooltip.classList.add('visible');
+
+  // Clear any existing timer
+  if (simalignTooltipTimer) {
+    clearTimeout(simalignTooltipTimer);
+  }
+
+  // Auto-hide after 1.5 seconds
+  simalignTooltipTimer = setTimeout(() => {
+    hideCursorTooltip();
+  }, 1500);
+}
+
+/**
+ * Update cursor tooltip position
+ */
+function updateCursorTooltipPosition(x, y) {
+  if (!simalignCursorTooltip) return;
+
+  // Position tooltip offset from cursor (slightly below and to the right)
+  simalignCursorTooltip.style.left = (x + 12) + 'px';
+  simalignCursorTooltip.style.top = (y + 12) + 'px';
+}
+
+/**
+ * Hide cursor tooltip
+ */
+function hideCursorTooltip() {
+  if (simalignCursorTooltip) {
+    simalignCursorTooltip.classList.remove('visible');
+  }
+
+  // Clear timer if tooltip is manually hidden
+  if (simalignTooltipTimer) {
+    clearTimeout(simalignTooltipTimer);
+    simalignTooltipTimer = null;
   }
 }
 
