@@ -29,37 +29,25 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
 }
 
 /* Translated sentences are clickable to cycle translation types */
+/* Purple pointer cursor for translated sentences */
 .simalign-sentence.simalign-translated {
-  cursor: pointer !important;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M7 2l10 10-4 1 3 5-2 1-3-5-3 3z' fill='%238b6bb7' stroke='%23ffffff' stroke-width='1'/%3E%3C/svg%3E") 7 2, pointer !important;
   background-color: transparent !important;
   position: relative !important;
 }
 
+/* Child elements in translated sentences inherit cursor */
+.simalign-sentence.simalign-translated .simalign-original-word,
+.simalign-sentence.simalign-translated .simalign-thought-word,
+.simalign-sentence.simalign-translated .simalign-group-words-wrapper,
+.simalign-sentence.simalign-translated .simalign-simple-translation-container,
+.simalign-sentence.simalign-translated .simalign-aligned-original-wrapper,
+.simalign-sentence.simalign-translated .simalign-combined-translation-container {
+  cursor: inherit !important;
+}
+
 .simalign-sentence.simalign-translated:hover {
   background-color: rgba(139, 107, 183, 0.08) !important;
-}
-
-/* Cursor tooltip that follows the mouse */
-.simalign-cursor-tooltip {
-  position: fixed !important;
-  background: rgba(139, 107, 183, 0.95) !important;
-  color: white !important;
-  padding: 4px 8px !important;
-  border-radius: 4px !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
-  pointer-events: none !important;
-  z-index: 2147483647 !important;
-  white-space: nowrap !important;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
-  opacity: 0 !important;
-  transition: opacity 0.5s ease !important;
-}
-
-.simalign-cursor-tooltip.visible {
-  opacity: 1 !important;
-  transition: opacity 0.2s ease !important;
 }
 
 /* Loading state */

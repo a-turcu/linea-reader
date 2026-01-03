@@ -19,10 +19,6 @@ const simalignProcessedElements = new Set();
 let simalignLinkPopup = null;
 // Track current hovered link for popup
 let simalignCurrentHoveredLink = null;
-// Global cursor tooltip element
-let simalignCursorTooltip = null;
-// Tooltip auto-hide timer
-let simalignTooltipTimer = null;
 
 /**
  * Initialize extension on page load
@@ -298,50 +294,6 @@ function setupSentenceListeners(sentenceSpan) {
       }, 300);
     }
   });
-
-  // Cursor tooltip handlers for translated sentences
-  sentenceSpan.addEventListener('mouseenter', (e) => {
-    if (!simalignExtensionEnabled) return;
-    if (!sentenceSpan.classList.contains('simalign-translated')) return;
-
-    // Check what's actually under the cursor (pointer-events:none passes through)
-    const elementUnderCursor = document.elementFromPoint(e.clientX, e.clientY);
-    if (isOverTranslation(elementUnderCursor)) return;
-
-    const viewMode = sentenceSpan.getAttribute('data-view-mode');
-    if (viewMode === 'simple') {
-      showCursorTooltip('+word');
-    } else if (viewMode === 'aligned') {
-      showCursorTooltip('-word');
-    }
-  });
-
-  sentenceSpan.addEventListener('mousemove', (e) => {
-    if (!simalignExtensionEnabled) return;
-    if (!sentenceSpan.classList.contains('simalign-translated')) return;
-
-    // Check what's actually under the cursor
-    const elementUnderCursor = document.elementFromPoint(e.clientX, e.clientY);
-    if (isOverTranslation(elementUnderCursor)) {
-      hideCursorTooltip();
-      return;
-    }
-
-    // Show tooltip if not already visible
-    const viewMode = sentenceSpan.getAttribute('data-view-mode');
-    if (viewMode === 'simple') {
-      showCursorTooltip('+word');
-    } else if (viewMode === 'aligned') {
-      showCursorTooltip('-word');
-    }
-
-    updateCursorTooltipPosition(e.clientX, e.clientY);
-  });
-
-  sentenceSpan.addEventListener('mouseleave', (e) => {
-    if (!simalignExtensionEnabled) return;
-    hideCursorTooltip();
-  });
 }
 
 /**
@@ -367,9 +319,6 @@ async function handleSentenceClick(event) {
   // Prevent event bubbling
   event.preventDefault();
   event.stopPropagation();
-
-  // Hide cursor tooltip during click
-  hideCursorTooltip();
 
   // Prevent rapid clicking
   if (sentenceSpan.classList.contains('simalign-loading')) {
@@ -1142,67 +1091,11 @@ function hideLinkPopup() {
 }
 
 /**
- * Check if element is a translation element (should not show tooltip/be clickable)
+ * Check if element is a translation element (should not be clickable)
  */
 function isOverTranslation(element) {
   // Check if element or any parent is a translation element
   return element.closest('.simalign-simple-translated, .simalign-thought-translation') !== null;
-}
-
-/**
- * Create cursor tooltip element
- */
-function ensureCursorTooltipExists() {
-  if (simalignCursorTooltip) return;
-
-  simalignCursorTooltip = document.createElement('div');
-  simalignCursorTooltip.className = 'simalign-cursor-tooltip';
-  document.body.appendChild(simalignCursorTooltip);
-}
-
-/**
- * Show cursor tooltip with text
- */
-function showCursorTooltip(text) {
-  ensureCursorTooltipExists();
-  simalignCursorTooltip.textContent = text;
-  simalignCursorTooltip.classList.add('visible');
-
-  // Clear any existing timer
-  if (simalignTooltipTimer) {
-    clearTimeout(simalignTooltipTimer);
-  }
-
-  // Auto-hide after 1.5 seconds
-  simalignTooltipTimer = setTimeout(() => {
-    hideCursorTooltip();
-  }, 1500);
-}
-
-/**
- * Update cursor tooltip position
- */
-function updateCursorTooltipPosition(x, y) {
-  if (!simalignCursorTooltip) return;
-
-  // Position tooltip offset from cursor (slightly below and to the right)
-  simalignCursorTooltip.style.left = (x + 12) + 'px';
-  simalignCursorTooltip.style.top = (y + 12) + 'px';
-}
-
-/**
- * Hide cursor tooltip
- */
-function hideCursorTooltip() {
-  if (simalignCursorTooltip) {
-    simalignCursorTooltip.classList.remove('visible');
-  }
-
-  // Clear timer if tooltip is manually hidden
-  if (simalignTooltipTimer) {
-    clearTimeout(simalignTooltipTimer);
-    simalignTooltipTimer = null;
-  }
 }
 
 // Initialize on page load
