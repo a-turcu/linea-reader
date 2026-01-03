@@ -490,15 +490,15 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
   const originalText = sentenceSpan.translationData ? sentenceSpan.translationData.original : sourceTokens.join(' ');
   const punctMap = extractPunctuation(originalText, sourceTokens);
 
-  // Identify non-consecutive groups and assign colors
-  const nonConsecutiveGroupColors = new Map();
+  // Identify all groups and assign colors
+  const groupColors = new Map();
   let colorIndex = 0;
   const seenGroupIds = new Set();
 
   alignmentGroups.forEach(group => {
     if (group && group.sourceWords && group.sourceWords.length > 1) {
-      if (!checkConsecutive(group.sourceWords) && !seenGroupIds.has(group.groupId)) {
-        nonConsecutiveGroupColors.set(group.groupId, colorIndex % 5);
+      if (!seenGroupIds.has(group.groupId)) {
+        groupColors.set(group.groupId, colorIndex % 5);
         colorIndex++;
         seenGroupIds.add(group.groupId);
       }
@@ -536,6 +536,14 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
         // Wrapper for words to keep them horizontal
         const wordsWrapper = document.createElement('span');
         wordsWrapper.className = 'simalign-group-words-wrapper';
+
+        // Apply color to consecutive groups
+        if (group.sourceWords.length > 1) {
+            const colorIdx = groupColors.get(group.groupId);
+            if (colorIdx !== undefined) {
+                wordsWrapper.classList.add(`simalign-group-color-${colorIdx}`);
+            }
+        }
         
         // Add words and punctuation
         indices.forEach((idx, groupIdx) => {
@@ -587,9 +595,9 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
             const wordWrapper = document.createElement('span');
             wordWrapper.className = 'simalign-group-words-wrapper';
 
-            // Check if this is a non-consecutive group and apply color
-            if (group.sourceWords.length > 1 && !checkConsecutive(group.sourceWords)) {
-                const colorIdx = nonConsecutiveGroupColors.get(group.groupId);
+            // Check if this is a group and apply color
+            if (group.sourceWords.length > 1) {
+                const colorIdx = groupColors.get(group.groupId);
                 if (colorIdx !== undefined) {
                     wordWrapper.classList.add(`simalign-group-color-${colorIdx}`);
                 }

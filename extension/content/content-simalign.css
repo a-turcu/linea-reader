@@ -114,7 +114,7 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   /* Unified styling - no longer different from regular subtitles */
 }
 
-/* Background colors for non-consecutive groups */
+/* Background colors for all groups */
 .simalign-group-color-0 {
   background-color: rgba(196, 181, 253, 0.7) !important; /* Brighter purple */
   border-radius: 3px !important;
@@ -263,7 +263,7 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
     color: #93c5fd !important;
   }
 
-  /* Dark mode background colors for non-consecutive groups */
+  /* Dark mode background colors for all groups */
   .simalign-group-color-0 {
     background-color: rgba(139, 92, 246, 0.5) !important; /* Brighter dark purple */
     display: inline !important;
