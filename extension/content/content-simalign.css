@@ -230,9 +230,25 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   cursor: pointer !important;
 }
 
-.simalign-hidden-subtitles-wrapper {
+/* Aligned original wrapper - shows alignment formatting but hides subtitles */
+.simalign-aligned-original-wrapper {
   display: block !important;
   margin-bottom: 8px !important;
+}
+
+.simalign-aligned-original-wrapper .simalign-subtitle {
+  display: none !important;
+}
+
+/* Reduce spacing between words when subtitles are hidden */
+.simalign-aligned-original-wrapper .simalign-group-container,
+.simalign-aligned-original-wrapper .simalign-word-container {
+  margin: 0 1px !important;
+}
+
+/* Remove extra vertical space when subtitles are hidden */
+.simalign-aligned-original-wrapper .simalign-translation-container {
+  line-height: 1.5 !important;
 }
 
 .simalign-simple-translated {
@@ -468,47 +484,6 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
   cursor: pointer !important;
 }
 
-.simalign-overlay-type {
-  display: flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-}
-
-.simalign-overlay-type-label {
-  font-size: 12px !important;
-  color: #6b7280 !important;
-}
-
-.simalign-overlay-type-badge {
-  flex: 1 !important;
-  padding: 4px 8px !important;
-  background: rgba(139, 107, 183, 0.15) !important;
-  color: #8b6bb7 !important;
-  border-radius: 4px !important;
-  font-size: 11px !important;
-  font-weight: 500 !important;
-  text-align: center !important;
-}
-
-.simalign-overlay-cycle-btn {
-  background: #8b6bb7 !important;
-  border: none !important;
-  color: white !important;
-  width: 28px !important;
-  height: 28px !important;
-  border-radius: 4px !important;
-  cursor: pointer !important;
-  font-size: 16px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  transition: background 0.2s ease !important;
-}
-
-.simalign-overlay-cycle-btn:hover {
-  background: #7a5ca6 !important;
-}
-
 /* Dark mode support for overlay */
 @media (prefers-color-scheme: dark) {
   .simalign-overlay {
@@ -529,8 +504,7 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
     color: #d1d5db !important;
   }
 
-  .simalign-overlay-language label,
-  .simalign-overlay-type-label {
+  .simalign-overlay-language label {
     color: #9ca3af !important;
   }
 
@@ -538,18 +512,5 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
     background: #374151 !important;
     border-color: #4b5563 !important;
     color: #f3f4f6 !important;
-  }
-
-  .simalign-overlay-type-badge {
-    background: rgba(167, 139, 250, 0.2) !important;
-    color: #a78bfa !important;
-  }
-
-  .simalign-overlay-cycle-btn {
-    background: #a68cc7 !important;
-  }
-
-  .simalign-overlay-cycle-btn:hover {
-    background: #b89ad4 !important;
   }
 }

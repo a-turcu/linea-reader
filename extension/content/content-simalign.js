@@ -7,7 +7,6 @@
 // Global state
 let simalignSourceLanguage = 'Dutch';
 let simalignExtensionEnabled = false;
-let simalignGlobalTranslationType = 'azure'; // Global translation type (default)
 let simalignOverlayElement = null; // Reference to injected overlay
 
 // Store original HTML for elements before sentence wrapping
@@ -40,12 +39,6 @@ function initializeSimalignExtension() {
       simalignSourceLanguage = result.sourceLanguage.charAt(0).toUpperCase() + result.sourceLanguage.slice(1);
       console.log('SimAlign Translator: Source language set to', simalignSourceLanguage);
     }
-  });
-
-  // Load saved translation type preference (but don't auto-enable extension)
-  chrome.storage.local.get(['currentTranslationType'], (result) => {
-    simalignGlobalTranslationType = result.currentTranslationType || 'azure';
-    console.log('SimAlign Translator: Translation type set to', simalignGlobalTranslationType);
   });
 }
 
@@ -399,14 +392,6 @@ async function handleSentenceClick(event) {
   }
 }
 
-/**
- * Cycle between translation types (Azure <-> Groq)
- * Now cycles ALL sentences globally
- */
-function cycleTranslationType(sentenceSpan) {
-  // Clicking any translated sentence now cycles ALL sentences globally
-  cycleAllTranslations();
-}
 
 /**
  * Untranslate a sentence - restore original HTML
@@ -428,8 +413,7 @@ function untranslateSentence(sentenceSpan) {
 
 /**
  * Render simple two-line translation view
- * Shows original sentence with aligned formatting and Azure translation with alignment highlighting
- * Maintains same layout as aligned view (with hidden subtitles) to prevent layout shift
+ * Shows original sentence with alignment formatting (no subtitles) + Azure translation below
  * @param {HTMLElement} sentenceSpan - The sentence span element
  * @param {string} originalText - Original sentence text
  * @param {string} translatedText - Azure translation text (unused, kept for compatibility)
@@ -440,32 +424,31 @@ function renderSimpleTranslation(sentenceSpan, originalText, translatedText, sou
   const container = document.createElement('div');
   container.className = 'simalign-simple-translation-container';
 
-  // Render the original text with the same subtitle translation layout,
-  // but with subtitles hidden via CSS to maintain spacing
+  // Render original text with alignment formatting but hidden subtitles
   const tempSpan = document.createElement('span');
   tempSpan.translationData = sentenceSpan.translationData;
-  const translationData = sentenceSpan.translationData.translations[simalignGlobalTranslationType];
+  const translationData = sentenceSpan.translationData.translations.azure;
 
   renderSubtitleTranslation(
     tempSpan,
     sentenceSpan.translationData.sourceTokens,
     translationData,
-    simalignGlobalTranslationType
+    'azure'
   );
 
-  // Wrap in a container that hides subtitles but keeps spacing
-  const hiddenSubtitlesWrapper = document.createElement('div');
-  hiddenSubtitlesWrapper.className = 'simalign-hidden-subtitles-wrapper';
+  // Wrap in a container that hides subtitles but keeps alignment formatting
+  const alignedOriginalWrapper = document.createElement('div');
+  alignedOriginalWrapper.className = 'simalign-aligned-original-wrapper';
   while (tempSpan.firstChild) {
-    hiddenSubtitlesWrapper.appendChild(tempSpan.firstChild);
+    alignedOriginalWrapper.appendChild(tempSpan.firstChild);
   }
 
-  // Translation line - thought-for-thought with alignment highlighting
+  // Translation line - thought-for-thought (Azure) with alignment highlighting
   const translationLine = renderThoughtTranslationWithAlignment(sourceTokens, azureData);
   translationLine.classList.remove('simalign-thought-translation');
   translationLine.classList.add('simalign-simple-translated');
 
-  container.appendChild(hiddenSubtitlesWrapper);
+  container.appendChild(alignedOriginalWrapper);
   container.appendChild(translationLine);
 
   sentenceSpan.innerHTML = '';
@@ -672,7 +655,7 @@ function addSourceWordHoverHandlers(wordSpan, sourceIdx) {
 }
 
 /**
- * Handle second click - add aligned view while keeping thought-for-thought translation
+ * Handle second click - add aligned view (word-for-word with Groq) + keep thought-for-thought visible
  * @param {HTMLElement} sentenceSpan - The sentence span element
  */
 function handleSecondClick(sentenceSpan) {
@@ -690,17 +673,17 @@ function handleSecondClick(sentenceSpan) {
   const combinedContainer = document.createElement('div');
   combinedContainer.className = 'simalign-combined-translation-container';
 
-  // Create a temporary container for the aligned view
+  // Create a temporary container for the aligned view (word-for-word with Groq)
   const tempSpan = document.createElement('span');
   // Copy translation data so renderSubtitleTranslation can access it
   tempSpan.translationData = sentenceSpan.translationData;
-  const translationData = sentenceSpan.translationData.translations[simalignGlobalTranslationType];
+  const translationData = sentenceSpan.translationData.translations.groq;
 
   renderSubtitleTranslation(
     tempSpan,
     sentenceSpan.translationData.sourceTokens,
     translationData,
-    simalignGlobalTranslationType
+    'groq'
   );
 
   // Extract all children from tempSpan and add to combined container
@@ -708,7 +691,7 @@ function handleSecondClick(sentenceSpan) {
     combinedContainer.appendChild(tempSpan.firstChild);
   }
 
-  // Add thought-for-thought translation (Azure) at the bottom with alignment highlighting
+  // Add thought-for-thought translation (Azure) at the bottom
   const thoughtTranslation = renderThoughtTranslationWithAlignment(
     sentenceSpan.translationData.sourceTokens,
     sentenceSpan.translationData.translations.azure
@@ -719,7 +702,7 @@ function handleSecondClick(sentenceSpan) {
   sentenceSpan.innerHTML = '';
   sentenceSpan.appendChild(combinedContainer);
 
-  console.log('SimAlign Translator: Switched to aligned view with thought-for-thought');
+  console.log('SimAlign Translator: Switched to aligned view (word-for-word + thought-for-thought)');
 }
 
 /**
@@ -736,7 +719,7 @@ function toggleToSimpleView(sentenceSpan) {
   sentenceSpan.viewMode = 'simple';
   sentenceSpan.setAttribute('data-view-mode', 'simple');
 
-  // Re-render simple view (original + thought-for-thought translation with alignment highlighting)
+  // Re-render simple view (thought-for-thought translation with Azure)
   renderSimpleTranslation(
     sentenceSpan,
     sentenceSpan.translationData.original,
@@ -745,80 +728,9 @@ function toggleToSimpleView(sentenceSpan) {
     sentenceSpan.translationData.translations.azure
   );
 
-  console.log('SimAlign Translator: Toggled back to simple view');
+  console.log('SimAlign Translator: Toggled back to simple view (thought-for-thought)');
 }
 
-/**
- * Measure text width using a temporary element
- * @param {string} text - The text to measure
- * @param {string} className - CSS class to apply for accurate measurement
- * @returns {number} Width in pixels
- */
-function measureTextWidth(text, className) {
-  const measureEl = document.createElement('span');
-  measureEl.className = className;
-  measureEl.style.visibility = 'hidden';
-  measureEl.style.position = 'absolute';
-  measureEl.style.whiteSpace = 'nowrap';
-  measureEl.textContent = text;
-  document.body.appendChild(measureEl);
-  const width = measureEl.offsetWidth;
-  document.body.removeChild(measureEl);
-  return width;
-}
-
-/**
- * Precompute max widths for all word/group containers across both translation types
- * @param {string[]} sourceTokens - Source language tokens
- * @param {Object} azureData - Azure translation data with targetTokens and alignmentGroups
- * @param {Object} groqData - Groq translation data with targetTokens and alignmentGroups
- * @returns {number[]} Array of max widths for each source token position
- */
-function precomputeMaxWidths(sourceTokens, azureData, groqData) {
-  const maxWidths = new Array(sourceTokens.length).fill(0);
-
-  // Process each word/group position
-  let i = 0;
-  while (i < sourceTokens.length) {
-    const azureGroup = azureData.alignmentGroups[i];
-    const groqGroup = groqData.alignmentGroups[i];
-
-    // Check if this is a consecutive group starting at i
-    let groupLength = 1;
-    if (azureGroup && azureGroup.sourceWords && azureGroup.sourceWords.length > 1) {
-      const indices = azureGroup.sourceWords;
-      if (checkConsecutive(indices) && indices[0] === i) {
-        groupLength = indices.length;
-      }
-    } else if (groqGroup && groqGroup.sourceWords && groqGroup.sourceWords.length > 1) {
-      const indices = groqGroup.sourceWords;
-      if (checkConsecutive(indices) && indices[0] === i) {
-        groupLength = indices.length;
-      }
-    }
-
-    // Measure both translation widths for this position
-    const azureText = azureGroup && azureGroup.targetWords
-      ? azureGroup.targetWords.map(ti => azureData.targetTokens[ti]).join(' ')
-      : '-';
-    const groqText = groqGroup && groqGroup.targetWords
-      ? groqGroup.targetWords.map(ti => groqData.targetTokens[ti]).join(' ')
-      : '-';
-
-    const azureWidth = measureTextWidth(azureText, 'simalign-subtitle');
-    const groqWidth = measureTextWidth(groqText, 'simalign-subtitle');
-    const maxWidth = Math.max(azureWidth, groqWidth);
-
-    // Apply max width to all positions in this group
-    for (let j = 0; j < groupLength; j++) {
-      maxWidths[i + j] = maxWidth;
-    }
-
-    i += groupLength;
-  }
-
-  return maxWidths;
-}
 
 /**
  * Render subtitle style translation
@@ -829,14 +741,6 @@ function precomputeMaxWidths(sourceTokens, azureData, groqData) {
  */
 function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, translationType) {
   const { targetTokens, alignmentGroups } = translationData;
-
-  // Precompute max widths across both translation types to prevent layout shift
-  const allTranslations = sentenceSpan.translationData.translations;
-  const maxWidths = precomputeMaxWidths(
-    sourceTokens,
-    allTranslations.azure,
-    allTranslations.groq
-  );
 
   const container = document.createElement('span');
   container.className = 'simalign-translation-container';
@@ -882,11 +786,6 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
         const indices = group.sourceWords;
         const groupContainer = document.createElement('span');
         groupContainer.className = 'simalign-group-container';
-
-        // Apply precomputed max width to prevent layout shift
-        if (maxWidths[i] > 0) {
-          groupContainer.style.minWidth = maxWidths[i] + 'px';
-        }
 
         // Wrapper for words to keep them horizontal
         const wordsWrapper = document.createElement('span');
@@ -940,11 +839,6 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
         // RENDER INDIVIDUAL WORD (or part of non-consecutive group)
         const wordContainer = document.createElement('span');
         wordContainer.className = 'simalign-word-container';
-
-        // Apply precomputed max width to prevent layout shift
-        if (maxWidths[i] > 0) {
-          wordContainer.style.minWidth = maxWidths[i] + 'px';
-        }
 
         const wordSpan = document.createElement('span');
         wordSpan.textContent = sourceTokens[i];
@@ -1073,13 +967,6 @@ function handleSimalignMessage(message, sender, sendResponse) {
     return true;
   }
 
-  // Handle global translation type cycling
-  if (message.action === 'cycleTranslationType') {
-    cycleAllTranslations();
-    sendResponse({ success: true });
-    return true;
-  }
-
   // EXISTING handlers below
   if (message.action === 'clearAll') {
     clearAllTranslations();
@@ -1117,7 +1004,7 @@ function clearAllTranslations() {
 }
 
 /**
- * Create on-page overlay with language selector and translation type indicator
+ * Create on-page overlay with language selector
  */
 function createOverlay() {
   const overlay = document.createElement('div');
@@ -1134,11 +1021,6 @@ function createOverlay() {
         <option value="dutch">Dutch</option>
         <option value="italian">Italian</option>
       </select>
-    </div>
-    <div class="simalign-overlay-type">
-      <span class="simalign-overlay-type-label">Type:</span>
-      <span class="simalign-overlay-type-badge">Thought-for-Thought</span>
-      <button class="simalign-overlay-cycle-btn">↻</button>
     </div>
   `;
 
@@ -1162,8 +1044,6 @@ function showOverlay() {
       languageSelect.value = result.sourceLanguage || 'dutch';
     }
   });
-
-  updateOverlayTypeDisplay();
 }
 
 /**
@@ -1194,88 +1074,8 @@ function attachOverlayListeners() {
     simalignSourceLanguage = newLang.charAt(0).toUpperCase() + newLang.slice(1);
     chrome.storage.sync.set({ sourceLanguage: newLang });
   });
-
-  // Cycle button
-  const cycleBtn = simalignOverlayElement.querySelector('.simalign-overlay-cycle-btn');
-  cycleBtn.addEventListener('click', () => {
-    cycleAllTranslations();
-  });
 }
 
-/**
- * Update the translation type badge in the overlay
- */
-function updateOverlayTypeDisplay() {
-  if (!simalignOverlayElement) return;
-
-  const badge = simalignOverlayElement.querySelector('.simalign-overlay-type-badge');
-  if (badge) {
-    badge.textContent = simalignGlobalTranslationType === 'azure'
-      ? 'Thought-for-Thought'
-      : 'Word-for-Word';
-  }
-}
-
-/**
- * Cycle all translated sentences to the next translation type globally
- */
-function cycleAllTranslations() {
-  // Toggle global type
-  simalignGlobalTranslationType =
-    simalignGlobalTranslationType === 'azure' ? 'groq' : 'azure';
-
-  // Save to storage
-  chrome.storage.local.set({ currentTranslationType: simalignGlobalTranslationType });
-
-  // Update overlay display
-  updateOverlayTypeDisplay();
-
-  // Re-render all translated sentences that are in ALIGNED mode
-  simalignTranslatedSentences.forEach(sentenceSpan => {
-    if (!sentenceSpan.translationData) return;
-
-    // Only update sentences in aligned view
-    if (sentenceSpan.viewMode === 'aligned') {
-      sentenceSpan.currentTranslationType = simalignGlobalTranslationType;
-
-      // Re-create the combined view with updated translation type
-      const combinedContainer = document.createElement('div');
-      combinedContainer.className = 'simalign-combined-translation-container';
-
-      // Create temporary container for aligned view with selected translation type
-      const tempSpan = document.createElement('span');
-      // Copy translation data so renderSubtitleTranslation can access it
-      tempSpan.translationData = sentenceSpan.translationData;
-      const translationData = sentenceSpan.translationData.translations[simalignGlobalTranslationType];
-
-      renderSubtitleTranslation(
-        tempSpan,
-        sentenceSpan.translationData.sourceTokens,
-        translationData,
-        simalignGlobalTranslationType
-      );
-
-      // Extract all children from tempSpan and add to combined container
-      while (tempSpan.firstChild) {
-        combinedContainer.appendChild(tempSpan.firstChild);
-      }
-
-      // Add thought-for-thought translation (always Azure) at the bottom with alignment highlighting
-      const thoughtTranslation = renderThoughtTranslationWithAlignment(
-        sentenceSpan.translationData.sourceTokens,
-        sentenceSpan.translationData.translations.azure
-      );
-      combinedContainer.appendChild(thoughtTranslation);
-
-      // Replace sentence content with updated combined view
-      sentenceSpan.innerHTML = '';
-      sentenceSpan.appendChild(combinedContainer);
-    }
-    // Simple view sentences remain unchanged (they only show Azure)
-  });
-
-  console.log('SimAlign Translator: Cycled all translations to:', simalignGlobalTranslationType);
-}
 
 /**
  * Create link popup
