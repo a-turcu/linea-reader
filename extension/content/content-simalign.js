@@ -1235,9 +1235,8 @@ function handleConcentrationMouseEnter(sentenceSpan) {
   // Check if concentration mode is enabled by user
   if (!concentrationModeEnabled) return;
 
-  // Only trigger for translated sentences in simple view (view 1)
+  // Only trigger for translated sentences (any view)
   if (!sentenceSpan.classList.contains('simalign-translated')) return;
-  if (sentenceSpan.viewMode !== 'simple') return;
 
   // Clear any existing timeout
   if (concentrationHoverTimeout) {
