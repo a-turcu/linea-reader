@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'simalign'))
 
 from dotenv import load_dotenv
 import httpx
+from groq import Groq
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -28,6 +29,9 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 AZURE_API_KEY = os.getenv("AZURE_API_KEY")
 AZURE_REGION = os.getenv("AZURE_REGION", "westeurope")
 AZURE_ENDPOINT = "https://api.cognitive.microsofttranslator.com/translate"
+
+# Initialize Groq client
+groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 
 # Import simalign after path setup
 from simalign import SentenceAligner
@@ -181,6 +185,7 @@ class GroqTranslateRequest(BaseModel):
     target_lang: str = "English"
     system_prompt: str
     user_template: str
+    response_format: str = "json"  # "json" or "text"
 
 
 class GroqTranslateResponse(BaseModel):
@@ -190,7 +195,7 @@ class GroqTranslateResponse(BaseModel):
 @app.post("/translate/groq", response_model=GroqTranslateResponse)
 async def translate_groq(request: GroqTranslateRequest):
     """Proxy endpoint for Groq LLM API"""
-    if not GROQ_API_KEY:
+    if not groq_client:
         raise HTTPException(status_code=500, detail="Groq API key not configured")
 
     user_message = (request.user_template
@@ -198,47 +203,44 @@ async def translate_groq(request: GroqTranslateRequest):
         .replace("{TARGET_LANGUAGE}", request.target_lang)
         .replace("{TEXT_TO_TRANSLATE}", request.text))
 
-    async with httpx.AsyncClient() as client:
-        try:
-            response = await client.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {GROQ_API_KEY}",
-                    "Content-Type": "application/json"
-                },
-                json={
-                    "model": "llama-3.3-70b-versatile",
-                    "messages": [
-                        {"role": "system", "content": request.system_prompt},
-                        {"role": "user", "content": user_message}
-                    ],
-                    "temperature": 0.1,
-                    "max_tokens": 2000
-                },
-                timeout=60.0
-            )
-            response.raise_for_status()
-            data = response.json()
+    try:
+        completion = groq_client.chat.completions.create(
+            model="openai/gpt-oss-120b",
+            messages=[
+                {"role": "system", "content": request.system_prompt},
+                {"role": "user", "content": user_message}
+            ],
+            max_completion_tokens=8192,
+            temperature=0.1,
+            reasoning_effort="low",
+            stream=False,
+            stop=None
+        )
 
-            content = data.get("choices", [{}])[0].get("message", {}).get("content", "")
-            if not content:
-                raise HTTPException(status_code=500, detail="Empty Groq response")
+        content = completion.choices[0].message.content
+        if not content:
+            raise HTTPException(status_code=500, detail="Empty Groq response")
 
-            # Parse JSON response
+        # Handle response based on format
+        if request.response_format == "json":
+            # Parse JSON response and extract word_for_word field
             import json
-            result = json.loads(content.strip())
+            try:
+                parsed = json.loads(content.strip())
+                word_for_word = parsed.get("word_for_word", "")
+                if not word_for_word:
+                    raise HTTPException(status_code=500, detail="JSON response missing 'word_for_word' field")
+                return GroqTranslateResponse(word_for_word=word_for_word)
+            except json.JSONDecodeError:
+                raise HTTPException(status_code=500, detail="Failed to parse JSON response from Groq")
+        else:
+            # Return plain text response
+            return GroqTranslateResponse(word_for_word=content.strip())
 
-            if "word_for_word" not in result:
-                raise HTTPException(status_code=500, detail="Invalid Groq response format")
-
-            return GroqTranslateResponse(word_for_word=result["word_for_word"])
-
-        except httpx.HTTPStatusError as e:
-            raise HTTPException(status_code=e.response.status_code, detail=f"Groq API error: {e}")
-        except json.JSONDecodeError as e:
-            raise HTTPException(status_code=500, detail=f"Failed to parse Groq response: {str(e)}")
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Groq translation error: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Groq translation error: {str(e)}")
 
 
 if __name__ == "__main__":
