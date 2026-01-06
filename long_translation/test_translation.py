@@ -352,21 +352,171 @@ async def translate_full_text(
             raise
 
 
+async def test_pipe_separator(
+    input_file: str,
+    output_file: str,
+    source_lang_code: str = "nl",
+    source_lang_name: str = "Dutch"
+):
+    """
+    Test if using "|" as sentence separator works with Azure and Groq
+
+    Args:
+        input_file: Path to input text file
+        output_file: Path to output JSON file
+        source_lang_code: Language code for Azure
+        source_lang_name: Language name for Groq
+    """
+    # Read input file
+    with open(input_file, 'r', encoding='utf-8') as f:
+        text = f.read()
+
+    print(f"Read input file: {input_file}")
+    print(f"Text length: {len(text)} characters")
+    print()
+
+    # Split into sentences
+    sentences = split_into_sentences(text)
+    print(f"Split into {len(sentences)} sentences")
+    print()
+
+    # Join with pipe separator
+    joined_text = " | ".join(sentences)
+    print(f"Joined text with ' | ' separator")
+    print(f"Joined text length: {len(joined_text)} characters")
+    print(f"Number of ' | ' separators: {joined_text.count(' | ')}")
+    print()
+
+    async with httpx.AsyncClient() as client:
+        try:
+            # Test Azure
+            print("Testing Azure API with pipe separators...")
+            azure_start = time.time()
+            azure_translation = await translate_azure(client, joined_text, source_lang_code, "en")
+            azure_time = time.time() - azure_start
+            print(f"Azure translation completed in {azure_time:.2f}s")
+
+            azure_pipe_count = azure_translation.count(" | ")
+            azure_has_pipes = azure_pipe_count > 0
+            print(f"Azure translation contains {azure_pipe_count} ' | ' separators")
+            print(f"Azure preserves pipes: {azure_has_pipes}")
+            print()
+
+            # Test Groq
+            print("Testing Groq LLM with pipe separators...")
+            groq_start = time.time()
+            groq_translation = await translate_groq(client, joined_text, source_lang_name, "English")
+            groq_time = time.time() - groq_start
+            print(f"Groq translation completed in {groq_time:.2f}s")
+
+            groq_pipe_count = groq_translation.count(" | ")
+            groq_has_pipes = groq_pipe_count > 0
+            print(f"Groq translation contains {groq_pipe_count} ' | ' separators")
+            print(f"Groq preserves pipes: {groq_has_pipes}")
+            print()
+
+            # Try to split on pipes
+            azure_sentences = azure_translation.split(" | ") if azure_has_pipes else [azure_translation]
+            groq_sentences = groq_translation.split(" | ") if groq_has_pipes else [groq_translation]
+
+            print("=" * 70)
+            print("RESULTS")
+            print("=" * 70)
+            print(f"Original sentences: {len(sentences)}")
+            print(f"Original pipes: {len(sentences) - 1}")
+            print()
+            print(f"Azure preserves ' | ': {azure_has_pipes}")
+            print(f"Azure pipe count: {azure_pipe_count} (expected: {len(sentences) - 1})")
+            print(f"Azure sentences after split: {len(azure_sentences)}")
+            print()
+            print(f"Groq preserves ' | ': {groq_has_pipes}")
+            print(f"Groq pipe count: {groq_pipe_count} (expected: {len(sentences) - 1})")
+            print(f"Groq sentences after split: {len(groq_sentences)}")
+            print()
+
+            # Save detailed results
+            output_data = {
+                "test": "pipe_separator",
+                "metadata": {
+                    "input_file": input_file,
+                    "source_language_code": source_lang_code,
+                    "source_language_name": source_lang_name,
+                    "original_sentence_count": len(sentences),
+                    "expected_pipe_count": len(sentences) - 1,
+                    "azure_time": round(azure_time, 2),
+                    "groq_time": round(groq_time, 2)
+                },
+                "azure": {
+                    "preserves_pipes": azure_has_pipes,
+                    "pipe_count": azure_pipe_count,
+                    "sentence_count_after_split": len(azure_sentences),
+                    "translation": azure_translation
+                },
+                "groq": {
+                    "preserves_pipes": groq_has_pipes,
+                    "pipe_count": groq_pipe_count,
+                    "sentence_count_after_split": len(groq_sentences),
+                    "translation": groq_translation
+                },
+                "original": {
+                    "joined_text": joined_text,
+                    "sentences": sentences
+                }
+            }
+
+            with open(output_file, 'w', encoding='utf-8') as f:
+                json.dump(output_data, f, indent=2, ensure_ascii=False)
+
+            print(f"Detailed results saved to: {output_file}")
+            print()
+
+            # Verdict
+            print("=" * 70)
+            print("VERDICT")
+            print("=" * 70)
+            if azure_has_pipes and groq_has_pipes:
+                if azure_pipe_count == len(sentences) - 1 and groq_pipe_count == len(sentences) - 1:
+                    print("✓ SUCCESS: Both APIs preserve ' | ' separators perfectly!")
+                    print("  This approach will work for sentence-level translation.")
+                else:
+                    print("⚠ PARTIAL: Both APIs preserve pipes but counts don't match.")
+                    print(f"  Azure: {azure_pipe_count}/{len(sentences) - 1}")
+                    print(f"  Groq: {groq_pipe_count}/{len(sentences) - 1}")
+            elif azure_has_pipes or groq_has_pipes:
+                print("⚠ PARTIAL: Only one API preserves ' | ' separators.")
+                print(f"  Azure: {azure_has_pipes}")
+                print(f"  Groq: {groq_has_pipes}")
+            else:
+                print("✗ FAILURE: Neither API preserves ' | ' separators.")
+                print("  This approach won't work reliably.")
+
+        except Exception as e:
+            print(f"ERROR: {e}")
+            raise
+
+
 if __name__ == "__main__":
     import asyncio
 
     input_file = "input_no_titles.txt"
-    output_file = "translation_results.json"
+
+    # Uncomment the test you want to run:
+
+    # Test 1: Original full text translation
+    # output_file = "translation_results.json"
+    # asyncio.run(translate_full_text(input_file, output_file))
+
+    # Test 2: Pipe separator test
+    output_file = "pipe_separator_test.json"
 
     print("=" * 70)
-    print("INTERLINEAR READER - TRANSLATION TEST")
+    print("PIPE SEPARATOR TEST")
     print("=" * 70)
     print()
-    print("This script replicates the Chrome extension's translation method:")
-    print("1. Azure API - Thought-for-thought translation")
-    print("2. Groq LLM - Word-for-word literal translation")
+    print("Testing if ' | ' can be used as a sentence separator")
+    print("to get sentence-level translations in a single API call.")
     print()
     print("Server must be running at http://localhost:8000")
     print()
 
-    asyncio.run(translate_full_text(input_file, output_file))
+    asyncio.run(test_pipe_separator(input_file, output_file))
