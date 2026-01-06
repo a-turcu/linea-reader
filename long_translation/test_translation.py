@@ -6,6 +6,7 @@ Tests both Azure (thought-for-thought) and Groq (word-for-word) translations
 import httpx
 import re
 import time
+import asyncio
 from typing import List, Dict, Tuple
 import json
 
@@ -360,6 +361,7 @@ async def test_pipe_separator(
 ):
     """
     Test if using "|" as sentence separator works with Azure and Groq
+    Also tests alignment processing like the extension does
 
     Args:
         input_file: Path to input text file
@@ -420,7 +422,7 @@ async def test_pipe_separator(
             groq_sentences = groq_translation.split(" | ") if groq_has_pipes else [groq_translation]
 
             print("=" * 70)
-            print("RESULTS")
+            print("SENTENCE SPLITTING RESULTS")
             print("=" * 70)
             print(f"Original sentences: {len(sentences)}")
             print(f"Original pipes: {len(sentences) - 1}")
@@ -434,17 +436,94 @@ async def test_pipe_separator(
             print(f"Groq sentences after split: {len(groq_sentences)}")
             print()
 
+            # Create triplets and process alignments (like the extension does)
+            print("=" * 70)
+            print("PROCESSING ALIGNMENTS")
+            print("=" * 70)
+
+            max_sentences = max(len(sentences), len(azure_sentences), len(groq_sentences))
+            triplets = []
+            total_alignment_time = 0
+            alignment_count = 0
+
+            for i in range(max_sentences):
+                original = sentences[i] if i < len(sentences) else None
+                azure = azure_sentences[i] if i < len(azure_sentences) else None
+                groq = groq_sentences[i] if i < len(groq_sentences) else None
+
+                triplet = {
+                    "index": i,
+                    "original": original,
+                    "azure": azure,
+                    "groq": groq
+                }
+
+                # Process alignments if we have all three sentences
+                if original and azure and groq:
+                    # Tokenize
+                    src_tokens = tokenize(original)
+                    azure_tokens = tokenize(azure)
+                    groq_tokens = tokenize(groq)
+
+                    triplet["tokens"] = {
+                        "source": src_tokens,
+                        "azure": azure_tokens,
+                        "groq": groq_tokens
+                    }
+
+                    # Get alignments (both in parallel, like extension does)
+                    alignment_start = time.time()
+                    try:
+                        azure_align, groq_align = await asyncio.gather(
+                            get_alignments(client, src_tokens, azure_tokens),
+                            get_alignments(client, src_tokens, groq_tokens)
+                        )
+                        alignment_time = time.time() - alignment_start
+                        total_alignment_time += alignment_time
+                        alignment_count += 2  # Two alignments per sentence
+
+                        triplet["alignments"] = {
+                            "azure": azure_align,
+                            "groq": groq_align,
+                            "time_seconds": round(alignment_time, 3)
+                        }
+
+                        print(f"Sentence {i}: Aligned in {alignment_time:.3f}s")
+                    except Exception as e:
+                        print(f"Sentence {i}: Alignment failed - {e}")
+                        triplet["alignments"] = {
+                            "error": str(e)
+                        }
+
+                triplets.append(triplet)
+
+            print()
+            avg_alignment_time = total_alignment_time / max_sentences if max_sentences > 0 else 0
+            print(f"Total alignment time: {total_alignment_time:.2f}s")
+            print(f"Average time per sentence: {avg_alignment_time:.3f}s")
+            print(f"Total alignments processed: {alignment_count}")
+            print()
+
             # Save detailed results
             output_data = {
-                "test": "pipe_separator",
+                "test": "pipe_separator_with_alignment",
                 "metadata": {
                     "input_file": input_file,
                     "source_language_code": source_lang_code,
                     "source_language_name": source_lang_name,
                     "original_sentence_count": len(sentences),
                     "expected_pipe_count": len(sentences) - 1,
-                    "azure_time": round(azure_time, 2),
-                    "groq_time": round(groq_time, 2)
+                    "translation_time": {
+                        "azure_seconds": round(azure_time, 2),
+                        "groq_seconds": round(groq_time, 2),
+                        "total_seconds": round(azure_time + groq_time, 2)
+                    },
+                    "alignment_time": {
+                        "total_seconds": round(total_alignment_time, 2),
+                        "average_per_sentence_seconds": round(avg_alignment_time, 3),
+                        "alignments_processed": alignment_count
+                    },
+                    "total_time": round(azure_time + groq_time + total_alignment_time, 2)
                 },
                 "azure": {
                     "preserves_pipes": azure_has_pipes,
@@ -461,7 +540,8 @@ async def test_pipe_separator(
                 "original": {
                     "joined_text": joined_text,
                     "sentences": sentences
-                }
+                },
+                "triplets": triplets
             }
 
             with open(output_file, 'w', encoding='utf-8') as f:
@@ -489,6 +569,10 @@ async def test_pipe_separator(
             else:
                 print("✗ FAILURE: Neither API preserves ' | ' separators.")
                 print("  This approach won't work reliably.")
+            print()
+            print(f"Total processing time: {azure_time + groq_time + total_alignment_time:.2f}s")
+            print(f"  - Translation: {azure_time + groq_time:.2f}s")
+            print(f"  - Alignment: {total_alignment_time:.2f}s ({alignment_count} alignments)")
 
         except Exception as e:
             print(f"ERROR: {e}")
@@ -496,8 +580,6 @@ async def test_pipe_separator(
 
 
 if __name__ == "__main__":
-    import asyncio
-
     input_file = "input_no_titles.txt"
 
     # Uncomment the test you want to run:
