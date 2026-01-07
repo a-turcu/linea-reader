@@ -1,0 +1,57 @@
+export interface ParagraphTranslation {
+  sentences: SentenceTranslation[];
+  translatedAt: number;
+}
+
+export interface SentenceTranslation {
+  original: string;
+  azure: string;          // Thought-for-thought translation
+  groq: string;           // Word-for-word translation
+  srcTokens: string[];
+  azureTokens: string[];
+  groqTokens: string[];
+  azureAlignments: AlignmentGroup[];
+  groqAlignments: AlignmentGroup[];
+}
+
+export interface AlignmentGroup {
+  sourceWords: number[];  // Indices into srcTokens
+  targetWords: number[];  // Indices into translation tokens
+  groupId: number;
+  color?: string;
+}
+
+export interface RawAlignment {
+  fwd: [number, number][];  // Forward alignments [src, tgt]
+  rev: [number, number][];  // Reverse alignments [src, tgt]
+  sim_matrix?: number[][];  // Similarity matrix (optional)
+}
+
+// API request/response types
+export interface TranslateParagraphRequest {
+  text: string;
+  source_lang: string;
+  target_lang: string;
+}
+
+export interface TranslateParagraphResponse {
+  sentences: Array<{
+    original: string;
+    azure: string;
+    groq: string;
+    src_tokens: string[];
+    azure_tokens: string[];
+    groq_tokens: string[];
+    azure_alignments: RawAlignment;
+    groq_alignments: RawAlignment;
+  }>;
+}
+
+export interface SplitSentencesRequest {
+  text: string;
+  language: string;
+}
+
+export interface SplitSentencesResponse {
+  sentences: string[];
+}

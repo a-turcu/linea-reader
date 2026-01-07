@@ -1,0 +1,305 @@
+{
+  "metadata": {
+    "input_file": "input_no_titles.txt",
+    "source_language_code": "nl",
+    "source_language_name": "Dutch",
+    "original_text_length": 4786,
+    "original_sentence_count": 47,
+    "azure_translation_length": 4695,
+    "azure_sentence_count": 47,
+    "groq_translation_length": 4755,
+    "groq_sentence_count": 47,
+    "azure_translation_time": 0.69,
+    "groq_translation_time": 3.45,
+    "total_time": 4.14
+  },
+  "triplets": [
+    {
+      "index": 0,
+      "original": "Lang leek Ajax als een gewond dier richting de Klassieker te strompelen, waar een hongerig Feyenoord op ze stond te wachten.",
+      "azure": "For a long time, Ajax seemed to be stumbling like a wounded animal towards the Classic, where a hungry Feyenoord was waiting for them.",
+      "groq": "Long seemed Ajax as a wounded animal towards the Klassieker to stumble, where a hungry Feyenoord on them stood to wait."
+    },
+    {
+      "index": 1,
+      "original": "Maar na een paar veelbewogen weken in Amsterdam én Rotterdam ligt dat nu toch weer net wat anders.",
+      "azure": "But after a few eventful weeks in Amsterdam and Rotterdam, things are now a bit different.",
+      "groq": "But after a few much-moved weeks in Amsterdam and Rotterdam lies that now again just somewhat different."
+    },
+    {
+      "index": 2,
+      "original": "Ajax lijkt op te krabbelen uit het ontzettend diepe dal waar het in zat.",
+      "azure": "Ajax seems to be recovering from the incredibly deep valley it was in.",
+      "groq": "Ajax seems to crawl out of the terribly deep valley where it was in."
+    },
+    {
+      "index": 3,
+      "original": "Onder interim-trainer Fred Grim werden de laatste drie wedstrijden gewonnen en ziet het spel er weer iets beter uit.",
+      "azure": "Under interim coach Fred Grim, the last three games were won and the game looks a little better again.",
+      "groq": "Under interim-trainer Fred Grim were the last three matches won and sees the game again somewhat better out."
+    },
+    {
+      "index": 4,
+      "original": "Midweeks boekte Ajax zelfs weer eens een Champions League-overwinning, na een mooie comeback in Bakoe.",
+      "azure": "Midweek, Ajax even recorded another Champions League victory, after a great comeback in Baku.",
+      "groq": "Midweeks booked Ajax again once a Champions League victory, after a beautiful comeback in Baku."
+    },
+    {
+      "index": 5,
+      "original": "Waar bij Ajax het ergste voorbij lijkt, begint het bij Feyenoord net te stormen.",
+      "azure": "Where the worst seems to be over at Ajax, it is just starting to storm at Feyenoord.",
+      "groq": "Where at Ajax the worst seems past, begins it at Feyenoord just to storm."
+    },
+    {
+      "index": 6,
+      "original": "Na een slechte reeks met vier nederlagen in zes wedstrijden volgde donderdag een rampzalige avond in Boekarest.",
+      "azure": "After a bad run with four defeats in six games, a disastrous evening followed in Bucharest on Thursday.",
+      "groq": "After a bad series with four defeats in six matches followed Thursday a disastrous evening in Bucharest."
+    },
+    {
+      "index": 7,
+      "original": "Daar veranderde een 1-3 zomaar in 4-3, waardoor de druk op coach Robin van Persie toenam.",
+      "azure": "There, a 1-3 just turned into 4-3, which increased the pressure on coach Robin van Persie.",
+      "groq": "There changed a 1-3 just in 4-3, whereby the pressure on coach Robin van Persie increased."
+    },
+    {
+      "index": 8,
+      "original": "Hedwiges Maduro, oud-speler en voormalig assistent-trainer bij Ajax, zag de laatste tijd weer aanknopingspunten bij zijn vroegere werkgever.",
+      "azure": "Hedwiges Maduro, former player and former assistant coach at Ajax, has recently seen leads with his former employer.",
+      "groq": "Hedwiges Maduro, old-player and former assistant-trainer at Ajax, saw the last time again connection points at his former employer."
+    },
+    {
+      "index": 9,
+      "original": "\"Ik zag woensdag tegen Qarabag eindelijk weer eens patronen, met name aan de bal.",
+      "azure": "\"I finally saw patterns again on Wednesday against Qarabag, especially on the ball.",
+      "groq": "\"I saw Wednesday against Qarabag finally again patterns, especially with the ball."
+    },
+    {
+      "index": 10,
+      "original": "Inspelen, terugleggen, doorbewegen.",
+      "azure": "Responding, putting back, moving on.",
+      "groq": "Playing, laying back, moving through."
+    },
+    {
+      "index": 11,
+      "original": "Dat zag er goed uit.\" Maduro denkt dat die verbetering voortkomt uit een aantal tactische besluiten van Grim.",
+      "azure": "That looked good.\" Maduro thinks that this improvement stems from a number of tactical decisions by Grim.",
+      "groq": "That looked good out.\" Maduro thinks that improvement comes from a number of tactical decisions of Grim."
+    },
+    {
+      "index": 12,
+      "original": "\"Hij heeft Ko Itakura in de 'Henderson-rol' gezet.",
+      "azure": "\"He has put Ko Itakura in the 'Henderson role'.",
+      "groq": "\"He has Ko Itakura in the 'Henderson-role' put."
+    },
+    {
+      "index": 13,
+      "original": "Aan de bal spelen ze dus weer echt met een enkele controleur, waar dat er eerder dit jaar soms twee waren.",
+      "azure": "On the ball, they are really playing with a single controller again, where earlier this year there were sometimes two.",
+      "groq": "At the ball play they thus again really with a single controller, where that there earlier this year sometimes two were."
+    },
+    {
+      "index": 14,
+      "original": "En als ze de bal kwijt zijn, zakt Itakura in en verdedigen ze net als onder Farioli met vijf man.\" Dat Heitinga daarin varieerde snapt Maduro wel.",
+      "azure": "And when they lose the ball, Itakura collapses and they defend with five men, just like under Farioli.\" Maduro understands that Heitinga varied in that.",
+      "groq": "And when they the ball lose, sinks Itakura in and defend they just like under Farioli with five men.\" That Heitinga therein varied understands Maduro well."
+    },
+    {
+      "index": 15,
+      "original": "Maar hij zag ook dat er problemen van kwamen.",
+      "azure": "But he also saw that problems were coming.",
+      "groq": "But he also saw that there problems of came."
+    },
+    {
+      "index": 16,
+      "original": "\"Voor deze groep is te veel verandering niet goed.",
+      "azure": "\"For this group, too much change is not good.",
+      "groq": "\"For this group is too much change not good."
+    },
+    {
+      "index": 17,
+      "original": "En voor de perceptie van buitenaf ook niet, dus dat zorgt op twee manieren voor onrust.",
+      "azure": "And neither does the perception from the outside, so that causes unrest in two ways.",
+      "groq": "And for the perception of from outside also not, so that creates on two ways for unrest."
+    },
+    {
+      "index": 18,
+      "original": "Als er iets niet goed gaat kun je kiezen voor verbetering of voor verandering.",
+      "azure": "If something is not going well, you can choose to improve or change.",
+      "groq": "If something not good goes can you choose for improvement or for change."
+    },
+    {
+      "index": 19,
+      "original": "Grim kiest duidelijk voor verbetering binnen één en hetzelfde plan en dat biedt spelers houvast.\" Een aantal individuele keuzes pakt ook goed uit volgens Maduro.",
+      "azure": "Grim clearly chooses to improve within one and the same plan and that offers players something to hold on to.\" A number of individual choices also work out well, according to Maduro.",
+      "groq": "Grim chooses clearly for improvement within one and the same plan and that offers players hold.\" A number of individual choices also packs good out according to Maduro."
+    },
+    {
+      "index": 20,
+      "original": "\"In het combinatiespel is Kasper Dolberg gewoon heel belangrijk.",
+      "azure": "\"In the combination play, Kasper Dolberg is just very important.",
+      "groq": "\"In the combination game is Kasper Dolberg simply very important."
+    },
+    {
+      "index": 21,
+      "original": "En Sean Steur (maakte zijn basisdebuut tegen Qarabag, red.) is ook een echte Ajax-middenvelder, die heel makkelijk voetbalt.\" Toch moet er bij Ajax nog een hoop beter.",
+      "azure": "And Sean Steur (made his debut against Qarabag, ed.) is also a real Ajax midfielder, who plays very easy football.\" Still, there is still a lot to improve at Ajax.",
+      "groq": "And Sean Steur (made his basic debut against Qarabag, red.) is also a real Ajax-midfielder, who very easily footballs.\" Still must there at Ajax yet a lot better."
+    },
+    {
+      "index": 22,
+      "original": "\"Vooral verdedigend\", vindt Maduro.",
+      "azure": "\"Especially defensively,\" says Maduro.",
+      "groq": "\"Especially defensive\", finds Maduro."
+    },
+    {
+      "index": 23,
+      "original": "\"Ze staan dan wel met vijf achterin, maar ze volgen nog steeds te vaak de man, in plaats van de zones te verdedigen.",
+      "azure": "\"They may be with five at the back, but they still follow the man too often, instead of defending the zones.",
+      "groq": "\"They stand then with five behind, but they follow still too often the man, instead of the zones to defend."
+    },
+    {
+      "index": 24,
+      "original": "Daardoor wordt het toch weer uit elkaar getrokken en vallen er weer gaten.\" Het is de vraag hoe lang Grim nog voor de groep staat bij Ajax.",
+      "azure": "As a result, it is pulled apart again and holes appear again.\" The question is how long Grim will be in front of the group at Ajax.",
+      "groq": "Thereby becomes it again torn apart and fall again holes.\" It is the question how long Grim still for the group stands at Ajax."
+    },
+    {
+      "index": 25,
+      "original": "Maduro hoopt voor de spelers dat er niet zomaar afscheid wordt genomen van de interim-trainer.",
+      "azure": "Maduro hopes for the players that there is not just a farewell to the interim coach.",
+      "groq": "Maduro hopes for the players that not just farewell is taken of the interim-trainer."
+    },
+    {
+      "index": 26,
+      "original": "\"Dit is nu de juiste oplossing.",
+      "azure": "\"This is the right solution now.",
+      "groq": "\"This is now the right solution."
+    },
+    {
+      "index": 27,
+      "original": "Laat ze maar rustig naar een technisch directeur zoeken, die dan een volwaardige nieuwe hoofdtrainer meeneemt.",
+      "azure": "Let them look for a technical director, who will then bring a full-fledged new head coach.",
+      "groq": "Let them but quietly to a technical director search, who then a full new head trainer takes."
+    },
+    {
+      "index": 28,
+      "original": "De spelers van Ajax hebben genoeg verandering meegemaakt.\" Bij Feyenoord is er onder Van Persie in tactisch opzicht stabiliteit, op andere vlakken gaat het minder.",
+      "azure": "Ajax's players have experienced enough change.\" At Feyenoord there is tactical stability under Van Persie, in other areas it is less so.",
+      "groq": "The players of Ajax have enough change experienced.\" At Feyenoord is there under Van Persie in tactical respect stability, on other fields goes it less."
+    },
+    {
+      "index": 29,
+      "original": "Op de ranglijst van de eredivisie valt de schade na een wisselvallige eerste seizoenshelft mee, met de tweede plek achter PSV en een flinke voorsprong op Ajax.",
+      "azure": "In the Eredivisie rankings, the damage after a volatile first half of the season is not too bad, with second place behind PSV and a considerable lead over Ajax.",
+      "groq": "On the ranking of the eredivisie falls the damage after a variable first season half way with, with the second place behind PSV and a considerable advance on Ajax."
+    },
+    {
+      "index": 30,
+      "original": "Maar in de Europa League is het vanaf de eerste speelronde, toen Feyenoord met een elftal met veel reservespelers verloor van Braga, tobben geblazen.",
+      "azure": "But in the Europa League, it has been a struggle from the first round of play, when Feyenoord lost to Braga with a team with many reserve players.",
+      "groq": "But in the Europa League is it from the first play round, when Feyenoord with a team with many reserve players lost of Braga, toiling blown."
+    },
+    {
+      "index": 31,
+      "original": "Met drie punten uit zes wedstrijden is het al bijna klaar.",
+      "azure": "With three points from six games, it's almost done.",
+      "groq": "With three points from six matches is it almost finished."
+    },
+    {
+      "index": 32,
+      "original": "Pierre van Hooijdonk zag de problemen waar Feyenoord mee kampt donderdag tegen het Roemeense FCSB pijnlijk aan het licht komen.",
+      "azure": "Pierre van Hooijdonk saw the problems that Feyenoord is struggling with on Thursday against the Romanian FCSB painfully come to light.",
+      "groq": "Pierre van Hooijdonk saw the problems where Feyenoord with struggles Thursday against the Romanian FCSB painfully to the light come."
+    },
+    {
+      "index": 33,
+      "original": "De Rotterdammers stonden met 3-1 voor, maar na invalbeurten van Jordan Bos, Cyle Larin, Gonçalo Borges en Ayase Ueda ging het volledig fout.",
+      "azure": "The Rotterdammers were leading 3-1, but after substitutes by Jordan Bos, Cyle Larin, Gonçalo Borges and Ayase Ueda, it went completely wrong.",
+      "groq": "The Rotterdammers stood with 3-1 for, but after inlet turns of Jordan Bos, Cyle Larin, Gonçalo Borges and Ayase Ueda went it completely wrong."
+    },
+    {
+      "index": 34,
+      "original": "\"Er zit al een tijdje meer druk op de ploeg\", zegt Van Hooijdonk.",
+      "azure": "\"There has been more pressure on the team for a while,\" says Van Hooijdonk.",
+      "groq": "\"There sits already a while more pressure on the team\", says Van Hooijdonk."
+    },
+    {
+      "index": 35,
+      "original": "\"Maar dat heeft Van Persie ook een klein beetje zelf in de hand gewerkt.",
+      "azure": "\"But that has also helped Van Persie a little bit himself.",
+      "groq": "\"But that has Van Persie also a little bit itself in the hand worked."
+    },
+    {
+      "index": 36,
+      "original": "Het is met de zomeraanwinsten constant wisselen geweest.",
+      "azure": "It has been a constant change with the summer signings.",
+      "groq": "It is with the summer profits constant changing been."
+    },
+    {
+      "index": 37,
+      "original": "De aankopen werden heel snel gepasseerd en die hebben nu weinig vertrouwen.\" Feyenoord haalde deze zomer Bos, Larin, Borges, Gaoussou Diarra, Casper Tengstedt, Sem Steijn, Luciano Valente, Tsuyoshi Watanabe en Anel Ahmedhodzic.",
+      "azure": "The purchases were passed very quickly and they have little confidence now.\" Feyenoord brought in Bos, Larin, Borges, Gaoussou Diarra, Casper Tengstedt, Sem Steijn, Luciano Valente, Tsuyoshi Watanabe and Anel Ahmedhodzic this summer.",
+      "groq": "The purchases were very quickly passed and those have now little confidence.\" Feyenoord fetched this summer Bos, Larin, Borges, Gaoussou Diarra, Casper Tengstedt, Sem Steijn, Luciano Valente, Tsuyoshi Watanabe and Anel Ahmedhodzic."
+    },
+    {
+      "index": 38,
+      "original": "Met name de nieuwe aanvallers hebben het zwaar en spelen weinig, maar ook op het middenveld is er - mede door blessures - veel onzeker.",
+      "azure": "The new attackers in particular are having a hard time and play little, but there is also a lot of uncertainty in midfield - partly due to injuries.",
+      "groq": "Especially the new attackers have it heavy and play little, but also on the midfield is there - partly through injuries - much uncertainty."
+    },
+    {
+      "index": 39,
+      "original": "Van Persie nam Quinten Timber aan het begin van het seizoen zijn aanvoerdersband af en gaf die aan Steijn.",
+      "azure": "Van Persie took Quinten Timber's captain's armband at the beginning of the season and gave it to Steijn.",
+      "groq": "Van Persie took Quinten Timber at the beginning of the season his captain's band off and gave that to Steijn."
+    },
+    {
+      "index": 40,
+      "original": "Maar ook die bleek niet altijd zeker van een basisplek, en is inmiddels uit de running met een blessure.",
+      "azure": "But he was not always sure of a starting spot either, and is now out of the running with an injury.",
+      "groq": "But also that appeared not always sure of a basic place, and is in the meantime out of the running with an injury."
+    },
+    {
+      "index": 41,
+      "original": "Al met al is de in de zomer vernieuwde selectie nog niet helemaal op elkaar afgestemd.",
+      "azure": "All in all, the selection renewed in the summer is not yet completely aligned.",
+      "groq": "All in all is the in the summer renewed selection yet not entirely on each other attuned."
+    },
+    {
+      "index": 42,
+      "original": "\"Dat kun je ook niet alleen Dennis te Kloese (algemeen en technisch directeur, red.) verwijten, want daar moet Van Persie ook wat van hebben gevonden\", aldus Van Hooijdonk.",
+      "azure": "\"You can't do that alone with Dennis te Kloese (general and technical director, ed.) reproach, because Van Persie must have thought something of that,\" said Van Hooijdonk.",
+      "groq": "\"That can you also not only Dennis te Kloese (general and technical director, red.) reproach, because there must Van Persie also something of have found\", says Van Hooijdonk."
+    },
+    {
+      "index": 43,
+      "original": "\"Door alle wisselingen breng je onzekerheid in je team.\" Daarmee moet Feyenoord heel snel afrekenen.",
+      "azure": "\"Because of all the changes, you bring uncertainty to your team.\" Feyenoord must deal with that very quickly.",
+      "groq": "\"Through all the changes you bring uncertainty in your team.\" Thereby must Feyenoord very quickly settle."
+    },
+    {
+      "index": 44,
+      "original": "\"Je hebt eigenlijk gewoon drie punten nodig, anders zijn de rapen onderhand gaar.",
+      "azure": "\"You really just need three points, otherwise the turnips are cooked by now.",
+      "groq": "\"You have actually just three points needed, otherwise are the turnips underhand finished."
+    },
+    {
+      "index": 45,
+      "original": "Bij Brian Priske nam de druk vorig jaar ook rap toe.",
+      "azure": "For Brian Priske, the pressure also increased rapidly last year.",
+      "groq": "At Brian Priske took the pressure last year also quickly to."
+    },
+    {
+      "index": 46,
+      "original": "Dat zal nu niet anders hoeven zijn.\"",
+      "azure": "That won't have to be any different now.\"",
+      "groq": "That will now not have to be different.\""
+    }
+  ],
+  "full_texts": {
+    "original": "Lang leek Ajax als een gewond dier richting de Klassieker te strompelen, waar een hongerig Feyenoord op ze stond te wachten. Maar na een paar veelbewogen weken in Amsterdam én Rotterdam ligt dat nu toch weer net wat anders.\n\nAjax lijkt op te krabbelen uit het ontzettend diepe dal waar het in zat. Onder interim-trainer Fred Grim werden de laatste drie wedstrijden gewonnen en ziet het spel er weer iets beter uit. Midweeks boekte Ajax zelfs weer eens een Champions League-overwinning, na een mooie comeback in Bakoe.\n\nWaar bij Ajax het ergste voorbij lijkt, begint het bij Feyenoord net te stormen. Na een slechte reeks met vier nederlagen in zes wedstrijden volgde donderdag een rampzalige avond in Boekarest. Daar veranderde een 1-3 zomaar in 4-3, waardoor de druk op coach Robin van Persie toenam.\n\nHedwiges Maduro, oud-speler en voormalig assistent-trainer bij Ajax, zag de laatste tijd weer aanknopingspunten bij zijn vroegere werkgever. \"Ik zag woensdag tegen Qarabag eindelijk weer eens patronen, met name aan de bal. Inspelen, terugleggen, doorbewegen. Dat zag er goed uit.\"\n\nMaduro denkt dat die verbetering voortkomt uit een aantal tactische besluiten van Grim. \"Hij heeft Ko Itakura in de 'Henderson-rol' gezet. Aan de bal spelen ze dus weer echt met een enkele controleur, waar dat er eerder dit jaar soms twee waren. En als ze de bal kwijt zijn, zakt Itakura in en verdedigen ze net als onder Farioli met vijf man.\"\n\nDat Heitinga daarin varieerde snapt Maduro wel. Maar hij zag ook dat er problemen van kwamen. \"Voor deze groep is te veel verandering niet goed. En voor de perceptie van buitenaf ook niet, dus dat zorgt op twee manieren voor onrust. Als er iets niet goed gaat kun je kiezen voor verbetering of voor verandering. Grim kiest duidelijk voor verbetering binnen één en hetzelfde plan en dat biedt spelers houvast.\"\n\nEen aantal individuele keuzes pakt ook goed uit volgens Maduro. \"In het combinatiespel is Kasper Dolberg gewoon heel belangrijk. En Sean Steur (maakte zijn basisdebuut tegen Qarabag, red.) is ook een echte Ajax-middenvelder, die heel makkelijk voetbalt.\"\n\nToch moet er bij Ajax nog een hoop beter. \"Vooral verdedigend\", vindt Maduro. \"Ze staan dan wel met vijf achterin, maar ze volgen nog steeds te vaak de man, in plaats van de zones te verdedigen. Daardoor wordt het toch weer uit elkaar getrokken en vallen er weer gaten.\"\n\nHet is de vraag hoe lang Grim nog voor de groep staat bij Ajax. Maduro hoopt voor de spelers dat er niet zomaar afscheid wordt genomen van de interim-trainer. \"Dit is nu de juiste oplossing. Laat ze maar rustig naar een technisch directeur zoeken, die dan een volwaardige nieuwe hoofdtrainer meeneemt. De spelers van Ajax hebben genoeg verandering meegemaakt.\"\n\nBij Feyenoord is er onder Van Persie in tactisch opzicht stabiliteit, op andere vlakken gaat het minder. Op de ranglijst van de eredivisie valt de schade na een wisselvallige eerste seizoenshelft mee, met de tweede plek achter PSV en een flinke voorsprong op Ajax.\n\nMaar in de Europa League is het vanaf de eerste speelronde, toen Feyenoord met een elftal met veel reservespelers verloor van Braga, tobben geblazen. Met drie punten uit zes wedstrijden is het al bijna klaar.\n\nPierre van Hooijdonk zag de problemen waar Feyenoord mee kampt donderdag tegen het Roemeense FCSB pijnlijk aan het licht komen. De Rotterdammers stonden met 3-1 voor, maar na invalbeurten van Jordan Bos, Cyle Larin, Gonçalo Borges en Ayase Ueda ging het volledig fout.\n\n\"Er zit al een tijdje meer druk op de ploeg\", zegt Van Hooijdonk. \"Maar dat heeft Van Persie ook een klein beetje zelf in de hand gewerkt. Het is met de zomeraanwinsten constant wisselen geweest. De aankopen werden heel snel gepasseerd en die hebben nu weinig vertrouwen.\"\n\nFeyenoord haalde deze zomer Bos, Larin, Borges, Gaoussou Diarra, Casper Tengstedt, Sem Steijn, Luciano Valente, Tsuyoshi Watanabe en Anel Ahmedhodzic. Met name de nieuwe aanvallers hebben het zwaar en spelen weinig, maar ook op het middenveld is er - mede door blessures - veel onzeker.\n\nVan Persie nam Quinten Timber aan het begin van het seizoen zijn aanvoerdersband af en gaf die aan Steijn. Maar ook die bleek niet altijd zeker van een basisplek, en is inmiddels uit de running met een blessure.\n\nAl met al is de in de zomer vernieuwde selectie nog niet helemaal op elkaar afgestemd. \"Dat kun je ook niet alleen Dennis te Kloese (algemeen en technisch directeur, red.) verwijten, want daar moet Van Persie ook wat van hebben gevonden\", aldus Van Hooijdonk. \"Door alle wisselingen breng je onzekerheid in je team.\"\n\nDaarmee moet Feyenoord heel snel afrekenen. \"Je hebt eigenlijk gewoon drie punten nodig, anders zijn de rapen onderhand gaar. Bij Brian Priske nam de druk vorig jaar ook rap toe. Dat zal nu niet anders hoeven zijn.\"",
+    "azure_translation": "For a long time, Ajax seemed to be stumbling like a wounded animal towards the Classic, where a hungry Feyenoord was waiting for them. But after a few eventful weeks in Amsterdam and Rotterdam, things are now a bit different.\n\nAjax seems to be recovering from the incredibly deep valley it was in. Under interim coach Fred Grim, the last three games were won and the game looks a little better again. Midweek, Ajax even recorded another Champions League victory, after a great comeback in Baku.\n\nWhere the worst seems to be over at Ajax, it is just starting to storm at Feyenoord. After a bad run with four defeats in six games, a disastrous evening followed in Bucharest on Thursday. There, a 1-3 just turned into 4-3, which increased the pressure on coach Robin van Persie.\n\nHedwiges Maduro, former player and former assistant coach at Ajax, has recently seen leads with his former employer. \"I finally saw patterns again on Wednesday against Qarabag, especially on the ball. Responding, putting back, moving on. That looked good.\"\n\nMaduro thinks that this improvement stems from a number of tactical decisions by Grim. \"He has put Ko Itakura in the 'Henderson role'. On the ball, they are really playing with a single controller again, where earlier this year there were sometimes two. And when they lose the ball, Itakura collapses and they defend with five men, just like under Farioli.\"\n\nMaduro understands that Heitinga varied in that. But he also saw that problems were coming. \"For this group, too much change is not good. And neither does the perception from the outside, so that causes unrest in two ways. If something is not going well, you can choose to improve or change. Grim clearly chooses to improve within one and the same plan and that offers players something to hold on to.\"\n\nA number of individual choices also work out well, according to Maduro. \"In the combination play, Kasper Dolberg is just very important. And Sean Steur (made his debut against Qarabag, ed.) is also a real Ajax midfielder, who plays very easy football.\"\n\nStill, there is still a lot to improve at Ajax. \"Especially defensively,\" says Maduro. \"They may be with five at the back, but they still follow the man too often, instead of defending the zones. As a result, it is pulled apart again and holes appear again.\"\n\nThe question is how long Grim will be in front of the group at Ajax. Maduro hopes for the players that there is not just a farewell to the interim coach. \"This is the right solution now. Let them look for a technical director, who will then bring a full-fledged new head coach. Ajax's players have experienced enough change.\"\n\nAt Feyenoord there is tactical stability under Van Persie, in other areas it is less so. In the Eredivisie rankings, the damage after a volatile first half of the season is not too bad, with second place behind PSV and a considerable lead over Ajax.\n\nBut in the Europa League, it has been a struggle from the first round of play, when Feyenoord lost to Braga with a team with many reserve players. With three points from six games, it's almost done.\n\nPierre van Hooijdonk saw the problems that Feyenoord is struggling with on Thursday against the Romanian FCSB painfully come to light. The Rotterdammers were leading 3-1, but after substitutes by Jordan Bos, Cyle Larin, Gonçalo Borges and Ayase Ueda, it went completely wrong.\n\n\"There has been more pressure on the team for a while,\" says Van Hooijdonk. \"But that has also helped Van Persie a little bit himself. It has been a constant change with the summer signings. The purchases were passed very quickly and they have little confidence now.\"\n\nFeyenoord brought in Bos, Larin, Borges, Gaoussou Diarra, Casper Tengstedt, Sem Steijn, Luciano Valente, Tsuyoshi Watanabe and Anel Ahmedhodzic this summer. The new attackers in particular are having a hard time and play little, but there is also a lot of uncertainty in midfield - partly due to injuries.\n\nVan Persie took Quinten Timber's captain's armband at the beginning of the season and gave it to Steijn. But he was not always sure of a starting spot either, and is now out of the running with an injury.\n\nAll in all, the selection renewed in the summer is not yet completely aligned. \"You can't do that alone with Dennis te Kloese (general and technical director, ed.) reproach, because Van Persie must have thought something of that,\" said Van Hooijdonk. \"Because of all the changes, you bring uncertainty to your team.\"\n\nFeyenoord must deal with that very quickly. \"You really just need three points, otherwise the turnips are cooked by now. For Brian Priske, the pressure also increased rapidly last year. That won't have to be any different now.\"",
+    "groq_translation": "Long seemed Ajax as a wounded animal towards the Klassieker to stumble, where a hungry Feyenoord on them stood to wait. But after a few much-moved weeks in Amsterdam and Rotterdam lies that now again just somewhat different.\n\nAjax seems to crawl out of the terribly deep valley where it was in. Under interim-trainer Fred Grim were the last three matches won and sees the game again somewhat better out. Midweeks booked Ajax again once a Champions League victory, after a beautiful comeback in Baku.\n\nWhere at Ajax the worst seems past, begins it at Feyenoord just to storm. After a bad series with four defeats in six matches followed Thursday a disastrous evening in Bucharest. There changed a 1-3 just in 4-3, whereby the pressure on coach Robin van Persie increased.\n\nHedwiges Maduro, old-player and former assistant-trainer at Ajax, saw the last time again connection points at his former employer. \"I saw Wednesday against Qarabag finally again patterns, especially with the ball. Playing, laying back, moving through. That looked good out.\"\n\nMaduro thinks that improvement comes from a number of tactical decisions of Grim. \"He has Ko Itakura in the 'Henderson-role' put. At the ball play they thus again really with a single controller, where that there earlier this year sometimes two were. And when they the ball lose, sinks Itakura in and defend they just like under Farioli with five men.\"\n\nThat Heitinga therein varied understands Maduro well. But he also saw that there problems of came. \"For this group is too much change not good. And for the perception of from outside also not, so that creates on two ways for unrest. If something not good goes can you choose for improvement or for change. Grim chooses clearly for improvement within one and the same plan and that offers players hold.\"\n\nA number of individual choices also packs good out according to Maduro. \"In the combination game is Kasper Dolberg simply very important. And Sean Steur (made his basic debut against Qarabag, red.) is also a real Ajax-midfielder, who very easily footballs.\"\n\nStill must there at Ajax yet a lot better. \"Especially defensive\", finds Maduro. \"They stand then with five behind, but they follow still too often the man, instead of the zones to defend. Thereby becomes it again torn apart and fall again holes.\"\n\nIt is the question how long Grim still for the group stands at Ajax. Maduro hopes for the players that not just farewell is taken of the interim-trainer. \"This is now the right solution. Let them but quietly to a technical director search, who then a full new head trainer takes. The players of Ajax have enough change experienced.\"\n\nAt Feyenoord is there under Van Persie in tactical respect stability, on other fields goes it less. On the ranking of the eredivisie falls the damage after a variable first season half way with, with the second place behind PSV and a considerable advance on Ajax.\n\nBut in the Europa League is it from the first play round, when Feyenoord with a team with many reserve players lost of Braga, toiling blown. With three points from six matches is it almost finished.\n\nPierre van Hooijdonk saw the problems where Feyenoord with struggles Thursday against the Romanian FCSB painfully to the light come. The Rotterdammers stood with 3-1 for, but after inlet turns of Jordan Bos, Cyle Larin, Gonçalo Borges and Ayase Ueda went it completely wrong.\n\n\"There sits already a while more pressure on the team\", says Van Hooijdonk. \"But that has Van Persie also a little bit itself in the hand worked. It is with the summer profits constant changing been. The purchases were very quickly passed and those have now little confidence.\"\n\nFeyenoord fetched this summer Bos, Larin, Borges, Gaoussou Diarra, Casper Tengstedt, Sem Steijn, Luciano Valente, Tsuyoshi Watanabe and Anel Ahmedhodzic. Especially the new attackers have it heavy and play little, but also on the midfield is there - partly through injuries - much uncertainty.\n\nVan Persie took Quinten Timber at the beginning of the season his captain's band off and gave that to Steijn. But also that appeared not always sure of a basic place, and is in the meantime out of the running with an injury.\n\nAll in all is the in the summer renewed selection yet not entirely on each other attuned. \"That can you also not only Dennis te Kloese (general and technical director, red.) reproach, because there must Van Persie also something of have found\", says Van Hooijdonk. \"Through all the changes you bring uncertainty in your team.\"\n\nThereby must Feyenoord very quickly settle. \"You have actually just three points needed, otherwise are the turnips underhand finished. At Brian Priske took the pressure last year also quickly to. That will now not have to be different.\""
+  }
+}

@@ -18,9 +18,14 @@
       "Bash(dir /s /b)",
       "Bash(dir:*)",
       "Bash(done)",
-      "Bash(git -C /c/Users/alexa/Documents/Projects/reader branch:*)"
+      "Bash(git -C /c/Users/alexa/Documents/Projects/reader branch:*)",
+      "Bash(xargs:*)",
+      "Bash(npx create-next-app@latest:*)",
+      "Bash(npm install:*)",
+      "Bash(npm run build:*)"
     ],
     "deny": [],
     "ask": []
-  }
+  },
+  "outputStyle": "default"
 }
