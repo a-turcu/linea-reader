@@ -32,6 +32,7 @@ export default function ColumnView({
         >
           <ParagraphRenderer
             paragraph={paragraph}
+            paragraphIdx={idx}
             translation={translations.get(idx)}
             showWordOverlay={showWordOverlay}
             isTranslating={pendingIndices.has(idx)}

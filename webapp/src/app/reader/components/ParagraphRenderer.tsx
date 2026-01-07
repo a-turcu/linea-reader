@@ -3,9 +3,11 @@
 import type { Paragraph } from '@/types/book';
 import type { ParagraphTranslation } from '@/types/translation';
 import WordOverlay from './WordOverlay';
+import AlignedSentence from './AlignedSentence';
 
 interface ParagraphRendererProps {
   paragraph: Paragraph;
+  paragraphIdx: number;
   translation?: ParagraphTranslation;
   showWordOverlay: boolean;
   isTranslating: boolean;
@@ -14,6 +16,7 @@ interface ParagraphRendererProps {
 
 export default function ParagraphRenderer({
   paragraph,
+  paragraphIdx,
   translation,
   showWordOverlay,
   isTranslating,
@@ -29,6 +32,26 @@ export default function ParagraphRenderer({
       );
     }
 
+    // If we have translation, render with alignment highlighting
+    if (translation) {
+      return (
+        <p className="leading-relaxed">
+          {translation.sentences.map((sentence, idx) => (
+            <span key={idx}>
+              <AlignedSentence
+                sentence={sentence}
+                paragraphIdx={paragraphIdx}
+                sentenceIdx={idx}
+                side="original"
+              />
+              {idx < translation.sentences.length - 1 && ' '}
+            </span>
+          ))}
+        </p>
+      );
+    }
+
+    // No translation yet, render plain text
     return (
       <p className="whitespace-pre-wrap leading-relaxed">
         {paragraph.originalText}
@@ -54,10 +77,20 @@ export default function ParagraphRenderer({
     );
   }
 
-  // Show thought-for-thought translation (Azure)
+  // Show thought-for-thought translation (Azure) with alignment highlighting
   return (
-    <p className="whitespace-pre-wrap leading-relaxed">
-      {translation.sentences.map(s => s.azure).join(' ')}
+    <p className="leading-relaxed">
+      {translation.sentences.map((sentence, idx) => (
+        <span key={idx}>
+          <AlignedSentence
+            sentence={sentence}
+            paragraphIdx={paragraphIdx}
+            sentenceIdx={idx}
+            side="translation"
+          />
+          {idx < translation.sentences.length - 1 && ' '}
+        </span>
+      ))}
     </p>
   );
 }
