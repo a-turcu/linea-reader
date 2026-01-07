@@ -3,11 +3,16 @@ Interlinear Reader API Server
 Backend for the Chrome extension and webapp
 - Word alignment using simalign
 - Translation proxy for Azure Translator and Groq LLM
+- Sentence splitting using spaCy
+- Paragraph translation with alignment
 """
 
 import sys
 import os
+import re
+import json
 import uuid
+import asyncio
 from contextlib import asynccontextmanager
 
 # Add parent directory to path to import local simalign
@@ -19,8 +24,9 @@ from groq import Groq
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from typing import List, Tuple, Optional
+from typing import List, Tuple, Optional, Dict, Any
 import numpy as np
+import spacy
 
 # Load environment variables
 load_dotenv()
@@ -39,6 +45,34 @@ from simalign import SentenceAligner
 # Initialize aligner on startup (uses new defaults: fr method, 0.85 threshold)
 aligner = None
 
+# spaCy models cache
+nlp_models: Dict[str, Any] = {}
+
+# Language code to spaCy model mapping
+SPACY_MODELS = {
+    "nl": "nl_core_news_sm",
+    "it": "it_core_news_sm",
+    "en": "en_core_web_sm",
+    "de": "de_core_news_sm",
+    "fr": "fr_core_news_sm",
+    "es": "es_core_news_sm",
+}
+
+def get_nlp(language: str):
+    """Get or load spaCy model for language"""
+    model_name = SPACY_MODELS.get(language, "en_core_web_sm")
+    if model_name not in nlp_models:
+        try:
+            nlp_models[model_name] = spacy.load(model_name)
+            print(f"Loaded spaCy model: {model_name}", flush=True)
+        except OSError:
+            # Fall back to blank model with sentencizer
+            print(f"Model {model_name} not found, using sentencizer", flush=True)
+            nlp = spacy.blank(language if language in ["nl", "it", "en", "de", "fr", "es"] else "en")
+            nlp.add_pipe("sentencizer")
+            nlp_models[model_name] = nlp
+    return nlp_models[model_name]
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global aligner
@@ -50,9 +84,20 @@ async def lifespan(app: FastAPI):
         device="cpu"  # Change to "cuda" for GPU
     )
     print("SimAlign model loaded successfully!", flush=True)
+
+    # Pre-load common spaCy models
+    print("Pre-loading spaCy models...", flush=True)
+    for lang in ["nl", "en"]:
+        try:
+            get_nlp(lang)
+        except Exception as e:
+            print(f"Warning: Could not load {lang} model: {e}", flush=True)
+    print("spaCy models loaded!", flush=True)
+
     yield
     # Cleanup
     aligner = None
+    nlp_models.clear()
 
 app = FastAPI(
     title="Interlinear Reader API",
@@ -241,6 +286,222 @@ async def translate_groq(request: GroqTranslateRequest):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Groq translation error: {str(e)}")
+
+
+# ============== Sentence Splitting Endpoint ==============
+
+class SplitSentencesRequest(BaseModel):
+    text: str
+    language: str = "nl"
+
+
+class SplitSentencesResponse(BaseModel):
+    sentences: List[str]
+
+
+@app.post("/split-sentences", response_model=SplitSentencesResponse)
+async def split_sentences(request: SplitSentencesRequest):
+    """
+    Split text into sentences using spaCy DependencyParser.
+
+    - **text**: Text to split into sentences
+    - **language**: Language code (nl, it, en, de, fr, es)
+
+    Returns list of sentences.
+    """
+    try:
+        nlp = get_nlp(request.language)
+        doc = nlp(request.text)
+        sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
+        return SplitSentencesResponse(sentences=sentences)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Sentence splitting error: {str(e)}")
+
+
+# ============== Paragraph Translation Endpoint ==============
+
+# Word-for-word translation prompt (from extension)
+WORD_TRANSLATION_SYSTEM_PROMPT = """You are a language learning assistant. Your task is to provide a strict word-for-word translation that maintains the EXACT same word count and order as the original text.
+
+RULES:
+1. Each word in the source must map to exactly one word (or hyphenated phrase) in English
+2. Keep the SAME word order as the original
+3. The output must have the SAME number of words as the input
+4. For articles/prepositions with no direct equivalent, use the closest English word
+5. Keep punctuation attached to the corresponding word
+
+Output ONLY the word-for-word translation, nothing else."""
+
+WORD_TRANSLATION_USER_TEMPLATE = """Translate this {SOURCE_LANGUAGE} text word-for-word to {TARGET_LANGUAGE}, maintaining exact word count and order:
+
+{TEXT_TO_TRANSLATE}"""
+
+
+def tokenize(text: str) -> List[str]:
+    """Unicode-aware word tokenization"""
+    return re.findall(r"[\w'-]+", text, re.UNICODE)
+
+
+class ParagraphTranslateRequest(BaseModel):
+    text: str
+    source_lang: str = "nl"
+    target_lang: str = "en"
+
+
+class SentenceResult(BaseModel):
+    original: str
+    azure: str
+    groq: str
+    src_tokens: List[str]
+    azure_tokens: List[str]
+    groq_tokens: List[str]
+    azure_alignments: Dict[str, List[Tuple[int, int]]]
+    groq_alignments: Dict[str, List[Tuple[int, int]]]
+
+
+class ParagraphTranslateResponse(BaseModel):
+    sentences: List[SentenceResult]
+
+
+async def translate_azure_internal(text: str, source_lang: str, target_lang: str) -> str:
+    """Internal Azure translation helper"""
+    if not AZURE_API_KEY:
+        raise HTTPException(status_code=500, detail="Azure API key not configured")
+
+    url = f"{AZURE_ENDPOINT}?api-version=3.0&from={source_lang}&to={target_lang}"
+
+    async with httpx.AsyncClient() as client:
+        response = await client.post(
+            url,
+            headers={
+                "Ocp-Apim-Subscription-Key": AZURE_API_KEY,
+                "Ocp-Apim-Subscription-Region": AZURE_REGION,
+                "Content-Type": "application/json",
+                "X-ClientTraceId": str(uuid.uuid4())
+            },
+            json=[{"text": text}],
+            timeout=60.0
+        )
+        response.raise_for_status()
+        data = response.json()
+        return data[0]["translations"][0]["text"]
+
+
+async def translate_groq_internal(text: str, source_lang: str, target_lang: str) -> str:
+    """Internal Groq translation helper for word-for-word translation"""
+    if not groq_client:
+        raise HTTPException(status_code=500, detail="Groq API key not configured")
+
+    # Map language codes to names
+    lang_names = {
+        "nl": "Dutch", "it": "Italian", "de": "German",
+        "fr": "French", "es": "Spanish", "en": "English"
+    }
+    source_name = lang_names.get(source_lang, source_lang)
+    target_name = lang_names.get(target_lang, target_lang)
+
+    user_message = WORD_TRANSLATION_USER_TEMPLATE \
+        .replace("{SOURCE_LANGUAGE}", source_name) \
+        .replace("{TARGET_LANGUAGE}", target_name) \
+        .replace("{TEXT_TO_TRANSLATE}", text)
+
+    completion = groq_client.chat.completions.create(
+        model="llama-3.3-70b-versatile",
+        messages=[
+            {"role": "system", "content": WORD_TRANSLATION_SYSTEM_PROMPT},
+            {"role": "user", "content": user_message}
+        ],
+        max_completion_tokens=4096,
+        temperature=0.1,
+        stream=False
+    )
+
+    content = completion.choices[0].message.content
+    return content.strip() if content else ""
+
+
+def align_words_internal(src_tokens: List[str], trg_tokens: List[str]) -> Dict[str, List[Tuple[int, int]]]:
+    """Internal word alignment helper"""
+    if not aligner:
+        raise HTTPException(status_code=503, detail="Model not loaded yet")
+
+    if not src_tokens or not trg_tokens:
+        return {"fwd": [], "rev": []}
+
+    alignments, _ = aligner.get_word_aligns_with_scores(src_tokens, trg_tokens)
+    return {
+        "fwd": alignments.get("fwd", []),
+        "rev": alignments.get("rev", [])
+    }
+
+
+@app.post("/translate-paragraph", response_model=ParagraphTranslateResponse)
+async def translate_paragraph(request: ParagraphTranslateRequest):
+    """
+    Translate a paragraph with full alignment pipeline.
+
+    Pipeline:
+    1. Split text into sentences using spaCy
+    2. Join sentences with " | " separator (pipe hack)
+    3. Translate via Azure (thought-for-thought) and Groq (word-for-word) in parallel
+    4. Split translations on " | " to recover sentences
+    5. Align each sentence pair using SimAlign
+
+    Returns structured translation data for each sentence.
+    """
+    try:
+        # Step 1: Split into sentences
+        nlp = get_nlp(request.source_lang)
+        doc = nlp(request.text)
+        sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
+
+        if not sentences:
+            return ParagraphTranslateResponse(sentences=[])
+
+        # Step 2: Join with pipe separator
+        joined = " | ".join(sentences)
+
+        # Step 3: Translate both in parallel
+        azure_result, groq_result = await asyncio.gather(
+            translate_azure_internal(joined, request.source_lang, request.target_lang),
+            translate_groq_internal(joined, request.source_lang, request.target_lang)
+        )
+
+        # Step 4: Split on pipes
+        azure_sentences = [s.strip() for s in azure_result.split(" | ")]
+        groq_sentences = [s.strip() for s in groq_result.split(" | ")]
+
+        # Step 5: Process each sentence with alignment
+        results = []
+        for i, orig in enumerate(sentences):
+            azure_trans = azure_sentences[i] if i < len(azure_sentences) else ""
+            groq_trans = groq_sentences[i] if i < len(groq_sentences) else ""
+
+            src_tokens = tokenize(orig)
+            azure_tokens = tokenize(azure_trans)
+            groq_tokens = tokenize(groq_trans)
+
+            # Get alignments
+            azure_align = align_words_internal(src_tokens, azure_tokens)
+            groq_align = align_words_internal(src_tokens, groq_tokens)
+
+            results.append(SentenceResult(
+                original=orig,
+                azure=azure_trans,
+                groq=groq_trans,
+                src_tokens=src_tokens,
+                azure_tokens=azure_tokens,
+                groq_tokens=groq_tokens,
+                azure_alignments=azure_align,
+                groq_alignments=groq_align
+            ))
+
+        return ParagraphTranslateResponse(sentences=results)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Paragraph translation error: {str(e)}")
 
 
 if __name__ == "__main__":

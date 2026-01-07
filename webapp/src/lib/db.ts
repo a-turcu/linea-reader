@@ -1,0 +1,104 @@
+/**
+ * IndexedDB setup using Dexie
+ */
+
+import Dexie, { type Table } from 'dexie';
+import type { Book, BookContent } from '@/types/book';
+import type { ParagraphTranslation } from '@/types/translation';
+
+interface TranslationRecord {
+  key: string; // Format: "bookId-paragraphIndex"
+  data: ParagraphTranslation;
+}
+
+class ReaderDatabase extends Dexie {
+  books!: Table<Book>;
+  bookContents!: Table<BookContent>;
+  translations!: Table<TranslationRecord>;
+
+  constructor() {
+    super('ReaderDB');
+    this.version(1).stores({
+      books: 'id, title, createdAt, updatedAt',
+      bookContents: 'bookId',
+      translations: 'key'
+    });
+  }
+}
+
+export const db = new ReaderDatabase();
+
+// Storage service functions
+export const storageService = {
+  // Books
+  async saveBook(book: Book): Promise<void> {
+    await db.books.put(book);
+  },
+
+  async getBook(id: string): Promise<Book | undefined> {
+    return db.books.get(id);
+  },
+
+  async getAllBooks(): Promise<Book[]> {
+    return db.books.orderBy('updatedAt').reverse().toArray();
+  },
+
+  async deleteBook(id: string): Promise<void> {
+    await db.transaction('rw', [db.books, db.bookContents, db.translations], async () => {
+      await db.books.delete(id);
+      await db.bookContents.delete(id);
+      // Delete all translations for this book
+      const translationKeys = await db.translations
+        .where('key')
+        .startsWith(`${id}-`)
+        .primaryKeys();
+      await db.translations.bulkDelete(translationKeys);
+    });
+  },
+
+  // Book Content
+  async saveBookContent(content: BookContent): Promise<void> {
+    await db.bookContents.put(content);
+  },
+
+  async getBookContent(bookId: string): Promise<BookContent | undefined> {
+    return db.bookContents.get(bookId);
+  },
+
+  // Translations
+  async saveTranslation(
+    bookId: string,
+    paragraphIndex: number,
+    data: ParagraphTranslation
+  ): Promise<void> {
+    const key = `${bookId}-${paragraphIndex}`;
+    await db.translations.put({ key, data });
+  },
+
+  async getTranslation(
+    bookId: string,
+    paragraphIndex: number
+  ): Promise<ParagraphTranslation | undefined> {
+    const key = `${bookId}-${paragraphIndex}`;
+    const result = await db.translations.get(key);
+    return result?.data;
+  },
+
+  async getTranslationsBatch(
+    bookId: string,
+    startIndex: number,
+    count: number
+  ): Promise<Map<number, ParagraphTranslation>> {
+    const results = new Map<number, ParagraphTranslation>();
+    const keys = Array.from({ length: count }, (_, i) => `${bookId}-${startIndex + i}`);
+    const records = await db.translations.bulkGet(keys);
+
+    records.forEach((record, i) => {
+      if (record) {
+        results.set(startIndex + i, record.data);
+      }
+    });
+
+    return results;
+  }
+};
