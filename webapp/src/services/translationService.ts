@@ -181,58 +181,68 @@ export async function translatePage(
     totalWords += wordCount;
   }
 
-  // Join all paragraph texts with double newline
-  const combinedText = includedParagraphs.map(p => p.text).join('\n\n');
+  // Build combined text and track paragraph boundaries
+  const paragraphRanges: { index: number; start: number; end: number }[] = [];
+  let combinedText = '';
+
+  for (const para of includedParagraphs) {
+    const start = combinedText.length;
+    combinedText += para.text;
+    const end = combinedText.length;
+    paragraphRanges.push({ index: para.index, start, end });
+    combinedText += '\n\n'; // Add separator (not included in range)
+  }
 
   // Call the server's translate-paragraph endpoint
   const translation = await translateParagraph(combinedText, sourceLang, targetLang);
 
-  // Match sentences back to paragraphs
-  // Each sentence's original text should be found within one paragraph
-  for (const para of includedParagraphs) {
-    const paraLower = para.text.toLowerCase();
-    const matchingSentences: SentenceTranslation[] = [];
+  // Match sentences to paragraphs using positional matching
+  // Find where each sentence.original appears in combinedText and assign to correct paragraph
+  const paragraphSentences = new Map<number, SentenceTranslation[]>();
 
-    for (const sentence of translation.sentences) {
-      const sentLower = sentence.original.toLowerCase();
-      // Check if this sentence is contained in this paragraph
-      if (paraLower.includes(sentLower) || sentLower.includes(paraLower.substring(0, 50))) {
-        matchingSentences.push(sentence);
+  // Initialize empty arrays for each paragraph
+  for (const para of includedParagraphs) {
+    paragraphSentences.set(para.index, []);
+  }
+
+  for (const sentence of translation.sentences) {
+    // Find position of this sentence in the combined text
+    const sentencePos = combinedText.indexOf(sentence.original);
+
+    if (sentencePos === -1) {
+      // Sentence not found exactly - try case-insensitive search
+      const lowerCombined = combinedText.toLowerCase();
+      const lowerSentence = sentence.original.toLowerCase();
+      const lowerPos = lowerCombined.indexOf(lowerSentence);
+
+      if (lowerPos !== -1) {
+        // Found case-insensitively, find which paragraph it belongs to
+        for (const range of paragraphRanges) {
+          if (lowerPos >= range.start && lowerPos < range.end) {
+            paragraphSentences.get(range.index)!.push(sentence);
+            break;
+          }
+        }
       }
+      continue;
     }
 
-    // If we found matching sentences, create translation for this paragraph
-    if (matchingSentences.length > 0) {
-      results.set(para.index, {
-        sentences: matchingSentences,
-        translatedAt: Date.now()
-      });
+    // Find which paragraph contains this position
+    for (const range of paragraphRanges) {
+      if (sentencePos >= range.start && sentencePos < range.end) {
+        paragraphSentences.get(range.index)!.push(sentence);
+        break;
+      }
     }
   }
 
-  // For any paragraphs that didn't get matches, try fuzzy matching
-  for (const para of includedParagraphs) {
-    if (!results.has(para.index)) {
-      // Find sentences that might belong to this paragraph using word overlap
-      const paraWords = new Set(para.text.toLowerCase().split(/\s+/));
-      const matchingSentences: SentenceTranslation[] = [];
-
-      for (const sentence of translation.sentences) {
-        const sentWords = sentence.original.toLowerCase().split(/\s+/);
-        const overlap = sentWords.filter(w => paraWords.has(w)).length;
-        const overlapRatio = overlap / sentWords.length;
-
-        if (overlapRatio > 0.5) {
-          matchingSentences.push(sentence);
-        }
-      }
-
-      if (matchingSentences.length > 0) {
-        results.set(para.index, {
-          sentences: matchingSentences,
-          translatedAt: Date.now()
-        });
-      }
+  // Build results from matched sentences
+  for (const [paraIndex, sentences] of paragraphSentences) {
+    if (sentences.length > 0) {
+      results.set(paraIndex, {
+        sentences,
+        translatedAt: Date.now()
+      });
     }
   }
 
