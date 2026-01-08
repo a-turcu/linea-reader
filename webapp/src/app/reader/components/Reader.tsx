@@ -1,14 +1,13 @@
 'use client';
 
-import { useEffect, useCallback, useState } from 'react';
+import { useEffect, useCallback, useState, useMemo } from 'react';
 import { useReaderStore } from '@/store/readerStore';
 import { storageService } from '@/lib/db';
 import { translatePage } from '@/services/translationService';
 import type { Book, BookContent } from '@/types/book';
-import type { ParagraphTranslation } from '@/types/translation';
+import type { ParagraphTranslation, FlattenedSentence } from '@/types/translation';
 import ReaderHeader from './ReaderHeader';
-import SyncedScrollContainer from './SyncedScrollContainer';
-import ColumnView from './ColumnView';
+import SentenceGridView from './SentenceGridView';
 
 interface ReaderProps {
   bookId: string;
@@ -21,7 +20,7 @@ export default function Reader({ bookId }: ReaderProps) {
   const [isTranslating, setIsTranslating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  const { wordOverlayVisible, viewMode, setWordOverlayVisible } = useReaderStore();
+  const { wordOverlayVisible, setWordOverlayVisible } = useReaderStore();
 
   // Load book data
   useEffect(() => {
@@ -134,6 +133,46 @@ export default function Reader({ bookId }: ReaderProps) {
     };
   }, [wordOverlayVisible, setWordOverlayVisible]);
 
+  // Flatten paragraphs into sentence-level array for grid layout
+  const flattenedSentences = useMemo((): FlattenedSentence[] => {
+    if (!content) return [];
+
+    const result: FlattenedSentence[] = [];
+    let globalIdx = 0;
+
+    content.paragraphs.forEach((paragraph, paragraphIdx) => {
+      const translation = translations.get(paragraphIdx);
+
+      if (translation && translation.sentences.length > 0) {
+        // We have translation data - use sentences from translation
+        translation.sentences.forEach((sentence, localSentenceIdx) => {
+          result.push({
+            globalIdx: globalIdx++,
+            paragraphIdx,
+            localSentenceIdx,
+            sentence,
+            isFirstInParagraph: localSentenceIdx === 0,
+            isLastInParagraph: localSentenceIdx === translation.sentences.length - 1,
+          });
+        });
+      } else {
+        // No translation yet - create placeholder with original text
+        // Treat entire paragraph as one "sentence" for now
+        result.push({
+          globalIdx: globalIdx++,
+          paragraphIdx,
+          localSentenceIdx: 0,
+          sentence: null,
+          originalText: paragraph.originalText,
+          isFirstInParagraph: true,
+          isLastInParagraph: true,
+        });
+      }
+    });
+
+    return result;
+  }, [content, translations]);
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -150,33 +189,19 @@ export default function Reader({ bookId }: ReaderProps) {
     );
   }
 
-  const showSideBySide = viewMode === 'side-by-side';
-
   return (
     <div className="min-h-screen flex flex-col bg-base-100">
       <ReaderHeader title={book.title} />
 
-      <SyncedScrollContainer
-        showRight={showSideBySide}
-        leftContent={
-          <ColumnView
-            paragraphs={content.paragraphs}
-            translations={translations}
+      <main className="flex-1 overflow-y-auto px-8 py-6">
+        <div className="max-w-6xl mx-auto">
+          <SentenceGridView
+            sentences={flattenedSentences}
             isTranslating={isTranslating}
             showWordOverlay={wordOverlayVisible}
-            side="original"
           />
-        }
-        rightContent={
-          <ColumnView
-            paragraphs={content.paragraphs}
-            translations={translations}
-            isTranslating={isTranslating}
-            showWordOverlay={false}
-            side="translation"
-          />
-        }
-      />
+        </div>
+      </main>
     </div>
   );
 }

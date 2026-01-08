@@ -55,3 +55,14 @@ export interface SplitSentencesRequest {
 export interface SplitSentencesResponse {
   sentences: string[];
 }
+
+// Flattened sentence for grid layout (one row per sentence pair)
+export interface FlattenedSentence {
+  globalIdx: number;              // Unique index for React key
+  paragraphIdx: number;           // Original paragraph index
+  localSentenceIdx: number;       // Index within paragraph
+  sentence: SentenceTranslation | null;
+  originalText?: string;          // Fallback if no translation yet
+  isFirstInParagraph: boolean;    // For visual paragraph breaks
+  isLastInParagraph: boolean;
+}
