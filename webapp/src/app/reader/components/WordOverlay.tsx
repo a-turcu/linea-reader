@@ -103,7 +103,7 @@ export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: Wor
         >
           <span className={`inline-flex gap-1 transition-all duration-150 ${
             highlighted
-              ? 'border-b-2 border-purple-400/80 dark:border-purple-500/90 bg-purple-400/10 dark:bg-purple-500/15'
+              ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
               : ''
           }`}>
             {indices.map((idx, groupIdx) => (
@@ -114,7 +114,7 @@ export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: Wor
               </span>
             ))}
           </span>
-          <span className="text-xs text-base-content/50 dark:text-base-content/40 mt-0.5">{translationText}</span>
+          <span className="text-[10px] text-base-content/50 dark:text-base-content/40 -mt-3">{translationText}</span>
         </span>
       );
 
@@ -137,12 +137,12 @@ export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: Wor
         >
           <span className={`font-medium transition-all duration-150 ${
             highlighted
-              ? 'border-b-2 border-purple-400/80 dark:border-purple-500/90 bg-purple-400/10 dark:bg-purple-500/15'
+              ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
               : ''
           }`}>
             {srcTokens[i]}{punct}
           </span>
-          <span className="text-xs mt-0.5 text-base-content/50 dark:text-base-content/40">
+          <span className="text-[10px] -mt-3 text-base-content/50 dark:text-base-content/40">
             {translationText}
           </span>
         </span>
@@ -158,7 +158,7 @@ export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: Wor
   }
 
   return (
-    <div className="flex flex-wrap items-end leading-loose">
+    <div className="flex flex-wrap items-baseline">
       {elements}
     </div>
   );

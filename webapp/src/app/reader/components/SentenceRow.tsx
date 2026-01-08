@@ -32,15 +32,13 @@ export default function SentenceRow({
     }
 
     if (showWordOverlay) {
-      // W-key mode: show word-by-word overlay
+      // W-key mode: show word-by-word overlay (no wrapper - uses pre-allocated line-height)
       return (
-        <div className="bg-base-200/50 rounded-lg p-2 -mx-2">
-          <WordOverlay
-            sentence={sentence}
-            paragraphIdx={paragraphIdx}
-            sentenceIdx={localSentenceIdx}
-          />
-        </div>
+        <WordOverlay
+          sentence={sentence}
+          paragraphIdx={paragraphIdx}
+          sentenceIdx={localSentenceIdx}
+        />
       );
     }
 
@@ -79,7 +77,7 @@ export default function SentenceRow({
   // Return fragment with grid cells based on view mode
   if (viewMode === 'original-only') {
     return (
-      <div className={`leading-relaxed ${paragraphBreakClass}`} data-sentence-idx={globalIdx}>
+      <div className={`leading-[2.2] ${paragraphBreakClass}`} data-sentence-idx={globalIdx}>
         {renderOriginal()}
       </div>
     );
@@ -87,10 +85,10 @@ export default function SentenceRow({
 
   return (
     <>
-      <div className={`leading-relaxed ${paragraphBreakClass}`} data-sentence-idx={globalIdx}>
+      <div className={`leading-[2.2] ${paragraphBreakClass}`} data-sentence-idx={globalIdx}>
         {renderOriginal()}
       </div>
-      <div className={`leading-relaxed text-base-content/80 ${paragraphBreakClass}`} data-sentence-idx={globalIdx}>
+      <div className={`leading-[2.2] text-base-content/80 ${paragraphBreakClass}`} data-sentence-idx={globalIdx}>
         {renderTranslation()}
       </div>
     </>

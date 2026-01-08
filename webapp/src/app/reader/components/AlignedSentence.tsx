@@ -141,7 +141,7 @@ export default function AlignedSentence({
             <span
               className={`cursor-pointer transition-all duration-150 ${
                 isTargetHighlighted(idx)
-                  ? 'border-b-2 border-purple-400/80 dark:border-purple-500/90 bg-purple-400/10 dark:bg-purple-500/15'
+                  ? 'border-b-2 border-purple-400/80 dark:border-purple-500/90'
                   : 'hover:bg-base-300/30'
               }`}
               onMouseEnter={() => setTargetHover(paragraphIdx, sentenceIdx, idx)}
