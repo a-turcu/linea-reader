@@ -342,6 +342,9 @@ def tokenize(text: str) -> List[str]:
     return re.findall(r"[\w'-]+", text, re.UNICODE)
 
 
+MAX_WORDS = 2600  # Maximum words to translate at once
+
+
 class ParagraphTranslateRequest(BaseModel):
     text: str
     source_lang: str = "nl"
@@ -435,24 +438,38 @@ def align_words_internal(src_tokens: List[str], trg_tokens: List[str]) -> Dict[s
     }
 
 
+def truncate_to_word_limit(text: str, max_words: int) -> str:
+    """Truncate text to max_words, keeping complete sentences where possible."""
+    words = text.split()
+    if len(words) <= max_words:
+        return text
+    # Truncate at word boundary
+    truncated = " ".join(words[:max_words])
+    return truncated
+
+
 @app.post("/translate-paragraph", response_model=ParagraphTranslateResponse)
 async def translate_paragraph(request: ParagraphTranslateRequest):
     """
     Translate a paragraph with full alignment pipeline.
 
     Pipeline:
-    1. Split text into sentences using spaCy
-    2. Join sentences with " | " separator (pipe hack)
-    3. Translate via Azure (thought-for-thought) and Groq (word-for-word) in parallel
-    4. Split translations on " | " to recover sentences
-    5. Align each sentence pair using SimAlign
+    1. Truncate to MAX_WORDS (2600) if needed
+    2. Split text into sentences using spaCy
+    3. Join sentences with " | " separator (pipe hack)
+    4. Translate via Azure (thought-for-thought) and Groq (word-for-word) in parallel
+    5. Split translations on " | " to recover sentences
+    6. Align each sentence pair using SimAlign
 
     Returns structured translation data for each sentence.
     """
     try:
+        # Step 0: Truncate to word limit
+        text = truncate_to_word_limit(request.text, MAX_WORDS)
+
         # Step 1: Split into sentences
         nlp = get_nlp(request.source_lang)
-        doc = nlp(request.text)
+        doc = nlp(text)
         sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
 
         if not sentences:

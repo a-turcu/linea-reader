@@ -23,14 +23,27 @@ reader/
 │   ├── prompts/           # LLM prompts
 │   ├── popup/             # Extension popup UI
 │   └── icons/             # Extension icons
+├── webapp/                # Next.js Web Application (our main webapp)
+│   ├── src/
+│   │   ├── app/           # Next.js app router pages
+│   │   │   ├── reader/    # Reader components
+│   │   │   └── library/   # Book library
+│   │   ├── services/      # Translation service client
+│   │   ├── store/         # Zustand stores
+│   │   ├── lib/           # Utilities, IndexedDB
+│   │   └── types/         # TypeScript types
+│   └── package.json
 ├── server/                # FastAPI backend (alignment, translation proxy)
 │   ├── server.py
 │   ├── pyproject.toml
 │   └── .env               # API keys (gitignored)
 ├── simalign/              # SimAlign Python library (local)
 │   └── simalign/          # Core alignment algorithm
+├── readest/               # REFERENCE ONLY - external ebook reader (NOT our code)
 └── brainstorm/            # Planning & documentation
 ```
+
+**IMPORTANT**: The `readest/` directory is an external reference codebase, NOT our webapp. Our webapp code lives in `webapp/`. Do not modify files in `readest/`.
 
 ## How It Works
 
@@ -44,6 +57,24 @@ reader/
    - Click translated sentence to restore original
 
 ## Development
+
+### Webapp
+
+```bash
+cd webapp
+
+# Install dependencies
+npm install
+
+# Start development server (runs on http://localhost:3000)
+npm run dev
+```
+
+The webapp auto-translates documents on open using the batch translation pipeline:
+1. Collects all paragraphs (max 2600 words)
+2. Single API call to server
+3. Server: spaCy sentence split → Azure + Groq parallel translation
+4. Results cached in IndexedDB
 
 ### Chrome Extension
 
@@ -71,7 +102,22 @@ The server must be running for translations and alignments to work.
 
 ## Key Files
 
-### Extension
+### Webapp (webapp/)
+
+| File | Purpose |
+|------|---------|
+| `src/app/reader/components/Reader.tsx` | Main reader component, auto-translates on document load |
+| `src/app/reader/components/ColumnView.tsx` | Displays paragraphs with translations |
+| `src/app/reader/components/ParagraphRenderer.tsx` | Renders individual paragraphs |
+| `src/app/reader/components/AlignedSentence.tsx` | Renders aligned word translations |
+| `src/services/translationService.ts` | API client for server (translatePage, translateParagraph) |
+| `src/lib/db.ts` | IndexedDB storage for books and translations |
+| `src/lib/alignmentUtils.ts` | Alignment data conversion utilities |
+| `src/types/translation.ts` | Translation types (SentenceTranslation, AlignmentGroup) |
+| `src/types/book.ts` | Book and paragraph types |
+| `src/store/readerStore.ts` | Zustand store for reader state |
+
+### Extension (extension/)
 
 | File | Purpose |
 |------|---------|
@@ -85,7 +131,7 @@ The server must be running for translations and alignments to work.
 | `prompts/wordOnlyTranslationPrompt.js` | Groq prompt for word-for-word translation |
 | `popup/popup.js` | Toggle, language selection, clear button |
 
-### Server
+### Server (server/)
 
 | File | Purpose |
 |------|---------|
@@ -111,6 +157,35 @@ Required keys in `.env`:
 - `AZURE_REGION` - Azure region (default: westeurope)
 
 ## Server API
+
+### POST /translate-paragraph (used by webapp)
+
+```json
+// Request
+{
+  "text": "Ik eet brood. Het is lekker.",
+  "source_lang": "nl",
+  "target_lang": "en"
+}
+
+// Response
+{
+  "sentences": [
+    {
+      "original": "Ik eet brood.",
+      "azure": "I eat bread.",
+      "groq": "I eat bread.",
+      "src_tokens": ["Ik", "eet", "brood"],
+      "azure_tokens": ["I", "eat", "bread"],
+      "groq_tokens": ["I", "eat", "bread"],
+      "azure_alignments": { "fwd": [...], "rev": [...] },
+      "groq_alignments": { "fwd": [...], "rev": [...] }
+    }
+  ]
+}
+```
+
+Pipeline: spaCy sentence split → " | " join → Azure + Groq parallel → split → SimAlign
 
 ### POST /align
 

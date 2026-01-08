@@ -7,35 +7,37 @@ import ParagraphRenderer from './ParagraphRenderer';
 interface ColumnViewProps {
   paragraphs: Paragraph[];
   translations: Map<number, ParagraphTranslation>;
-  pendingIndices: Set<number>;
+  isTranslating: boolean;
   showWordOverlay: boolean;
   side: 'original' | 'translation';
-  onParagraphClick?: (index: number) => void;
 }
 
 export default function ColumnView({
   paragraphs,
   translations,
-  pendingIndices,
+  isTranslating,
   showWordOverlay,
   side,
-  onParagraphClick
 }: ColumnViewProps) {
+  // Show single loading indicator for translation side when translating
+  if (side === 'translation' && isTranslating && translations.size === 0) {
+    return (
+      <div className="flex items-center justify-center py-12 gap-3 text-base-content/60">
+        <span className="loading loading-spinner loading-md"></span>
+        <span>Translating document...</span>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {paragraphs.map((paragraph, idx) => (
-        <div
-          key={idx}
-          data-paragraph-index={idx}
-          className={`${onParagraphClick ? 'cursor-pointer hover:bg-base-200/50 rounded-lg p-2 -m-2 transition-colors' : ''}`}
-          onClick={() => onParagraphClick?.(idx)}
-        >
+        <div key={idx} data-paragraph-index={idx}>
           <ParagraphRenderer
             paragraph={paragraph}
             paragraphIdx={idx}
             translation={translations.get(idx)}
             showWordOverlay={showWordOverlay}
-            isTranslating={pendingIndices.has(idx)}
             side={side}
           />
         </div>

@@ -10,7 +10,6 @@ interface ParagraphRendererProps {
   paragraphIdx: number;
   translation?: ParagraphTranslation;
   showWordOverlay: boolean;
-  isTranslating: boolean;
   side: 'original' | 'translation';
 }
 
@@ -19,7 +18,6 @@ export default function ParagraphRenderer({
   paragraphIdx,
   translation,
   showWordOverlay,
-  isTranslating,
   side
 }: ParagraphRendererProps) {
   // Original side
@@ -59,22 +57,9 @@ export default function ParagraphRenderer({
     );
   }
 
-  // Translation side
-  if (isTranslating) {
-    return (
-      <div className="flex items-center gap-2 text-base-content/60">
-        <span className="loading loading-dots loading-sm"></span>
-        <span>Translating...</span>
-      </div>
-    );
-  }
-
+  // Translation side - no translation yet shows nothing (loading handled by ColumnView)
   if (!translation) {
-    return (
-      <p className="text-base-content/40 italic">
-        Click to translate
-      </p>
-    );
+    return null;
   }
 
   // Show thought-for-thought translation (Azure) with alignment highlighting

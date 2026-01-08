@@ -135,3 +135,106 @@ export async function translateSimple(
   const data = await response.json();
   return data.translated;
 }
+
+const MAX_WORDS = 2600;
+
+/**
+ * Count words in text
+ */
+function countWords(text: string): number {
+  return text.trim().split(/\s+/).filter(w => w.length > 0).length;
+}
+
+/**
+ * Translate multiple paragraphs at once (whole page batch translation)
+ *
+ * Pipeline:
+ * 1. Collect paragraphs up to MAX_WORDS limit
+ * 2. Join with newlines and send as single request
+ * 3. Server uses spaCy to split sentences, translates via Azure+Groq
+ * 4. Match returned sentences back to original paragraphs
+ *
+ * @param paragraphs Array of paragraph texts
+ * @param sourceLang Source language code
+ * @param targetLang Target language code
+ * @returns Map of paragraph index -> ParagraphTranslation
+ */
+export async function translatePage(
+  paragraphs: { index: number; text: string }[],
+  sourceLang: string,
+  targetLang: string
+): Promise<Map<number, ParagraphTranslation>> {
+  const results = new Map<number, ParagraphTranslation>();
+
+  if (paragraphs.length === 0) return results;
+
+  // Collect paragraphs up to word limit
+  let totalWords = 0;
+  const includedParagraphs: { index: number; text: string }[] = [];
+
+  for (const para of paragraphs) {
+    const wordCount = countWords(para.text);
+    if (totalWords + wordCount > MAX_WORDS && includedParagraphs.length > 0) {
+      break; // Stop adding paragraphs if we'd exceed limit
+    }
+    includedParagraphs.push(para);
+    totalWords += wordCount;
+  }
+
+  // Join all paragraph texts with double newline
+  const combinedText = includedParagraphs.map(p => p.text).join('\n\n');
+
+  // Call the server's translate-paragraph endpoint
+  const translation = await translateParagraph(combinedText, sourceLang, targetLang);
+
+  // Match sentences back to paragraphs
+  // Each sentence's original text should be found within one paragraph
+  for (const para of includedParagraphs) {
+    const paraLower = para.text.toLowerCase();
+    const matchingSentences: SentenceTranslation[] = [];
+
+    for (const sentence of translation.sentences) {
+      const sentLower = sentence.original.toLowerCase();
+      // Check if this sentence is contained in this paragraph
+      if (paraLower.includes(sentLower) || sentLower.includes(paraLower.substring(0, 50))) {
+        matchingSentences.push(sentence);
+      }
+    }
+
+    // If we found matching sentences, create translation for this paragraph
+    if (matchingSentences.length > 0) {
+      results.set(para.index, {
+        sentences: matchingSentences,
+        translatedAt: Date.now()
+      });
+    }
+  }
+
+  // For any paragraphs that didn't get matches, try fuzzy matching
+  for (const para of includedParagraphs) {
+    if (!results.has(para.index)) {
+      // Find sentences that might belong to this paragraph using word overlap
+      const paraWords = new Set(para.text.toLowerCase().split(/\s+/));
+      const matchingSentences: SentenceTranslation[] = [];
+
+      for (const sentence of translation.sentences) {
+        const sentWords = sentence.original.toLowerCase().split(/\s+/);
+        const overlap = sentWords.filter(w => paraWords.has(w)).length;
+        const overlapRatio = overlap / sentWords.length;
+
+        if (overlapRatio > 0.5) {
+          matchingSentences.push(sentence);
+        }
+      }
+
+      if (matchingSentences.length > 0) {
+        results.set(para.index, {
+          sentences: matchingSentences,
+          translatedAt: Date.now()
+        });
+      }
+    }
+  }
+
+  return results;
+}

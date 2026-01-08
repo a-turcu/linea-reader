@@ -2,6 +2,8 @@
 
 import { useHoverStore } from '@/store/hoverStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
+import { extractPunctuation } from '@/lib/alignmentUtils';
+import { useMemo } from 'react';
 
 interface AlignedSentenceProps {
   sentence: SentenceTranslation;
@@ -17,7 +19,11 @@ export default function AlignedSentence({
   side
 }: AlignedSentenceProps) {
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
-  const { srcTokens, azureTokens, azureAlignments } = sentence;
+  const { original, azure, srcTokens, azureTokens, azureAlignments } = sentence;
+
+  // Extract punctuation from original texts to restore in display
+  const srcPunctuation = useMemo(() => extractPunctuation(original, srcTokens), [original, srcTokens]);
+  const tgtPunctuation = useMemo(() => extractPunctuation(azure, azureTokens), [azure, azureTokens]);
 
   const key = `${paragraphIdx}-${sentenceIdx}`;
 
@@ -68,27 +74,41 @@ export default function AlignedSentence({
     return false;
   };
 
+  // Get punctuation after a specific token index
+  const getSrcPunctAfter = (idx: number): string => {
+    const found = srcPunctuation.afterTokens.find(p => p.afterTokenIndex === idx);
+    return found?.punct || '';
+  };
+
+  const getTgtPunctAfter = (idx: number): string => {
+    const found = tgtPunctuation.afterTokens.find(p => p.afterTokenIndex === idx);
+    return found?.punct || '';
+  };
+
   if (side === 'original') {
     return (
       <span className="inline">
-        {srcTokens.map((token, idx) => (
-          <span
-            key={idx}
-            className={`cursor-pointer transition-all duration-150 ${
-              isSourceHighlighted(idx)
-                ? 'bg-purple-400/50 dark:bg-purple-600/50 rounded px-0.5 -mx-0.5'
-                : 'hover:bg-base-300/50 rounded'
-            }`}
-            onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, idx)}
-            onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
-          >
-            {token}
-          </span>
-        )).reduce<React.ReactNode[]>((acc, el, idx) => {
-          if (idx > 0) acc.push(<span key={`space-${idx}`}> </span>);
-          acc.push(el);
-          return acc;
-        }, [])}
+        {srcPunctuation.beforeFirst && <span>{srcPunctuation.beforeFirst}</span>}
+        {srcTokens.map((token, idx) => {
+          const punctAfter = getSrcPunctAfter(idx);
+          const isLast = idx === srcTokens.length - 1;
+          return (
+            <span key={idx}>
+              <span
+                className={`cursor-pointer transition-all duration-150 ${
+                  isSourceHighlighted(idx)
+                    ? 'bg-purple-400/50 dark:bg-purple-600/50 rounded px-0.5 -mx-0.5'
+                    : 'hover:bg-base-300/50 rounded'
+                }`}
+                onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, idx)}
+                onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
+              >
+                {token}
+              </span>
+              {punctAfter}{!isLast && ' '}
+            </span>
+          );
+        })}
       </span>
     );
   }
@@ -96,24 +116,27 @@ export default function AlignedSentence({
   // Translation side
   return (
     <span className="inline">
-      {azureTokens.map((token, idx) => (
-        <span
-          key={idx}
-          className={`cursor-pointer transition-all duration-150 ${
-            isTargetHighlighted(idx)
-              ? 'bg-purple-400/50 dark:bg-purple-600/50 rounded px-0.5 -mx-0.5'
-              : 'hover:bg-base-300/50 rounded'
-          }`}
-          onMouseEnter={() => setTargetHover(paragraphIdx, sentenceIdx, idx)}
-          onMouseLeave={() => setTargetHover(paragraphIdx, sentenceIdx, null)}
-        >
-          {token}
-        </span>
-      )).reduce<React.ReactNode[]>((acc, el, idx) => {
-        if (idx > 0) acc.push(<span key={`space-${idx}`}> </span>);
-        acc.push(el);
-        return acc;
-      }, [])}
+      {tgtPunctuation.beforeFirst && <span>{tgtPunctuation.beforeFirst}</span>}
+      {azureTokens.map((token, idx) => {
+        const punctAfter = getTgtPunctAfter(idx);
+        const isLast = idx === azureTokens.length - 1;
+        return (
+          <span key={idx}>
+            <span
+              className={`cursor-pointer transition-all duration-150 ${
+                isTargetHighlighted(idx)
+                  ? 'bg-purple-400/50 dark:bg-purple-600/50 rounded px-0.5 -mx-0.5'
+                  : 'hover:bg-base-300/50 rounded'
+              }`}
+              onMouseEnter={() => setTargetHover(paragraphIdx, sentenceIdx, idx)}
+              onMouseLeave={() => setTargetHover(paragraphIdx, sentenceIdx, null)}
+            >
+              {token}
+            </span>
+            {punctAfter}{!isLast && ' '}
+          </span>
+        );
+      })}
     </span>
   );
 }

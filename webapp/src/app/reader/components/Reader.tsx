@@ -2,9 +2,8 @@
 
 import { useEffect, useCallback, useState } from 'react';
 import { useReaderStore } from '@/store/readerStore';
-import { useSettingsStore } from '@/store/settingsStore';
 import { storageService } from '@/lib/db';
-import { translateParagraph } from '@/services/translationService';
+import { translatePage } from '@/services/translationService';
 import type { Book, BookContent } from '@/types/book';
 import type { ParagraphTranslation } from '@/types/translation';
 import ReaderHeader from './ReaderHeader';
@@ -19,11 +18,10 @@ export default function Reader({ bookId }: ReaderProps) {
   const [book, setBook] = useState<Book | null>(null);
   const [content, setContent] = useState<BookContent | null>(null);
   const [translations, setTranslations] = useState<Map<number, ParagraphTranslation>>(new Map());
-  const [pendingIndices, setPendingIndices] = useState<Set<number>>(new Set());
+  const [isTranslating, setIsTranslating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   const { wordOverlayVisible, viewMode, setWordOverlayVisible } = useReaderStore();
-  const { sourceLanguage, targetLanguage, autoTranslate, preloadPages } = useSettingsStore();
 
   // Load book data
   useEffect(() => {
@@ -57,17 +55,58 @@ export default function Reader({ bookId }: ReaderProps) {
     loadBook();
   }, [bookId]);
 
-  // Auto-translate first few paragraphs
-  useEffect(() => {
-    if (!autoTranslate || !content || !book) return;
+  // Batch translate all untranslated paragraphs on page
+  const translateAllParagraphs = useCallback(async () => {
+    if (!content || !book || isTranslating) return;
 
-    const paragraphsToLoad = Math.min(preloadPages * 10, content.paragraphs.length);
-    for (let i = 0; i < paragraphsToLoad; i++) {
-      if (!translations.has(i) && !pendingIndices.has(i)) {
-        translateParagraphAtIndex(i);
+    // Collect all untranslated paragraphs
+    const untranslatedParagraphs = content.paragraphs
+      .filter(p => !translations.has(p.index))
+      .map(p => ({ index: p.index, text: p.originalText }));
+
+    if (untranslatedParagraphs.length === 0) return;
+
+    setIsTranslating(true);
+
+    try {
+      console.log(`Batch translating ${untranslatedParagraphs.length} paragraphs...`);
+
+      // Call batch translation
+      const batchResults = await translatePage(
+        untranslatedParagraphs,
+        book.sourceLanguage,
+        book.targetLanguage
+      );
+
+      // Cache all results in IndexedDB
+      for (const [index, translation] of batchResults) {
+        await storageService.saveTranslation(bookId, index, translation);
       }
+
+      // Update state with all results
+      setTranslations(prev => {
+        const next = new Map(prev);
+        for (const [index, translation] of batchResults) {
+          next.set(index, translation);
+        }
+        return next;
+      });
+
+      console.log(`Batch translation complete: ${batchResults.size} paragraphs translated`);
+    } catch (error) {
+      console.error('Batch translation failed:', error);
+    } finally {
+      setIsTranslating(false);
     }
-  }, [content, book, autoTranslate, preloadPages]);
+  }, [content, book, bookId, translations, isTranslating]);
+
+  // Auto-translate on document load
+  useEffect(() => {
+    if (!content || !book) return;
+
+    // Batch translate all paragraphs automatically when document opens
+    translateAllParagraphs();
+  }, [content, book, translateAllParagraphs]);
 
   // Keyboard handler for word overlay toggle
   useEffect(() => {
@@ -94,49 +133,6 @@ export default function Reader({ bookId }: ReaderProps) {
       window.removeEventListener('keyup', handleKeyUp);
     };
   }, [wordOverlayVisible, setWordOverlayVisible]);
-
-  // Translate a paragraph
-  const translateParagraphAtIndex = useCallback(async (index: number) => {
-    if (!content || !book) return;
-    if (translations.has(index) || pendingIndices.has(index)) return;
-
-    const paragraph = content.paragraphs[index];
-    if (!paragraph) return;
-
-    // Mark as pending
-    setPendingIndices(prev => new Set(prev).add(index));
-
-    try {
-      const translation = await translateParagraph(
-        paragraph.originalText,
-        book.sourceLanguage,
-        book.targetLanguage
-      );
-
-      // Cache in IndexedDB
-      await storageService.saveTranslation(bookId, index, translation);
-
-      // Update state
-      setTranslations(prev => {
-        const next = new Map(prev);
-        next.set(index, translation);
-        return next;
-      });
-    } catch (error) {
-      console.error(`Failed to translate paragraph ${index}:`, error);
-    } finally {
-      setPendingIndices(prev => {
-        const next = new Set(prev);
-        next.delete(index);
-        return next;
-      });
-    }
-  }, [content, book, bookId, translations, pendingIndices]);
-
-  // Handle paragraph click (translate on demand)
-  const handleParagraphClick = useCallback((index: number) => {
-    translateParagraphAtIndex(index);
-  }, [translateParagraphAtIndex]);
 
   if (isLoading) {
     return (
@@ -166,20 +162,18 @@ export default function Reader({ bookId }: ReaderProps) {
           <ColumnView
             paragraphs={content.paragraphs}
             translations={translations}
-            pendingIndices={pendingIndices}
+            isTranslating={isTranslating}
             showWordOverlay={wordOverlayVisible}
             side="original"
-            onParagraphClick={!showSideBySide ? handleParagraphClick : undefined}
           />
         }
         rightContent={
           <ColumnView
             paragraphs={content.paragraphs}
             translations={translations}
-            pendingIndices={pendingIndices}
+            isTranslating={isTranslating}
             showWordOverlay={false}
             side="translation"
-            onParagraphClick={handleParagraphClick}
           />
         }
       />
