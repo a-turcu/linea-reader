@@ -311,8 +311,13 @@ async def split_sentences(request: SplitSentencesRequest):
     """
     try:
         nlp = get_nlp(request.language)
-        doc = nlp(request.text)
-        sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
+        # Split on paragraph boundaries first to avoid cross-paragraph context issues
+        paragraphs = [p.strip() for p in request.text.split('\n\n') if p.strip()]
+        sentences = []
+        for para in paragraphs:
+            doc = nlp(para)
+            para_sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
+            sentences.extend(para_sentences)
         return SplitSentencesResponse(sentences=sentences)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Sentence splitting error: {str(e)}")
@@ -467,10 +472,16 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
         # Step 0: Truncate to word limit
         text = truncate_to_word_limit(request.text, MAX_WORDS)
 
-        # Step 1: Split into sentences
+        # Step 1: Split into sentences (paragraph by paragraph to avoid cross-paragraph context issues)
         nlp = get_nlp(request.source_lang)
-        doc = nlp(text)
-        sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
+
+        # Split on paragraph boundaries first, then sentence-split each paragraph individually
+        paragraphs = [p.strip() for p in text.split('\n\n') if p.strip()]
+        sentences = []
+        for para in paragraphs:
+            doc = nlp(para)
+            para_sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
+            sentences.extend(para_sentences)
 
         if not sentences:
             return ParagraphTranslateResponse(sentences=[])

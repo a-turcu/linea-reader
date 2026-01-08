@@ -20,7 +20,7 @@ export default function Reader({ bookId }: ReaderProps) {
   const [isTranslating, setIsTranslating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  const { wordOverlayVisible, setWordOverlayVisible } = useReaderStore();
+  const { wordOverlayVisible, setWordOverlayVisible, viewMode } = useReaderStore();
 
   // Load book data
   useEffect(() => {
@@ -107,6 +107,40 @@ export default function Reader({ bookId }: ReaderProps) {
     translateAllParagraphs();
   }, [content, book, translateAllParagraphs]);
 
+  // Retranslate handler - clears cache and re-translates
+  const handleRetranslate = useCallback(async () => {
+    if (!content || !book || isTranslating) return;
+
+    // Clear all cached translations from IndexedDB
+    await storageService.clearAllTranslations(bookId);
+
+    // Clear state
+    setTranslations(new Map());
+
+    // Re-translate
+    setIsTranslating(true);
+    try {
+      const allParagraphs = content.paragraphs.map(p => ({ index: p.index, text: p.originalText }));
+
+      const batchResults = await translatePage(
+        allParagraphs,
+        book.sourceLanguage,
+        book.targetLanguage
+      );
+
+      // Cache all results
+      for (const [index, translation] of batchResults) {
+        await storageService.saveTranslation(bookId, index, translation);
+      }
+
+      setTranslations(batchResults);
+    } catch (error) {
+      console.error('Retranslation failed:', error);
+    } finally {
+      setIsTranslating(false);
+    }
+  }, [content, book, bookId, isTranslating]);
+
   // Keyboard handler for word overlay toggle
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -191,7 +225,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
   return (
     <div className="min-h-screen flex flex-col bg-base-100">
-      <ReaderHeader title={book.title} />
+      <ReaderHeader title={book.title} onRetranslate={handleRetranslate} isTranslating={isTranslating} />
 
       <main className="flex-1 overflow-y-auto px-8 py-6">
         <div className="max-w-6xl mx-auto">
@@ -199,6 +233,7 @@ export default function Reader({ bookId }: ReaderProps) {
             sentences={flattenedSentences}
             isTranslating={isTranslating}
             showWordOverlay={wordOverlayVisible}
+            viewMode={viewMode}
           />
         </div>
       </main>

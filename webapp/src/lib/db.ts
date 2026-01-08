@@ -100,5 +100,18 @@ export const storageService = {
     });
 
     return results;
+  },
+
+  async deleteTranslation(bookId: string, paragraphIndex: number): Promise<void> {
+    const key = `${bookId}-${paragraphIndex}`;
+    await db.translations.delete(key);
+  },
+
+  async clearAllTranslations(bookId: string): Promise<void> {
+    const translationKeys = await db.translations
+      .where('key')
+      .startsWith(`${bookId}-`)
+      .primaryKeys();
+    await db.translations.bulkDelete(translationKeys);
   }
 };

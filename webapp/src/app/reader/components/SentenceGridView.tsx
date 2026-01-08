@@ -7,12 +7,14 @@ interface SentenceGridViewProps {
   sentences: FlattenedSentence[];
   isTranslating: boolean;
   showWordOverlay: boolean;
+  viewMode: 'side-by-side' | 'overlay' | 'original-only';
 }
 
 export default function SentenceGridView({
   sentences,
   isTranslating,
   showWordOverlay,
+  viewMode,
 }: SentenceGridViewProps) {
   // Show loading indicator when translating and no sentences yet
   if (isTranslating && sentences.length === 0) {
@@ -28,13 +30,18 @@ export default function SentenceGridView({
     return null;
   }
 
+  const gridClass = viewMode === 'original-only'
+    ? 'grid grid-cols-1 gap-y-1'
+    : 'grid grid-cols-2 gap-x-8';
+
   return (
-    <div className="grid grid-cols-2 gap-x-8">
+    <div className={gridClass}>
       {sentences.map((flatSentence) => (
         <SentenceRow
           key={flatSentence.globalIdx}
           flatSentence={flatSentence}
           showWordOverlay={showWordOverlay}
+          viewMode={viewMode}
         />
       ))}
     </div>

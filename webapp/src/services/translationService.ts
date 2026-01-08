@@ -205,33 +205,78 @@ export async function translatePage(
     paragraphSentences.set(para.index, []);
   }
 
+  // Track search position to match sentences in order (prevents earlier occurrences
+  // from stealing matches meant for later sentences)
+  let searchPos = 0;
+
   for (const sentence of translation.sentences) {
-    // Find position of this sentence in the combined text
-    const sentencePos = combinedText.indexOf(sentence.original);
+    // Find position of this sentence starting from where we left off
+    let sentencePos = combinedText.indexOf(sentence.original, searchPos);
 
     if (sentencePos === -1) {
-      // Sentence not found exactly - try case-insensitive search
+      // Sentence not found exactly - try case-insensitive search from searchPos
       const lowerCombined = combinedText.toLowerCase();
       const lowerSentence = sentence.original.toLowerCase();
-      const lowerPos = lowerCombined.indexOf(lowerSentence);
+      sentencePos = lowerCombined.indexOf(lowerSentence, searchPos);
 
-      if (lowerPos !== -1) {
-        // Found case-insensitively, find which paragraph it belongs to
-        for (const range of paragraphRanges) {
-          if (lowerPos >= range.start && lowerPos < range.end) {
-            paragraphSentences.get(range.index)!.push(sentence);
-            break;
-          }
+      if (sentencePos === -1) {
+        // Still not found - try from beginning as fallback
+        sentencePos = combinedText.indexOf(sentence.original);
+        if (sentencePos === -1) {
+          sentencePos = lowerCombined.indexOf(lowerSentence);
         }
       }
+    }
+
+    if (sentencePos === -1) {
+      // Sentence truly not found anywhere, skip it
       continue;
     }
+
+    // Advance search position past this sentence for next iteration
+    searchPos = sentencePos + sentence.original.length;
 
     // Find which paragraph contains this position
     for (const range of paragraphRanges) {
       if (sentencePos >= range.start && sentencePos < range.end) {
         paragraphSentences.get(range.index)!.push(sentence);
         break;
+      }
+    }
+  }
+
+  // Fix up trailing punctuation that spaCy may have dropped (like closing quotes)
+  // Only closing-type quote characters (not opening quotes which start new quoted sections)
+  const closingQuoteChars = new Set([
+    '"',      // straight double quote (ambiguous, but usually closing after period)
+    '\u201D', // right double quote "
+    "'",      // straight single quote
+    '\u2019', // right single quote '
+    '\u00BB', // right guillemet »
+  ]);
+
+  for (const para of includedParagraphs) {
+    const sentences = paragraphSentences.get(para.index);
+    if (!sentences || sentences.length === 0) continue;
+
+    const paraText = para.text;
+    let paraSearchPos = 0;
+
+    for (let i = 0; i < sentences.length; i++) {
+      const sentence = sentences[i];
+      const sentencePos = paraText.indexOf(sentence.original, paraSearchPos);
+      if (sentencePos === -1) continue;
+
+      const sentenceEnd = sentencePos + sentence.original.length;
+      paraSearchPos = sentenceEnd;
+
+      // Only grab trailing quotes that IMMEDIATELY follow (no whitespace)
+      // This prevents grabbing opening quotes of the next sentence
+      if (sentenceEnd < paraText.length) {
+        const nextChar = paraText[sentenceEnd];
+        if (closingQuoteChars.has(nextChar)) {
+          sentence.original = sentence.original + nextChar;
+        }
       }
     }
   }

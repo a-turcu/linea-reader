@@ -1,14 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { FiArrowLeft, FiEye, FiEyeOff, FiSettings } from 'react-icons/fi';
+import { FiArrowLeft, FiEye, FiEyeOff, FiSettings, FiRefreshCw } from 'react-icons/fi';
 import { useReaderStore } from '@/store/readerStore';
 
 interface ReaderHeaderProps {
   title: string;
+  onRetranslate?: () => void;
+  isTranslating?: boolean;
 }
 
-export default function ReaderHeader({ title }: ReaderHeaderProps) {
+export default function ReaderHeader({ title, onRetranslate, isTranslating }: ReaderHeaderProps) {
   const { wordOverlayVisible, toggleWordOverlay, viewMode, setViewMode } = useReaderStore();
 
   return (
@@ -50,6 +52,18 @@ export default function ReaderHeader({ title }: ReaderHeaderProps) {
         >
           {wordOverlayVisible ? <FiEye className="w-4 h-4" /> : <FiEyeOff className="w-4 h-4" />}
         </button>
+
+        {/* Retranslate button */}
+        {onRetranslate && (
+          <button
+            className="btn btn-sm btn-ghost"
+            onClick={onRetranslate}
+            disabled={isTranslating}
+            title="Clear cache and retranslate"
+          >
+            <FiRefreshCw className={`w-4 h-4 ${isTranslating ? 'animate-spin' : ''}`} />
+          </button>
+        )}
 
         <button className="btn btn-ghost btn-sm btn-circle">
           <FiSettings className="w-5 h-5" />

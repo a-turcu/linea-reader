@@ -7,11 +7,13 @@ import WordOverlay from './WordOverlay';
 interface SentenceRowProps {
   flatSentence: FlattenedSentence;
   showWordOverlay: boolean;
+  viewMode: 'side-by-side' | 'overlay' | 'original-only';
 }
 
 export default function SentenceRow({
   flatSentence,
   showWordOverlay,
+  viewMode,
 }: SentenceRowProps) {
   const { globalIdx, paragraphIdx, localSentenceIdx, sentence, originalText, isFirstInParagraph } = flatSentence;
 
@@ -70,7 +72,15 @@ export default function SentenceRow({
     );
   };
 
-  // Return fragment with two grid cells
+  // Return fragment with grid cells based on view mode
+  if (viewMode === 'original-only') {
+    return (
+      <div className={`leading-relaxed ${paragraphBreakClass}`} data-sentence-idx={globalIdx}>
+        {renderOriginal()}
+      </div>
+    );
+  }
+
   return (
     <>
       <div className={`leading-relaxed ${paragraphBreakClass}`} data-sentence-idx={globalIdx}>
