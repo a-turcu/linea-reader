@@ -126,6 +126,7 @@ export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: Wor
         : '-';
       const highlighted = isSourceHighlighted(i);
       const currentIdx = i;
+      const punct = punctMap.afterTokens.find(p => p.afterTokenIndex === i)?.punct || '';
 
       elements.push(
         <span
@@ -139,23 +140,13 @@ export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: Wor
               ? 'border-b-2 border-purple-400/80 dark:border-purple-500/90 bg-purple-400/10 dark:bg-purple-500/15'
               : ''
           }`}>
-            {srcTokens[i]}
+            {srcTokens[i]}{punct}
           </span>
           <span className="text-xs mt-0.5 text-base-content/50 dark:text-base-content/40">
             {translationText}
           </span>
         </span>
       );
-
-      // Add punctuation after token
-      const punct = punctMap.afterTokens.find(p => p.afterTokenIndex === i);
-      if (punct) {
-        elements.push(
-          <span key={`punct-${i}`} className="text-base-content/60 mr-1">
-            {punct.punct}
-          </span>
-        );
-      }
 
       i++;
     }
