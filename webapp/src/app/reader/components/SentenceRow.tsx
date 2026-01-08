@@ -35,7 +35,11 @@ export default function SentenceRow({
       // W-key mode: show word-by-word overlay
       return (
         <div className="bg-base-200/50 rounded-lg p-2 -mx-2">
-          <WordOverlay sentences={[sentence]} />
+          <WordOverlay
+            sentence={sentence}
+            paragraphIdx={paragraphIdx}
+            sentenceIdx={localSentenceIdx}
+          />
         </div>
       );
     }

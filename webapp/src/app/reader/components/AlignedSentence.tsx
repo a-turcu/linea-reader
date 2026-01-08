@@ -29,6 +29,7 @@ export default function AlignedSentence({
 
   // Build alignment lookup
   const alignmentBySourceIdx = new Map<number, AlignmentGroup>();
+  const alignmentByTargetIdx = new Map<number, AlignmentGroup>();
   const targetToSourceMap = new Map<number, number[]>();
 
   azureAlignments.forEach(group => {
@@ -36,6 +37,7 @@ export default function AlignedSentence({
       alignmentBySourceIdx.set(srcIdx, group);
     });
     group.targetWords.forEach(tgtIdx => {
+      alignmentByTargetIdx.set(tgtIdx, group);
       if (!targetToSourceMap.has(tgtIdx)) {
         targetToSourceMap.set(tgtIdx, []);
       }
@@ -51,6 +53,13 @@ export default function AlignedSentence({
     // Highlight if this source is hovered
     if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) return true;
 
+    // Highlight if another source word in the same alignment group is hovered
+    if (hoveredSource?.key === key) {
+      const thisGroup = alignmentBySourceIdx.get(srcIdx);
+      const hoveredGroup = alignmentBySourceIdx.get(hoveredSource.wordIdx);
+      if (thisGroup && hoveredGroup && thisGroup === hoveredGroup) return true;
+    }
+
     // Highlight if a target word that aligns to this source is hovered
     if (hoveredTarget?.key === key) {
       const sourceIndices = targetToSourceMap.get(hoveredTarget.wordIdx) || [];
@@ -64,6 +73,13 @@ export default function AlignedSentence({
   const isTargetHighlighted = (tgtIdx: number): boolean => {
     // Highlight if this target is hovered
     if (hoveredTarget?.key === key && hoveredTarget.wordIdx === tgtIdx) return true;
+
+    // Highlight if another target word in the same alignment group is hovered
+    if (hoveredTarget?.key === key) {
+      const thisGroup = alignmentByTargetIdx.get(tgtIdx);
+      const hoveredGroup = alignmentByTargetIdx.get(hoveredTarget.wordIdx);
+      if (thisGroup && hoveredGroup && thisGroup === hoveredGroup) return true;
+    }
 
     // Highlight if a source word that aligns to this target is hovered
     if (hoveredSource?.key === key) {
@@ -97,8 +113,8 @@ export default function AlignedSentence({
               <span
                 className={`cursor-pointer transition-all duration-150 ${
                   isSourceHighlighted(idx)
-                    ? 'bg-purple-400/50 dark:bg-purple-600/50 rounded px-0.5 -mx-0.5'
-                    : 'hover:bg-base-300/50 rounded'
+                    ? 'border-b-2 border-purple-400/80 dark:border-purple-500/90 bg-purple-400/10 dark:bg-purple-500/15'
+                    : 'hover:bg-base-300/30'
                 }`}
                 onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, idx)}
                 onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
@@ -125,8 +141,8 @@ export default function AlignedSentence({
             <span
               className={`cursor-pointer transition-all duration-150 ${
                 isTargetHighlighted(idx)
-                  ? 'bg-purple-400/50 dark:bg-purple-600/50 rounded px-0.5 -mx-0.5'
-                  : 'hover:bg-base-300/50 rounded'
+                  ? 'border-b-2 border-purple-400/80 dark:border-purple-500/90 bg-purple-400/10 dark:bg-purple-500/15'
+                  : 'hover:bg-base-300/30'
               }`}
               onMouseEnter={() => setTargetHover(paragraphIdx, sentenceIdx, idx)}
               onMouseLeave={() => setTargetHover(paragraphIdx, sentenceIdx, null)}

@@ -1,33 +1,69 @@
 'use client';
 
+import { useHoverStore } from '@/store/hoverStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
 import { checkConsecutive, extractPunctuation } from '@/lib/alignmentUtils';
 
 interface WordOverlayProps {
-  sentences: SentenceTranslation[];
+  sentence: SentenceTranslation;
+  paragraphIdx: number;
+  sentenceIdx: number;
 }
 
-export default function WordOverlay({ sentences }: WordOverlayProps) {
-  return (
-    <div className="space-y-4">
-      {sentences.map((sentence, idx) => (
-        <SentenceOverlay key={idx} sentence={sentence} />
-      ))}
-    </div>
-  );
-}
-
-function SentenceOverlay({ sentence }: { sentence: SentenceTranslation }) {
-  const { srcTokens, groqTokens, groqAlignments } = sentence;
+export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: WordOverlayProps) {
+  const { hoveredSource, hoveredTarget, setSourceHover } = useHoverStore();
+  const { srcTokens, groqTokens, groqAlignments, azureAlignments } = sentence;
   const punctMap = extractPunctuation(sentence.original, srcTokens);
 
-  // Build alignment lookup by source index
+  const key = `${paragraphIdx}-${sentenceIdx}`;
+
+  // Build alignment lookup by source index (using groq for word-for-word display)
   const alignmentByIdx = new Map<number, AlignmentGroup>();
   groqAlignments.forEach(group => {
     group.sourceWords.forEach(idx => {
       alignmentByIdx.set(idx, group);
     });
   });
+
+  // Build target-to-source map using AZURE alignments (for cross-highlighting with translation column)
+  const targetToSourceMap = new Map<number, number[]>();
+  azureAlignments.forEach(group => {
+    group.targetWords.forEach(tgtIdx => {
+      if (!targetToSourceMap.has(tgtIdx)) {
+        targetToSourceMap.set(tgtIdx, []);
+      }
+      const sources = targetToSourceMap.get(tgtIdx)!;
+      group.sourceWords.forEach(srcIdx => {
+        if (!sources.includes(srcIdx)) sources.push(srcIdx);
+      });
+    });
+  });
+
+  // Check if a source word should be highlighted
+  const isSourceHighlighted = (srcIdx: number): boolean => {
+    // Highlight if this source is hovered
+    if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) return true;
+
+    // Highlight if another source word in the same alignment group is hovered
+    if (hoveredSource?.key === key) {
+      const thisGroup = alignmentByIdx.get(srcIdx);
+      const hoveredGroup = alignmentByIdx.get(hoveredSource.wordIdx);
+      if (thisGroup && hoveredGroup && thisGroup === hoveredGroup) return true;
+    }
+
+    // Highlight if a target word that aligns to this source is hovered
+    if (hoveredTarget?.key === key) {
+      const sourceIndices = targetToSourceMap.get(hoveredTarget.wordIdx) || [];
+      if (sourceIndices.includes(srcIdx)) return true;
+    }
+
+    return false;
+  };
+
+  // Check if any word in a group is highlighted
+  const isGroupHighlighted = (sourceIndices: number[]): boolean => {
+    return sourceIndices.some(idx => isSourceHighlighted(idx));
+  };
 
   const elements: React.ReactNode[] = [];
 
@@ -53,13 +89,23 @@ function SentenceOverlay({ sentence }: { sentence: SentenceTranslation }) {
     }
 
     if (isConsecutiveGroupStart && group) {
-      // Render consecutive group with shared underline
+      // Render consecutive group
       const indices = group.sourceWords;
       const translationText = group.targetWords.map(ti => groqTokens[ti]).join(' ');
+      const highlighted = isGroupHighlighted(indices);
 
       elements.push(
-        <span key={`group-${i}`} className="inline-flex flex-col items-center mx-0.5">
-          <span className="inline-flex gap-1 border-b-2 border-purple-400 pb-0.5">
+        <span
+          key={`group-${i}`}
+          className="inline-flex flex-col items-center mx-0.5 cursor-pointer"
+          onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, indices[0])}
+          onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
+        >
+          <span className={`inline-flex gap-1 transition-all duration-150 ${
+            highlighted
+              ? 'border-b-2 border-purple-400/80 dark:border-purple-500/90 bg-purple-400/10 dark:bg-purple-500/15'
+              : ''
+          }`}>
             {indices.map((idx, groupIdx) => (
               <span key={idx}>
                 <span className="font-medium">{srcTokens[idx]}</span>
@@ -68,7 +114,7 @@ function SentenceOverlay({ sentence }: { sentence: SentenceTranslation }) {
               </span>
             ))}
           </span>
-          <span className="text-xs text-purple-600 mt-0.5">{translationText}</span>
+          <span className="text-xs text-base-content/50 dark:text-base-content/40 mt-0.5">{translationText}</span>
         </span>
       );
 
@@ -78,13 +124,24 @@ function SentenceOverlay({ sentence }: { sentence: SentenceTranslation }) {
       const translationText = group
         ? group.targetWords.map(ti => groqTokens[ti]).join(' ')
         : '-';
+      const highlighted = isSourceHighlighted(i);
+      const currentIdx = i;
 
       elements.push(
-        <span key={`word-${i}`} className="inline-flex flex-col items-center mx-0.5">
-          <span className={`font-medium ${group ? 'border-b-2 border-purple-400 pb-0.5' : ''}`}>
+        <span
+          key={`word-${i}`}
+          className="inline-flex flex-col items-center mx-0.5 cursor-pointer"
+          onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, currentIdx)}
+          onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
+        >
+          <span className={`font-medium transition-all duration-150 ${
+            highlighted
+              ? 'border-b-2 border-purple-400/80 dark:border-purple-500/90 bg-purple-400/10 dark:bg-purple-500/15'
+              : ''
+          }`}>
             {srcTokens[i]}
           </span>
-          <span className={`text-xs mt-0.5 ${group ? 'text-purple-600' : 'text-base-content/40'}`}>
+          <span className="text-xs mt-0.5 text-base-content/50 dark:text-base-content/40">
             {translationText}
           </span>
         </span>
