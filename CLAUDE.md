@@ -45,12 +45,22 @@ reader/
 
 **IMPORTANT**: The `readest/` directory is an external reference codebase, NOT our webapp. Our webapp code lives in `webapp/`. Do not modify files in `readest/`.
 
+## Terminology
+
+The app uses two translation types:
+
+| Term | Aliases | Source | Description |
+|------|---------|--------|-------------|
+| **Thought-for-thought (T4T)** | t4t, thought translation, azure translation | Azure Translator API | Natural, fluent sentence translation |
+| **Word-for-word (W4W)** | w4w, word translation, groq translation | Groq LLM | Literal word-by-word translation preserving word order |
+
 ## How It Works
 
 1. User clicks a sentence on any webpage
-2. Extension sends text to Azure Translator API for translation
-3. Translation sent to local SimAlign server for word alignment
-4. Sentence replaced with subtitle-style display:
+2. Extension sends text to Azure Translator API for T4T (thought-for-thought) translation
+3. Extension sends text to Groq for W4W (word-for-word) translation
+4. Both translations sent to local SimAlign server for word alignment
+5. Sentence replaced with subtitle-style display:
    - Original words shown with purple underlines
    - Translations appear as subtitles below each word/group
    - Consecutive aligned words are grouped under a single underline
