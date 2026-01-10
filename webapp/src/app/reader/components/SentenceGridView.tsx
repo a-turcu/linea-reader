@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { wordOverlayConfig } from '@/config/wordOverlay';
+import { useColumnSync } from '../hooks/useColumnSync';
 import AlignedSentence from './AlignedSentence';
 import WordOverlay from './WordOverlay';
 
@@ -14,29 +15,49 @@ interface SentenceGridViewProps {
   viewMode: 'side-by-side' | 'overlay' | 'original-only';
 }
 
-// Group sentences by paragraph
-function groupByParagraph(sentences: FlattenedSentence[]): FlattenedSentence[][] {
-  const paragraphs: FlattenedSentence[][] = [];
-  let currentParagraph: FlattenedSentence[] = [];
+// A chunk is a group of sentences that form one grid row
+interface Chunk {
+  sentences: FlattenedSentence[];
+  isEndOfParagraph: boolean; // true if this is the last chunk of a paragraph
+}
+
+// Group sentences into chunks. Each paragraph starts a new chunk.
+// Sync points within paragraphs also start new chunks.
+function groupIntoChunks(
+  sentences: FlattenedSentence[],
+  syncPoints: Set<number>
+): Chunk[] {
+  const chunks: Chunk[] = [];
+  let currentChunk: FlattenedSentence[] = [];
   let currentParagraphIdx = -1;
 
   for (const sentence of sentences) {
-    if (sentence.paragraphIdx !== currentParagraphIdx) {
-      if (currentParagraph.length > 0) {
-        paragraphs.push(currentParagraph);
+    const isNewParagraph = sentence.paragraphIdx !== currentParagraphIdx;
+    const isSyncPoint = syncPoints.has(sentence.globalIdx);
+
+    // Start a new chunk if: new paragraph OR sync point (and current chunk not empty)
+    if (isNewParagraph || (isSyncPoint && currentChunk.length > 0)) {
+      if (currentChunk.length > 0) {
+        chunks.push({
+          sentences: currentChunk,
+          isEndOfParagraph: isNewParagraph,
+        });
       }
-      currentParagraph = [sentence];
+      currentChunk = [sentence];
       currentParagraphIdx = sentence.paragraphIdx;
     } else {
-      currentParagraph.push(sentence);
+      currentChunk.push(sentence);
     }
   }
 
-  if (currentParagraph.length > 0) {
-    paragraphs.push(currentParagraph);
+  if (currentChunk.length > 0) {
+    chunks.push({
+      sentences: currentChunk,
+      isEndOfParagraph: true,
+    });
   }
 
-  return paragraphs;
+  return chunks;
 }
 
 export default function SentenceGridView({
@@ -46,8 +67,19 @@ export default function SentenceGridView({
   viewMode,
 }: SentenceGridViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
+  const gridRef = useRef<HTMLDivElement>(null);
 
-  const paragraphs = useMemo(() => groupByParagraph(sentences), [sentences]);
+  // Get sync points (where to split paragraphs into sub-rows)
+  const { syncPoints } = useColumnSync({
+    gridRef,
+    sentenceCount: sentences.length,
+  });
+
+  // Group sentences into chunks - each chunk becomes a grid row
+  const chunks = useMemo(
+    () => groupIntoChunks(sentences, syncPoints),
+    [sentences, syncPoints]
+  );
 
   // Show loading indicator when translating and no sentences yet
   if (isTranslating && sentences.length === 0) {
@@ -71,13 +103,13 @@ export default function SentenceGridView({
     fontFamily: FONT_FAMILIES[fontFamily],
   };
 
-  // Original-only mode: single column
+  // Original-only mode: single column (no sync needed)
   if (viewMode === 'original-only') {
     return (
       <div style={{ ...baseStyle, lineHeight: originalLineHeight }}>
-        {paragraphs.map((para, idx) => (
-          <div key={idx} className="mb-4">
-            {para.map((flatSentence) => (
+        {chunks.map((chunk, idx) => (
+          <div key={idx} className={chunk.isEndOfParagraph ? 'mb-4' : ''}>
+            {chunk.sentences.map((flatSentence) => (
               <OriginalContent
                 key={flatSentence.globalIdx}
                 flatSentence={flatSentence}
@@ -90,24 +122,25 @@ export default function SentenceGridView({
     );
   }
 
-  // Side-by-side: CSS Grid with each paragraph as a row
-  // This guarantees paragraph alignment - both cells in a row have the same height
+  // Side-by-side: CSS Grid with each chunk as a row
+  // This guarantees alignment - both cells in a row have the same height
   return (
     <div
+      ref={gridRef}
       className="grid gap-x-8"
       style={{
         ...baseStyle,
         gridTemplateColumns: '1fr 1fr',
       }}
     >
-      {paragraphs.map((para, idx) => (
+      {chunks.map((chunk, idx) => (
         <React.Fragment key={idx}>
           {/* Left cell - Original text */}
           <div
-            className="mb-4"
+            className={chunk.isEndOfParagraph ? 'mb-4' : ''}
             style={{ lineHeight: originalLineHeight }}
           >
-            {para.map((flatSentence) => (
+            {chunk.sentences.map((flatSentence) => (
               <span key={flatSentence.globalIdx}>
                 <OriginalContent
                   flatSentence={flatSentence}
@@ -119,10 +152,10 @@ export default function SentenceGridView({
 
           {/* Right cell - Translation */}
           <div
-            className="mb-4 text-base-content/80"
+            className={chunk.isEndOfParagraph ? 'mb-4 text-base-content/80' : 'text-base-content/80'}
             style={{ lineHeight: originalLineHeight }}
           >
-            {para.map((flatSentence) => (
+            {chunk.sentences.map((flatSentence) => (
               <span key={flatSentence.globalIdx}>
                 <TranslationContent flatSentence={flatSentence} />
               </span>
