@@ -1,8 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { FiArrowLeft, FiEye, FiEyeOff, FiSettings, FiRefreshCw } from 'react-icons/fi';
+import { FiArrowLeft, FiEye, FiEyeOff, FiType, FiRefreshCw } from 'react-icons/fi';
 import { useReaderStore } from '@/store/readerStore';
+import FontSettingsPanel from '@/components/FontSettingsPanel';
 
 interface ReaderHeaderProps {
   title: string;
@@ -12,6 +14,7 @@ interface ReaderHeaderProps {
 
 export default function ReaderHeader({ title, onRetranslate, isTranslating }: ReaderHeaderProps) {
   const { wordOverlayVisible, toggleWordOverlay, viewMode, setViewMode } = useReaderStore();
+  const [fontPanelOpen, setFontPanelOpen] = useState(false);
 
   return (
     <header className="navbar bg-base-200 px-4 shrink-0">
@@ -65,9 +68,20 @@ export default function ReaderHeader({ title, onRetranslate, isTranslating }: Re
           </button>
         )}
 
-        <button className="btn btn-ghost btn-sm btn-circle">
-          <FiSettings className="w-5 h-5" />
-        </button>
+        {/* Font settings button */}
+        <div className="relative">
+          <button
+            className={`btn btn-sm ${fontPanelOpen ? 'btn-primary' : 'btn-ghost'} btn-circle`}
+            onClick={() => setFontPanelOpen(!fontPanelOpen)}
+            title="Text settings"
+          >
+            <FiType className="w-5 h-5" />
+          </button>
+          <FontSettingsPanel
+            isOpen={fontPanelOpen}
+            onClose={() => setFontPanelOpen(false)}
+          />
+        </div>
       </div>
     </header>
   );

@@ -114,7 +114,7 @@ export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: Wor
               </span>
             ))}
           </span>
-          <span className="text-[10px] text-base-content/50 dark:text-base-content/40 -mt-3">{translationText}</span>
+          <span className="text-[0.6em] text-base-content/50 dark:text-base-content/40 -mt-[0.6em]">{translationText}</span>
         </span>
       );
 
@@ -142,7 +142,7 @@ export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: Wor
           }`}>
             {srcTokens[i]}{punct}
           </span>
-          <span className="text-[10px] -mt-3 text-base-content/50 dark:text-base-content/40">
+          <span className="text-[0.6em] -mt-[0.6em] text-base-content/50 dark:text-base-content/40">
             {translationText}
           </span>
         </span>

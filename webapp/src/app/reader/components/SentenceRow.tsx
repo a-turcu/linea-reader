@@ -77,7 +77,7 @@ export default function SentenceRow({
   // Return fragment with grid cells based on view mode
   if (viewMode === 'original-only') {
     return (
-      <div className={`leading-[2.2] ${paragraphBreakClass}`} data-sentence-idx={globalIdx}>
+      <div className={paragraphBreakClass} data-sentence-idx={globalIdx}>
         {renderOriginal()}
       </div>
     );
@@ -85,10 +85,10 @@ export default function SentenceRow({
 
   return (
     <>
-      <div className={`leading-[2.2] ${paragraphBreakClass}`} data-sentence-idx={globalIdx}>
+      <div className={paragraphBreakClass} data-sentence-idx={globalIdx}>
         {renderOriginal()}
       </div>
-      <div className={`leading-[2.2] text-base-content/80 ${paragraphBreakClass}`} data-sentence-idx={globalIdx}>
+      <div className={`text-base-content/80 ${paragraphBreakClass}`} data-sentence-idx={globalIdx}>
         {renderTranslation()}
       </div>
     </>

@@ -1,6 +1,7 @@
 'use client';
 
 import type { FlattenedSentence } from '@/types/translation';
+import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import SentenceRow from './SentenceRow';
 
 interface SentenceGridViewProps {
@@ -16,6 +17,8 @@ export default function SentenceGridView({
   showWordOverlay,
   viewMode,
 }: SentenceGridViewProps) {
+  const { fontSize, lineHeight, fontFamily } = useSettingsStore();
+
   // Show loading indicator when translating and no sentences yet
   if (isTranslating && sentences.length === 0) {
     return (
@@ -34,8 +37,18 @@ export default function SentenceGridView({
     ? 'grid grid-cols-1 gap-y-1'
     : 'grid grid-cols-2 gap-x-8';
 
+  // Calculate line height for word overlay mode (needs extra space for subtitles)
+  const effectiveLineHeight = showWordOverlay ? Math.max(lineHeight, 2.2) : lineHeight;
+
   return (
-    <div className={gridClass}>
+    <div
+      className={gridClass}
+      style={{
+        fontSize: `${fontSize}px`,
+        lineHeight: effectiveLineHeight,
+        fontFamily: FONT_FAMILIES[fontFamily],
+      }}
+    >
       {sentences.map((flatSentence) => (
         <SentenceRow
           key={flatSentence.globalIdx}
