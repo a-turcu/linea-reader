@@ -3,6 +3,7 @@
 import { useHoverStore } from '@/store/hoverStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
 import { checkConsecutive, extractPunctuation } from '@/lib/alignmentUtils';
+import { wordOverlayConfig } from '@/config/wordOverlay';
 
 interface WordOverlayProps {
   sentence: SentenceTranslation;
@@ -97,11 +98,11 @@ export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: Wor
       elements.push(
         <span
           key={`group-${i}`}
-          className="inline-flex flex-col items-center mx-0.5 cursor-pointer"
+          className="relative inline-block text-center cursor-pointer"
           onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, indices[0])}
           onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
         >
-          <span className={`inline-flex gap-1 transition-all duration-150 ${
+          <span className={`transition-all duration-150 ${
             highlighted
               ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
               : ''
@@ -114,7 +115,10 @@ export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: Wor
               </span>
             ))}
           </span>
-          <span className="text-[0.6em] text-base-content/50 dark:text-base-content/40 -mt-[0.6em]">{translationText}</span>
+          <span
+            className="absolute left-0 right-0 text-base-content/50 dark:text-base-content/40 whitespace-nowrap"
+            style={{ top: wordOverlayConfig.translationTop, fontSize: wordOverlayConfig.translationFontSize }}
+          >{translationText}</span>
         </span>
       );
 
@@ -131,7 +135,7 @@ export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: Wor
       elements.push(
         <span
           key={`word-${i}`}
-          className="inline-flex flex-col items-center mx-0.5 cursor-pointer"
+          className="relative inline-block text-center cursor-pointer"
           onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, currentIdx)}
           onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
         >
@@ -142,7 +146,10 @@ export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: Wor
           }`}>
             {srcTokens[i]}{punct}
           </span>
-          <span className="text-[0.6em] -mt-[0.6em] text-base-content/50 dark:text-base-content/40">
+          <span
+            className="absolute left-0 right-0 text-base-content/50 dark:text-base-content/40 whitespace-nowrap"
+            style={{ top: wordOverlayConfig.translationTop, fontSize: wordOverlayConfig.translationFontSize }}
+          >
             {translationText}
           </span>
         </span>
@@ -157,9 +164,5 @@ export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: Wor
     }
   }
 
-  return (
-    <div className="flex flex-wrap items-baseline">
-      {elements}
-    </div>
-  );
+  return <>{elements}</>;
 }

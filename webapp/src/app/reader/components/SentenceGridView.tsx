@@ -2,6 +2,7 @@
 
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
+import { wordOverlayConfig } from '@/config/wordOverlay';
 import AlignedSentence from './AlignedSentence';
 import WordOverlay from './WordOverlay';
 
@@ -34,19 +35,18 @@ export default function SentenceGridView({
     return null;
   }
 
-  // Calculate line height for word overlay mode (needs extra space for subtitles)
-  const effectiveLineHeight = showWordOverlay ? Math.max(lineHeight, 2.2) : lineHeight;
+  // Original column always uses larger line height to accommodate word overlay without layout shift
+  const originalLineHeight = Math.max(lineHeight, wordOverlayConfig.minLineHeight);
 
   const baseStyle = {
     fontSize: `${fontSize}px`,
-    lineHeight: effectiveLineHeight,
     fontFamily: FONT_FAMILIES[fontFamily],
   };
 
   // Original-only mode: single column
   if (viewMode === 'original-only') {
     return (
-      <div style={baseStyle}>
+      <div style={{ ...baseStyle, lineHeight: originalLineHeight }}>
         {sentences.map((flatSentence) => (
           <OriginalContent
             key={flatSentence.globalIdx}
@@ -61,8 +61,8 @@ export default function SentenceGridView({
   // Side-by-side: two independent flowing columns
   return (
     <div className="flex gap-8" style={baseStyle}>
-      {/* Left column - Original text */}
-      <div className="flex-1">
+      {/* Left column - Original text (always uses larger line height for word overlay) */}
+      <div className="flex-1" style={{ lineHeight: originalLineHeight }}>
         {sentences.map((flatSentence) => (
           <OriginalContent
             key={flatSentence.globalIdx}
@@ -72,8 +72,8 @@ export default function SentenceGridView({
         ))}
       </div>
 
-      {/* Right column - Translation */}
-      <div className="flex-1 text-base-content/80">
+      {/* Right column - Translation (uses normal line height) */}
+      <div className="flex-1 text-base-content/80" style={{ lineHeight }}>
         {sentences.map((flatSentence) => (
           <TranslationContent
             key={flatSentence.globalIdx}
