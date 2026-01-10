@@ -325,12 +325,20 @@ async def split_sentences(request: SplitSentencesRequest):
 
 # ============== Paragraph Translation Endpoint ==============
 
-# Word-for-word translation prompt (simplified to avoid model refusals)
-WORD_TRANSLATION_SYSTEM_PROMPT = """You are a translation assistant for language learners. Translate text word-by-word from the source language to English.
+# Word-for-word translation prompt (from extension)
+WORD_TRANSLATION_SYSTEM_PROMPT = """You are a language learning assistant. Your task is to provide a strict word-for-word translation that maintains the EXACT same word count and order as the original text.
 
-Keep the same word order and word count. Preserve any pipe characters ( | ) exactly where they appear. Output only the translation."""
+RULES:
+1. Each word in the source must map to exactly one word (or hyphenated phrase) in English
+2. Keep the SAME word order as the original
+3. The output must have the SAME number of words as the input
+4. For articles/prepositions with no direct equivalent, use the closest English word
+5. Keep punctuation attached to the corresponding word
+6. PRESERVE ALL PIPE SEPARATORS ( | ) exactly as they appear in the input
 
-WORD_TRANSLATION_USER_TEMPLATE = """{SOURCE_LANGUAGE} to {TARGET_LANGUAGE} word-by-word translation:
+Output ONLY the word-for-word translation, nothing else."""
+
+WORD_TRANSLATION_USER_TEMPLATE = """Translate this {SOURCE_LANGUAGE} text word-for-word to {TARGET_LANGUAGE}, maintaining exact word count and order:
 
 {TEXT_TO_TRANSLATE}"""
 
@@ -406,15 +414,30 @@ async def translate_groq_internal(text: str, source_lang: str, target_lang: str)
         .replace("{TARGET_LANGUAGE}", target_name) \
         .replace("{TEXT_TO_TRANSLATE}", text)
 
+    # GPT-OSS-120B (commented out - has refusal issues)
+    # completion = groq_client.chat.completions.create(
+    #     model="openai/gpt-oss-120b",
+    #     messages=[
+    #         {"role": "system", "content": WORD_TRANSLATION_SYSTEM_PROMPT},
+    #         {"role": "user", "content": user_message}
+    #     ],
+    #     max_completion_tokens=8192,
+    #     temperature=0.1,
+    #     reasoning_effort="low",
+    #     stream=False,
+    #     stop=None
+    # )
+
+    # Qwen3-32B
     completion = groq_client.chat.completions.create(
-        model="openai/gpt-oss-120b",
+        model="qwen/qwen3-32b",
         messages=[
             {"role": "system", "content": WORD_TRANSLATION_SYSTEM_PROMPT},
             {"role": "user", "content": user_message}
         ],
-        max_completion_tokens=8192,
+        max_completion_tokens=4096,
         temperature=0.1,
-        reasoning_effort="low",
+        reasoning_effort="none",
         stream=False,
         stop=None
     )
