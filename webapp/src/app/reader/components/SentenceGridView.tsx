@@ -1,9 +1,10 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { wordOverlayConfig } from '@/config/wordOverlay';
+import { useColumnSync } from '../hooks/useColumnSync';
 import AlignedSentence from './AlignedSentence';
 import WordOverlay from './WordOverlay';
 
@@ -46,8 +47,17 @@ export default function SentenceGridView({
   viewMode,
 }: SentenceGridViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
+  const leftColumnRef = useRef<HTMLDivElement>(null);
+  const rightColumnRef = useRef<HTMLDivElement>(null);
 
   const paragraphs = useMemo(() => groupByParagraph(sentences), [sentences]);
+
+  // Calculate sync points for column alignment
+  const syncPoints = useColumnSync({
+    leftColumnRef,
+    rightColumnRef,
+    sentenceCount: sentences.length,
+  });
 
   // Show loading indicator when translating and no sentences yet
   if (isTranslating && sentences.length === 0) {
@@ -76,7 +86,7 @@ export default function SentenceGridView({
     return (
       <div style={{ ...baseStyle, lineHeight: originalLineHeight }}>
         {paragraphs.map((para, idx) => (
-          <p key={idx} className="mb-4">
+          <div key={idx} className="mb-4">
             {para.map((flatSentence) => (
               <OriginalContent
                 key={flatSentence.globalIdx}
@@ -84,45 +94,66 @@ export default function SentenceGridView({
                 showWordOverlay={showWordOverlay}
               />
             ))}
-          </p>
+          </div>
         ))}
       </div>
     );
   }
 
-  // Side-by-side: two independent flowing columns
+  // Helper to get spacer height for a sentence
+  const getLeftSpacer = (sentenceIdx: number) =>
+    syncPoints.find(sp => sp.afterSentenceIdx === sentenceIdx)?.leftSpacerPx ?? 0;
+  const getRightSpacer = (sentenceIdx: number) =>
+    syncPoints.find(sp => sp.afterSentenceIdx === sentenceIdx)?.rightSpacerPx ?? 0;
+
+  // Side-by-side: two independent flowing columns with sync spacers
   return (
     <div className="flex gap-8" style={baseStyle}>
       {/* Left column - Original text (always uses larger line height for word overlay) */}
-      <div className="flex-1" style={{ lineHeight: originalLineHeight }}>
+      <div ref={leftColumnRef} className="flex-1" style={{ lineHeight: originalLineHeight }}>
         {paragraphs.map((para, idx) => (
-          <p key={idx} className="mb-4">
-            {para.map((flatSentence) => (
-              <OriginalContent
-                key={flatSentence.globalIdx}
-                flatSentence={flatSentence}
-                showWordOverlay={showWordOverlay}
-              />
-            ))}
-          </p>
+          <div key={idx} className="mb-4">
+            {para.map((flatSentence) => {
+              const spacerHeight = getLeftSpacer(flatSentence.globalIdx);
+              return (
+                <span key={flatSentence.globalIdx}>
+                  <OriginalContent
+                    flatSentence={flatSentence}
+                    showWordOverlay={showWordOverlay}
+                  />
+                  {spacerHeight > 0 && <SyncSpacer height={spacerHeight} />}
+                </span>
+              );
+            })}
+          </div>
         ))}
       </div>
 
-      {/* Right column - Translation (uses normal line height) */}
-      <div className="flex-1 text-base-content/80" style={{ lineHeight }}>
+      {/* Right column - Translation (uses same line height as original) */}
+      <div ref={rightColumnRef} className="flex-1 text-base-content/80" style={{ lineHeight: originalLineHeight }}>
         {paragraphs.map((para, idx) => (
-          <p key={idx} className="mb-4">
-            {para.map((flatSentence) => (
-              <TranslationContent
-                key={flatSentence.globalIdx}
-                flatSentence={flatSentence}
-              />
-            ))}
-          </p>
+          <div key={idx} className="mb-4">
+            {para.map((flatSentence) => {
+              const spacerHeight = getRightSpacer(flatSentence.globalIdx);
+              return (
+                <span key={flatSentence.globalIdx}>
+                  <TranslationContent
+                    flatSentence={flatSentence}
+                  />
+                  {spacerHeight > 0 && <SyncSpacer height={spacerHeight} />}
+                </span>
+              );
+            })}
+          </div>
         ))}
       </div>
     </div>
   );
+}
+
+// Sync spacer component - inline element styled as block for alignment
+function SyncSpacer({ height }: { height: number }) {
+  return <span style={{ display: 'block', height: `${height}px` }} />;
 }
 
 // Render original side content

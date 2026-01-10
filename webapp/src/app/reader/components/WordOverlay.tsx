@@ -71,7 +71,7 @@ export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: Wor
   // Add punctuation before first token
   if (punctMap.beforeFirst) {
     elements.push(
-      <span key="before" className="text-base-content/60">
+      <span key="before">
         {punctMap.beforeFirst}
       </span>
     );
