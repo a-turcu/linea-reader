@@ -11,7 +11,7 @@ export const wordOverlayConfig = {
    * - '0.85em' = just below the baseline (default)
    * - '0.7em' = closer, may overlap with descenders (g, y, p)
    */
-  translationTop: '2.6em',
+  translationTop: '3em',
 
   /**
    * Font size of the translation text relative to the main text.
