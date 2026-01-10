@@ -10,4 +10,3 @@ __pycache__/
 *.pyc
 *.pyo
 *.egg-info/
-images/*

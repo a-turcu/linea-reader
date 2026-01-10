@@ -12,17 +12,16 @@ export const columnSyncConfig = {
   enabled: true,
 
   /**
-   * Maximum allowed vertical drift (in pixels) before inserting a sync spacer.
-   * - Lower values = more frequent sync points, tighter alignment
-   * - Higher values = fewer sync points, more drift allowed
-   * - ~40px ≈ 2 lines at typical font size
+   * Maximum allowed vertical drift (in pixels) before inserting a line break.
+   * - ~35px = 1 line at typical font/line-height
+   * - ~70px = 2 lines
    */
   driftThreshold: 40,
 
   /**
    * Check for drift every N sentences.
-   * - Lower values = more responsive sync, more computation
-   * - Higher values = less frequent checks, may miss drift
+   * - 1 = check every sentence
+   * - Higher values = less frequent checks
    */
-  checkInterval: 3,
+  checkInterval: 1,
 };

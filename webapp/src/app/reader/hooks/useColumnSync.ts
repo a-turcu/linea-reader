@@ -1,11 +1,5 @@
-import { useEffect, useState, RefObject } from 'react';
+import { useLayoutEffect, useState, RefObject } from 'react';
 import { columnSyncConfig } from '@/config/columnSync';
-
-export interface SyncPoint {
-  afterSentenceIdx: number;
-  leftSpacerPx: number;
-  rightSpacerPx: number;
-}
 
 interface UseColumnSyncOptions {
   leftColumnRef: RefObject<HTMLDivElement | null>;
@@ -14,57 +8,47 @@ interface UseColumnSyncOptions {
 }
 
 /**
- * Hook to calculate sync points between two text columns.
- * Measures vertical positions of sentences and determines where to insert spacers
- * to keep the columns roughly aligned.
+ * Hook to detect which sentences should start on a new line in both columns.
+ * When drift between columns exceeds threshold, marks that sentence for a line break.
  */
 export function useColumnSync({
   leftColumnRef,
   rightColumnRef,
   sentenceCount,
-}: UseColumnSyncOptions): SyncPoint[] {
-  const [syncPoints, setSyncPoints] = useState<SyncPoint[]>([]);
+}: UseColumnSyncOptions): Set<number> {
+  const [syncIndices, setSyncIndices] = useState<Set<number>>(new Set());
 
-  useEffect(() => {
-    if (!columnSyncConfig.enabled) {
-      setSyncPoints([]);
+  useLayoutEffect(() => {
+    if (!columnSyncConfig.enabled || sentenceCount === 0) {
+      setSyncIndices(new Set());
       return;
     }
 
     const leftColumn = leftColumnRef.current;
     const rightColumn = rightColumnRef.current;
 
-    if (!leftColumn || !rightColumn || sentenceCount === 0) {
-      setSyncPoints([]);
+    if (!leftColumn || !rightColumn) {
+      setSyncIndices(new Set());
       return;
     }
 
-    // Use requestAnimationFrame to ensure layout is complete
-    const rafId = requestAnimationFrame(() => {
-      const points = calculateSyncPoints(leftColumn, rightColumn, sentenceCount);
-      setSyncPoints(points);
-    });
-
-    return () => cancelAnimationFrame(rafId);
+    const indices = calculateSyncIndices(leftColumn, rightColumn, sentenceCount);
+    setSyncIndices(indices);
   }, [leftColumnRef, rightColumnRef, sentenceCount]);
 
-  return syncPoints;
+  return syncIndices;
 }
 
-function calculateSyncPoints(
+function calculateSyncIndices(
   leftColumn: HTMLDivElement,
   rightColumn: HTMLDivElement,
   sentenceCount: number
-): SyncPoint[] {
+): Set<number> {
   const { driftThreshold, checkInterval } = columnSyncConfig;
-  const syncPoints: SyncPoint[] = [];
+  const syncIndices = new Set<number>();
 
   const leftContainerTop = leftColumn.getBoundingClientRect().top;
   const rightContainerTop = rightColumn.getBoundingClientRect().top;
-
-  // Track cumulative spacer heights we've added
-  let leftCumulativeSpacer = 0;
-  let rightCumulativeSpacer = 0;
 
   for (let idx = checkInterval - 1; idx < sentenceCount; idx += checkInterval) {
     const leftEl = leftColumn.querySelector(`[data-sentence-idx="${idx}"]`);
@@ -72,32 +56,16 @@ function calculateSyncPoints(
 
     if (!leftEl || !rightEl) continue;
 
-    // Get position relative to container top
-    const leftTop = leftEl.getBoundingClientRect().top - leftContainerTop + leftCumulativeSpacer;
-    const rightTop = rightEl.getBoundingClientRect().top - rightContainerTop + rightCumulativeSpacer;
+    const leftTop = leftEl.getBoundingClientRect().top - leftContainerTop;
+    const rightTop = rightEl.getBoundingClientRect().top - rightContainerTop;
 
-    const drift = leftTop - rightTop;
+    const drift = Math.abs(leftTop - rightTop);
 
-    if (Math.abs(drift) > driftThreshold) {
-      const point: SyncPoint = {
-        afterSentenceIdx: idx - 1,
-        leftSpacerPx: 0,
-        rightSpacerPx: 0,
-      };
-
-      if (drift > 0) {
-        // Left is lower (right is ahead), add spacer to right
-        point.rightSpacerPx = drift;
-        rightCumulativeSpacer += drift;
-      } else {
-        // Left is higher (left is ahead), add spacer to left
-        point.leftSpacerPx = Math.abs(drift);
-        leftCumulativeSpacer += Math.abs(drift);
-      }
-
-      syncPoints.push(point);
+    if (drift > driftThreshold) {
+      // Mark this sentence to start on a new line in both columns
+      syncIndices.add(idx);
     }
   }
 
-  return syncPoints;
+  return syncIndices;
 }

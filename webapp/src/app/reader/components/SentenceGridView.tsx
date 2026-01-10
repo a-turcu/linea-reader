@@ -52,8 +52,8 @@ export default function SentenceGridView({
 
   const paragraphs = useMemo(() => groupByParagraph(sentences), [sentences]);
 
-  // Calculate sync points for column alignment
-  const syncPoints = useColumnSync({
+  // Calculate which sentences need a line break for column alignment
+  const syncIndices = useColumnSync({
     leftColumnRef,
     rightColumnRef,
     sentenceCount: sentences.length,
@@ -100,13 +100,7 @@ export default function SentenceGridView({
     );
   }
 
-  // Helper to get spacer height for a sentence
-  const getLeftSpacer = (sentenceIdx: number) =>
-    syncPoints.find(sp => sp.afterSentenceIdx === sentenceIdx)?.leftSpacerPx ?? 0;
-  const getRightSpacer = (sentenceIdx: number) =>
-    syncPoints.find(sp => sp.afterSentenceIdx === sentenceIdx)?.rightSpacerPx ?? 0;
-
-  // Side-by-side: two independent flowing columns with sync spacers
+  // Side-by-side: two independent flowing columns with sync line breaks
   return (
     <div className="flex gap-8" style={baseStyle}>
       {/* Left column - Original text (always uses larger line height for word overlay) */}
@@ -114,14 +108,13 @@ export default function SentenceGridView({
         {paragraphs.map((para, idx) => (
           <div key={idx} className="mb-4">
             {para.map((flatSentence) => {
-              const spacerHeight = getLeftSpacer(flatSentence.globalIdx);
+              const needsLineBreak = syncIndices.has(flatSentence.globalIdx);
               return (
-                <span key={flatSentence.globalIdx}>
+                <span key={flatSentence.globalIdx} className={needsLineBreak ? 'block' : ''}>
                   <OriginalContent
                     flatSentence={flatSentence}
                     showWordOverlay={showWordOverlay}
                   />
-                  {spacerHeight > 0 && <SyncSpacer height={spacerHeight} />}
                 </span>
               );
             })}
@@ -134,13 +127,12 @@ export default function SentenceGridView({
         {paragraphs.map((para, idx) => (
           <div key={idx} className="mb-4">
             {para.map((flatSentence) => {
-              const spacerHeight = getRightSpacer(flatSentence.globalIdx);
+              const needsLineBreak = syncIndices.has(flatSentence.globalIdx);
               return (
-                <span key={flatSentence.globalIdx}>
+                <span key={flatSentence.globalIdx} className={needsLineBreak ? 'block' : ''}>
                   <TranslationContent
                     flatSentence={flatSentence}
                   />
-                  {spacerHeight > 0 && <SyncSpacer height={spacerHeight} />}
                 </span>
               );
             })}
@@ -149,11 +141,6 @@ export default function SentenceGridView({
       </div>
     </div>
   );
-}
-
-// Sync spacer component - inline element styled as block for alignment
-function SyncSpacer({ height }: { height: number }) {
-  return <span style={{ display: 'block', height: `${height}px` }} />;
 }
 
 // Render original side content
