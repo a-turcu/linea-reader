@@ -325,19 +325,12 @@ async def split_sentences(request: SplitSentencesRequest):
 
 # ============== Paragraph Translation Endpoint ==============
 
-# Word-for-word translation prompt (from extension)
-WORD_TRANSLATION_SYSTEM_PROMPT = """You are a language learning assistant. Your task is to provide a strict word-for-word translation that maintains the EXACT same word count and order as the original text.
+# Word-for-word translation prompt (simplified to avoid model refusals)
+WORD_TRANSLATION_SYSTEM_PROMPT = """You are a translation assistant for language learners. Translate text word-by-word from the source language to English.
 
-RULES:
-1. Each word in the source must map to exactly one word (or hyphenated phrase) in English
-2. Keep the SAME word order as the original
-3. The output must have the SAME number of words as the input
-4. For articles/prepositions with no direct equivalent, use the closest English word
-5. Keep punctuation attached to the corresponding word
+Keep the same word order and word count. Preserve any pipe characters ( | ) exactly where they appear. Output only the translation."""
 
-Output ONLY the word-for-word translation, nothing else."""
-
-WORD_TRANSLATION_USER_TEMPLATE = """Translate this {SOURCE_LANGUAGE} text word-for-word to {TARGET_LANGUAGE}, maintaining exact word count and order:
+WORD_TRANSLATION_USER_TEMPLATE = """{SOURCE_LANGUAGE} to {TARGET_LANGUAGE} word-by-word translation:
 
 {TEXT_TO_TRANSLATE}"""
 
@@ -427,7 +420,19 @@ async def translate_groq_internal(text: str, source_lang: str, target_lang: str)
     )
 
     content = completion.choices[0].message.content
-    return content.strip() if content else ""
+    if not content:
+        return ""
+
+    content = content.strip()
+
+    # Detect model refusals - return empty so Azure translation can be used as fallback
+    refusal_indicators = ["sorry", "can't", "cannot", "unable to", "i'm not able", "i am not able"]
+    content_lower = content.lower()
+    if any(indicator in content_lower for indicator in refusal_indicators) and len(content) < 200:
+        print(f"[WARN] Model refused translation: {content[:100]}...", flush=True)
+        return ""
+
+    return content
 
 
 def align_words_internal(src_tokens: List[str], trg_tokens: List[str]) -> Dict[str, List[Tuple[int, int]]]:
