@@ -414,14 +414,16 @@ async def translate_groq_internal(text: str, source_lang: str, target_lang: str)
         .replace("{TEXT_TO_TRANSLATE}", text)
 
     completion = groq_client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
+        model="openai/gpt-oss-120b",
         messages=[
             {"role": "system", "content": WORD_TRANSLATION_SYSTEM_PROMPT},
             {"role": "user", "content": user_message}
         ],
-        max_completion_tokens=4096,
+        max_completion_tokens=8192,
         temperature=0.1,
-        stream=False
+        reasoning_effort="low",
+        stream=False,
+        stop=None
     )
 
     content = completion.choices[0].message.content
