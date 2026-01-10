@@ -42,9 +42,14 @@ export function useColumnSync({
 
 function detectSyncPoints(grid: HTMLDivElement, sentenceCount: number): Set<number> {
   const syncPoints = new Set<number>();
-  const { driftThreshold } = columnSyncConfig;
+  const { driftThreshold, minSentencesBetweenSync } = columnSyncConfig;
+
+  let lastSyncIdx = -minSentencesBetweenSync; // Allow sync from the start
 
   for (let idx = 0; idx < sentenceCount; idx++) {
+    // Skip if too close to last sync point
+    if (idx - lastSyncIdx < minSentencesBetweenSync) continue;
+
     const elements = grid.querySelectorAll(`[data-sentence-idx="${idx}"]`);
     if (elements.length < 2) continue;
 
@@ -54,6 +59,7 @@ function detectSyncPoints(grid: HTMLDivElement, sentenceCount: number): Set<numb
 
     if (drift > driftThreshold) {
       syncPoints.add(idx);
+      lastSyncIdx = idx;
     }
   }
 

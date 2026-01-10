@@ -12,23 +12,17 @@ export const columnSyncConfig = {
   enabled: true,
 
   /**
-   * Maximum allowed vertical drift (in pixels) before inserting a line break.
+   * Maximum allowed vertical drift (in pixels) before creating a sync point.
    * - ~35px = 1 line at typical font/line-height
    * - ~70px = 2 lines
    */
   driftThreshold: 40,
 
   /**
-   * Check for drift every N sentences.
-   * - 1 = check every sentence
-   * - Higher values = less frequent checks
+   * Minimum number of sentences between sync points.
+   * Prevents too many short chunks.
+   * - 2 = at least 2 sentences per chunk
+   * - 3 = at least 3 sentences per chunk
    */
-  checkInterval: 1,
-
-  /**
-   * Maximum allowed drift (in pixels) for sentences that start a paragraph.
-   * Applied as a secondary adjustment after the main sync.
-   * - ~35px = 1 line
-   */
-  paragraphStartDriftThreshold: 35,
+  minSentencesBetweenSync: 3,
 };
