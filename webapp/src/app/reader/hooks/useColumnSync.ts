@@ -5,22 +5,41 @@ interface UseColumnSyncOptions {
   leftColumnRef: RefObject<HTMLDivElement | null>;
   rightColumnRef: RefObject<HTMLDivElement | null>;
   sentenceCount: number;
+  paragraphStartIndices: Set<number>;
+}
+
+interface ColumnSyncResult {
+  syncIndices: Set<number>;
+  // Spacing (in pixels) to add after each paragraph in left column
+  leftParagraphSpacing: Map<number, number>;
+  // Spacing (in pixels) to add after each paragraph in right column
+  rightParagraphSpacing: Map<number, number>;
 }
 
 /**
- * Hook to detect which sentences should start on a new line in both columns.
- * When drift between columns exceeds threshold, marks that sentence for a line break.
+ * Hook to align paragraphs between original and translation columns.
+ * Measures paragraph end positions and adds spacing to the shorter column
+ * so that the next paragraph starts at the same vertical position.
  */
 export function useColumnSync({
   leftColumnRef,
   rightColumnRef,
   sentenceCount,
-}: UseColumnSyncOptions): Set<number> {
-  const [syncIndices, setSyncIndices] = useState<Set<number>>(new Set());
+  paragraphStartIndices,
+}: UseColumnSyncOptions): ColumnSyncResult {
+  const [result, setResult] = useState<ColumnSyncResult>({
+    syncIndices: new Set(),
+    leftParagraphSpacing: new Map(),
+    rightParagraphSpacing: new Map(),
+  });
 
   useLayoutEffect(() => {
     if (!columnSyncConfig.enabled || sentenceCount === 0) {
-      setSyncIndices(new Set());
+      setResult({
+        syncIndices: new Set(),
+        leftParagraphSpacing: new Map(),
+        rightParagraphSpacing: new Map(),
+      });
       return;
     }
 
@@ -28,25 +47,73 @@ export function useColumnSync({
     const rightColumn = rightColumnRef.current;
 
     if (!leftColumn || !rightColumn) {
-      setSyncIndices(new Set());
+      setResult({
+        syncIndices: new Set(),
+        leftParagraphSpacing: new Map(),
+        rightParagraphSpacing: new Map(),
+      });
       return;
     }
 
-    const indices = calculateSyncIndices(leftColumn, rightColumn, sentenceCount);
-    setSyncIndices(indices);
-  }, [leftColumnRef, rightColumnRef, sentenceCount]);
+    const newResult = calculateParagraphSpacing(leftColumn, rightColumn, paragraphStartIndices);
+    setResult(newResult);
+  }, [leftColumnRef, rightColumnRef, sentenceCount, paragraphStartIndices]);
 
-  return syncIndices;
+  return result;
 }
 
-function calculateSyncIndices(
+function calculateParagraphSpacing(
   leftColumn: HTMLDivElement,
   rightColumn: HTMLDivElement,
-  sentenceCount: number
-): Set<number> {
-  const { driftThreshold, checkInterval } = columnSyncConfig;
+  paragraphStartIndices: Set<number>
+): ColumnSyncResult {
   const syncIndices = new Set<number>();
+  const leftParagraphSpacing = new Map<number, number>();
+  const rightParagraphSpacing = new Map<number, number>();
 
+  const paragraphStartArray = Array.from(paragraphStartIndices).sort((a, b) => a - b);
+
+  // Track cumulative spacing added to each column
+  let cumulativeLeftSpacing = 0;
+  let cumulativeRightSpacing = 0;
+
+  // For each paragraph (starting from the second), measure where it starts
+  // and add spacing BEFORE the paragraph that starts earlier
+  for (let pIdx = 1; pIdx < paragraphStartArray.length; pIdx++) {
+    const sentenceIdx = paragraphStartArray[pIdx];
+
+    const leftEl = leftColumn.querySelector(`[data-sentence-idx="${sentenceIdx}"]`);
+    const rightEl = rightColumn.querySelector(`[data-sentence-idx="${sentenceIdx}"]`);
+
+    if (!leftEl || !rightEl) continue;
+
+    // Get the TOP position of the first sentence of this paragraph
+    const leftTop = leftEl.getBoundingClientRect().top;
+    const rightTop = rightEl.getBoundingClientRect().top;
+
+    // Adjust for cumulative spacing already planned
+    const adjustedLeftTop = leftTop + cumulativeLeftSpacing;
+    const adjustedRightTop = rightTop + cumulativeRightSpacing;
+
+    // Calculate the difference
+    const diff = adjustedLeftTop - adjustedRightTop;
+
+    if (Math.abs(diff) > 5) { // Only add spacing if difference is noticeable
+      if (diff > 0) {
+        // Left paragraph starts lower - add spacing before right paragraph to push it down
+        rightParagraphSpacing.set(pIdx, diff);
+        cumulativeRightSpacing += diff;
+      } else {
+        // Right paragraph starts lower - add spacing before left paragraph to push it down
+        leftParagraphSpacing.set(pIdx, -diff);
+        cumulativeLeftSpacing += -diff;
+      }
+    }
+  }
+
+  // Per-sentence drift checking is commented out for now
+  /*
+  const { driftThreshold, checkInterval } = columnSyncConfig;
   const leftContainerTop = leftColumn.getBoundingClientRect().top;
   const rightContainerTop = rightColumn.getBoundingClientRect().top;
 
@@ -62,10 +129,10 @@ function calculateSyncIndices(
     const drift = Math.abs(leftTop - rightTop);
 
     if (drift > driftThreshold) {
-      // Mark this sentence to start on a new line in both columns
       syncIndices.add(idx);
     }
   }
+  */
 
-  return syncIndices;
+  return { syncIndices, leftParagraphSpacing, rightParagraphSpacing };
 }

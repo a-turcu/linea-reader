@@ -24,4 +24,11 @@ export const columnSyncConfig = {
    * - Higher values = less frequent checks
    */
   checkInterval: 1,
+
+  /**
+   * Maximum allowed drift (in pixels) for sentences that start a paragraph.
+   * Applied as a secondary adjustment after the main sync.
+   * - ~35px = 1 line
+   */
+  paragraphStartDriftThreshold: 35,
 };

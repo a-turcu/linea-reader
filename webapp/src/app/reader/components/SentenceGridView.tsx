@@ -1,10 +1,9 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import React, { useMemo } from 'react';
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { wordOverlayConfig } from '@/config/wordOverlay';
-import { useColumnSync } from '../hooks/useColumnSync';
 import AlignedSentence from './AlignedSentence';
 import WordOverlay from './WordOverlay';
 
@@ -47,17 +46,8 @@ export default function SentenceGridView({
   viewMode,
 }: SentenceGridViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
-  const leftColumnRef = useRef<HTMLDivElement>(null);
-  const rightColumnRef = useRef<HTMLDivElement>(null);
 
   const paragraphs = useMemo(() => groupByParagraph(sentences), [sentences]);
-
-  // Calculate which sentences need a line break for column alignment
-  const syncIndices = useColumnSync({
-    leftColumnRef,
-    rightColumnRef,
-    sentenceCount: sentences.length,
-  });
 
   // Show loading indicator when translating and no sentences yet
   if (isTranslating && sentences.length === 0) {
@@ -100,45 +90,46 @@ export default function SentenceGridView({
     );
   }
 
-  // Side-by-side: two independent flowing columns with sync line breaks
+  // Side-by-side: CSS Grid with each paragraph as a row
+  // This guarantees paragraph alignment - both cells in a row have the same height
   return (
-    <div className="flex gap-8" style={baseStyle}>
-      {/* Left column - Original text (always uses larger line height for word overlay) */}
-      <div ref={leftColumnRef} className="flex-1" style={{ lineHeight: originalLineHeight }}>
-        {paragraphs.map((para, idx) => (
-          <div key={idx} className="mb-4">
-            {para.map((flatSentence) => {
-              const needsLineBreak = syncIndices.has(flatSentence.globalIdx);
-              return (
-                <span key={flatSentence.globalIdx} className={needsLineBreak ? 'block' : ''}>
-                  <OriginalContent
-                    flatSentence={flatSentence}
-                    showWordOverlay={showWordOverlay}
-                  />
-                </span>
-              );
-            })}
+    <div
+      className="grid gap-x-8"
+      style={{
+        ...baseStyle,
+        gridTemplateColumns: '1fr 1fr',
+      }}
+    >
+      {paragraphs.map((para, idx) => (
+        <React.Fragment key={idx}>
+          {/* Left cell - Original text */}
+          <div
+            className="mb-4"
+            style={{ lineHeight: originalLineHeight }}
+          >
+            {para.map((flatSentence) => (
+              <span key={flatSentence.globalIdx}>
+                <OriginalContent
+                  flatSentence={flatSentence}
+                  showWordOverlay={showWordOverlay}
+                />
+              </span>
+            ))}
           </div>
-        ))}
-      </div>
 
-      {/* Right column - Translation (uses same line height as original) */}
-      <div ref={rightColumnRef} className="flex-1 text-base-content/80" style={{ lineHeight: originalLineHeight }}>
-        {paragraphs.map((para, idx) => (
-          <div key={idx} className="mb-4">
-            {para.map((flatSentence) => {
-              const needsLineBreak = syncIndices.has(flatSentence.globalIdx);
-              return (
-                <span key={flatSentence.globalIdx} className={needsLineBreak ? 'block' : ''}>
-                  <TranslationContent
-                    flatSentence={flatSentence}
-                  />
-                </span>
-              );
-            })}
+          {/* Right cell - Translation */}
+          <div
+            className="mb-4 text-base-content/80"
+            style={{ lineHeight: originalLineHeight }}
+          >
+            {para.map((flatSentence) => (
+              <span key={flatSentence.globalIdx}>
+                <TranslationContent flatSentence={flatSentence} />
+              </span>
+            ))}
           </div>
-        ))}
-      </div>
+        </React.Fragment>
+      ))}
     </div>
   );
 }
