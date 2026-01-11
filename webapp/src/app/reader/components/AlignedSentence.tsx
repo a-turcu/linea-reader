@@ -136,9 +136,9 @@ function AlignedSentence({
             <span key={idx}>
               {punctBefore}
               <span
-                className={`cursor-pointer transition-all duration-150 ${
+                className={`cursor-pointer ${
                   isSourceHighlighted(idx)
-                    ? 'border-b-2 border-purple-400/80 dark:border-purple-500/90 bg-purple-400/10 dark:bg-purple-500/15'
+                    ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
                     : 'hover:bg-base-300/30'
                 }`}
                 onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, idx)}
@@ -166,9 +166,9 @@ function AlignedSentence({
           <span key={idx}>
             {punctBefore}
             <span
-              className={`cursor-pointer transition-all duration-150 ${
+              className={`cursor-pointer ${
                 isTargetHighlighted(idx)
-                  ? 'border-b-2 border-purple-400/80 dark:border-purple-500/90'
+                  ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
                   : 'hover:bg-base-300/30'
               }`}
               onMouseEnter={() => setTargetHover(paragraphIdx, sentenceIdx, idx)}

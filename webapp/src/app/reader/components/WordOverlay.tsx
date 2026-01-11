@@ -125,7 +125,7 @@ function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: WordOverlayProps) 
                   onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, idx)}
                   onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
                 >
-                  <span className={`font-medium transition-all duration-150 ${
+                  <span className={`font-medium ${
                     wordHighlighted
                       ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
                       : ''
@@ -160,7 +160,7 @@ function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: WordOverlayProps) 
           onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, currentIdx)}
           onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
         >
-          <span className={`font-medium transition-all duration-150 ${
+          <span className={`font-medium ${
             highlighted
               ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
               : ''
