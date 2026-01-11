@@ -101,15 +101,28 @@ export default function AlignedSentence({
     return found?.punct || '';
   };
 
+  // Get punctuation before a specific token index (opening brackets, quotes, etc.)
+  const getSrcPunctBefore = (idx: number): string => {
+    const found = srcPunctuation.beforeTokens.find(p => p.beforeTokenIndex === idx);
+    return found?.punct || '';
+  };
+
+  const getTgtPunctBefore = (idx: number): string => {
+    const found = tgtPunctuation.beforeTokens.find(p => p.beforeTokenIndex === idx);
+    return found?.punct || '';
+  };
+
   if (side === 'original') {
     return (
       <span className="inline">
         {srcPunctuation.beforeFirst && <span>{srcPunctuation.beforeFirst}</span>}
         {srcTokens.map((token, idx) => {
+          const punctBefore = getSrcPunctBefore(idx);
           const punctAfter = getSrcPunctAfter(idx);
           const isLast = idx === srcTokens.length - 1;
           return (
             <span key={idx}>
+              {punctBefore}
               <span
                 className={`cursor-pointer transition-all duration-150 ${
                   isSourceHighlighted(idx)
@@ -134,10 +147,12 @@ export default function AlignedSentence({
     <span className="inline">
       {tgtPunctuation.beforeFirst && <span>{tgtPunctuation.beforeFirst}</span>}
       {azureTokens.map((token, idx) => {
+        const punctBefore = getTgtPunctBefore(idx);
         const punctAfter = getTgtPunctAfter(idx);
         const isLast = idx === azureTokens.length - 1;
         return (
           <span key={idx}>
+            {punctBefore}
             <span
               className={`cursor-pointer transition-all duration-150 ${
                 isTargetHighlighted(idx)

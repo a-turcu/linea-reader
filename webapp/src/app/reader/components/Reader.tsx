@@ -99,13 +99,19 @@ export default function Reader({ bookId }: ReaderProps) {
     }
   }, [content, book, bookId, translations, isTranslating]);
 
-  // Auto-translate on document load
+  // Auto-translate only if NO cached translations exist (for dev: skip if already cached)
   useEffect(() => {
-    if (!content || !book) return;
+    // Wait until loading is complete (cached translations have been loaded)
+    if (isLoading || !content || !book) return;
 
-    // Batch translate all paragraphs automatically when document opens
-    translateAllParagraphs();
-  }, [content, book, translateAllParagraphs]);
+    // Only auto-translate if there are zero cached translations
+    // This prevents re-translating on every page refresh during development
+    // Use the retranslate button to force re-translation
+    if (translations.size === 0) {
+      translateAllParagraphs();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading, content, book]); // Intentionally exclude translations and translateAllParagraphs to prevent re-running when they change
 
   // Retranslate handler - clears cache and re-translates
   const handleRetranslate = useCallback(async () => {

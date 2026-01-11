@@ -150,18 +150,32 @@ export function checkConsecutive(indices: number[]): boolean {
   return true;
 }
 
+// Opening punctuation should appear before the next word, not after previous word
+// Note: Quotes (" ') are ambiguous (can be opening or closing), so we don't include them here
+// to avoid losing closing quotes at sentence endings. They'll appear after the previous word.
+const OPENING_PUNCT = new Set(['(', '[', '{', '¿', '¡', '«', '‹', '„', '‚']);
+
 /**
  * Extract punctuation positions from original text
- * Returns punctuation that appears before first token and after each token
+ * Returns punctuation that appears before first token, before each token, and after each token
+ *
+ * Handles opening vs closing punctuation:
+ * - Closing punctuation (. , ) ] } " etc.) appears after the previous token
+ * - Opening punctuation (( [ { " etc.) appears before the next token
  */
 export function extractPunctuation(
   text: string,
   tokens: string[]
-): { beforeFirst: string; afterTokens: Array<{ afterTokenIndex: number; punct: string }> } {
+): {
+  beforeFirst: string;
+  afterTokens: Array<{ afterTokenIndex: number; punct: string }>;
+  beforeTokens: Array<{ beforeTokenIndex: number; punct: string }>;
+} {
   const punctuationMap: {
     beforeFirst: string;
     afterTokens: Array<{ afterTokenIndex: number; punct: string }>;
-  } = { beforeFirst: '', afterTokens: [] };
+    beforeTokens: Array<{ beforeTokenIndex: number; punct: string }>;
+  } = { beforeFirst: '', afterTokens: [], beforeTokens: [] };
 
   if (tokens.length === 0) return punctuationMap;
 
@@ -183,11 +197,33 @@ export function extractPunctuation(
     const nextTokenPos = idx < tokens.length - 1
       ? text.indexOf(tokens[idx + 1], tokenEnd)
       : text.length;
-    const afterToken = text.substring(tokenEnd, nextTokenPos);
-    const punct = afterToken.replace(/\s+/g, '');
+    const betweenTokens = text.substring(tokenEnd, nextTokenPos);
+    const allPunct = betweenTokens.replace(/\s+/g, '');
 
-    if (punct) {
-      punctuationMap.afterTokens.push({ afterTokenIndex: idx, punct });
+    if (allPunct) {
+      // Split punctuation into closing (after current token) and opening (before next token)
+      let closingPunct = '';
+      let openingPunct = '';
+
+      for (const char of allPunct) {
+        if (OPENING_PUNCT.has(char)) {
+          // Once we hit opening punct, everything after goes to next token
+          openingPunct += char;
+        } else if (openingPunct) {
+          // Already in opening section, keep adding
+          openingPunct += char;
+        } else {
+          // Still in closing section
+          closingPunct += char;
+        }
+      }
+
+      if (closingPunct) {
+        punctuationMap.afterTokens.push({ afterTokenIndex: idx, punct: closingPunct });
+      }
+      if (openingPunct && idx < tokens.length - 1) {
+        punctuationMap.beforeTokens.push({ beforeTokenIndex: idx + 1, punct: openingPunct });
+      }
     }
 
     searchPos = tokenEnd;

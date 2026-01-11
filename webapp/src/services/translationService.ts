@@ -255,6 +255,16 @@ export async function translatePage(
     '\u00BB', // right guillemet »
   ]);
 
+  // Helper to get trailing quote from a string
+  const getTrailingQuote = (text: string): string | null => {
+    if (text.length === 0) return null;
+    const lastChar = text[text.length - 1];
+    return closingQuoteChars.has(lastChar) ? lastChar : null;
+  };
+
+  // Helper to check if text ends with a quote
+  const endsWithQuote = (text: string): boolean => getTrailingQuote(text) !== null;
+
   for (const para of includedParagraphs) {
     const sentences = paragraphSentences.get(para.index);
     if (!sentences || sentences.length === 0) continue;
@@ -272,10 +282,25 @@ export async function translatePage(
 
       // Only grab trailing quotes that IMMEDIATELY follow (no whitespace)
       // This prevents grabbing opening quotes of the next sentence
+      let trailingQuote: string | null = null;
       if (sentenceEnd < paraText.length) {
         const nextChar = paraText[sentenceEnd];
         if (closingQuoteChars.has(nextChar)) {
+          trailingQuote = nextChar;
           sentence.original = sentence.original + nextChar;
+        }
+      }
+
+      // If the original now ends with a closing quote, ensure translations do too
+      const origTrailingQuote = getTrailingQuote(sentence.original);
+      if (origTrailingQuote) {
+        // Add the quote to azure translation if it doesn't already end with one
+        if (sentence.azure && !endsWithQuote(sentence.azure)) {
+          sentence.azure = sentence.azure + origTrailingQuote;
+        }
+        // Add the quote to groq translation if it doesn't already end with one
+        if (sentence.groq && !endsWithQuote(sentence.groq)) {
+          sentence.groq = sentence.groq + origTrailingQuote;
         }
       }
     }
