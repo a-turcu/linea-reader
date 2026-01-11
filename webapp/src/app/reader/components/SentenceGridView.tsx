@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useCallback } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { wordOverlayConfig } from '@/config/wordOverlay';
@@ -60,6 +61,11 @@ function groupIntoChunks(
   return chunks;
 }
 
+// Estimated row height for virtualization (will be measured dynamically)
+const ESTIMATED_ROW_HEIGHT = 60;
+// Number of rows to render above/below visible area
+const OVERSCAN = 5;
+
 export default function SentenceGridView({
   sentences,
   isTranslating,
@@ -68,6 +74,7 @@ export default function SentenceGridView({
 }: SentenceGridViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
   const gridRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   // Get sync points (where to split paragraphs into sub-rows)
   const { syncPoints } = useColumnSync({
@@ -80,6 +87,14 @@ export default function SentenceGridView({
     () => groupIntoChunks(sentences, syncPoints),
     [sentences, syncPoints]
   );
+
+  // Virtualizer for chunks - only renders visible rows
+  const rowVirtualizer = useVirtualizer({
+    count: chunks.length,
+    getScrollElement: () => scrollContainerRef.current,
+    estimateSize: useCallback(() => ESTIMATED_ROW_HEIGHT, []),
+    overscan: OVERSCAN,
+  });
 
   // Show loading indicator when translating and no sentences yet
   if (isTranslating && sentences.length === 0) {
@@ -103,72 +118,121 @@ export default function SentenceGridView({
     fontFamily: FONT_FAMILIES[fontFamily],
   };
 
-  // Original-only mode: single column (no sync needed)
+  // Original-only mode: single column with virtualization
   if (viewMode === 'original-only') {
     return (
-      <div style={{ ...baseStyle, lineHeight: originalLineHeight }}>
-        {chunks.map((chunk, idx) => (
-          <div key={idx} className={chunk.isEndOfParagraph ? 'mb-4' : ''}>
-            {chunk.sentences.map((flatSentence) => (
-              <OriginalContent
-                key={flatSentence.globalIdx}
-                flatSentence={flatSentence}
-                showWordOverlay={showWordOverlay}
-              />
-            ))}
-          </div>
-        ))}
+      <div
+        ref={scrollContainerRef}
+        className="h-full overflow-auto"
+        style={{ ...baseStyle, lineHeight: originalLineHeight }}
+      >
+        <div
+          style={{
+            height: `${rowVirtualizer.getTotalSize()}px`,
+            width: '100%',
+            position: 'relative',
+          }}
+        >
+          {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+            const chunk = chunks[virtualRow.index];
+            return (
+              <div
+                key={virtualRow.key}
+                data-index={virtualRow.index}
+                ref={rowVirtualizer.measureElement}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  transform: `translateY(${virtualRow.start}px)`,
+                }}
+                className={chunk.isEndOfParagraph ? 'pb-4' : ''}
+              >
+                {chunk.sentences.map((flatSentence) => (
+                  <OriginalContent
+                    key={flatSentence.globalIdx}
+                    flatSentence={flatSentence}
+                    showWordOverlay={showWordOverlay}
+                  />
+                ))}
+              </div>
+            );
+          })}
+        </div>
       </div>
     );
   }
 
-  // Side-by-side: CSS Grid with each chunk as a row
-  // This guarantees alignment - both cells in a row have the same height
+  // Side-by-side: CSS Grid with virtualization
+  // Each chunk is a row with two cells (original + translation)
   return (
     <div
-      ref={gridRef}
-      className="grid gap-x-8"
-      style={{
-        ...baseStyle,
-        gridTemplateColumns: '1fr 1fr',
-      }}
+      ref={scrollContainerRef}
+      className="h-full overflow-auto"
+      style={baseStyle}
     >
-      {chunks.map((chunk, idx) => (
-        <React.Fragment key={idx}>
-          {/* Left cell - Original text */}
-          <div
-            className={chunk.isEndOfParagraph ? 'mb-4' : ''}
-            style={{ lineHeight: originalLineHeight }}
-          >
-            {chunk.sentences.map((flatSentence) => (
-              <span key={flatSentence.globalIdx}>
-                <OriginalContent
-                  flatSentence={flatSentence}
-                  showWordOverlay={showWordOverlay}
-                />
-              </span>
-            ))}
-          </div>
+      <div
+        ref={gridRef}
+        style={{
+          height: `${rowVirtualizer.getTotalSize()}px`,
+          width: '100%',
+          position: 'relative',
+        }}
+      >
+        {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+          const chunk = chunks[virtualRow.index];
+          return (
+            <div
+              key={virtualRow.key}
+              data-index={virtualRow.index}
+              ref={rowVirtualizer.measureElement}
+              className="grid gap-x-8"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                transform: `translateY(${virtualRow.start}px)`,
+                gridTemplateColumns: '1fr 1fr',
+              }}
+            >
+              {/* Left cell - Original text */}
+              <div
+                className={chunk.isEndOfParagraph ? 'pb-4' : ''}
+                style={{ lineHeight: originalLineHeight }}
+              >
+                {chunk.sentences.map((flatSentence) => (
+                  <span key={flatSentence.globalIdx}>
+                    <OriginalContent
+                      flatSentence={flatSentence}
+                      showWordOverlay={showWordOverlay}
+                    />
+                  </span>
+                ))}
+              </div>
 
-          {/* Right cell - Translation */}
-          <div
-            className={chunk.isEndOfParagraph ? 'mb-4 text-base-content/80' : 'text-base-content/80'}
-            style={{ lineHeight: originalLineHeight }}
-          >
-            {chunk.sentences.map((flatSentence) => (
-              <span key={flatSentence.globalIdx}>
-                <TranslationContent flatSentence={flatSentence} />
-              </span>
-            ))}
-          </div>
-        </React.Fragment>
-      ))}
+              {/* Right cell - Translation */}
+              <div
+                className={chunk.isEndOfParagraph ? 'pb-4 text-base-content/80' : 'text-base-content/80'}
+                style={{ lineHeight: originalLineHeight }}
+              >
+                {chunk.sentences.map((flatSentence) => (
+                  <span key={flatSentence.globalIdx}>
+                    <TranslationContent flatSentence={flatSentence} />
+                  </span>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
-// Render original side content
-function OriginalContent({
+// Render original side content - memoized to prevent unnecessary re-renders
+const OriginalContent = React.memo(function OriginalContent({
   flatSentence,
   showWordOverlay,
 }: {
@@ -207,10 +271,10 @@ function OriginalContent({
       />{' '}
     </span>
   );
-}
+});
 
-// Render translation side content
-function TranslationContent({
+// Render translation side content - memoized to prevent unnecessary re-renders
+const TranslationContent = React.memo(function TranslationContent({
   flatSentence,
 }: {
   flatSentence: FlattenedSentence;
@@ -235,4 +299,4 @@ function TranslationContent({
       />{' '}
     </span>
   );
-}
+});

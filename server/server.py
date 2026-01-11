@@ -14,6 +14,7 @@ import json
 import uuid
 import asyncio
 from contextlib import asynccontextmanager
+from functools import lru_cache
 
 # Add parent directory to path to import local simalign
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'simalign'))
@@ -38,6 +39,9 @@ AZURE_ENDPOINT = "https://api.cognitive.microsofttranslator.com/translate"
 
 # Initialize Groq client
 groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
+
+# Global HTTP client for Azure API calls (avoids connection overhead per request)
+http_client: httpx.AsyncClient | None = None
 
 # Import simalign after path setup
 from simalign import SentenceAligner
@@ -75,7 +79,7 @@ def get_nlp(language: str):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global aligner
+    global aligner, http_client
     print("Loading SimAlign model...", flush=True)
     # Uses new defaults from simalign: model=LaBSE, matching_methods=fr, fwd_threshold=0.85
     aligner = SentenceAligner(
@@ -94,8 +98,16 @@ async def lifespan(app: FastAPI):
             print(f"Warning: Could not load {lang} model: {e}", flush=True)
     print("spaCy models loaded!", flush=True)
 
+    # Initialize global HTTP client for Azure API (connection pooling)
+    http_client = httpx.AsyncClient(timeout=60.0)
+    print("HTTP client initialized!", flush=True)
+
     yield
+
     # Cleanup
+    if http_client:
+        await http_client.aclose()
+        http_client = None
     aligner = None
     nlp_models.clear()
 
@@ -193,35 +205,36 @@ async def translate_azure(request: AzureTranslateRequest):
     """Proxy endpoint for Azure Translator API"""
     if not AZURE_API_KEY:
         raise HTTPException(status_code=500, detail="Azure API key not configured")
+    if not http_client:
+        raise HTTPException(status_code=503, detail="HTTP client not initialized")
 
     url = f"{AZURE_ENDPOINT}?api-version=3.0&from={request.source_lang}&to={request.target_lang}"
 
-    async with httpx.AsyncClient() as client:
-        try:
-            response = await client.post(
-                url,
-                headers={
-                    "Ocp-Apim-Subscription-Key": AZURE_API_KEY,
-                    "Ocp-Apim-Subscription-Region": AZURE_REGION,
-                    "Content-Type": "application/json",
-                    "X-ClientTraceId": str(uuid.uuid4())
-                },
-                json=[{"text": request.text}],
-                timeout=30.0
-            )
-            response.raise_for_status()
-            data = response.json()
+    try:
+        response = await http_client.post(
+            url,
+            headers={
+                "Ocp-Apim-Subscription-Key": AZURE_API_KEY,
+                "Ocp-Apim-Subscription-Region": AZURE_REGION,
+                "Content-Type": "application/json",
+                "X-ClientTraceId": str(uuid.uuid4())
+            },
+            json=[{"text": request.text}],
+            timeout=30.0
+        )
+        response.raise_for_status()
+        data = response.json()
 
-            if not data or not data[0].get("translations"):
-                raise HTTPException(status_code=500, detail="Invalid Azure response")
+        if not data or not data[0].get("translations"):
+            raise HTTPException(status_code=500, detail="Invalid Azure response")
 
-            return AzureTranslateResponse(
-                translated=data[0]["translations"][0]["text"]
-            )
-        except httpx.HTTPStatusError as e:
-            raise HTTPException(status_code=e.response.status_code, detail=f"Azure API error: {e}")
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Azure translation error: {str(e)}")
+        return AzureTranslateResponse(
+            translated=data[0]["translations"][0]["text"]
+        )
+    except httpx.HTTPStatusError as e:
+        raise HTTPException(status_code=e.response.status_code, detail=f"Azure API error: {e}")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Azure translation error: {str(e)}")
 
 
 class GroqTranslateRequest(BaseModel):
@@ -376,24 +389,25 @@ async def translate_azure_internal(text: str, source_lang: str, target_lang: str
     """Internal Azure translation helper"""
     if not AZURE_API_KEY:
         raise HTTPException(status_code=500, detail="Azure API key not configured")
+    if not http_client:
+        raise HTTPException(status_code=503, detail="HTTP client not initialized")
 
     url = f"{AZURE_ENDPOINT}?api-version=3.0&from={source_lang}&to={target_lang}"
 
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            url,
-            headers={
-                "Ocp-Apim-Subscription-Key": AZURE_API_KEY,
-                "Ocp-Apim-Subscription-Region": AZURE_REGION,
-                "Content-Type": "application/json",
-                "X-ClientTraceId": str(uuid.uuid4())
-            },
-            json=[{"text": text}],
-            timeout=60.0
-        )
-        response.raise_for_status()
-        data = response.json()
-        return data[0]["translations"][0]["text"]
+    response = await http_client.post(
+        url,
+        headers={
+            "Ocp-Apim-Subscription-Key": AZURE_API_KEY,
+            "Ocp-Apim-Subscription-Region": AZURE_REGION,
+            "Content-Type": "application/json",
+            "X-ClientTraceId": str(uuid.uuid4())
+        },
+        json=[{"text": text}],
+        timeout=60.0
+    )
+    response.raise_for_status()
+    data = response.json()
+    return data[0]["translations"][0]["text"]
 
 
 async def translate_groq_internal(text: str, source_lang: str, target_lang: str) -> str:
@@ -458,18 +472,43 @@ async def translate_groq_internal(text: str, source_lang: str, target_lang: str)
     return content
 
 
+# LRU cache for alignment results - avoids recomputing alignments for repeated sentences
+# maxsize=10000 keeps recent alignments in memory (~few MB)
+@lru_cache(maxsize=10000)
+def _cached_align(src_tuple: tuple, trg_tuple: tuple) -> tuple:
+    """
+    Cached alignment computation. Uses tuples for hashability.
+    Returns tuple of (fwd, rev) alignment lists.
+    """
+    if not aligner:
+        return ([], [])
+
+    src_tokens = list(src_tuple)
+    trg_tokens = list(trg_tuple)
+
+    alignments, _ = aligner.get_word_aligns_with_scores(src_tokens, trg_tokens)
+    fwd = tuple(tuple(pair) for pair in alignments.get("fwd", []))
+    rev = tuple(tuple(pair) for pair in alignments.get("rev", []))
+    return (fwd, rev)
+
+
 def align_words_internal(src_tokens: List[str], trg_tokens: List[str]) -> Dict[str, List[Tuple[int, int]]]:
-    """Internal word alignment helper"""
+    """Internal word alignment helper with LRU caching"""
     if not aligner:
         raise HTTPException(status_code=503, detail="Model not loaded yet")
 
     if not src_tokens or not trg_tokens:
         return {"fwd": [], "rev": []}
 
-    alignments, _ = aligner.get_word_aligns_with_scores(src_tokens, trg_tokens)
+    # Convert to tuples for caching (lists aren't hashable)
+    src_tuple = tuple(src_tokens)
+    trg_tuple = tuple(trg_tokens)
+
+    fwd, rev = _cached_align(src_tuple, trg_tuple)
+
     return {
-        "fwd": alignments.get("fwd", []),
-        "rev": alignments.get("rev", [])
+        "fwd": [list(pair) for pair in fwd],
+        "rev": [list(pair) for pair in rev]
     }
 
 

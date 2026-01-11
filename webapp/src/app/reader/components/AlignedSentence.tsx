@@ -1,9 +1,9 @@
 'use client';
 
+import React, { useMemo, useCallback } from 'react';
 import { useHoverStore } from '@/store/hoverStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
 import { extractPunctuation } from '@/lib/alignmentUtils';
-import { useMemo } from 'react';
 
 interface AlignedSentenceProps {
   sentence: SentenceTranslation;
@@ -12,7 +12,7 @@ interface AlignedSentenceProps {
   side: 'original' | 'translation';
 }
 
-export default function AlignedSentence({
+function AlignedSentence({
   sentence,
   paragraphIdx,
   sentenceIdx,
@@ -27,26 +27,30 @@ export default function AlignedSentence({
 
   const key = `${paragraphIdx}-${sentenceIdx}`;
 
-  // Build alignment lookup
-  const alignmentBySourceIdx = new Map<number, AlignmentGroup>();
-  const alignmentByTargetIdx = new Map<number, AlignmentGroup>();
-  const targetToSourceMap = new Map<number, number[]>();
+  // Build alignment lookups - memoized to avoid rebuilding on every render
+  const { alignmentBySourceIdx, alignmentByTargetIdx, targetToSourceMap } = useMemo(() => {
+    const bySourceIdx = new Map<number, AlignmentGroup>();
+    const byTargetIdx = new Map<number, AlignmentGroup>();
+    const tgtToSrcMap = new Map<number, number[]>();
 
-  azureAlignments.forEach(group => {
-    group.sourceWords.forEach(srcIdx => {
-      alignmentBySourceIdx.set(srcIdx, group);
-    });
-    group.targetWords.forEach(tgtIdx => {
-      alignmentByTargetIdx.set(tgtIdx, group);
-      if (!targetToSourceMap.has(tgtIdx)) {
-        targetToSourceMap.set(tgtIdx, []);
-      }
-      const sources = targetToSourceMap.get(tgtIdx)!;
+    azureAlignments.forEach(group => {
       group.sourceWords.forEach(srcIdx => {
-        if (!sources.includes(srcIdx)) sources.push(srcIdx);
+        bySourceIdx.set(srcIdx, group);
+      });
+      group.targetWords.forEach(tgtIdx => {
+        byTargetIdx.set(tgtIdx, group);
+        if (!tgtToSrcMap.has(tgtIdx)) {
+          tgtToSrcMap.set(tgtIdx, []);
+        }
+        const sources = tgtToSrcMap.get(tgtIdx)!;
+        group.sourceWords.forEach(srcIdx => {
+          if (!sources.includes(srcIdx)) sources.push(srcIdx);
+        });
       });
     });
-  });
+
+    return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx, targetToSourceMap: tgtToSrcMap };
+  }, [azureAlignments]);
 
   // Check if a source word should be highlighted
   const isSourceHighlighted = (srcIdx: number): boolean => {
@@ -171,3 +175,5 @@ export default function AlignedSentence({
     </span>
   );
 }
+
+export default React.memo(AlignedSentence);

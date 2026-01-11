@@ -113,5 +113,31 @@ export const storageService = {
       .startsWith(`${bookId}-`)
       .primaryKeys();
     await db.translations.bulkDelete(translationKeys);
+  },
+
+  /**
+   * Get all translations for a book - useful when we don't know paragraph count yet
+   * This enables parallel loading with book content
+   */
+  async getAllTranslationsForBook(bookId: string): Promise<Map<number, ParagraphTranslation>> {
+    const results = new Map<number, ParagraphTranslation>();
+    const prefix = `${bookId}-`;
+
+    // Use prefix query to get all translations for this book
+    const records = await db.translations
+      .where('key')
+      .startsWith(prefix)
+      .toArray();
+
+    records.forEach(record => {
+      // Extract paragraph index from key (format: "bookId-paragraphIndex")
+      const indexStr = record.key.slice(prefix.length);
+      const index = parseInt(indexStr, 10);
+      if (!isNaN(index)) {
+        results.set(index, record.data);
+      }
+    });
+
+    return results;
   }
 };

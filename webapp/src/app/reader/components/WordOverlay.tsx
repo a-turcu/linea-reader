@@ -1,5 +1,6 @@
 'use client';
 
+import React, { useMemo } from 'react';
 import { useHoverStore } from '@/store/hoverStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
 import { checkConsecutive, extractPunctuation } from '@/lib/alignmentUtils';
@@ -11,34 +12,44 @@ interface WordOverlayProps {
   sentenceIdx: number;
 }
 
-export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: WordOverlayProps) {
+function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: WordOverlayProps) {
   const { hoveredSource, hoveredTarget, setSourceHover } = useHoverStore();
   const { srcTokens, groqTokens, groqAlignments, azureAlignments } = sentence;
-  const punctMap = extractPunctuation(sentence.original, srcTokens);
+
+  // Memoize punctuation extraction
+  const punctMap = useMemo(
+    () => extractPunctuation(sentence.original, srcTokens),
+    [sentence.original, srcTokens]
+  );
 
   const key = `${paragraphIdx}-${sentenceIdx}`;
 
-  // Build alignment lookup by source index (using groq for word-for-word display)
-  const alignmentByIdx = new Map<number, AlignmentGroup>();
-  groqAlignments.forEach(group => {
-    group.sourceWords.forEach(idx => {
-      alignmentByIdx.set(idx, group);
-    });
-  });
-
-  // Build target-to-source map using AZURE alignments (for cross-highlighting with translation column)
-  const targetToSourceMap = new Map<number, number[]>();
-  azureAlignments.forEach(group => {
-    group.targetWords.forEach(tgtIdx => {
-      if (!targetToSourceMap.has(tgtIdx)) {
-        targetToSourceMap.set(tgtIdx, []);
-      }
-      const sources = targetToSourceMap.get(tgtIdx)!;
-      group.sourceWords.forEach(srcIdx => {
-        if (!sources.includes(srcIdx)) sources.push(srcIdx);
+  // Build alignment lookups - memoized to avoid rebuilding on every render
+  const { alignmentByIdx, targetToSourceMap } = useMemo(() => {
+    // Build alignment lookup by source index (using groq for word-for-word display)
+    const byIdx = new Map<number, AlignmentGroup>();
+    groqAlignments.forEach(group => {
+      group.sourceWords.forEach(idx => {
+        byIdx.set(idx, group);
       });
     });
-  });
+
+    // Build target-to-source map using AZURE alignments (for cross-highlighting with translation column)
+    const tgtToSrcMap = new Map<number, number[]>();
+    azureAlignments.forEach(group => {
+      group.targetWords.forEach(tgtIdx => {
+        if (!tgtToSrcMap.has(tgtIdx)) {
+          tgtToSrcMap.set(tgtIdx, []);
+        }
+        const sources = tgtToSrcMap.get(tgtIdx)!;
+        group.sourceWords.forEach(srcIdx => {
+          if (!sources.includes(srcIdx)) sources.push(srcIdx);
+        });
+      });
+    });
+
+    return { alignmentByIdx: byIdx, targetToSourceMap: tgtToSrcMap };
+  }, [groqAlignments, azureAlignments]);
 
   // Check if a source word should be highlighted
   const isSourceHighlighted = (srcIdx: number): boolean => {
@@ -166,3 +177,5 @@ export default function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: Wor
 
   return <>{elements}</>;
 }
+
+export default React.memo(WordOverlay);

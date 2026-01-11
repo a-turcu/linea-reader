@@ -22,26 +22,21 @@ export default function Reader({ bookId }: ReaderProps) {
 
   const { wordOverlayVisible, setWordOverlayVisible, viewMode } = useReaderStore();
 
-  // Load book data
+  // Load book data - all IndexedDB reads in parallel
   useEffect(() => {
     async function loadBook() {
       setIsLoading(true);
       try {
-        const [bookData, contentData] = await Promise.all([
+        // Parallel load all data at once - don't wait for content to load translations
+        const [bookData, contentData, cachedTranslations] = await Promise.all([
           storageService.getBook(bookId),
-          storageService.getBookContent(bookId)
+          storageService.getBookContent(bookId),
+          storageService.getAllTranslationsForBook(bookId)
         ]);
 
         if (bookData && contentData) {
           setBook(bookData);
           setContent(contentData);
-
-          // Load cached translations
-          const cachedTranslations = await storageService.getTranslationsBatch(
-            bookId,
-            0,
-            contentData.paragraphs.length
-          );
           setTranslations(cachedTranslations);
         }
       } catch (error) {
@@ -230,11 +225,12 @@ export default function Reader({ bookId }: ReaderProps) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-base-100">
+    <div className="h-screen flex flex-col bg-base-100">
       <ReaderHeader title={book.title} onRetranslate={handleRetranslate} isTranslating={isTranslating} />
 
-      <main className="flex-1 overflow-y-auto px-8 py-6">
-        <div className="max-w-6xl mx-auto">
+      {/* Main content area - let SentenceGridView handle scrolling for virtualization */}
+      <main className="flex-1 min-h-0 px-8 py-6">
+        <div className="max-w-6xl mx-auto h-full">
           <SentenceGridView
             sentences={flattenedSentences}
             isTranslating={isTranslating}

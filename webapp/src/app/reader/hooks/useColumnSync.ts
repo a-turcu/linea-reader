@@ -1,5 +1,8 @@
-import { useLayoutEffect, useState, RefObject } from 'react';
+import { useLayoutEffect, useState, useRef, useEffect, RefObject } from 'react';
 import { columnSyncConfig } from '@/config/columnSync';
+
+// Debounce delay for sync detection - prevents excessive recalculation
+const SYNC_DEBOUNCE_MS = 300;
 
 interface UseColumnSyncOptions {
   gridRef: RefObject<HTMLDivElement | null>;
@@ -14,12 +17,23 @@ interface ColumnSyncResult {
 /**
  * Hook to detect where drift exceeds threshold.
  * Returns sync points where paragraphs should be split into sub-rows.
+ * Includes debouncing to prevent excessive recalculation during rapid updates.
  */
 export function useColumnSync({
   gridRef,
   sentenceCount,
 }: UseColumnSyncOptions): ColumnSyncResult {
   const [syncPoints, setSyncPoints] = useState<Set<number>>(new Set());
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Cleanup timer on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, []);
 
   useLayoutEffect(() => {
     if (!columnSyncConfig.enabled || sentenceCount === 0) {
@@ -33,8 +47,17 @@ export function useColumnSync({
       return;
     }
 
-    const points = detectSyncPoints(grid, sentenceCount);
-    setSyncPoints(points);
+    // Clear any pending debounced calculation
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+
+    // Debounce sync point detection to avoid excessive DOM queries
+    debounceTimerRef.current = setTimeout(() => {
+      const points = detectSyncPoints(grid, sentenceCount);
+      setSyncPoints(points);
+      debounceTimerRef.current = null;
+    }, SYNC_DEBOUNCE_MS);
   }, [gridRef, sentenceCount]);
 
   return { syncPoints };
