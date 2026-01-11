@@ -30,22 +30,13 @@ export default function ReaderHeader({ title, onRetranslate, isTranslating }: Re
 
       <div className="flex-none gap-2">
         {/* View mode toggle */}
-        <div className="join">
-          <button
-            className={`join-item btn btn-sm ${viewMode === 'side-by-side' ? 'btn-active' : ''}`}
-            onClick={() => setViewMode('side-by-side')}
-            title="Side by side view"
-          >
-            ⧉
-          </button>
-          <button
-            className={`join-item btn btn-sm ${viewMode === 'original-only' ? 'btn-active' : ''}`}
-            onClick={() => setViewMode('original-only')}
-            title="Original only"
-          >
-            ☰
-          </button>
-        </div>
+        <button
+          className={`btn btn-sm ${viewMode === 'side-by-side' ? 'btn-primary' : 'btn-ghost'}`}
+          onClick={() => setViewMode(viewMode === 'side-by-side' ? 'original-only' : 'side-by-side')}
+          title={viewMode === 'side-by-side' ? 'Side-by-side view (click for original only)' : 'Original only (click for side-by-side)'}
+        >
+          {viewMode === 'side-by-side' ? '⧉' : '☰'}
+        </button>
 
         {/* Word overlay toggle */}
         <button
