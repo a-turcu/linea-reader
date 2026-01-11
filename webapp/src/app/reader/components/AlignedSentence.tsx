@@ -28,28 +28,35 @@ function AlignedSentence({
   const key = `${paragraphIdx}-${sentenceIdx}`;
 
   // Build alignment lookups - memoized to avoid rebuilding on every render
-  const { alignmentBySourceIdx, alignmentByTargetIdx, targetToSourceMap } = useMemo(() => {
+  // Collect unique groups first (azureAlignments is a sparse array with same group at multiple indices)
+  const { alignmentBySourceIdx, alignmentByTargetIdx } = useMemo(() => {
     const bySourceIdx = new Map<number, AlignmentGroup>();
     const byTargetIdx = new Map<number, AlignmentGroup>();
-    const tgtToSrcMap = new Map<number, number[]>();
 
-    azureAlignments.forEach(group => {
-      group.sourceWords.forEach(srcIdx => {
+    // Collect unique groups (avoid processing same group multiple times)
+    const seenGroupIds = new Set<number>();
+    const uniqueGroups: AlignmentGroup[] = [];
+
+    for (const group of azureAlignments) {
+      if (group && !seenGroupIds.has(group.groupId)) {
+        seenGroupIds.add(group.groupId);
+        uniqueGroups.push(group);
+      }
+    }
+
+    // Build maps from unique groups
+    for (const group of uniqueGroups) {
+      // Map each source word to its group
+      for (const srcIdx of group.sourceWords) {
         bySourceIdx.set(srcIdx, group);
-      });
-      group.targetWords.forEach(tgtIdx => {
+      }
+      // Map each target word to its group
+      for (const tgtIdx of group.targetWords) {
         byTargetIdx.set(tgtIdx, group);
-        if (!tgtToSrcMap.has(tgtIdx)) {
-          tgtToSrcMap.set(tgtIdx, []);
-        }
-        const sources = tgtToSrcMap.get(tgtIdx)!;
-        group.sourceWords.forEach(srcIdx => {
-          if (!sources.includes(srcIdx)) sources.push(srcIdx);
-        });
-      });
-    });
+      }
+    }
 
-    return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx, targetToSourceMap: tgtToSrcMap };
+    return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
   }, [azureAlignments]);
 
   // Check if a source word should be highlighted
@@ -64,10 +71,11 @@ function AlignedSentence({
       if (thisGroup && hoveredGroup && thisGroup === hoveredGroup) return true;
     }
 
-    // Highlight if a target word that aligns to this source is hovered
+    // Highlight if a target word in the same alignment group is hovered
+    // Use the alignment group to get ALL source words, not just direct mapping
     if (hoveredTarget?.key === key) {
-      const sourceIndices = targetToSourceMap.get(hoveredTarget.wordIdx) || [];
-      if (sourceIndices.includes(srcIdx)) return true;
+      const hoveredTargetGroup = alignmentByTargetIdx.get(hoveredTarget.wordIdx);
+      if (hoveredTargetGroup && hoveredTargetGroup.sourceWords.includes(srcIdx)) return true;
     }
 
     return false;
