@@ -139,5 +139,32 @@ export const storageService = {
     });
 
     return results;
+  },
+
+  /**
+   * Get book content with pagination - for lazy loading large books
+   * Returns a subset of paragraphs without loading entire book into memory
+   */
+  async getBookContentPage(
+    bookId: string,
+    startIndex: number,
+    count: number
+  ): Promise<{ paragraphs: BookContent['paragraphs']; totalCount: number } | undefined> {
+    const content = await db.bookContents.get(bookId);
+    if (!content) return undefined;
+
+    const totalCount = content.paragraphs.length;
+    const endIndex = Math.min(startIndex + count, totalCount);
+    const paragraphs = content.paragraphs.slice(startIndex, endIndex);
+
+    return { paragraphs, totalCount };
+  },
+
+  /**
+   * Get book paragraph count without loading full content
+   */
+  async getBookParagraphCount(bookId: string): Promise<number> {
+    const content = await db.bookContents.get(bookId);
+    return content?.paragraphs.length ?? 0;
   }
 };

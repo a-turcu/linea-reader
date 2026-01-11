@@ -77,15 +77,34 @@ def get_nlp(language: str):
             nlp_models[model_name] = nlp
     return nlp_models[model_name]
 
+def get_device():
+    """Detect best available device (CUDA GPU or CPU)"""
+    try:
+        import torch
+        if torch.cuda.is_available():
+            device = "cuda"
+            gpu_name = torch.cuda.get_device_name(0)
+            print(f"CUDA GPU detected: {gpu_name}", flush=True)
+            return device
+    except ImportError:
+        pass
+    print("Using CPU for SimAlign (no CUDA GPU available)", flush=True)
+    return "cpu"
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global aligner, http_client
-    print("Loading SimAlign model...", flush=True)
+
+    # Detect best device for SimAlign
+    device = get_device()
+
+    print(f"Loading SimAlign model on {device}...", flush=True)
     # Uses new defaults from simalign: model=LaBSE, matching_methods=fr, fwd_threshold=0.85
     aligner = SentenceAligner(
         model="sentence-transformers/LaBSE",
         token_type="bpe",
-        device="cpu"  # Change to "cuda" for GPU
+        device=device  # Auto-detect: uses CUDA if available, else CPU
     )
     print("SimAlign model loaded successfully!", flush=True)
 
@@ -599,6 +618,71 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Paragraph translation error: {str(e)}")
+
+
+@app.post("/translate-paragraph-fast", response_model=ParagraphTranslateResponse)
+async def translate_paragraph_fast(request: ParagraphTranslateRequest):
+    """
+    Fast Azure-only translation for progressive loading.
+    Returns T4T (thought-for-thought) translation quickly (~200-500ms).
+    Groq fields will be empty - client should follow up with full translation.
+
+    Use this endpoint first to show something to the user quickly,
+    then call /translate-paragraph for the complete W4W translation.
+    """
+    try:
+        # Step 0: Truncate to word limit
+        text = truncate_to_word_limit(request.text, MAX_WORDS)
+
+        # Step 1: Split into sentences
+        nlp = get_nlp(request.source_lang)
+        paragraphs = [p.strip() for p in text.split('\n\n') if p.strip()]
+        sentences = []
+        for para in paragraphs:
+            doc = nlp(para)
+            para_sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
+            sentences.extend(para_sentences)
+
+        if not sentences:
+            return ParagraphTranslateResponse(sentences=[])
+
+        # Step 2: Join with pipe separator
+        joined = " | ".join(sentences)
+
+        # Step 3: Translate ONLY with Azure (fast path - no Groq)
+        azure_result = await translate_azure_internal(joined, request.source_lang, request.target_lang)
+
+        # Step 4: Split on pipes
+        azure_sentences = [s.strip() for s in azure_result.split(" | ")]
+
+        # Step 5: Process each sentence with Azure alignment only
+        results = []
+        for i, orig in enumerate(sentences):
+            azure_trans = azure_sentences[i] if i < len(azure_sentences) else ""
+
+            src_tokens = tokenize(orig)
+            azure_tokens = tokenize(azure_trans)
+
+            # Get Azure alignment only (skip Groq for speed)
+            azure_align = align_words_internal(src_tokens, azure_tokens)
+
+            results.append(SentenceResult(
+                original=orig,
+                azure=azure_trans,
+                groq="",  # Empty - will be filled by full translation
+                src_tokens=src_tokens,
+                azure_tokens=azure_tokens,
+                groq_tokens=[],  # Empty
+                azure_alignments=azure_align,
+                groq_alignments={"fwd": [], "rev": []}  # Empty
+            ))
+
+        return ParagraphTranslateResponse(sentences=results)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Fast translation error: {str(e)}")
 
 
 if __name__ == "__main__":

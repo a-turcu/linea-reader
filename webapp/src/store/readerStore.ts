@@ -6,6 +6,73 @@ import { create } from 'zustand';
 import type { Paragraph } from '@/types/book';
 import type { ParagraphTranslation } from '@/types/translation';
 
+// LRU Cache configuration
+const MAX_CACHE_SIZE = 500; // Maximum cached paragraph translations
+
+/**
+ * Simple LRU cache implementation using Map's insertion order
+ */
+class LRUCache<K, V> {
+  private cache: Map<K, V>;
+  private maxSize: number;
+
+  constructor(maxSize: number) {
+    this.cache = new Map();
+    this.maxSize = maxSize;
+  }
+
+  get(key: K): V | undefined {
+    const value = this.cache.get(key);
+    if (value !== undefined) {
+      // Move to end (most recently used)
+      this.cache.delete(key);
+      this.cache.set(key, value);
+    }
+    return value;
+  }
+
+  set(key: K, value: V): void {
+    // If key exists, delete it first to update its position
+    if (this.cache.has(key)) {
+      this.cache.delete(key);
+    }
+
+    // Evict oldest entries if at capacity
+    while (this.cache.size >= this.maxSize) {
+      const oldestKey = this.cache.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.cache.delete(oldestKey);
+      }
+    }
+
+    this.cache.set(key, value);
+  }
+
+  has(key: K): boolean {
+    return this.cache.has(key);
+  }
+
+  delete(key: K): boolean {
+    return this.cache.delete(key);
+  }
+
+  clear(): void {
+    this.cache.clear();
+  }
+
+  get size(): number {
+    return this.cache.size;
+  }
+
+  // For compatibility with Map iteration
+  entries(): IterableIterator<[K, V]> {
+    return this.cache.entries();
+  }
+}
+
+// Global LRU cache instance
+const translationLRUCache = new LRUCache<string, ParagraphTranslation>(MAX_CACHE_SIZE);
+
 interface ReaderState {
   bookId: string | null;
   paragraphs: Paragraph[];
@@ -14,7 +81,7 @@ interface ReaderState {
   viewMode: 'side-by-side' | 'overlay' | 'original-only';
   isLoading: boolean;
 
-  // Translation cache (in-memory for fast access)
+  // Translation cache (in-memory for fast access) - uses LRU eviction
   translationCache: Map<string, ParagraphTranslation>;
   pendingTranslations: Set<string>;
 
@@ -63,17 +130,26 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
   setLoading: (loading) => set({ isLoading: loading }),
 
   getTranslation: (paragraphIndex) => {
-    const { bookId, translationCache } = get();
+    const { bookId } = get();
     if (!bookId) return undefined;
-    return translationCache.get(`${bookId}-${paragraphIndex}`);
+    // Use global LRU cache for memory efficiency
+    return translationLRUCache.get(`${bookId}-${paragraphIndex}`);
   },
 
   setTranslation: (paragraphIndex, data) => {
     const { bookId } = get();
     if (!bookId) return;
+    // Use global LRU cache - automatically evicts oldest entries
+    translationLRUCache.set(`${bookId}-${paragraphIndex}`, data);
+    // Also update Zustand state to trigger re-renders
     set((state) => {
       const newCache = new Map(state.translationCache);
       newCache.set(`${bookId}-${paragraphIndex}`, data);
+      // Limit state cache size too (simpler approach)
+      if (newCache.size > MAX_CACHE_SIZE) {
+        const firstKey = newCache.keys().next().value;
+        if (firstKey) newCache.delete(firstKey);
+      }
       return { translationCache: newCache };
     });
   },
@@ -104,8 +180,11 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
     return pendingTranslations.has(`${bookId}-${paragraphIndex}`);
   },
 
-  clearCache: () => set({
-    translationCache: new Map(),
-    pendingTranslations: new Set()
-  })
+  clearCache: () => {
+    translationLRUCache.clear();
+    set({
+      translationCache: new Map(),
+      pendingTranslations: new Set()
+    });
+  }
 }));

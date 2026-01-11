@@ -3,7 +3,7 @@
 import { useEffect, useCallback, useState, useMemo } from 'react';
 import { useReaderStore } from '@/store/readerStore';
 import { storageService } from '@/lib/db';
-import { translatePage } from '@/services/translationService';
+import { translatePage, translatePageProgressive } from '@/services/translationService';
 import type { Book, BookContent } from '@/types/book';
 import type { ParagraphTranslation, FlattenedSentence } from '@/types/translation';
 import ReaderHeader from './ReaderHeader';
@@ -49,7 +49,7 @@ export default function Reader({ bookId }: ReaderProps) {
     loadBook();
   }, [bookId]);
 
-  // Batch translate all untranslated paragraphs on page
+  // Batch translate all untranslated paragraphs with progressive loading
   const translateAllParagraphs = useCallback(async () => {
     if (!content || !book || isTranslating) return;
 
@@ -63,30 +63,34 @@ export default function Reader({ bookId }: ReaderProps) {
     setIsTranslating(true);
 
     try {
-      console.log(`Batch translating ${untranslatedParagraphs.length} paragraphs...`);
+      console.log(`Progressive translating ${untranslatedParagraphs.length} paragraphs...`);
 
-      // Call batch translation
-      const batchResults = await translatePage(
+      // Use progressive translation - shows Azure results first
+      await translatePageProgressive(
         untranslatedParagraphs,
         book.sourceLanguage,
-        book.targetLanguage
-      );
+        book.targetLanguage,
+        async (results, isComplete) => {
+          // Update state with results (partial or complete)
+          setTranslations(prev => {
+            const next = new Map(prev);
+            for (const [index, translation] of results) {
+              next.set(index, translation);
+            }
+            return next;
+          });
 
-      // Cache all results in IndexedDB
-      for (const [index, translation] of batchResults) {
-        await storageService.saveTranslation(bookId, index, translation);
-      }
-
-      // Update state with all results
-      setTranslations(prev => {
-        const next = new Map(prev);
-        for (const [index, translation] of batchResults) {
-          next.set(index, translation);
+          // Only cache complete results in IndexedDB
+          if (isComplete) {
+            for (const [index, translation] of results) {
+              await storageService.saveTranslation(bookId, index, translation);
+            }
+            console.log(`Translation complete: ${results.size} paragraphs`);
+          } else {
+            console.log(`Fast preview ready: ${results.size} paragraphs (waiting for W4W...)`);
+          }
         }
-        return next;
-      });
-
-      console.log(`Batch translation complete: ${batchResults.size} paragraphs translated`);
+      );
     } catch (error) {
       console.error('Batch translation failed:', error);
     } finally {
@@ -94,19 +98,81 @@ export default function Reader({ bookId }: ReaderProps) {
     }
   }, [content, book, bookId, translations, isTranslating]);
 
-  // Auto-translate only if NO cached translations exist (for dev: skip if already cached)
+  // Pre-translate paragraphs ahead of current translation progress
+  const preTranslateAhead = useCallback(async () => {
+    if (!content || !book || isTranslating) return;
+
+    // Find untranslated paragraphs
+    const untranslatedParagraphs = content.paragraphs
+      .filter(p => !translations.has(p.index))
+      .map(p => ({ index: p.index, text: p.originalText }));
+
+    if (untranslatedParagraphs.length === 0) return;
+
+    // Always translate the next batch of untranslated paragraphs
+    setIsTranslating(true);
+
+    try {
+      console.log(`Pre-translating ${untranslatedParagraphs.length} remaining paragraphs...`);
+
+      await translatePageProgressive(
+        untranslatedParagraphs,
+        book.sourceLanguage,
+        book.targetLanguage,
+        async (results, isComplete) => {
+          setTranslations(prev => {
+            const next = new Map(prev);
+            for (const [index, translation] of results) {
+              next.set(index, translation);
+            }
+            return next;
+          });
+
+          if (isComplete) {
+            for (const [index, translation] of results) {
+              await storageService.saveTranslation(bookId, index, translation);
+            }
+          }
+        }
+      );
+    } catch (error) {
+      console.error('Pre-translation failed:', error);
+    } finally {
+      setIsTranslating(false);
+    }
+  }, [content, book, bookId, translations, isTranslating]);
+
+  // Auto-translate on load
   useEffect(() => {
     // Wait until loading is complete (cached translations have been loaded)
     if (isLoading || !content || !book) return;
 
-    // Only auto-translate if there are zero cached translations
-    // This prevents re-translating on every page refresh during development
-    // Use the retranslate button to force re-translation
-    if (translations.size === 0) {
+    // Auto-translate if there are untranslated paragraphs
+    const untranslatedCount = content.paragraphs.filter(p => !translations.has(p.index)).length;
+    if (untranslatedCount > 0 && !isTranslating) {
       translateAllParagraphs();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, content, book]); // Intentionally exclude translations and translateAllParagraphs to prevent re-running when they change
+
+  // Continue translating remaining paragraphs after first batch completes
+  useEffect(() => {
+    if (isLoading || !content || !book || isTranslating) return;
+
+    // Check if there are more paragraphs to translate
+    const untranslatedCount = content.paragraphs.filter(p => !translations.has(p.index)).length;
+    const translatedCount = translations.size;
+
+    // If we have some translations but not all, and we're not currently translating,
+    // continue with the next batch
+    if (translatedCount > 0 && untranslatedCount > 0) {
+      // Small delay to prevent immediate re-triggering
+      const timer = setTimeout(() => {
+        preTranslateAhead();
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [isLoading, content, book, translations, isTranslating, preTranslateAhead]);
 
   // Retranslate handler - clears cache and re-translates
   const handleRetranslate = useCallback(async () => {

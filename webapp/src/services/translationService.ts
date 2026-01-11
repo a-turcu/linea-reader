@@ -146,6 +146,206 @@ function countWords(text: string): number {
 }
 
 /**
+ * Fast Azure-only translation for progressive loading.
+ * Returns T4T translation quickly (~200-500ms) without W4W.
+ * Groq fields will be empty.
+ */
+export async function translateParagraphFast(
+  text: string,
+  sourceLang: string,
+  targetLang: string
+): Promise<ParagraphTranslation> {
+  const request: TranslateParagraphRequest = {
+    text,
+    source_lang: sourceLang,
+    target_lang: targetLang
+  };
+
+  const response = await fetch(`${API_BASE}/translate-paragraph-fast`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(request)
+  });
+
+  if (!response.ok) {
+    const error = await response.text();
+    throw new Error(`Fast translation failed: ${error}`);
+  }
+
+  const data: TranslateParagraphResponse = await response.json();
+
+  // Convert raw response to our internal format
+  const sentences: SentenceTranslation[] = data.sentences.map(s => ({
+    original: s.original,
+    azure: s.azure,
+    groq: s.groq,
+    srcTokens: s.src_tokens,
+    azureTokens: s.azure_tokens,
+    groqTokens: s.groq_tokens,
+    azureAlignments: convertSimAlignToGroups(s.azure_alignments, s.src_tokens, s.azure_tokens),
+    groqAlignments: [] // Empty for fast translation
+  }));
+
+  return {
+    sentences,
+    translatedAt: Date.now(),
+    isPartial: true // Flag to indicate this needs full translation
+  };
+}
+
+/**
+ * Progressive translation callback type
+ */
+export type ProgressiveCallback = (
+  results: Map<number, ParagraphTranslation>,
+  isComplete: boolean
+) => void;
+
+/**
+ * Translate multiple paragraphs with progressive loading.
+ * Shows Azure (T4T) results first, then updates with full Groq (W4W) results.
+ *
+ * @param paragraphs Array of paragraph texts
+ * @param sourceLang Source language code
+ * @param targetLang Target language code
+ * @param onProgress Callback for progressive updates
+ * @returns Final complete results
+ */
+export async function translatePageProgressive(
+  paragraphs: { index: number; text: string }[],
+  sourceLang: string,
+  targetLang: string,
+  onProgress: ProgressiveCallback
+): Promise<Map<number, ParagraphTranslation>> {
+  if (paragraphs.length === 0) {
+    onProgress(new Map(), true);
+    return new Map();
+  }
+
+  // Collect paragraphs up to word limit
+  let totalWords = 0;
+  const includedParagraphs: { index: number; text: string }[] = [];
+
+  for (const para of paragraphs) {
+    const wordCount = countWords(para.text);
+    if (totalWords + wordCount > MAX_WORDS && includedParagraphs.length > 0) {
+      break;
+    }
+    includedParagraphs.push(para);
+    totalWords += wordCount;
+  }
+
+  // Build combined text
+  let combinedText = '';
+  for (const para of includedParagraphs) {
+    combinedText += para.text + '\n\n';
+  }
+
+  // Phase 1: Fast Azure-only translation
+  try {
+    const fastResult = await translateParagraphFast(combinedText, sourceLang, targetLang);
+    const fastResults = matchSentencesToParagraphs(fastResult, includedParagraphs, combinedText);
+
+    // Mark all as partial
+    for (const [, translation] of fastResults) {
+      translation.isPartial = true;
+    }
+
+    // Notify with fast results (not complete yet)
+    onProgress(fastResults, false);
+  } catch (error) {
+    console.error('Fast translation failed, falling back to full:', error);
+    // Continue to full translation even if fast fails
+  }
+
+  // Phase 2: Full translation with Groq
+  try {
+    const fullResult = await translateParagraph(combinedText, sourceLang, targetLang);
+    const fullResults = matchSentencesToParagraphs(fullResult, includedParagraphs, combinedText);
+
+    // Notify with complete results
+    onProgress(fullResults, true);
+    return fullResults;
+  } catch (error) {
+    console.error('Full translation failed:', error);
+    throw error;
+  }
+}
+
+/**
+ * Helper to match sentences back to paragraphs
+ */
+function matchSentencesToParagraphs(
+  translation: ParagraphTranslation,
+  paragraphs: { index: number; text: string }[],
+  combinedText: string
+): Map<number, ParagraphTranslation> {
+  const results = new Map<number, ParagraphTranslation>();
+
+  // Build paragraph ranges
+  const paragraphRanges: { index: number; start: number; end: number }[] = [];
+  let pos = 0;
+  for (const para of paragraphs) {
+    const start = pos;
+    pos += para.text.length;
+    const end = pos;
+    paragraphRanges.push({ index: para.index, start, end });
+    pos += 2; // "\n\n" separator
+  }
+
+  // Initialize empty arrays
+  const paragraphSentences = new Map<number, SentenceTranslation[]>();
+  for (const para of paragraphs) {
+    paragraphSentences.set(para.index, []);
+  }
+
+  // Match sentences to paragraphs
+  let searchPos = 0;
+  for (const sentence of translation.sentences) {
+    let sentencePos = combinedText.indexOf(sentence.original, searchPos);
+
+    if (sentencePos === -1) {
+      const lowerCombined = combinedText.toLowerCase();
+      const lowerSentence = sentence.original.toLowerCase();
+      sentencePos = lowerCombined.indexOf(lowerSentence, searchPos);
+
+      if (sentencePos === -1) {
+        sentencePos = combinedText.indexOf(sentence.original);
+        if (sentencePos === -1) {
+          sentencePos = lowerCombined.indexOf(lowerSentence);
+        }
+      }
+    }
+
+    if (sentencePos === -1) continue;
+
+    searchPos = sentencePos + sentence.original.length;
+
+    for (const range of paragraphRanges) {
+      if (sentencePos >= range.start && sentencePos < range.end) {
+        paragraphSentences.get(range.index)!.push(sentence);
+        break;
+      }
+    }
+  }
+
+  // Build results
+  for (const [paraIndex, sentences] of paragraphSentences) {
+    if (sentences.length > 0) {
+      results.set(paraIndex, {
+        sentences,
+        translatedAt: Date.now(),
+        isPartial: translation.isPartial
+      });
+    }
+  }
+
+  return results;
+}
+
+/**
  * Translate multiple paragraphs at once (whole page batch translation)
  *
  * Pipeline:

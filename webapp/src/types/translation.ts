@@ -1,6 +1,7 @@
 export interface ParagraphTranslation {
   sentences: SentenceTranslation[];
   translatedAt: number;
+  isPartial?: boolean;  // True if this is Azure-only (no Groq W4W yet)
 }
 
 export interface SentenceTranslation {
