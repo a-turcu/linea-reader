@@ -97,17 +97,34 @@ def spacy_split_sentences(text: str, nlp) -> list[str]:
     return sentences
 
 
+# Model configurations
+MODELS = {
+    "gpt-oss-120b": {
+        "id": "openai/gpt-oss-120b",
+        "reasoning_effort": "low",
+        "max_tokens": 8192,
+    },
+    "llama-3.3-70b": {
+        "id": "llama-3.3-70b-versatile",
+        "reasoning_effort": None,  # No reasoning params
+        "max_tokens": 8192,
+    },
+}
+
+
 def translate_triplets(
     sentences: list[str],
+    model_key: str = "gpt-oss-120b",
     source_lang: str = "Dutch",
     target_lang: str = "English"
 ) -> dict:
     """
-    Translate sentences using GPT-OSS-120B with low reasoning.
+    Translate sentences using specified Groq model.
     Returns triplets with original, t4t, and w4w for each sentence.
 
     Args:
         sentences: List of sentences to translate
+        model_key: Key for model config (gpt-oss-120b or llama-3.3-70b)
         source_lang: Source language name
         target_lang: Target language name
 
@@ -117,6 +134,8 @@ def translate_triplets(
     if not groq_client:
         raise RuntimeError("Groq client not initialized. Check GROQ_API_KEY.")
 
+    model_config = MODELS[model_key]
+
     # Format sentences as numbered list for clarity
     sentences_text = "\n".join(f"{i+1}. {s}" for i, s in enumerate(sentences))
 
@@ -125,20 +144,26 @@ def translate_triplets(
         .replace("{TARGET_LANGUAGE}", target_lang)
         .replace("{SENTENCES}", sentences_text))
 
-    print(f"Calling GPT-OSS-120B with {len(sentences)} sentences...")
+    print(f"Calling {model_key} with {len(sentences)} sentences...")
     start_time = time.time()
 
-    completion = groq_client.chat.completions.create(
-        model="openai/gpt-oss-120b",
-        messages=[
+    # Build API call params
+    api_params = {
+        "model": model_config["id"],
+        "messages": [
             {"role": "system", "content": TRIPLET_SYSTEM_PROMPT},
             {"role": "user", "content": user_message}
         ],
-        max_completion_tokens=8192,
-        temperature=0.1,
-        reasoning_effort="low",
-        stream=False
-    )
+        "max_completion_tokens": model_config["max_tokens"],
+        "temperature": 0.1,
+        "stream": False
+    }
+
+    # Add reasoning_effort only if model supports it
+    if model_config["reasoning_effort"] is not None:
+        api_params["reasoning_effort"] = model_config["reasoning_effort"]
+
+    completion = groq_client.chat.completions.create(**api_params)
 
     elapsed = time.time() - start_time
     print(f"API call completed in {elapsed:.2f}s")
@@ -168,10 +193,68 @@ def translate_triplets(
     return result, elapsed
 
 
+def run_model(
+    model_key: str,
+    sentences: list[str],
+    input_file: str,
+    output_file: str
+):
+    """Run translation for a specific model and save results."""
+    model_config = MODELS[model_key]
+
+    print("=" * 70)
+    print(f"TRANSLATION: {model_key}")
+    print("=" * 70)
+
+    result, api_time = translate_triplets(sentences, model_key, "Dutch", "English")
+    print()
+
+    # Validate result
+    translations = result.get("translations", [])
+    print(f"Received {len(translations)} triplets")
+
+    if len(translations) != len(sentences):
+        print(f"WARNING: Sentence count mismatch! Expected {len(sentences)}, got {len(translations)}")
+    print()
+
+    # Build output data
+    output_data = {
+        "metadata": {
+            "input_file": input_file,
+            "source_language": "Dutch",
+            "target_language": "English",
+            "model": model_config["id"],
+            "reasoning_effort": model_config["reasoning_effort"],
+            "sentence_count": len(sentences),
+            "triplet_count": len(translations),
+            "api_time_seconds": round(api_time, 2)
+        },
+        "translations": translations
+    }
+
+    # Save to JSON
+    with open(output_file, 'w', encoding='utf-8') as f:
+        json.dump(output_data, f, indent=2, ensure_ascii=False)
+
+    print(f"Results saved to: {output_file}")
+    print()
+
+    # Print sample triplets
+    print("SAMPLE TRIPLETS (first 3)")
+    print("-" * 40)
+    for i, triplet in enumerate(translations[:3]):
+        print(f"\n--- Sentence {i+1} ---")
+        print(f"Original: {triplet.get('original', 'N/A')[:100]}...")
+        print(f"T4T:      {triplet.get('t4t', 'N/A')[:100]}...")
+        print(f"W4W:      {triplet.get('w4w', 'N/A')[:100]}...")
+
+    print()
+    return api_time, len(translations)
+
+
 def main():
     """Main execution: process input file and generate triplet translations."""
     input_file = "input_no_titles.txt"
-    output_file = "triplet_results.json"
 
     # Read input
     print("=" * 70)
@@ -198,61 +281,41 @@ def main():
     print(f"Found {len(sentences)} sentences")
     print()
 
-    # Translate
+    # Run both models
+    results = {}
+
+    # Model 1: GPT-OSS-120B
+    time1, count1 = run_model(
+        "gpt-oss-120b",
+        sentences,
+        input_file,
+        "triplet_results_gpt_oss_120b.json"
+    )
+    results["gpt-oss-120b"] = {"time": time1, "count": count1}
+
+    # Model 2: Llama-3.3-70B
+    time2, count2 = run_model(
+        "llama-3.3-70b",
+        sentences,
+        input_file,
+        "triplet_results_llama_70b.json"
+    )
+    results["llama-3.3-70b"] = {"time": time2, "count": count2}
+
+    # Final summary
     print("=" * 70)
-    print("TRANSLATION")
-    print("=" * 70)
-    result, api_time = translate_triplets(sentences, "Dutch", "English")
-    print()
-
-    # Validate result
-    translations = result.get("translations", [])
-    print(f"Received {len(translations)} triplets")
-
-    if len(translations) != len(sentences):
-        print(f"WARNING: Sentence count mismatch! Expected {len(sentences)}, got {len(translations)}")
-    print()
-
-    # Build output data
-    output_data = {
-        "metadata": {
-            "input_file": input_file,
-            "source_language": "Dutch",
-            "target_language": "English",
-            "model": "openai/gpt-oss-120b",
-            "reasoning_effort": "low",
-            "sentence_count": len(sentences),
-            "triplet_count": len(translations),
-            "api_time_seconds": round(api_time, 2)
-        },
-        "translations": translations
-    }
-
-    # Save to JSON
-    with open(output_file, 'w', encoding='utf-8') as f:
-        json.dump(output_data, f, indent=2, ensure_ascii=False)
-
-    print(f"Results saved to: {output_file}")
-    print()
-
-    # Print summary to console
-    print("=" * 70)
-    print("SAMPLE TRIPLETS (first 3)")
-    print("=" * 70)
-    for i, triplet in enumerate(translations[:3]):
-        print(f"\n--- Sentence {i+1} ---")
-        print(f"Original: {triplet.get('original', 'N/A')[:100]}...")
-        print(f"T4T:      {triplet.get('t4t', 'N/A')[:100]}...")
-        print(f"W4W:      {triplet.get('w4w', 'N/A')[:100]}...")
-
-    print()
-    print("=" * 70)
-    print("SUMMARY")
+    print("FINAL SUMMARY")
     print("=" * 70)
     print(f"Total sentences: {len(sentences)}")
-    print(f"Total triplets:  {len(translations)}")
-    print(f"API time:        {api_time:.2f}s")
-    print(f"Output file:     {output_file}")
+    print()
+    for model_key, data in results.items():
+        print(f"{model_key}:")
+        print(f"  - Triplets: {data['count']}")
+        print(f"  - Time:     {data['time']:.2f}s")
+    print()
+    print("Output files:")
+    print("  - triplet_results_gpt_oss_120b.json")
+    print("  - triplet_results_llama_70b.json")
 
 
 if __name__ == "__main__":

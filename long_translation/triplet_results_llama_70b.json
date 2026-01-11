@@ -1,0 +1,329 @@
+{
+  "metadata": {
+    "input_file": "input_no_titles.txt",
+    "source_language": "Dutch",
+    "target_language": "English",
+    "model": "llama-3.3-70b-versatile",
+    "reasoning_effort": null,
+    "sentence_count": 62,
+    "triplet_count": 63,
+    "api_time_seconds": 14.52
+  },
+  "translations": [
+    {
+      "original": "Lang leek Ajax als een gewond dier richting de Klassieker te strompelen, waar een hongerig Feyenoord op ze stond te wachten.",
+      "t4t": "For a long time, Ajax seemed to be stumbling towards the Klassieker like a wounded animal, where a hungry Feyenoord was waiting for them.",
+      "w4w": "Long seemed Ajax like a wounded animal towards the Klassieker to stumble, where a hungry Feyenoord on them stood to wait."
+    },
+    {
+      "original": "Maar na een paar veelbewogen weken in Amsterdam én Rotterdam ligt dat nu toch weer net wat anders.",
+      "t4t": "But after a few eventful weeks in Amsterdam and Rotterdam, things are now slightly different again.",
+      "w4w": "But after a few much-moved weeks in Amsterdam and Rotterdam lies that now again just a little different."
+    },
+    {
+      "original": "Ajax lijkt op te krabbelen uit het ontzettend diepe dal waar het in zat.",
+      "t4t": "Ajax seems to be recovering from the extremely deep valley it was in.",
+      "w4w": "Ajax seems to crawl up out of the incredibly deep valley where it was in."
+    },
+    {
+      "original": "Onder interim-trainer Fred Grim werden de laatste drie wedstrijden gewonnen en ziet het spel er weer iets beter uit.",
+      "t4t": "Under interim coach Fred Grim, the last three games were won and the game is looking a bit better again.",
+      "w4w": "Under interim trainer Fred Grim were the last three matches won and sees the game again a little better out."
+    },
+    {
+      "original": "Midweeks boekte Ajax zelfs weer eens een Champions League-overwinning, na een mooie comeback in Bakoe.",
+      "t4t": "Midweek, Ajax even booked a Champions League win, after a beautiful comeback in Baku.",
+      "w4w": "Midweeks booked Ajax even once a Champions League victory, after a beautiful comeback in Baku."
+    },
+    {
+      "original": "Waar bij Ajax het ergste voorbij lijkt, begint het bij Feyenoord net te stormen.",
+      "t4t": "Where the worst seems to be over for Ajax, things are just starting to get stormy for Feyenoord.",
+      "w4w": "Where with Ajax the worst seems to be past, begins it with Feyenoord just to storm."
+    },
+    {
+      "original": "Na een slechte reeks met vier nederlagen in zes wedstrijden volgde donderdag een rampzalige avond in Boekarest.",
+      "t4t": "After a poor run with four defeats in six games, Thursday was followed by a disastrous evening in Bucharest.",
+      "w4w": "After a bad series with four defeats in six matches followed Thursday a disastrous evening in Bucharest."
+    },
+    {
+      "original": "Daar veranderde een 1-3 zomaar in 4-3, waardoor de druk op coach Robin van Persie toenam.",
+      "t4t": "There, a 1-3 suddenly turned into 4-3, which increased the pressure on coach Robin van Persie.",
+      "w4w": "There changed a 1-3 just in 4-3, whereby the pressure on coach Robin van Persie increased."
+    },
+    {
+      "original": "Hedwiges Maduro, oud-speler en voormalig assistent-trainer bij Ajax, zag de laatste tijd weer aanknopingspunten bij zijn vroegere werkgever.",
+      "t4t": "Hedwiges Maduro, former player and former assistant coach at Ajax, has seen opportunities again at his former employer lately.",
+      "w4w": "Hedwiges Maduro, old player and former assistant trainer with Ajax, saw the last time again points of contact with his former employer."
+    },
+    {
+      "original": "\"Ik zag woensdag tegen Qarabag eindelijk weer eens patronen, met name aan de bal.",
+      "t4t": "\"I saw patterns again on Wednesday against Qarabag, especially when in possession of the ball.",
+      "w4w": "\"I saw Wednesday against Qarabag finally again once patterns, especially at the ball."
+    },
+    {
+      "original": "Inspelen, terugleggen, doorbewegen.",
+      "t4t": "Playing in, laying back, moving forward.",
+      "w4w": "Playing in, laying back, moving forward."
+    },
+    {
+      "original": "Dat zag er goed uit.",
+      "t4t": "That looked good.",
+      "w4w": "That saw there good out."
+    },
+    {
+      "original": "\"",
+      "t4t": "\"",
+      "w4w": "\""
+    },
+    {
+      "original": "Maduro denkt dat die verbetering voortkomt uit een aantal tactische besluiten van Grim.",
+      "t4t": "Maduro thinks that the improvement comes from a number of tactical decisions made by Grim.",
+      "w4w": "Maduro thinks that the improvement comes from a number of tactical decisions of Grim."
+    },
+    {
+      "original": "\"Hij heeft Ko Itakura in de 'Henderson-rol' gezet.",
+      "t4t": "\"He has put Ko Itakura in the 'Henderson role'.",
+      "w4w": "\"He has Ko Itakura in the 'Henderson role' set."
+    },
+    {
+      "original": "Aan de bal spelen ze dus weer echt met een enkele controleur, waar dat er eerder dit jaar soms twee waren.",
+      "t4t": "In possession, they are now playing with a single controller, whereas earlier this year there were sometimes two.",
+      "w4w": "At the ball play they thus again really with a single controller, where that there earlier this year sometimes two were."
+    },
+    {
+      "original": "En als ze de bal kwijt zijn, zakt Itakura in en verdedigen ze net als onder Farioli met vijf man.",
+      "t4t": "And when they lose the ball, Itakura drops back and they defend with five men, just like under Farioli.",
+      "w4w": "And when they the ball lost are, sinks Itakura in and defend they just like under Farioli with five men."
+    },
+    {
+      "original": "\"",
+      "t4t": "\"",
+      "w4w": "\""
+    },
+    {
+      "original": "Dat Heitinga daarin varieerde snapt Maduro wel.",
+      "t4t": "Maduro understands that Heitinga varied in that.",
+      "w4w": "That Heitinga therein varied understands Maduro well."
+    },
+    {
+      "original": "Maar hij zag ook dat er problemen van kwamen.",
+      "t4t": "But he also saw that problems arose from it.",
+      "w4w": "But he saw also that there problems of came."
+    },
+    {
+      "original": "\"Voor deze groep is te veel verandering niet goed.",
+      "t4t": "\"For this group, too much change is not good.",
+      "w4w": "\"For this group is too much change not good."
+    },
+    {
+      "original": "En voor de perceptie van buitenaf ook niet, dus dat zorgt op twee manieren voor onrust.",
+      "t4t": "And for the perception from the outside, it's also not good, so that creates unrest in two ways.",
+      "w4w": "And for the perception from outside also not, thus that cares in two ways for unrest."
+    },
+    {
+      "original": "Als er iets niet goed gaat kun je kiezen voor verbetering of voor verandering.",
+      "t4t": "If something is not going well, you can choose improvement or change.",
+      "w4w": "If something not good goes can you choose for improvement or for change."
+    },
+    {
+      "original": "Grim kiest duidelijk voor verbetering binnen één en hetzelfde plan en dat biedt spelers houvast.",
+      "t4t": "Grim clearly chooses improvement within one and the same plan, and that gives players a sense of security.",
+      "w4w": "Grim chooses clearly for improvement within one and the same plan and that offers players hold."
+    },
+    {
+      "original": "\"",
+      "t4t": "\"",
+      "w4w": "\""
+    },
+    {
+      "original": "Een aantal individuele keuzes pakt ook goed uit volgens Maduro.",
+      "t4t": "A number of individual choices also work out well, according to Maduro.",
+      "w4w": "A number of individual choices also packs good out according to Maduro."
+    },
+    {
+      "original": "\"In het combinatiespel is Kasper Dolberg gewoon heel belangrijk.",
+      "t4t": "\"In combination play, Kasper Dolberg is simply very important.",
+      "w4w": "\"In the combination play is Kasper Dolberg just very important."
+    },
+    {
+      "original": "En Sean Steur (maakte zijn basisdebuut tegen Qarabag, red.) is ook een echte Ajax-middenvelder, die heel makkelijk voetbalt.",
+      "t4t": "And Sean Steur (made his debut against Qarabag, ed.) is also a true Ajax midfielder, who plays football very easily.",
+      "w4w": "And Sean Steur (made his basic debut against Qarabag, red.) is also a real Ajax midfielder, who very easily football plays."
+    },
+    {
+      "original": "\"",
+      "t4t": "\"",
+      "w4w": "\""
+    },
+    {
+      "original": "Toch moet er bij Ajax nog een hoop beter.",
+      "t4t": "Still, things need to improve a lot at Ajax.",
+      "w4w": "Still must there with Ajax a lot better."
+    },
+    {
+      "original": "\"Vooral verdedigend\", vindt Maduro.",
+      "t4t": "\"Especially defensively\", Maduro thinks.",
+      "w4w": "\"Especially defensively\", finds Maduro."
+    },
+    {
+      "original": "Ze staan dan wel met vijf achterin, maar ze volgen nog steeds te vaak de man, in plaats van de zones te verdedigen.",
+      "t4t": "They may be playing with five at the back, but they still often follow the man, instead of defending the zones.",
+      "w4w": "They stand then well with five behind, but they follow still too often the man, instead of the zones to defend."
+    },
+    {
+      "original": "Daardoor wordt het toch weer uit elkaar getrokken en vallen er weer gaten.",
+      "t4t": "As a result, they are pulled apart again and gaps appear.",
+      "w4w": "Thereby becomes it again pulled apart and fall there again holes."
+    },
+    {
+      "original": "\"",
+      "t4t": "\"",
+      "w4w": "\""
+    },
+    {
+      "original": "Het is de vraag hoe lang Grim nog voor de groep staat bij Ajax.",
+      "t4t": "The question is how long Grim will remain in charge of the group at Ajax.",
+      "w4w": "It is the question how long Grim still for the group stands with Ajax."
+    },
+    {
+      "original": "Maduro hoopt voor de spelers dat er niet zomaar afscheid wordt genomen van de interim-trainer.",
+      "t4t": "Maduro hopes that the players will not simply say goodbye to the interim coach.",
+      "w4w": "Maduro hopes for the players that there not just farewell is taken of the interim trainer."
+    },
+    {
+      "original": "\"Dit is nu de juiste oplossing.",
+      "t4t": "\"This is now the right solution.",
+      "w4w": "\"This is now the right solution."
+    },
+    {
+      "original": "Laat ze maar rustig naar een technisch directeur zoeken, die dan een volwaardige nieuwe hoofdtrainer meeneemt.",
+      "t4t": "Let them quietly search for a technical director, who will then bring in a full-fledged new head coach.",
+      "w4w": "Let them but quietly to a technical director search, who then a full new head trainer takes along."
+    },
+    {
+      "original": "De spelers van Ajax hebben genoeg verandering meegemaakt.\"",
+      "t4t": "The Ajax players have experienced enough change.\"",
+      "w4w": "The players of Ajax have enough change experienced.\""
+    },
+    {
+      "original": "Bij Feyenoord is er onder Van Persie in tactisch opzicht stabiliteit, op andere vlakken gaat het minder.",
+      "t4t": "At Feyenoord, there is stability under Van Persie in tactical terms, but in other areas, things are not going as well.",
+      "w4w": "With Feyenoord is there under Van Persie in tactical respect stability, on other areas goes it less."
+    },
+    {
+      "original": "Op de ranglijst van de eredivisie valt de schade na een wisselvallige eerste seizoenshelft mee, met de tweede plek achter PSV en een flinke voorsprong op Ajax.",
+      "t4t": "In the Eredivisie standings, the damage after a mixed first half of the season is limited, with second place behind PSV and a significant lead over Ajax.",
+      "w4w": "On the ranking of the Eredivisie falls the damage after a variable first season half with, with the second place behind PSV and a substantial lead on Ajax."
+    },
+    {
+      "original": "Maar in de Europa League is het vanaf de eerste speelronde, toen Feyenoord met een elftal met veel reservespelers verloor van Braga, tobben geblazen.",
+      "t4t": "But in the Europa League, things have been struggling since the first round, when Feyenoord lost to Braga with a team featuring many reserve players.",
+      "w4w": "But in the Europa League is it from the first play round, when Feyenoord with a team with many reserve players lost of Braga, struggling blown."
+    },
+    {
+      "original": "Met drie punten uit zes wedstrijden is het al bijna klaar.",
+      "t4t": "With three points from six games, it's almost over.",
+      "w4w": "With three points from six matches is it already almost finished."
+    },
+    {
+      "original": "Pierre van Hooijdonk zag de problemen waar Feyenoord mee kampt donderdag tegen het Roemeense FCSB pijnlijk aan het licht komen.",
+      "t4t": "Pierre van Hooijdonk saw the problems that Feyenoord is struggling with painfully come to light on Thursday against the Romanian FCSB.",
+      "w4w": "Pierre van Hooijdonk saw the problems where Feyenoord with struggles Thursday against the Romanian FCSB painfully to the light come."
+    },
+    {
+      "original": "De Rotterdammers stonden met 3-1 voor, maar na invalbeurten van Jordan Bos, Cyle Larin, Gonçalo Borges en Ayase Ueda ging het volledig fout.",
+      "t4t": "The Rotterdam team was leading 3-1, but after substitutions by Jordan Bos, Cyle Larin, Gonçalo Borges, and Ayase Ueda, things went completely wrong.",
+      "w4w": "The Rotterdammers stood with 3-1 for, but after substitutions of Jordan Bos, Cyle Larin, Gonçalo Borges, and Ayase Ueda went it completely wrong."
+    },
+    {
+      "original": "\"Er zit al een tijdje meer druk op de ploeg\", zegt Van Hooijdonk.",
+      "t4t": "\"There has been more pressure on the team for a while now\", says Van Hooijdonk.",
+      "w4w": "\"There sits already a while more pressure on the team\", says Van Hooijdonk."
+    },
+    {
+      "original": "Maar dat heeft Van Persie ook een klein beetje zelf in de hand gewerkt.",
+      "t4t": "But Van Persie has also worked a little bit to make that happen himself.",
+      "w4w": "But that has Van Persie also a small bit itself in the hand worked."
+    },
+    {
+      "original": "Het is met de zomeraanwinsten constant wisselen geweest.",
+      "t4t": "It has been constant changes with the summer acquisitions.",
+      "w4w": "It is with the summer profits constant changing been."
+    },
+    {
+      "original": "De aankopen werden heel snel gepasseerd en die hebben nu weinig vertrouwen.",
+      "t4t": "The purchases were quickly overtaken and they now have little confidence.",
+      "w4w": "The purchases were very quickly passed and those have now little confidence."
+    },
+    {
+      "original": "\"",
+      "t4t": "\"",
+      "w4w": "\""
+    },
+    {
+      "original": "Feyenoord haalde deze zomer Bos, Larin, Borges, Gaoussou Diarra, Casper Tengstedt, Sem Steijn, Luciano Valente, Tsuyoshi Watanabe en Anel Ahmedhodzic.",
+      "t4t": "This summer, Feyenoord acquired Bos, Larin, Borges, Gaoussou Diarra, Casper Tengstedt, Sem Steijn, Luciano Valente, Tsuyoshi Watanabe, and Anel Ahmedhodzic.",
+      "w4w": "Feyenoord fetched this summer Bos, Larin, Borges, Gaoussou Diarra, Casper Tengstedt, Sem Steijn, Luciano Valente, Tsuyoshi Watanabe, and Anel Ahmedhodzic."
+    },
+    {
+      "original": "Met name de nieuwe aanvallers hebben het zwaar en spelen weinig, maar ook op het middenveld is er - mede door blessures - veel onzeker.",
+      "t4t": "In particular, the new attackers are struggling and playing little, but there is also a lot of uncertainty in midfield, partly due to injuries.",
+      "w4w": "With name the new attackers have it heavy and play little, but also on the midfield is there - partly through injuries - much uncertainty."
+    },
+    {
+      "original": "Van Persie nam Quinten Timber aan het begin van het seizoen zijn aanvoerdersband af en gaf die aan Steijn.",
+      "t4t": "Van Persie took away Quinten Timber's captaincy at the start of the season and gave it to Steijn.",
+      "w4w": "Van Persie took Quinten Timber at the beginning of the season his captain's band off and gave that to Steijn."
+    },
+    {
+      "original": "Maar ook die bleek niet altijd zeker van een basisplek, en is inmiddels uit de running met een blessure.",
+      "t4t": "But even he was not always certain of a starting spot, and is now out of the running due to an injury.",
+      "w4w": "But also that turned out not always certain of a basic place, and is meanwhile out of the running with an injury."
+    },
+    {
+      "original": "Al met al is de in de zomer vernieuwde selectie nog niet helemaal op elkaar afgestemd.",
+      "t4t": "All in all, the renewed selection from the summer is not yet fully in sync with each other.",
+      "w4w": "All with all is the in the summer renewed selection still not entirely on each other attuned."
+    },
+    {
+      "original": "\"Dat kun je ook niet alleen Dennis te Kloese (algemeen en technisch directeur, red.) verwijten, want daar moet Van Persie ook wat van hebben gevonden\"",
+      "t4t": "\"You can't blame that on Dennis te Kloese (general and technical director, ed.) alone, because Van Persie must have also found something there\"",
+      "w4w": "\"That can you also not alone Dennis te Kloese (general and technical director, red.) reproach, because there must Van Persie also something of have found\""
+    },
+    {
+      "original": "aldus Van Hooijdonk.",
+      "t4t": "according to Van Hooijdonk.",
+      "w4w": "thus Van Hooijdonk."
+    },
+    {
+      "original": "\"Door alle wisselingen breng je onzekerheid in je team.\"",
+      "t4t": "\"With all the changes, you bring uncertainty into your team.\"",
+      "w4w": "\"Through all the changes bring you uncertainty in your team.\""
+    },
+    {
+      "original": "Daarmee moet Feyenoord heel snel afrekenen.",
+      "t4t": "Feyenoord needs to settle that very quickly.",
+      "w4w": "Thereby must Feyenoord very quickly settle."
+    },
+    {
+      "original": "\"Je hebt eigenlijk gewoon drie punten nodig, anders zijn de rapen onderhand gaar.",
+      "t4t": "\"You basically just need three points, otherwise the situation will become hopeless.",
+      "w4w": "\"You have actually just three points needed, otherwise are the turnips meanwhile done."
+    },
+    {
+      "original": "Bij Brian Priske nam de druk vorig jaar ook rap toe.",
+      "t4t": "At Brian Priske, the pressure also increased rapidly last year.",
+      "w4w": "With Brian Priske took the pressure last year also rapid to."
+    },
+    {
+      "original": "Dat zal nu niet anders hoeven zijn.",
+      "t4t": "It won't be any different now.",
+      "w4w": "That will now not different have to be."
+    },
+    {
+      "original": "\"",
+      "t4t": "\"",
+      "w4w": "\""
+    }
+  ]
+}
