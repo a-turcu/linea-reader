@@ -37,6 +37,9 @@ AZURE_API_KEY = os.getenv("AZURE_API_KEY")
 AZURE_REGION = os.getenv("AZURE_REGION", "westeurope")
 AZURE_ENDPOINT = "https://api.cognitive.microsofttranslator.com/translate"
 
+# Feature flag for triplet translation (single LLM call for both T4T and W4W)
+USE_TRIPLET_TRANSLATION = os.getenv("USE_TRIPLET_TRANSLATION", "true").lower() == "true"
+
 # Initialize Groq client
 groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 
@@ -203,7 +206,8 @@ async def health_check():
         "status": "ok",
         "model_loaded": aligner is not None,
         "azure_configured": AZURE_API_KEY is not None,
-        "groq_configured": GROQ_API_KEY is not None
+        "groq_configured": GROQ_API_KEY is not None,
+        "triplet_translation_enabled": USE_TRIPLET_TRANSLATION
     }
 
 
@@ -375,6 +379,38 @@ WORD_TRANSLATION_USER_TEMPLATE = """Translate this {SOURCE_LANGUAGE} text word-f
 {TEXT_TO_TRANSLATE}"""
 
 
+# ============== LLM Triplet Translation Prompts ==============
+# Single LLM call produces both T4T (thought-for-thought) and W4W (word-for-word)
+
+TRIPLET_SYSTEM_PROMPT = """You are an expert translator for language learning. Given numbered sentences, provide both translation types for each.
+
+Translation types:
+- T (thought-for-thought): Natural, fluent, idiomatic translation
+- W (word-for-word): Literal translation preserving EXACT source word order
+
+RULES:
+- Preserve original punctuation in both translations
+- For W: Keep EXACT word order from source, translate each word literally even if unnatural
+- For T: Produce natural, idiomatic English
+- Output MUST have same number of entries as input sentences
+- Use the EXACT format shown below, no JSON, no markdown
+
+Output format (use this exact structure):
+1.
+T: [natural translation]
+W: [word-for-word translation]
+
+2.
+T: [natural translation]
+W: [word-for-word translation]"""
+
+TRIPLET_USER_TEMPLATE = """Translate these {SOURCE_LANGUAGE} sentences to {TARGET_LANGUAGE}:
+
+{SENTENCES}
+
+Provide T and W for each sentence using the numbered format."""
+
+
 def tokenize(text: str) -> List[str]:
     """Unicode-aware word tokenization"""
     return re.findall(r"[\w'-]+", text, re.UNICODE)
@@ -491,6 +527,247 @@ async def translate_groq_internal(text: str, source_lang: str, target_lang: str)
     return content
 
 
+# ============== LLM Triplet Translation ==============
+
+def parse_triplet_response(content: str, expected_count: int) -> List[Dict[str, str]]:
+    """
+    Parse the numbered triplet format from LLM response.
+
+    Expected format:
+    1.
+    T: Translation one
+    W: Word for word one
+
+    2.
+    T: Translation two
+    W: Word for word two
+
+    Returns list of {"t4t": ..., "w4w": ...} dicts indexed by sentence number.
+    """
+    triplets: Dict[int, Dict[str, str]] = {}
+
+    # Pattern to match numbered blocks
+    # Matches: "1." or "1:" or "1)" at start of line, followed by T: and W: lines
+    # Using ' *' (space only) instead of '\s*' to avoid consuming newlines
+    # Using [^\n]* to ensure we stay on a single line
+    block_pattern = re.compile(
+        r'^(\d+)[.):] *\n'  # Number followed by delimiter and newline
+        r'T: *([^\n]*)\n'   # T: line (thought-for-thought)
+        r'W: *([^\n]*)',    # W: line (word-for-word)
+        re.MULTILINE
+    )
+
+    # Try primary pattern
+    matches = block_pattern.findall(content)
+
+    if matches:
+        for match in matches:
+            idx = int(match[0]) - 1  # Convert to 0-based index
+            t4t = match[1].strip()
+            w4w = match[2].strip()
+            triplets[idx] = {"t4t": t4t, "w4w": w4w}
+    else:
+        # Fallback: try more flexible parsing
+        # Split by number patterns and parse each block
+        blocks = re.split(r'\n(?=\d+[.):]\s)', content)
+
+        for block in blocks:
+            block = block.strip()
+            if not block:
+                continue
+
+            # Extract number
+            num_match = re.match(r'^(\d+)[.):]\s*', block)
+            if not num_match:
+                continue
+
+            idx = int(num_match.group(1)) - 1
+
+            # Extract T (thought-for-thought)
+            t_match = re.search(r'^T: *([^\n]*)', block, re.MULTILINE)
+            t4t = t_match.group(1).strip() if t_match else ""
+
+            # Extract W (word-for-word)
+            w_match = re.search(r'^W: *([^\n]*)', block, re.MULTILINE)
+            w4w = w_match.group(1).strip() if w_match else ""
+
+            if t4t or w4w:
+                triplets[idx] = {"t4t": t4t, "w4w": w4w}
+
+    # Convert to list, filling gaps with empty translations
+    result = []
+    for i in range(expected_count):
+        if i in triplets:
+            result.append(triplets[i])
+        else:
+            print(f"[WARN] Missing triplet for sentence {i+1}", flush=True)
+            result.append({"t4t": "", "w4w": ""})
+
+    # Warn if we got extra triplets
+    max_idx = max(triplets.keys()) if triplets else -1
+    if max_idx >= expected_count:
+        print(f"[WARN] LLM returned more triplets than expected ({max_idx + 1} vs {expected_count})", flush=True)
+
+    return result
+
+
+def repair_punctuation(original: str, translation: str) -> str:
+    """
+    Ensure translation has matching terminal punctuation.
+    Copies punctuation from original if missing.
+    """
+    if not translation:
+        return translation
+
+    # Terminal punctuation to check
+    terminal_punct = '.!?;:'
+    quote_chars = '"\'\u201C\u201D\u2018\u2019\u00AB\u00BB'  # includes « »
+
+    # Get terminal characters from original
+    orig_end = ""
+    for char in reversed(original):
+        if char in terminal_punct or char in quote_chars:
+            orig_end = char + orig_end
+        elif char.isspace():
+            continue  # skip trailing whitespace
+        else:
+            break
+
+    if not orig_end:
+        return translation
+
+    # Get terminal characters from translation
+    trans_end = ""
+    trans_stripped = translation.rstrip()
+    for char in reversed(trans_stripped):
+        if char in terminal_punct or char in quote_chars:
+            trans_end = char + trans_end
+        else:
+            break
+
+    # If translation is missing terminal punct, add it
+    if not trans_end and orig_end:
+        translation = trans_stripped + orig_end
+
+    return translation
+
+
+def validate_and_repair_triplets(
+    sentences: List[str],
+    triplets: List[Dict[str, str]]
+) -> List[Dict[str, str]]:
+    """
+    Validate triplet output and repair punctuation issues.
+    Triplets are already matched by index from parse_triplet_response.
+    """
+    repaired = []
+    for i, orig_sentence in enumerate(sentences):
+        if i < len(triplets):
+            t4t = triplets[i].get("t4t", "")
+            w4w = triplets[i].get("w4w", "")
+        else:
+            t4t = ""
+            w4w = ""
+
+        repaired.append({
+            "original": orig_sentence,
+            "t4t": repair_punctuation(orig_sentence, t4t),
+            "w4w": repair_punctuation(orig_sentence, w4w)
+        })
+
+    return repaired
+
+
+async def translate_triplet_internal(
+    sentences: List[str],
+    source_lang: str,
+    target_lang: str
+) -> List[Dict[str, str]]:
+    """
+    Translate sentences using Llama 3.3-70B triplet approach.
+    Returns list of {"t4t", "w4w"} dictionaries indexed by sentence number.
+
+    Single API call produces both thought-for-thought and word-for-word translations.
+    Uses numbered text format (not JSON) to avoid quote escaping issues.
+    """
+    if not groq_client:
+        raise HTTPException(status_code=500, detail="Groq API key not configured")
+
+    # Map language codes to names
+    lang_names = {
+        "nl": "Dutch", "it": "Italian", "de": "German",
+        "fr": "French", "es": "Spanish", "en": "English"
+    }
+    source_name = lang_names.get(source_lang, source_lang)
+    target_name = lang_names.get(target_lang, target_lang)
+
+    # Format sentences as numbered list
+    sentences_text = "\n".join(f"{i+1}. {s}" for i, s in enumerate(sentences))
+
+    user_message = (TRIPLET_USER_TEMPLATE
+        .replace("{SOURCE_LANGUAGE}", source_name)
+        .replace("{TARGET_LANGUAGE}", target_name)
+        .replace("{SENTENCES}", sentences_text))
+
+    print(f"[TRIPLET] Calling Llama 3.3-70B with {len(sentences)} sentences...", flush=True)
+
+    completion = groq_client.chat.completions.create(
+        model="llama-3.3-70b-versatile",
+        messages=[
+            {"role": "system", "content": TRIPLET_SYSTEM_PROMPT},
+            {"role": "user", "content": user_message}
+        ],
+        max_completion_tokens=8192,
+        temperature=0.1,
+        stream=False
+    )
+
+    content = completion.choices[0].message.content
+    if not content:
+        raise HTTPException(status_code=500, detail="Empty response from Llama")
+
+    content = content.strip()
+
+    # Parse the numbered format response
+    triplets = parse_triplet_response(content, len(sentences))
+
+    print(f"[TRIPLET] Parsed {len(triplets)} triplets", flush=True)
+    return triplets
+
+
+async def translate_with_fallback(
+    sentences: List[str],
+    source_lang: str,
+    target_lang: str
+) -> tuple[List[str], List[str]]:
+    """
+    Translate with graceful fallback:
+    1. Try triplet translation
+    2. If fails, fall back to Azure-only (no W4W)
+    """
+    try:
+        triplets = await translate_triplet_internal(sentences, source_lang, target_lang)
+        triplets = validate_and_repair_triplets(sentences, triplets)
+        return (
+            [t["t4t"] for t in triplets],
+            [t["w4w"] for t in triplets]
+        )
+    except Exception as e:
+        print(f"[WARN] Triplet translation failed, falling back to Azure: {e}", flush=True)
+
+        # Fallback: Azure only (using pipe separator method)
+        joined = " | ".join(sentences)
+        azure_result = await translate_azure_internal(joined, source_lang, target_lang)
+        azure_translations = [s.strip() for s in azure_result.split(" | ")]
+
+        # Pad if needed
+        while len(azure_translations) < len(sentences):
+            azure_translations.append("")
+
+        # Return empty W4W - webapp will show only T4T
+        return (azure_translations[:len(sentences)], [""] * len(sentences))
+
+
 # LRU cache for alignment results - avoids recomputing alignments for repeated sentences
 # maxsize=10000 keeps recent alignments in memory (~few MB)
 @lru_cache(maxsize=10000)
@@ -549,10 +826,8 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
     Pipeline:
     1. Truncate to MAX_WORDS (2600) if needed
     2. Split text into sentences using spaCy
-    3. Join sentences with " | " separator (pipe hack)
-    4. Translate via Azure (thought-for-thought) and Groq (word-for-word) in parallel
-    5. Split translations on " | " to recover sentences
-    6. Align each sentence pair using SimAlign
+    3. Translate via triplet (single LLM) or Azure+Groq (parallel) based on feature flag
+    4. Align each sentence pair using SimAlign
 
     Returns structured translation data for each sentence.
     """
@@ -574,20 +849,23 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
         if not sentences:
             return ParagraphTranslateResponse(sentences=[])
 
-        # Step 2: Join with pipe separator
-        joined = " | ".join(sentences)
+        # Step 2: Choose translation method based on feature flag
+        if USE_TRIPLET_TRANSLATION:
+            # NEW: Single LLM call for both translations (with fallback to Azure-only)
+            azure_sentences, groq_sentences = await translate_with_fallback(
+                sentences, request.source_lang, request.target_lang
+            )
+        else:
+            # OLD: Parallel Azure + Groq calls with pipe separator
+            joined = " | ".join(sentences)
+            azure_result, groq_result = await asyncio.gather(
+                translate_azure_internal(joined, request.source_lang, request.target_lang),
+                translate_groq_internal(joined, request.source_lang, request.target_lang)
+            )
+            azure_sentences = [s.strip() for s in azure_result.split(" | ")]
+            groq_sentences = [s.strip() for s in groq_result.split(" | ")]
 
-        # Step 3: Translate both in parallel
-        azure_result, groq_result = await asyncio.gather(
-            translate_azure_internal(joined, request.source_lang, request.target_lang),
-            translate_groq_internal(joined, request.source_lang, request.target_lang)
-        )
-
-        # Step 4: Split on pipes
-        azure_sentences = [s.strip() for s in azure_result.split(" | ")]
-        groq_sentences = [s.strip() for s in groq_result.split(" | ")]
-
-        # Step 5: Process each sentence with alignment
+        # Step 3: Process each sentence with alignment
         results = []
         for i, orig in enumerate(sentences):
             azure_trans = azure_sentences[i] if i < len(azure_sentences) else ""
