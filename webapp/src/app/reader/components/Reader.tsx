@@ -1,33 +1,52 @@
 'use client';
 
-import { useEffect, useCallback, useState, useMemo } from 'react';
+import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
 import { useReaderStore } from '@/store/readerStore';
 import { storageService } from '@/lib/db';
-import { translatePage, translatePageProgressive } from '@/services/translationService';
-import type { Book, BookContent } from '@/types/book';
+import { translatePage } from '@/services/translationService';
+import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
+import type { Book, BookContent, Paragraph } from '@/types/book';
 import type { ParagraphTranslation, FlattenedSentence } from '@/types/translation';
 import ReaderHeader from './ReaderHeader';
-import SentenceGridView from './SentenceGridView';
+import PageView from './PageView';
+import PageNavigation from './PageNavigation';
 
 interface ReaderProps {
   bookId: string;
 }
 
+// Translation states for a page
+type PageTranslationState = 'untranslated' | 'loading' | 'translated';
+
+// Number of pages to pre-load ahead of current page
+const PRELOAD_AHEAD = 2;
+// Debounce delay for saving last page (ms)
+const SAVE_PAGE_DEBOUNCE = 1000;
+
 export default function Reader({ bookId }: ReaderProps) {
   const [book, setBook] = useState<Book | null>(null);
   const [content, setContent] = useState<BookContent | null>(null);
   const [translations, setTranslations] = useState<Map<number, ParagraphTranslation>>(new Map());
-  const [isTranslating, setIsTranslating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Page state
+  const [pages, setPages] = useState<PageBoundary[]>([]);
+  const [currentPage, setCurrentPage] = useState(0);
+  const [pageTranslationStates, setPageTranslationStates] = useState<Map<number, PageTranslationState>>(new Map());
+
+  // Track which pages are currently being translated (to prevent duplicate requests)
+  const translatingPagesRef = useRef<Set<number>>(new Set());
+
+  // Debounce timer for saving last page
+  const savePageTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const { wordOverlayVisible, setWordOverlayVisible, viewMode } = useReaderStore();
 
-  // Load book data - all IndexedDB reads in parallel
+  // Load book data
   useEffect(() => {
     async function loadBook() {
       setIsLoading(true);
       try {
-        // Parallel load all data at once - don't wait for content to load translations
         const [bookData, contentData, cachedTranslations] = await Promise.all([
           storageService.getBook(bookId),
           storageService.getBookContent(bookId),
@@ -38,6 +57,33 @@ export default function Reader({ bookId }: ReaderProps) {
           setBook(bookData);
           setContent(contentData);
           setTranslations(cachedTranslations);
+
+          // Calculate pages
+          const calculatedPages = calculatePages(contentData.paragraphs);
+          setPages(calculatedPages);
+
+          // Restore last page or start at 0
+          const lastPage = bookData.lastPage ?? 0;
+          const validPage = Math.min(lastPage, calculatedPages.length - 1);
+          setCurrentPage(Math.max(0, validPage));
+
+          // Initialize translation states based on cached translations
+          const states = new Map<number, PageTranslationState>();
+          for (let i = 0; i < calculatedPages.length; i++) {
+            const range = getParagraphsForPage(calculatedPages, i);
+            if (range) {
+              // Check if all paragraphs in this page are translated
+              let allTranslated = true;
+              for (let j = range.start; j < range.end; j++) {
+                if (!cachedTranslations.has(j)) {
+                  allTranslated = false;
+                  break;
+                }
+              }
+              states.set(i, allTranslated ? 'translated' : 'untranslated');
+            }
+          }
+          setPageTranslationStates(states);
         }
       } catch (error) {
         console.error('Failed to load book:', error);
@@ -49,168 +95,113 @@ export default function Reader({ bookId }: ReaderProps) {
     loadBook();
   }, [bookId]);
 
-  // Batch translate all untranslated paragraphs with progressive loading
-  const translateAllParagraphs = useCallback(async () => {
-    if (!content || !book || isTranslating) return;
+  // Translate a specific page
+  const translatePageContent = useCallback(async (pageIndex: number) => {
+    if (!content || !book || !pages[pageIndex]) return;
 
-    // Collect all untranslated paragraphs
-    const untranslatedParagraphs = content.paragraphs
-      .filter(p => !translations.has(p.index))
-      .map(p => ({ index: p.index, text: p.originalText }));
+    // Skip if already translated or currently translating
+    if (translatingPagesRef.current.has(pageIndex)) return;
+    if (pageTranslationStates.get(pageIndex) === 'translated') return;
 
-    if (untranslatedParagraphs.length === 0) return;
+    const range = getParagraphsForPage(pages, pageIndex);
+    if (!range) return;
 
-    setIsTranslating(true);
-
-    try {
-      console.log(`Progressive translating ${untranslatedParagraphs.length} paragraphs...`);
-
-      // Use progressive translation - shows Azure results first
-      await translatePageProgressive(
-        untranslatedParagraphs,
-        book.sourceLanguage,
-        book.targetLanguage,
-        async (results, isComplete) => {
-          // Update state with results (partial or complete)
-          setTranslations(prev => {
-            const next = new Map(prev);
-            for (const [index, translation] of results) {
-              next.set(index, translation);
-            }
-            return next;
-          });
-
-          // Only cache complete results in IndexedDB
-          if (isComplete) {
-            for (const [index, translation] of results) {
-              await storageService.saveTranslation(bookId, index, translation);
-            }
-            console.log(`Translation complete: ${results.size} paragraphs`);
-          } else {
-            console.log(`Fast preview ready: ${results.size} paragraphs (waiting for W4W...)`);
-          }
-        }
-      );
-    } catch (error) {
-      console.error('Batch translation failed:', error);
-    } finally {
-      setIsTranslating(false);
-    }
-  }, [content, book, bookId, translations, isTranslating]);
-
-  // Pre-translate paragraphs ahead of current translation progress
-  const preTranslateAhead = useCallback(async () => {
-    if (!content || !book || isTranslating) return;
-
-    // Find untranslated paragraphs
-    const untranslatedParagraphs = content.paragraphs
-      .filter(p => !translations.has(p.index))
-      .map(p => ({ index: p.index, text: p.originalText }));
-
-    if (untranslatedParagraphs.length === 0) return;
-
-    // Always translate the next batch of untranslated paragraphs
-    setIsTranslating(true);
+    // Mark as loading
+    translatingPagesRef.current.add(pageIndex);
+    setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'loading'));
 
     try {
-      console.log(`Pre-translating ${untranslatedParagraphs.length} remaining paragraphs...`);
+      // Get paragraphs for this page
+      const pageParagraphs = content.paragraphs
+        .slice(range.start, range.end)
+        .map(p => ({ index: p.index, text: p.originalText }));
 
-      await translatePageProgressive(
-        untranslatedParagraphs,
-        book.sourceLanguage,
-        book.targetLanguage,
-        async (results, isComplete) => {
-          setTranslations(prev => {
-            const next = new Map(prev);
-            for (const [index, translation] of results) {
-              next.set(index, translation);
-            }
-            return next;
-          });
+      console.log(`Translating page ${pageIndex + 1} (${pageParagraphs.length} paragraphs)...`);
 
-          if (isComplete) {
-            for (const [index, translation] of results) {
-              await storageService.saveTranslation(bookId, index, translation);
-            }
-          }
-        }
-      );
-    } catch (error) {
-      console.error('Pre-translation failed:', error);
-    } finally {
-      setIsTranslating(false);
-    }
-  }, [content, book, bookId, translations, isTranslating]);
-
-  // Auto-translate on load
-  useEffect(() => {
-    // Wait until loading is complete (cached translations have been loaded)
-    if (isLoading || !content || !book) return;
-
-    // Auto-translate if there are untranslated paragraphs
-    const untranslatedCount = content.paragraphs.filter(p => !translations.has(p.index)).length;
-    if (untranslatedCount > 0 && !isTranslating) {
-      translateAllParagraphs();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoading, content, book]); // Intentionally exclude translations and translateAllParagraphs to prevent re-running when they change
-
-  // Continue translating remaining paragraphs after first batch completes
-  useEffect(() => {
-    if (isLoading || !content || !book || isTranslating) return;
-
-    // Check if there are more paragraphs to translate
-    const untranslatedCount = content.paragraphs.filter(p => !translations.has(p.index)).length;
-    const translatedCount = translations.size;
-
-    // If we have some translations but not all, and we're not currently translating,
-    // continue with the next batch
-    if (translatedCount > 0 && untranslatedCount > 0) {
-      // Small delay to prevent immediate re-triggering
-      const timer = setTimeout(() => {
-        preTranslateAhead();
-      }, 500);
-      return () => clearTimeout(timer);
-    }
-  }, [isLoading, content, book, translations, isTranslating, preTranslateAhead]);
-
-  // Retranslate handler - clears cache and re-translates
-  const handleRetranslate = useCallback(async () => {
-    if (!content || !book || isTranslating) return;
-
-    // Clear all cached translations from IndexedDB
-    await storageService.clearAllTranslations(bookId);
-
-    // Clear state
-    setTranslations(new Map());
-
-    // Re-translate
-    setIsTranslating(true);
-    try {
-      const allParagraphs = content.paragraphs.map(p => ({ index: p.index, text: p.originalText }));
-
-      const batchResults = await translatePage(
-        allParagraphs,
+      // Translate
+      const results = await translatePage(
+        pageParagraphs,
         book.sourceLanguage,
         book.targetLanguage
       );
 
-      // Cache all results
-      for (const [index, translation] of batchResults) {
+      // Update translations state
+      setTranslations(prev => {
+        const next = new Map(prev);
+        for (const [index, translation] of results) {
+          next.set(index, translation);
+        }
+        return next;
+      });
+
+      // Cache results
+      for (const [index, translation] of results) {
         await storageService.saveTranslation(bookId, index, translation);
       }
 
-      setTranslations(batchResults);
-    } catch (error) {
-      console.error('Retranslation failed:', error);
-    } finally {
-      setIsTranslating(false);
-    }
-  }, [content, book, bookId, isTranslating]);
+      // Mark as translated
+      setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'translated'));
 
-  // Keyboard handler for word overlay toggle
+      // Log timing if available
+      const firstResult = results.values().next().value;
+      if (firstResult?.timing) {
+        console.log(`Page ${pageIndex + 1} complete | LLM: ${firstResult.timing.llm_ms}ms | Align: ${firstResult.timing.alignment_ms}ms`);
+      }
+    } catch (error) {
+      console.error(`Failed to translate page ${pageIndex + 1}:`, error);
+      setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'untranslated'));
+    } finally {
+      translatingPagesRef.current.delete(pageIndex);
+    }
+  }, [content, book, pages, bookId, pageTranslationStates]);
+
+  // Translate current page and pre-load ahead
+  useEffect(() => {
+    if (!content || !book || pages.length === 0) return;
+
+    const pagesToLoad = getPreloadPages(pages, currentPage, PRELOAD_AHEAD);
+
+    for (const pageIdx of pagesToLoad) {
+      const state = pageTranslationStates.get(pageIdx);
+      if (state !== 'translated' && state !== 'loading') {
+        translatePageContent(pageIdx);
+      }
+    }
+  }, [currentPage, pages, content, book, pageTranslationStates, translatePageContent]);
+
+  // Handle page change
+  const handlePageChange = useCallback((newPage: number) => {
+    if (newPage < 0 || newPage >= pages.length) return;
+    setCurrentPage(newPage);
+
+    // Debounced save to IndexedDB
+    if (savePageTimerRef.current) {
+      clearTimeout(savePageTimerRef.current);
+    }
+    savePageTimerRef.current = setTimeout(() => {
+      storageService.updateLastPage(bookId, newPage);
+    }, SAVE_PAGE_DEBOUNCE);
+  }, [pages.length, bookId]);
+
+  // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Navigation keys
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        e.preventDefault();
+        handlePageChange(currentPage + 1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        handlePageChange(currentPage - 1);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        handlePageChange(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        handlePageChange(pages.length - 1);
+      }
+
+      // Word overlay toggle
       if (e.key === 'w' || e.key === 'W') {
         setWordOverlayVisible(!wordOverlayVisible);
       }
@@ -232,24 +223,58 @@ export default function Reader({ bookId }: ReaderProps) {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [wordOverlayVisible, setWordOverlayVisible]);
+  }, [currentPage, pages.length, handlePageChange, wordOverlayVisible, setWordOverlayVisible]);
 
-  // Flatten paragraphs into sentence-level array for grid layout
-  const flattenedSentences = useMemo((): FlattenedSentence[] => {
-    if (!content) return [];
+  // Cleanup save timer on unmount
+  useEffect(() => {
+    return () => {
+      if (savePageTimerRef.current) {
+        clearTimeout(savePageTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Retranslate handler - clears cache and re-translates current page
+  const handleRetranslate = useCallback(async () => {
+    if (!content || !book) return;
+
+    // Clear all cached translations
+    await storageService.clearAllTranslations(bookId);
+    setTranslations(new Map());
+
+    // Reset all page states
+    const states = new Map<number, PageTranslationState>();
+    for (let i = 0; i < pages.length; i++) {
+      states.set(i, 'untranslated');
+    }
+    setPageTranslationStates(states);
+
+    // Current page will be re-translated by the useEffect
+  }, [content, book, bookId, pages.length]);
+
+  // Get flattened sentences for current page
+  const currentPageSentences = useMemo((): FlattenedSentence[] => {
+    if (!content || pages.length === 0) return [];
+
+    const range = getParagraphsForPage(pages, currentPage);
+    if (!range) return [];
 
     const result: FlattenedSentence[] = [];
     let globalIdx = 0;
 
-    content.paragraphs.forEach((paragraph, paragraphIdx) => {
-      const translation = translations.get(paragraphIdx);
+    for (let paraIdx = range.start; paraIdx < range.end; paraIdx++) {
+      const paragraph = content.paragraphs[paraIdx];
+      if (!paragraph) continue;
+
+      const translation = translations.get(paraIdx);
+      const isFirst = paraIdx === range.start;
+      const isLast = paraIdx === range.end - 1;
 
       if (translation && translation.sentences.length > 0) {
-        // We have translation data - use sentences from translation
         translation.sentences.forEach((sentence, localSentenceIdx) => {
           result.push({
             globalIdx: globalIdx++,
-            paragraphIdx,
+            paragraphIdx: paraIdx,
             localSentenceIdx,
             sentence,
             isFirstInParagraph: localSentenceIdx === 0,
@@ -257,11 +282,10 @@ export default function Reader({ bookId }: ReaderProps) {
           });
         });
       } else {
-        // No translation yet - create placeholder with original text
-        // Treat entire paragraph as one "sentence" for now
+        // No translation yet - create placeholder
         result.push({
           globalIdx: globalIdx++,
-          paragraphIdx,
+          paragraphIdx: paraIdx,
           localSentenceIdx: 0,
           sentence: null,
           originalText: paragraph.originalText,
@@ -269,10 +293,13 @@ export default function Reader({ bookId }: ReaderProps) {
           isLastInParagraph: true,
         });
       }
-    });
+    }
 
     return result;
-  }, [content, translations]);
+  }, [content, pages, currentPage, translations]);
+
+  // Check if current page is loading
+  const isCurrentPageLoading = pageTranslationStates.get(currentPage) === 'loading';
 
   if (isLoading) {
     return (
@@ -292,19 +319,31 @@ export default function Reader({ bookId }: ReaderProps) {
 
   return (
     <div className="h-screen flex flex-col bg-base-100">
-      <ReaderHeader title={book.title} onRetranslate={handleRetranslate} isTranslating={isTranslating} />
+      <ReaderHeader
+        title={book.title}
+        onRetranslate={handleRetranslate}
+        isTranslating={isCurrentPageLoading}
+      />
 
-      {/* Main content area - let SentenceGridView handle scrolling for virtualization */}
-      <main className="flex-1 min-h-0 px-8 py-6">
+      {/* Main content area */}
+      <main className="flex-1 min-h-0 px-8 py-6 overflow-hidden">
         <div className="max-w-6xl mx-auto h-full">
-          <SentenceGridView
-            sentences={flattenedSentences}
-            isTranslating={isTranslating}
+          <PageView
+            sentences={currentPageSentences}
             showWordOverlay={wordOverlayVisible}
             viewMode={viewMode}
+            isLoading={isCurrentPageLoading}
           />
         </div>
       </main>
+
+      {/* Page navigation */}
+      <PageNavigation
+        currentPage={currentPage}
+        pageCount={pages.length}
+        onPageChange={handlePageChange}
+        disabled={false}
+      />
     </div>
   );
 }

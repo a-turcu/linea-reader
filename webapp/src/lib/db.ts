@@ -166,5 +166,23 @@ export const storageService = {
   async getBookParagraphCount(bookId: string): Promise<number> {
     const content = await db.bookContents.get(bookId);
     return content?.paragraphs.length ?? 0;
+  },
+
+  /**
+   * Update last viewed page for a book (for restoring reading position)
+   */
+  async updateLastPage(bookId: string, pageIndex: number): Promise<void> {
+    await db.books.update(bookId, {
+      lastPage: pageIndex,
+      updatedAt: Date.now()
+    });
+  },
+
+  /**
+   * Get last viewed page for a book
+   */
+  async getLastPage(bookId: string): Promise<number> {
+    const book = await db.books.get(bookId);
+    return book?.lastPage ?? 0;
   }
 };

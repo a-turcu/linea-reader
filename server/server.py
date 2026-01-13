@@ -13,6 +13,7 @@ import re
 import json
 import uuid
 import asyncio
+import time
 from contextlib import asynccontextmanager
 from functools import lru_cache
 
@@ -436,8 +437,16 @@ class SentenceResult(BaseModel):
     groq_alignments: Dict[str, List[Tuple[int, int]]]
 
 
+class TimingInfo(BaseModel):
+    llm_ms: float = 0  # LLM API call time
+    alignment_ms: float = 0  # SimAlign time
+    sentence_split_ms: float = 0  # spaCy sentence splitting
+    total_ms: float = 0  # Total processing time
+
+
 class ParagraphTranslateResponse(BaseModel):
     sentences: List[SentenceResult]
+    timing: Optional[TimingInfo] = None
 
 
 async def translate_azure_internal(text: str, source_lang: str, target_lang: str) -> str:
@@ -682,10 +691,10 @@ async def translate_triplet_internal(
     sentences: List[str],
     source_lang: str,
     target_lang: str
-) -> List[Dict[str, str]]:
+) -> tuple[List[Dict[str, str]], float]:
     """
     Translate sentences using Llama 3.3-70B triplet approach.
-    Returns list of {"t4t", "w4w"} dictionaries indexed by sentence number.
+    Returns tuple of (list of {"t4t", "w4w"} dictionaries, llm_time_ms).
 
     Single API call produces both thought-for-thought and word-for-word translations.
     Uses numbered text format (not JSON) to avoid quote escaping issues.
@@ -711,6 +720,7 @@ async def translate_triplet_internal(
 
     print(f"[TRIPLET] Calling Llama 3.3-70B with {len(sentences)} sentences...", flush=True)
 
+    llm_start = time.perf_counter()
     completion = groq_client.chat.completions.create(
         model="llama-3.3-70b-versatile",
         messages=[
@@ -721,6 +731,7 @@ async def translate_triplet_internal(
         temperature=0.1,
         stream=False
     )
+    llm_time_ms = (time.perf_counter() - llm_start) * 1000
 
     content = completion.choices[0].message.content
     if not content:
@@ -731,33 +742,38 @@ async def translate_triplet_internal(
     # Parse the numbered format response
     triplets = parse_triplet_response(content, len(sentences))
 
-    print(f"[TRIPLET] Parsed {len(triplets)} triplets", flush=True)
-    return triplets
+    print(f"[TRIPLET] Parsed {len(triplets)} triplets in {llm_time_ms:.0f}ms", flush=True)
+    return triplets, llm_time_ms
 
 
 async def translate_with_fallback(
     sentences: List[str],
     source_lang: str,
     target_lang: str
-) -> tuple[List[str], List[str]]:
+) -> tuple[List[str], List[str], float]:
     """
     Translate with graceful fallback:
     1. Try triplet translation
     2. If fails, fall back to Azure-only (no W4W)
+
+    Returns (t4t_translations, w4w_translations, llm_time_ms)
     """
     try:
-        triplets = await translate_triplet_internal(sentences, source_lang, target_lang)
+        triplets, llm_time_ms = await translate_triplet_internal(sentences, source_lang, target_lang)
         triplets = validate_and_repair_triplets(sentences, triplets)
         return (
             [t["t4t"] for t in triplets],
-            [t["w4w"] for t in triplets]
+            [t["w4w"] for t in triplets],
+            llm_time_ms
         )
     except Exception as e:
         print(f"[WARN] Triplet translation failed, falling back to Azure: {e}", flush=True)
 
         # Fallback: Azure only (using pipe separator method)
+        azure_start = time.perf_counter()
         joined = " | ".join(sentences)
         azure_result = await translate_azure_internal(joined, source_lang, target_lang)
+        azure_time_ms = (time.perf_counter() - azure_start) * 1000
         azure_translations = [s.strip() for s in azure_result.split(" | ")]
 
         # Pad if needed
@@ -765,7 +781,7 @@ async def translate_with_fallback(
             azure_translations.append("")
 
         # Return empty W4W - webapp will show only T4T
-        return (azure_translations[:len(sentences)], [""] * len(sentences))
+        return (azure_translations[:len(sentences)], [""] * len(sentences), azure_time_ms)
 
 
 # LRU cache for alignment results - avoids recomputing alignments for repeated sentences
@@ -829,13 +845,18 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
     3. Translate via triplet (single LLM) or Azure+Groq (parallel) based on feature flag
     4. Align each sentence pair using SimAlign
 
-    Returns structured translation data for each sentence.
+    Returns structured translation data for each sentence with timing info.
     """
     try:
+        total_start = time.perf_counter()
+        llm_time_ms = 0.0
+        alignment_time_ms = 0.0
+
         # Step 0: Truncate to word limit
         text = truncate_to_word_limit(request.text, MAX_WORDS)
 
         # Step 1: Split into sentences (paragraph by paragraph to avoid cross-paragraph context issues)
+        split_start = time.perf_counter()
         nlp = get_nlp(request.source_lang)
 
         # Split on paragraph boundaries first, then sentence-split each paragraph individually
@@ -845,27 +866,31 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
             doc = nlp(para)
             para_sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
             sentences.extend(para_sentences)
+        split_time_ms = (time.perf_counter() - split_start) * 1000
 
         if not sentences:
-            return ParagraphTranslateResponse(sentences=[])
+            return ParagraphTranslateResponse(sentences=[], timing=TimingInfo())
 
         # Step 2: Choose translation method based on feature flag
         if USE_TRIPLET_TRANSLATION:
             # NEW: Single LLM call for both translations (with fallback to Azure-only)
-            azure_sentences, groq_sentences = await translate_with_fallback(
+            azure_sentences, groq_sentences, llm_time_ms = await translate_with_fallback(
                 sentences, request.source_lang, request.target_lang
             )
         else:
             # OLD: Parallel Azure + Groq calls with pipe separator
+            old_start = time.perf_counter()
             joined = " | ".join(sentences)
             azure_result, groq_result = await asyncio.gather(
                 translate_azure_internal(joined, request.source_lang, request.target_lang),
                 translate_groq_internal(joined, request.source_lang, request.target_lang)
             )
+            llm_time_ms = (time.perf_counter() - old_start) * 1000
             azure_sentences = [s.strip() for s in azure_result.split(" | ")]
             groq_sentences = [s.strip() for s in groq_result.split(" | ")]
 
         # Step 3: Process each sentence with alignment
+        align_start = time.perf_counter()
         results = []
         for i, orig in enumerate(sentences):
             azure_trans = azure_sentences[i] if i < len(azure_sentences) else ""
@@ -889,8 +914,20 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
                 azure_alignments=azure_align,
                 groq_alignments=groq_align
             ))
+        alignment_time_ms = (time.perf_counter() - align_start) * 1000
 
-        return ParagraphTranslateResponse(sentences=results)
+        total_time_ms = (time.perf_counter() - total_start) * 1000
+
+        timing = TimingInfo(
+            llm_ms=round(llm_time_ms, 1),
+            alignment_ms=round(alignment_time_ms, 1),
+            sentence_split_ms=round(split_time_ms, 1),
+            total_ms=round(total_time_ms, 1)
+        )
+
+        print(f"[TIMING] LLM: {llm_time_ms:.0f}ms | Align: {alignment_time_ms:.0f}ms | Split: {split_time_ms:.0f}ms | Total: {total_time_ms:.0f}ms", flush=True)
+
+        return ParagraphTranslateResponse(sentences=results, timing=timing)
 
     except HTTPException:
         raise

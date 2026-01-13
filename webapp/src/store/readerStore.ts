@@ -81,6 +81,10 @@ interface ReaderState {
   viewMode: 'side-by-side' | 'overlay' | 'original-only';
   isLoading: boolean;
 
+  // Pagination state
+  currentPage: number;
+  pageCount: number;
+
   // Translation cache (in-memory for fast access) - uses LRU eviction
   translationCache: Map<string, ParagraphTranslation>;
   pendingTranslations: Set<string>;
@@ -93,6 +97,12 @@ interface ReaderState {
   setWordOverlayVisible: (visible: boolean) => void;
   setViewMode: (mode: ReaderState['viewMode']) => void;
   setLoading: (loading: boolean) => void;
+
+  // Pagination actions
+  setCurrentPage: (page: number) => void;
+  setPageCount: (count: number) => void;
+  nextPage: () => void;
+  prevPage: () => void;
 
   // Translation cache actions
   getTranslation: (paragraphIndex: number) => ParagraphTranslation | undefined;
@@ -110,6 +120,8 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
   wordOverlayVisible: false,
   viewMode: 'side-by-side',
   isLoading: false,
+  currentPage: 0,
+  pageCount: 0,
   translationCache: new Map(),
   pendingTranslations: new Set(),
 
@@ -128,6 +140,19 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
   setViewMode: (mode) => set({ viewMode: mode }),
 
   setLoading: (loading) => set({ isLoading: loading }),
+
+  // Pagination actions
+  setCurrentPage: (page) => set({ currentPage: page }),
+
+  setPageCount: (count) => set({ pageCount: count }),
+
+  nextPage: () => set((state) => ({
+    currentPage: Math.min(state.currentPage + 1, state.pageCount - 1)
+  })),
+
+  prevPage: () => set((state) => ({
+    currentPage: Math.max(state.currentPage - 1, 0)
+  })),
 
   getTranslation: (paragraphIndex) => {
     const { bookId } = get();

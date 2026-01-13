@@ -1,5 +1,8 @@
 /**
  * Translation Service - API client for the server
+ *
+ * Uses single Groq LLM call (triplet translation) for both T4T and W4W translations.
+ * No longer uses two-phase progressive loading (Azure fast → Groq full).
  */
 
 import type {
@@ -8,14 +11,16 @@ import type {
   SplitSentencesRequest,
   SplitSentencesResponse,
   ParagraphTranslation,
-  SentenceTranslation
+  SentenceTranslation,
+  TimingInfo
 } from '@/types/translation';
 import { convertSimAlignToGroups } from '@/lib/alignmentUtils';
 
 const API_BASE = 'http://localhost:8000';
 
 /**
- * Translate a paragraph using the server's /translate-paragraph endpoint
+ * Translate a paragraph using the server's /translate-paragraph endpoint.
+ * Uses single Groq LLM call for both T4T and W4W translations (triplet translation).
  */
 export async function translateParagraph(
   text: string,
@@ -55,10 +60,18 @@ export async function translateParagraph(
     groqAlignments: convertSimAlignToGroups(s.groq_alignments, s.src_tokens, s.groq_tokens)
   }));
 
-  return {
+  // Include timing info if available
+  const result: ParagraphTranslation = {
     sentences,
     translatedAt: Date.now()
   };
+
+  if (data.timing) {
+    result.timing = data.timing;
+    console.log(`[Timing] LLM: ${data.timing.llm_ms}ms | Align: ${data.timing.alignment_ms}ms | Total: ${data.timing.total_ms}ms`);
+  }
+
+  return result;
 }
 
 /**
@@ -146,56 +159,6 @@ function countWords(text: string): number {
 }
 
 /**
- * Fast Azure-only translation for progressive loading.
- * Returns T4T translation quickly (~200-500ms) without W4W.
- * Groq fields will be empty.
- */
-export async function translateParagraphFast(
-  text: string,
-  sourceLang: string,
-  targetLang: string
-): Promise<ParagraphTranslation> {
-  const request: TranslateParagraphRequest = {
-    text,
-    source_lang: sourceLang,
-    target_lang: targetLang
-  };
-
-  const response = await fetch(`${API_BASE}/translate-paragraph-fast`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(request)
-  });
-
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Fast translation failed: ${error}`);
-  }
-
-  const data: TranslateParagraphResponse = await response.json();
-
-  // Convert raw response to our internal format
-  const sentences: SentenceTranslation[] = data.sentences.map(s => ({
-    original: s.original,
-    azure: s.azure,
-    groq: s.groq,
-    srcTokens: s.src_tokens,
-    azureTokens: s.azure_tokens,
-    groqTokens: s.groq_tokens,
-    azureAlignments: convertSimAlignToGroups(s.azure_alignments, s.src_tokens, s.azure_tokens),
-    groqAlignments: [] // Empty for fast translation
-  }));
-
-  return {
-    sentences,
-    translatedAt: Date.now(),
-    isPartial: true // Flag to indicate this needs full translation
-  };
-}
-
-/**
  * Progressive translation callback type
  */
 export type ProgressiveCallback = (
@@ -204,14 +167,14 @@ export type ProgressiveCallback = (
 ) => void;
 
 /**
- * Translate multiple paragraphs with progressive loading.
- * Shows Azure (T4T) results first, then updates with full Groq (W4W) results.
+ * Translate multiple paragraphs using single Groq LLM call (triplet translation).
+ * Returns both T4T and W4W translations in one request.
  *
  * @param paragraphs Array of paragraph texts
  * @param sourceLang Source language code
  * @param targetLang Target language code
- * @param onProgress Callback for progressive updates
- * @returns Final complete results
+ * @param onProgress Callback for results (called once with isComplete=true)
+ * @returns Complete translation results
  */
 export async function translatePageProgressive(
   paragraphs: { index: number; text: string }[],
@@ -243,35 +206,13 @@ export async function translatePageProgressive(
     combinedText += para.text + '\n\n';
   }
 
-  // Phase 1: Fast Azure-only translation
-  try {
-    const fastResult = await translateParagraphFast(combinedText, sourceLang, targetLang);
-    const fastResults = matchSentencesToParagraphs(fastResult, includedParagraphs, combinedText);
+  // Single call for both T4T and W4W (triplet translation)
+  const fullResult = await translateParagraph(combinedText, sourceLang, targetLang);
+  const fullResults = matchSentencesToParagraphs(fullResult, includedParagraphs, combinedText);
 
-    // Mark all as partial
-    for (const [, translation] of fastResults) {
-      translation.isPartial = true;
-    }
-
-    // Notify with fast results (not complete yet)
-    onProgress(fastResults, false);
-  } catch (error) {
-    console.error('Fast translation failed, falling back to full:', error);
-    // Continue to full translation even if fast fails
-  }
-
-  // Phase 2: Full translation with Groq
-  try {
-    const fullResult = await translateParagraph(combinedText, sourceLang, targetLang);
-    const fullResults = matchSentencesToParagraphs(fullResult, includedParagraphs, combinedText);
-
-    // Notify with complete results
-    onProgress(fullResults, true);
-    return fullResults;
-  } catch (error) {
-    console.error('Full translation failed:', error);
-    throw error;
-  }
+  // Notify with complete results
+  onProgress(fullResults, true);
+  return fullResults;
 }
 
 /**

@@ -2,6 +2,12 @@ export interface ParagraphTranslation {
   sentences: SentenceTranslation[];
   translatedAt: number;
   isPartial?: boolean;  // True if this is Azure-only (no Groq W4W yet)
+  timing?: {
+    llm_ms: number;
+    alignment_ms: number;
+    sentence_split_ms: number;
+    total_ms: number;
+  };
 }
 
 export interface SentenceTranslation {
@@ -35,6 +41,13 @@ export interface TranslateParagraphRequest {
   target_lang: string;
 }
 
+export interface TimingInfo {
+  llm_ms: number;           // LLM API call time
+  alignment_ms: number;     // SimAlign time
+  sentence_split_ms: number; // spaCy sentence splitting
+  total_ms: number;         // Total processing time
+}
+
 export interface TranslateParagraphResponse {
   sentences: Array<{
     original: string;
@@ -46,6 +59,7 @@ export interface TranslateParagraphResponse {
     azure_alignments: RawAlignment;
     groq_alignments: RawAlignment;
   }>;
+  timing?: TimingInfo;
 }
 
 export interface SplitSentencesRequest {

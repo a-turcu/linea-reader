@@ -8,6 +8,7 @@ export interface Book {
   updatedAt: number;
   progress: number; // 0-1 reading progress
   paragraphCount: number;
+  lastPage?: number; // Last viewed page index (for restoring position)
 }
 
 export interface BookContent {
