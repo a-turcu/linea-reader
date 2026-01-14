@@ -10,12 +10,14 @@ import { translatePage } from '@/services/translationService';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
+import DeleteConfirmDialog from './components/DeleteConfirmDialog';
 
 export default function LibraryPage() {
   const router = useRouter();
   const { books, setBooks, addBook, removeBook } = useLibraryStore();
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
 
   // Load books from IndexedDB on mount
   useEffect(() => {
@@ -36,14 +38,16 @@ export default function LibraryPage() {
     router.push(`/reader?bookId=${book.id}`);
   };
 
-  const handleDeleteBook = async (book: Book) => {
-    if (confirm(`Delete "${book.title}"? This cannot be undone.`)) {
-      try {
-        await storageService.deleteBook(book.id);
-        removeBook(book.id);
-      } catch (error) {
-        console.error('Failed to delete book:', error);
-      }
+  const handleDeleteBook = (book: Book) => {
+    setBookToDelete(book);
+  };
+
+  const handleConfirmDelete = async (book: Book) => {
+    try {
+      await storageService.deleteBook(book.id);
+      removeBook(book.id);
+    } catch (error) {
+      console.error('Failed to delete book:', error);
     }
   };
 
@@ -123,7 +127,8 @@ export default function LibraryPage() {
         createdAt: Date.now(),
         updatedAt: Date.now(),
         progress: 0,
-        paragraphCount: paragraphs.length
+        paragraphCount: paragraphs.length,
+        translationHidden: true // Start with translation hidden for self-testing
       };
 
       // Create book content
@@ -190,6 +195,14 @@ export default function LibraryPage() {
         isOpen={isImportOpen}
         onClose={() => setIsImportOpen(false)}
         onImport={handleImport}
+      />
+
+      {/* Delete confirmation dialog */}
+      <DeleteConfirmDialog
+        book={bookToDelete}
+        isOpen={bookToDelete !== null}
+        onClose={() => setBookToDelete(null)}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );

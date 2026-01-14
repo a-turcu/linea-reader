@@ -184,5 +184,15 @@ export const storageService = {
   async getLastPage(bookId: string): Promise<number> {
     const book = await db.books.get(bookId);
     return book?.lastPage ?? 0;
+  },
+
+  /**
+   * Update translation hidden state for a book (for self-testing mode)
+   */
+  async updateTranslationHidden(bookId: string, hidden: boolean): Promise<void> {
+    await db.books.update(bookId, {
+      translationHidden: hidden,
+      updatedAt: Date.now()
+    });
   }
 };

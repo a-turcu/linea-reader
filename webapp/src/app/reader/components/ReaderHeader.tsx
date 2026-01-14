@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { FiArrowLeft, FiEye, FiEyeOff, FiType, FiRefreshCw } from 'react-icons/fi';
+import { FiArrowLeft, FiType, FiRefreshCw } from 'react-icons/fi';
 import { useReaderStore } from '@/store/readerStore';
 import FontSettingsPanel from '@/components/FontSettingsPanel';
 
@@ -13,7 +13,7 @@ interface ReaderHeaderProps {
 }
 
 export default function ReaderHeader({ title, onRetranslate, isTranslating }: ReaderHeaderProps) {
-  const { wordOverlayVisible, toggleWordOverlay, viewMode, setViewMode } = useReaderStore();
+  const { wordOverlayVisible, toggleWordOverlay, translationHidden, toggleTranslationHidden } = useReaderStore();
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
 
   return (
@@ -29,22 +29,22 @@ export default function ReaderHeader({ title, onRetranslate, isTranslating }: Re
       </div>
 
       <div className="flex-none gap-2">
-        {/* View mode toggle */}
-        <button
-          className={`btn btn-sm ${viewMode === 'side-by-side' ? 'btn-primary' : 'btn-ghost'}`}
-          onClick={() => setViewMode(viewMode === 'side-by-side' ? 'original-only' : 'side-by-side')}
-          title={viewMode === 'side-by-side' ? 'Side-by-side view (click for original only)' : 'Original only (click for side-by-side)'}
-        >
-          {viewMode === 'side-by-side' ? '⧉' : '☰'}
-        </button>
-
-        {/* Word overlay toggle */}
+        {/* Word-for-word overlay toggle */}
         <button
           className={`btn btn-sm ${wordOverlayVisible ? 'btn-primary' : 'btn-ghost'}`}
           onClick={toggleWordOverlay}
-          title="Toggle word-for-word translations (W)"
+          title="Toggle word-for-word overlay (W)"
         >
-          {wordOverlayVisible ? <FiEye className="w-4 h-4" /> : <FiEyeOff className="w-4 h-4" />}
+          <span className="text-xs font-bold">W</span>
+        </button>
+
+        {/* Thought-for-thought translation toggle */}
+        <button
+          className={`btn btn-sm ${translationHidden ? 'btn-primary' : 'btn-ghost'}`}
+          onClick={toggleTranslationHidden}
+          title="Toggle translation column (T)"
+        >
+          <span className="text-xs font-bold">T</span>
         </button>
 
         {/* Retranslate button */}

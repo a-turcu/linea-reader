@@ -40,7 +40,7 @@ export default function Reader({ bookId }: ReaderProps) {
   // Debounce timer for saving last page
   const savePageTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const { wordOverlayVisible, setWordOverlayVisible, viewMode } = useReaderStore();
+  const { wordOverlayVisible, setWordOverlayVisible, translationHidden, setTranslationHidden, toggleTranslationHidden } = useReaderStore();
 
   // Load book data
   useEffect(() => {
@@ -66,6 +66,9 @@ export default function Reader({ bookId }: ReaderProps) {
           const lastPage = bookData.lastPage ?? 0;
           const validPage = Math.min(lastPage, calculatedPages.length - 1);
           setCurrentPage(Math.max(0, validPage));
+
+          // Restore translation hidden state (default to true for new books)
+          setTranslationHidden(bookData.translationHidden ?? true);
 
           // Initialize translation states based on cached translations
           const states = new Map<number, PageTranslationState>();
@@ -208,6 +211,11 @@ export default function Reader({ bookId }: ReaderProps) {
       if (e.key === 'Shift') {
         setWordOverlayVisible(true);
       }
+
+      // Translation hide toggle (for self-testing)
+      if (e.key === 't' || e.key === 'T') {
+        toggleTranslationHidden();
+      }
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
@@ -223,7 +231,7 @@ export default function Reader({ bookId }: ReaderProps) {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [currentPage, pages.length, handlePageChange, wordOverlayVisible, setWordOverlayVisible]);
+  }, [currentPage, pages.length, handlePageChange, wordOverlayVisible, setWordOverlayVisible, toggleTranslationHidden]);
 
   // Cleanup save timer on unmount
   useEffect(() => {
@@ -233,6 +241,13 @@ export default function Reader({ bookId }: ReaderProps) {
       }
     };
   }, []);
+
+  // Save translation hidden state when it changes
+  useEffect(() => {
+    if (book) {
+      storageService.updateTranslationHidden(bookId, translationHidden);
+    }
+  }, [bookId, book, translationHidden]);
 
   // Retranslate handler - clears cache and re-translates current page
   const handleRetranslate = useCallback(async () => {
@@ -332,7 +347,6 @@ export default function Reader({ bookId }: ReaderProps) {
             key={currentPage}
             sentences={currentPageSentences}
             showWordOverlay={wordOverlayVisible}
-            viewMode={viewMode}
             isLoading={isCurrentPageLoading}
           />
         </div>

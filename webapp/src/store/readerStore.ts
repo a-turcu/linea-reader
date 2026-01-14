@@ -78,6 +78,7 @@ interface ReaderState {
   paragraphs: Paragraph[];
   currentParagraphIndex: number;
   wordOverlayVisible: boolean;
+  translationHidden: boolean;
   viewMode: 'side-by-side' | 'overlay' | 'original-only';
   isLoading: boolean;
 
@@ -95,6 +96,8 @@ interface ReaderState {
   setCurrentParagraph: (index: number) => void;
   toggleWordOverlay: () => void;
   setWordOverlayVisible: (visible: boolean) => void;
+  toggleTranslationHidden: () => void;
+  setTranslationHidden: (hidden: boolean) => void;
   setViewMode: (mode: ReaderState['viewMode']) => void;
   setLoading: (loading: boolean) => void;
 
@@ -118,6 +121,7 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
   paragraphs: [],
   currentParagraphIndex: 0,
   wordOverlayVisible: false,
+  translationHidden: true, // Default to hidden for self-testing
   viewMode: 'side-by-side',
   isLoading: false,
   currentPage: 0,
@@ -136,6 +140,12 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
   })),
 
   setWordOverlayVisible: (visible) => set({ wordOverlayVisible: visible }),
+
+  toggleTranslationHidden: () => set((state) => ({
+    translationHidden: !state.translationHidden
+  })),
+
+  setTranslationHidden: (hidden) => set({ translationHidden: hidden }),
 
   setViewMode: (mode) => set({ viewMode: mode }),
 
