@@ -866,6 +866,24 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
             doc = nlp(para)
             para_sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
             sentences.extend(para_sentences)
+
+        # Fix spaCy quote-splitting issue: closing quotes sometimes become separate "sentences"
+        # Merge orphaned quotes back to previous sentence
+        import string
+        quote_chars = set('"\'""\u201C\u201D\u2018\u2019\u00AB\u00BB')
+        punct_chars = set(string.punctuation) | quote_chars
+
+        def is_only_punctuation(s: str) -> bool:
+            return all(c in punct_chars or c.isspace() for c in s)
+
+        merged_sentences = []
+        for sent in sentences:
+            if is_only_punctuation(sent) and merged_sentences:
+                # Merge orphaned punctuation/quotes to previous sentence
+                merged_sentences[-1] = merged_sentences[-1] + sent
+            else:
+                merged_sentences.append(sent)
+        sentences = merged_sentences
         split_time_ms = (time.perf_counter() - split_start) * 1000
 
         if not sentences:

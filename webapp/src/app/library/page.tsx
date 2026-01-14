@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { FiPlus, FiSettings } from 'react-icons/fi';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
+import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
+import { translatePage } from '@/services/translationService';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
@@ -43,6 +45,50 @@ export default function LibraryPage() {
         console.error('Failed to delete book:', error);
       }
     }
+  };
+
+  // Start translation in background after import
+  const startBackgroundTranslation = async (
+    book: Book,
+    paragraphs: Paragraph[]
+  ) => {
+    console.log(`[Background] Starting translation for "${book.title}"...`);
+
+    const pages = calculatePages(paragraphs);
+    console.log(`[Background] Book has ${pages.length} pages to translate`);
+
+    for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+      try {
+        const range = getParagraphsForPage(pages, pageIndex);
+        if (!range) continue;
+
+        // Get paragraphs for this page
+        const pageParagraphs = paragraphs
+          .slice(range.start, range.end)
+          .map(p => ({ index: p.index, text: p.originalText }));
+
+        console.log(`[Background] Translating page ${pageIndex + 1}/${pages.length} (${pageParagraphs.length} paragraphs)...`);
+
+        // Translate
+        const results = await translatePage(
+          pageParagraphs,
+          book.sourceLanguage,
+          book.targetLanguage
+        );
+
+        // Cache results to IndexedDB
+        for (const [index, translation] of results) {
+          await storageService.saveTranslation(book.id, index, translation);
+        }
+
+        console.log(`[Background] Page ${pageIndex + 1}/${pages.length} complete`);
+      } catch (error) {
+        console.error(`[Background] Failed to translate page ${pageIndex + 1}:`, error);
+        // Continue with next page even if one fails
+      }
+    }
+
+    console.log(`[Background] Translation complete for "${book.title}"`);
   };
 
   const handleImport = async (
@@ -92,6 +138,9 @@ export default function LibraryPage() {
 
       // Update store
       addBook(book);
+
+      // Start background translation (don't await - runs async)
+      startBackgroundTranslation(book, paragraphs);
     } catch (error) {
       console.error('Failed to import file:', error);
       alert('Failed to import file. Please try again.');

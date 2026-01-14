@@ -90,7 +90,7 @@ export default function PageView({
         {/* Right column - Translation (with loading state) */}
         <div className="text-base-content/80" style={{ lineHeight: originalLineHeight }}>
           {isLoading ? (
-            <div className="flex items-center gap-2 text-base-content/50">
+            <div className="flex justify-center gap-2 text-base-content/50">
               <span className="loading loading-spinner loading-sm"></span>
               <span>Translating...</span>
             </div>

@@ -329,6 +329,7 @@ export default function Reader({ bookId }: ReaderProps) {
       <main className="flex-1 min-h-0 px-8 py-6 overflow-hidden">
         <div className="max-w-6xl mx-auto h-full">
           <PageView
+            key={currentPage}
             sentences={currentPageSentences}
             showWordOverlay={wordOverlayVisible}
             viewMode={viewMode}

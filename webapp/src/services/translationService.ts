@@ -200,10 +200,13 @@ export async function translatePageProgressive(
     totalWords += wordCount;
   }
 
-  // Build combined text
+  // Build combined text (no trailing separator)
   let combinedText = '';
-  for (const para of includedParagraphs) {
-    combinedText += para.text + '\n\n';
+  for (let i = 0; i < includedParagraphs.length; i++) {
+    combinedText += includedParagraphs[i].text;
+    if (i < includedParagraphs.length - 1) {
+      combinedText += '\n\n';
+    }
   }
 
   // Single call for both T4T and W4W (triplet translation)
@@ -326,12 +329,16 @@ export async function translatePage(
   const paragraphRanges: { index: number; start: number; end: number }[] = [];
   let combinedText = '';
 
-  for (const para of includedParagraphs) {
+  for (let i = 0; i < includedParagraphs.length; i++) {
+    const para = includedParagraphs[i];
     const start = combinedText.length;
     combinedText += para.text;
     const end = combinedText.length;
     paragraphRanges.push({ index: para.index, start, end });
-    combinedText += '\n\n'; // Add separator (not included in range)
+    // Add separator between paragraphs (not after last one)
+    if (i < includedParagraphs.length - 1) {
+      combinedText += '\n\n';
+    }
   }
 
   // Call the server's translate-paragraph endpoint
