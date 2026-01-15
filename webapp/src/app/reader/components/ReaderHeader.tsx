@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { FiArrowLeft, FiType, FiRefreshCw } from 'react-icons/fi';
+import { FiArrowLeft, FiSliders, FiRefreshCw } from 'react-icons/fi';
 import { useReaderStore } from '@/store/readerStore';
 import FontSettingsPanel from '@/components/FontSettingsPanel';
 
@@ -28,10 +28,10 @@ export default function ReaderHeader({ title, onRetranslate, isTranslating }: Re
         <h1 className="text-lg font-semibold truncate">{title}</h1>
       </div>
 
-      <div className="flex-none gap-2">
+      <div className="flex-none flex items-center gap-1">
         {/* Word-for-word overlay toggle */}
         <button
-          className={`btn btn-sm ${wordOverlayVisible ? 'btn-primary' : 'btn-ghost'}`}
+          className={`btn btn-sm btn-square ${wordOverlayVisible ? 'btn-primary' : 'btn-ghost'}`}
           onClick={toggleWordOverlay}
           title="Toggle word-for-word overlay (W)"
         >
@@ -40,17 +40,17 @@ export default function ReaderHeader({ title, onRetranslate, isTranslating }: Re
 
         {/* Thought-for-thought translation toggle */}
         <button
-          className={`btn btn-sm ${translationHidden ? 'btn-primary' : 'btn-ghost'}`}
+          className={`btn btn-sm btn-square ${translationHidden ? 'btn-primary' : 'btn-ghost'}`}
           onClick={toggleTranslationHidden}
           title="Toggle translation column (T)"
         >
-          <span className="text-xs font-bold">T</span>
+          <span className="text-sm font-bold">T</span>
         </button>
 
         {/* Retranslate button */}
         {onRetranslate && (
           <button
-            className="btn btn-sm btn-ghost"
+            className="btn btn-sm btn-square btn-ghost"
             onClick={onRetranslate}
             disabled={isTranslating}
             title="Clear cache and retranslate"
@@ -62,11 +62,11 @@ export default function ReaderHeader({ title, onRetranslate, isTranslating }: Re
         {/* Font settings button */}
         <div className="relative">
           <button
-            className={`btn btn-sm ${fontPanelOpen ? 'btn-primary' : 'btn-ghost'} btn-circle`}
+            className={`btn btn-sm btn-square ${fontPanelOpen ? 'btn-primary' : 'btn-ghost'}`}
             onClick={() => setFontPanelOpen(!fontPanelOpen)}
             title="Text settings"
           >
-            <FiType className="w-5 h-5" />
+            <FiSliders className="w-4 h-4" />
           </button>
           <FontSettingsPanel
             isOpen={fontPanelOpen}

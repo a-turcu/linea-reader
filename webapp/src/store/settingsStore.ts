@@ -42,9 +42,9 @@ export const FONT_FAMILIES: Record<FontFamily, string> = {
 
 // Font size limits
 export const FONT_SIZE_LIMITS = {
-  MIN: 12,
-  MAX: 28,
-  DEFAULT: 18,
+  MIN: 18,
+  MAX: 35,
+  DEFAULT: 21,
 } as const;
 
 // Line height limits

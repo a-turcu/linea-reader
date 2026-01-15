@@ -8,7 +8,7 @@ interface TranslationCoverProps {
 }
 
 // Minimum top position to avoid covering header buttons
-const HEADER_HEIGHT = 64;
+const HEADER_HEIGHT = 72;
 
 /**
  * A cover that hides the translation column for self-testing.
