@@ -7,6 +7,9 @@ interface TranslationCoverProps {
   onReveal: () => void;
 }
 
+// Minimum top position to avoid covering header buttons
+const HEADER_HEIGHT = 64;
+
 /**
  * A cover that hides the translation column for self-testing.
  * Designed for quick toggling - snappy animation, minimal distraction.
@@ -14,18 +17,27 @@ interface TranslationCoverProps {
  * Uses fixed positioning to avoid affecting scroll dimensions.
  */
 export default function TranslationCover({ isVisible, onReveal }: TranslationCoverProps) {
-  const [shouldRender, setShouldRender] = useState(false);
-  const [isAnimating, setIsAnimating] = useState(false);
+  // Start with shouldRender and isAnimating matching isVisible to prevent flash on page changes
+  const [shouldRender, setShouldRender] = useState(isVisible);
+  const [isAnimating, setIsAnimating] = useState(isVisible);
   const [columnRect, setColumnRect] = useState<DOMRect | null>(null);
   const anchorRef = useRef<HTMLDivElement>(null);
+  const isInitialMount = useRef(true);
 
   useEffect(() => {
     if (isVisible) {
       setShouldRender(true);
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => setIsAnimating(true));
-      });
+      // Skip animation delay on initial mount to prevent flash
+      if (isInitialMount.current) {
+        setIsAnimating(true);
+        isInitialMount.current = false;
+      } else {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => setIsAnimating(true));
+        });
+      }
     } else {
+      isInitialMount.current = false;
       setIsAnimating(false);
       const timer = setTimeout(() => setShouldRender(false), 100);
       return () => clearTimeout(timer);
@@ -68,10 +80,10 @@ export default function TranslationCover({ isVisible, onReveal }: TranslationCov
           isAnimating ? 'opacity-100' : 'opacity-0'
         }`}
         style={{
-          top: columnRect ? columnRect.top : 0,
+          top: columnRect ? Math.max(columnRect.top, HEADER_HEIGHT) : HEADER_HEIGHT,
           bottom: 60, // Fixed distance from bottom for navigation
           left: columnRect ? columnRect.left - 16 : '50%',
-          width: columnRect ? columnRect.width + 32 : '50%',
+          width: columnRect ? columnRect.width + 16 : '50%', // +16 to compensate for left offset, stops at column edge
         }}
         onClick={onReveal}
         role="button"
