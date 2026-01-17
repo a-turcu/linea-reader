@@ -54,15 +54,32 @@ export async function parseEpub(
 ): Promise<ParsedEpub> {
   const opts = { ...DEFAULT_OPTIONS, ...options };
   const arrayBuffer = await file.arrayBuffer();
+  console.log('[EPUB] Creating book from ArrayBuffer, size:', arrayBuffer.byteLength);
+
   const book = ePub(arrayBuffer);
 
+  // Wait for all book parts to be loaded
   await book.ready;
+  console.log('[EPUB] Book ready');
+
+  // Explicitly wait for spine to be loaded
+  await book.loaded.spine;
+  console.log('[EPUB] Spine loaded');
+
+  // Also wait for navigation and metadata
+  await book.loaded.metadata;
+  await book.loaded.navigation;
+  console.log('[EPUB] All parts loaded');
+
+  console.log('[EPUB] Book spine:', book.spine);
 
   // Extract metadata
   const metadata = await extractMetadata(book);
+  console.log('[EPUB] Metadata:', metadata);
 
   // Extract content from all spine sections
   const paragraphs = await extractContent(book, opts);
+  console.log('[EPUB] Total paragraphs extracted:', paragraphs.length);
 
   return {
     ...metadata,
@@ -104,15 +121,91 @@ async function extractContent(
   const paragraphs: Paragraph[] = [];
   let paragraphIndex = 0;
 
-  // Get spine items (use type assertion for missing types)
-  const spine = book.spine as unknown as ExtendedSpine;
-  const spineItems = spine?.spineItems || [];
+  // Use spine.each() to iterate through sections (correct epubjs API)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const spine = book.spine as any;
+  console.log('[EPUB] Spine object:', spine);
+  console.log('[EPUB] Spine length:', spine?.length);
 
-  for (const item of spineItems) {
+  // Collect all sections first
+  const sections: EpubSection[] = [];
+
+  // Method 1: Try spine.each() (the documented API)
+  if (spine && typeof spine.each === 'function') {
+    spine.each((section: EpubSection) => {
+      sections.push(section);
+    });
+    console.log('[EPUB] Got sections via each():', sections.length);
+  }
+
+  // Method 2: Fallback to iterating by index
+  if (sections.length === 0 && spine && typeof spine.get === 'function') {
+    console.log('[EPUB] Trying spine.get(index) method...');
+    let index = 0;
+    let section = spine.get(index);
+    while (section) {
+      sections.push(section);
+      index++;
+      section = spine.get(index);
+    }
+    console.log('[EPUB] Got sections via get():', sections.length);
+  }
+
+  // Method 3: Check for spineItems array
+  if (sections.length === 0 && spine?.spineItems) {
+    console.log('[EPUB] Trying spineItems array...');
+    sections.push(...spine.spineItems);
+    console.log('[EPUB] Got sections via spineItems:', sections.length);
+  }
+
+  if (sections.length === 0) {
+    console.error('[EPUB] Could not find any sections in spine!');
+    return paragraphs;
+  }
+
+  // Process each section
+  for (let i = 0; i < sections.length; i++) {
+    const section = sections[i];
     try {
-      // Load section content
-      const doc = await item.load(book.load.bind(book));
-      if (!doc) continue;
+      console.log(`[EPUB] Loading section ${i + 1}/${sections.length}:`, section.href);
+
+      // Try render() first (returns HTML string), then parse it
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const sectionAny = section as any;
+
+      let doc: Document | null = null;
+
+      // Method 1: Use render() to get HTML string
+      if (typeof sectionAny.render === 'function') {
+        try {
+          const html = await sectionAny.render(book.load.bind(book));
+          console.log('[EPUB] Got HTML from render(), length:', html?.length);
+          if (html) {
+            const parser = new DOMParser();
+            doc = parser.parseFromString(html, 'text/html');
+          }
+        } catch (e) {
+          console.warn('[EPUB] render() failed:', e);
+        }
+      }
+
+      // Method 2: Use load() to get document
+      if (!doc && typeof sectionAny.load === 'function') {
+        try {
+          doc = await sectionAny.load(book.load.bind(book));
+          console.log('[EPUB] Got doc from load():', doc);
+        } catch (e) {
+          console.warn('[EPUB] load() failed:', e);
+        }
+      }
+
+      if (!doc) {
+        console.warn(`[EPUB] Could not load section ${i + 1}`);
+        continue;
+      }
+
+      // Check what we got
+      console.log('[EPUB] Doc body:', doc.body ? 'exists' : 'null');
 
       // Extract paragraphs from this section
       const sectionParagraphs = extractParagraphsFromDocument(
@@ -121,13 +214,16 @@ async function extractContent(
         options
       );
 
+      console.log(`[EPUB] Section ${i + 1} paragraphs:`, sectionParagraphs.length);
       paragraphs.push(...sectionParagraphs);
       paragraphIndex += sectionParagraphs.length;
 
       // Unload to free memory
-      item.unload();
+      if (typeof sectionAny.unload === 'function') {
+        sectionAny.unload();
+      }
     } catch (error) {
-      console.warn(`Failed to load section ${item.href}:`, error);
+      console.warn(`[EPUB] Failed to load section ${i + 1}:`, error);
     }
   }
 
