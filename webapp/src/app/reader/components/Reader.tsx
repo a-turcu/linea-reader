@@ -76,9 +76,11 @@ export default function Reader({ bookId }: ReaderProps) {
             const range = getParagraphsForPage(calculatedPages, i);
             if (range) {
               // Check if all paragraphs in this page are translated
+              // Use paragraph.index (not array position) since translations are keyed by index
               let allTranslated = true;
               for (let j = range.start; j < range.end; j++) {
-                if (!cachedTranslations.has(j)) {
+                const paraIndex = contentData.paragraphs[j].index;
+                if (!cachedTranslations.has(paraIndex)) {
                   allTranslated = false;
                   break;
                 }
@@ -285,7 +287,7 @@ export default function Reader({ bookId }: ReaderProps) {
       const paragraph = content.paragraphs[paraIdx];
       if (!paragraph) continue;
 
-      const translation = translations.get(paraIdx);
+      const translation = translations.get(paragraph.index);
       const isFirst = paraIdx === range.start;
       const isLast = paraIdx === range.end - 1;
 
