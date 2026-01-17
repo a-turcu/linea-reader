@@ -2,12 +2,20 @@
 
 import React from 'react';
 import type { FlattenedSentence } from '@/types/translation';
+import type { ElementType } from '@/types/book';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
 import { wordOverlayConfig } from '@/config/wordOverlay';
 import AlignedSentence from './AlignedSentence';
 import WordOverlay from './WordOverlay';
 import TranslationCover from './TranslationCover';
+
+// Grouped paragraph info with element type
+interface ParagraphGroup {
+  sentences: FlattenedSentence[];
+  elementType?: ElementType;
+  headingLevel?: number;
+}
 
 interface PageViewProps {
   sentences: FlattenedSentence[];
@@ -53,8 +61,8 @@ export default function PageView({
         {/* Left column - Original text (always visible) */}
         <div style={{ lineHeight: originalLineHeight }}>
           {paragraphs.map((para, paraIdx) => (
-            <p key={paraIdx} className="mb-4">
-              {para.map((flatSentence) => (
+            <p key={paraIdx} className={getElementClasses(para.elementType, para.headingLevel)}>
+              {para.sentences.map((flatSentence) => (
                 <OriginalContent
                   key={flatSentence.globalIdx}
                   flatSentence={flatSentence}
@@ -80,8 +88,8 @@ export default function PageView({
             </div>
           ) : (
             paragraphs.map((para, paraIdx) => (
-              <p key={paraIdx} className="mb-4">
-                {para.map((flatSentence) => (
+              <p key={paraIdx} className={getElementClasses(para.elementType, para.headingLevel)}>
+                {para.sentences.map((flatSentence) => (
                   <TranslationContent
                     key={flatSentence.globalIdx}
                     flatSentence={flatSentence}
@@ -96,29 +104,57 @@ export default function PageView({
   );
 }
 
-// Group sentences by paragraph index
-function groupByParagraph(sentences: FlattenedSentence[]): FlattenedSentence[][] {
-  const paragraphs: FlattenedSentence[][] = [];
-  let currentPara: FlattenedSentence[] = [];
+// Group sentences by paragraph index with element type info
+function groupByParagraph(sentences: FlattenedSentence[]): ParagraphGroup[] {
+  const paragraphs: ParagraphGroup[] = [];
+  let currentGroup: ParagraphGroup | null = null;
   let currentParaIdx = -1;
 
   for (const sentence of sentences) {
     if (sentence.paragraphIdx !== currentParaIdx) {
-      if (currentPara.length > 0) {
-        paragraphs.push(currentPara);
+      if (currentGroup && currentGroup.sentences.length > 0) {
+        paragraphs.push(currentGroup);
       }
-      currentPara = [sentence];
+      currentGroup = {
+        sentences: [sentence],
+        elementType: sentence.elementType,
+        headingLevel: sentence.headingLevel,
+      };
       currentParaIdx = sentence.paragraphIdx;
     } else {
-      currentPara.push(sentence);
+      currentGroup?.sentences.push(sentence);
     }
   }
 
-  if (currentPara.length > 0) {
-    paragraphs.push(currentPara);
+  if (currentGroup && currentGroup.sentences.length > 0) {
+    paragraphs.push(currentGroup);
   }
 
   return paragraphs;
+}
+
+// Get CSS classes for element type
+function getElementClasses(elementType?: ElementType, headingLevel?: number): string {
+  if (elementType === 'heading' || elementType === 'title') {
+    const level = headingLevel || 1;
+    switch (level) {
+      case 1:
+        return 'text-2xl font-bold mb-6 mt-4';
+      case 2:
+        return 'text-xl font-semibold mb-4 mt-3';
+      case 3:
+        return 'text-lg font-medium mb-3 mt-2';
+      case 4:
+        return 'text-base font-medium mb-2 mt-2';
+      default:
+        return 'text-base font-medium mb-2';
+    }
+  }
+  if (elementType === 'blockquote') {
+    return 'mb-4 pl-4 border-l-4 border-base-300 italic';
+  }
+  // Default paragraph styling
+  return 'mb-4';
 }
 
 // Render original side content

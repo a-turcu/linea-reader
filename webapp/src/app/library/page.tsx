@@ -8,6 +8,7 @@ import { storageService } from '@/lib/db';
 import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
 import { translatePage } from '@/services/translationService';
 import type { Book, BookContent, Paragraph } from '@/types/book';
+import { parseEpub } from '@/lib/epubParser';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
 import DeleteConfirmDialog from './components/DeleteConfirmDialog';
@@ -66,10 +67,14 @@ export default function LibraryPage() {
         const range = getParagraphsForPage(pages, pageIndex);
         if (!range) continue;
 
-        // Get paragraphs for this page
+        // Get paragraphs for this page with element type info
         const pageParagraphs = paragraphs
           .slice(range.start, range.end)
-          .map(p => ({ index: p.index, text: p.originalText }));
+          .map(p => ({
+            index: p.index,
+            text: p.originalText,
+            elementType: p.elementType,
+          }));
 
         console.log(`[Background] Translating page ${pageIndex + 1}/${pages.length} (${pageParagraphs.length} paragraphs)...`);
 
@@ -102,33 +107,60 @@ export default function LibraryPage() {
     targetLanguage: string
   ) => {
     try {
-      // Read file content
-      const text = await file.text();
+      const extension = file.name.split('.').pop()?.toLowerCase();
+      let paragraphs: Paragraph[];
+      let bookMetadata: Partial<Book> = {};
 
-      // Parse into paragraphs (split on double newlines or single newlines for TXT)
-      const rawParagraphs = text
-        .split(/\n\s*\n/)
-        .map(p => p.trim())
-        .filter(p => p.length > 0);
+      if (extension === 'epub') {
+        // Parse EPUB file
+        console.log('[Import] Parsing EPUB file...');
+        const parsed = await parseEpub(file);
 
-      // Create paragraphs array
-      const paragraphs: Paragraph[] = rawParagraphs.map((text, index) => ({
-        index,
-        originalText: text,
-        status: 'pending' as const
-      }));
+        paragraphs = parsed.paragraphs;
+        bookMetadata = {
+          title: parsed.title || title,
+          author: parsed.author,
+          format: 'epub',
+          coverImageUrl: parsed.coverImageUrl,
+        };
+
+        console.log(`[Import] Extracted ${paragraphs.length} paragraphs from EPUB`);
+        const headingCount = paragraphs.filter(p => p.elementType === 'heading').length;
+        console.log(`[Import] Found ${headingCount} headings`);
+      } else {
+        // Parse TXT file
+        const text = await file.text();
+
+        // Parse into paragraphs (split on double newlines)
+        const rawParagraphs = text
+          .split(/\n\s*\n/)
+          .map(p => p.trim())
+          .filter(p => p.length > 0);
+
+        // Create paragraphs array
+        paragraphs = rawParagraphs.map((text, index) => ({
+          index,
+          originalText: text,
+          status: 'pending' as const,
+        }));
+
+        bookMetadata = { format: 'txt' };
+      }
 
       // Create book metadata
       const book: Book = {
         id: crypto.randomUUID(),
-        title,
+        title: bookMetadata.title || title,
+        author: bookMetadata.author,
         sourceLanguage,
         targetLanguage,
         createdAt: Date.now(),
         updatedAt: Date.now(),
         progress: 0,
         paragraphCount: paragraphs.length,
-        translationHidden: true // Start with translation hidden for self-testing
+        translationHidden: true, // Start with translation hidden for self-testing
+        format: bookMetadata.format,
+        coverImageUrl: bookMetadata.coverImageUrl,
       };
 
       // Create book content

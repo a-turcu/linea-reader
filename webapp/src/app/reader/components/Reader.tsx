@@ -114,10 +114,14 @@ export default function Reader({ bookId }: ReaderProps) {
     setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'loading'));
 
     try {
-      // Get paragraphs for this page
+      // Get paragraphs for this page with element type info
       const pageParagraphs = content.paragraphs
         .slice(range.start, range.end)
-        .map(p => ({ index: p.index, text: p.originalText }));
+        .map(p => ({
+          index: p.index,
+          text: p.originalText,
+          elementType: p.elementType,
+        }));
 
       console.log(`Translating page ${pageIndex + 1} (${pageParagraphs.length} paragraphs)...`);
 
@@ -294,6 +298,8 @@ export default function Reader({ bookId }: ReaderProps) {
             sentence,
             isFirstInParagraph: localSentenceIdx === 0,
             isLastInParagraph: localSentenceIdx === translation.sentences.length - 1,
+            elementType: paragraph.elementType,
+            headingLevel: paragraph.headingLevel,
           });
         });
       } else {
@@ -306,6 +312,8 @@ export default function Reader({ bookId }: ReaderProps) {
           originalText: paragraph.originalText,
           isFirstInParagraph: true,
           isLastInParagraph: true,
+          elementType: paragraph.elementType,
+          headingLevel: paragraph.headingLevel,
         });
       }
     }

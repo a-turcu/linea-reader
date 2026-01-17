@@ -10,8 +10,10 @@
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.13.18",
+    "@zip.js/zip.js": "^2.8.15",
     "daisyui": "^5.5.14",
     "dexie": "^4.2.1",
+    "epubjs": "^0.3.93",
     "next": "16.1.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",

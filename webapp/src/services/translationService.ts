@@ -14,7 +14,15 @@ import type {
   SentenceTranslation,
   TimingInfo
 } from '@/types/translation';
+import type { ElementType } from '@/types/book';
 import { convertSimAlignToGroups } from '@/lib/alignmentUtils';
+
+// Input type for translatePage with optional element type
+export interface TranslateInput {
+  index: number;
+  text: string;
+  elementType?: ElementType;
+}
 
 const API_BASE = 'http://localhost:8000';
 
@@ -170,14 +178,14 @@ export type ProgressiveCallback = (
  * Translate multiple paragraphs using single Groq LLM call (triplet translation).
  * Returns both T4T and W4W translations in one request.
  *
- * @param paragraphs Array of paragraph texts
+ * @param paragraphs Array of paragraph texts with optional element type
  * @param sourceLang Source language code
  * @param targetLang Target language code
  * @param onProgress Callback for results (called once with isComplete=true)
  * @returns Complete translation results
  */
 export async function translatePageProgressive(
-  paragraphs: { index: number; text: string }[],
+  paragraphs: TranslateInput[],
   sourceLang: string,
   targetLang: string,
   onProgress: ProgressiveCallback
@@ -189,7 +197,7 @@ export async function translatePageProgressive(
 
   // Collect paragraphs up to word limit
   let totalWords = 0;
-  const includedParagraphs: { index: number; text: string }[] = [];
+  const includedParagraphs: TranslateInput[] = [];
 
   for (const para of paragraphs) {
     const wordCount = countWords(para.text);
@@ -223,7 +231,7 @@ export async function translatePageProgressive(
  */
 function matchSentencesToParagraphs(
   translation: ParagraphTranslation,
-  paragraphs: { index: number; text: string }[],
+  paragraphs: TranslateInput[],
   combinedText: string
 ): Map<number, ParagraphTranslation> {
   const results = new Map<number, ParagraphTranslation>();
@@ -298,13 +306,16 @@ function matchSentencesToParagraphs(
  * 3. Server uses spaCy to split sentences, translates via Azure+Groq
  * 4. Match returned sentences back to original paragraphs
  *
- * @param paragraphs Array of paragraph texts
+ * Handles element types (headings, paragraphs, etc.) - headings are
+ * translated as single sentences without needing special handling.
+ *
+ * @param paragraphs Array of paragraph texts with optional element type
  * @param sourceLang Source language code
  * @param targetLang Target language code
  * @returns Map of paragraph index -> ParagraphTranslation
  */
 export async function translatePage(
-  paragraphs: { index: number; text: string }[],
+  paragraphs: TranslateInput[],
   sourceLang: string,
   targetLang: string
 ): Promise<Map<number, ParagraphTranslation>> {
@@ -312,9 +323,15 @@ export async function translatePage(
 
   if (paragraphs.length === 0) return results;
 
+  // Log element types for debugging
+  const headingCount = paragraphs.filter(p => p.elementType === 'heading').length;
+  if (headingCount > 0) {
+    console.log(`[Translation] Processing ${paragraphs.length} items (${headingCount} headings)`);
+  }
+
   // Collect paragraphs up to word limit
   let totalWords = 0;
-  const includedParagraphs: { index: number; text: string }[] = [];
+  const includedParagraphs: TranslateInput[] = [];
 
   for (const para of paragraphs) {
     const wordCount = countWords(para.text);

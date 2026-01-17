@@ -71,6 +71,8 @@ export interface SplitSentencesResponse {
   sentences: string[];
 }
 
+import type { ElementType } from './book';
+
 // Flattened sentence for grid layout (one row per sentence pair)
 export interface FlattenedSentence {
   globalIdx: number;              // Unique index for React key
@@ -80,4 +82,6 @@ export interface FlattenedSentence {
   originalText?: string;          // Fallback if no translation yet
   isFirstInParagraph: boolean;    // For visual paragraph breaks
   isLastInParagraph: boolean;
+  elementType?: ElementType;      // Element type (heading, paragraph, etc.)
+  headingLevel?: number;          // 1-6 for h1-h6 elements
 }
