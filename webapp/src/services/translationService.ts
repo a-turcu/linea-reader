@@ -361,6 +361,9 @@ export async function translatePage(
   // Call the server's translate-paragraph endpoint
   const translation = await translateParagraph(combinedText, sourceLang, targetLang);
 
+  // Debug: log what the server returned
+  console.log(`[Translation] Server returned ${translation.sentences.length} sentences for ${includedParagraphs.length} paragraphs`);
+
   // Match sentences to paragraphs using positional matching
   // Find where each sentence.original appears in combinedText and assign to correct paragraph
   const paragraphSentences = new Map<number, SentenceTranslation[]>();
@@ -370,40 +373,83 @@ export async function translatePage(
     paragraphSentences.set(para.index, []);
   }
 
+  // Normalize quotes: convert all quote types to straight ASCII, then strip from ends
+  // This creates a "core" text for matching purposes
+  const getMatchableCore = (text: string): string => {
+    return text
+      // First normalize all quotes to ASCII
+      .replace(/[\u2018\u2019\u201A\u201B\u2032\u2035\u0060]/g, "'")
+      .replace(/[\u201C\u201D\u201E\u201F\u00AB\u00BB]/g, '"')
+      // Then strip all quotes from start and end for matching
+      .replace(/^['"]+/, '')
+      .replace(/['"]+$/, '');
+  };
+
+  // Pre-compute matchable version of combined text
+  const normalizedCombined = combinedText
+    .replace(/[\u2018\u2019\u201A\u201B\u2032\u2035\u0060]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F\u00AB\u00BB]/g, '"');
+
   // Track search position to match sentences in order (prevents earlier occurrences
   // from stealing matches meant for later sentences)
   let searchPos = 0;
 
   for (const sentence of translation.sentences) {
-    // Find position of this sentence starting from where we left off
-    let sentencePos = combinedText.indexOf(sentence.original, searchPos);
+    // Get the core text for matching (quotes normalized and stripped from ends)
+    const sentenceCore = getMatchableCore(sentence.original);
+
+    // Find the core in the normalized combined text
+    let sentencePos = normalizedCombined.indexOf(sentenceCore, searchPos);
 
     if (sentencePos === -1) {
-      // Sentence not found exactly - try case-insensitive search from searchPos
-      const lowerCombined = combinedText.toLowerCase();
-      const lowerSentence = sentence.original.toLowerCase();
-      sentencePos = lowerCombined.indexOf(lowerSentence, searchPos);
+      // Try case-insensitive search
+      sentencePos = normalizedCombined.toLowerCase().indexOf(sentenceCore.toLowerCase(), searchPos);
+    }
 
+    if (sentencePos === -1) {
+      // Still not found - try from beginning as fallback
+      sentencePos = normalizedCombined.indexOf(sentenceCore);
       if (sentencePos === -1) {
-        // Still not found - try from beginning as fallback
-        sentencePos = combinedText.indexOf(sentence.original);
-        if (sentencePos === -1) {
-          sentencePos = lowerCombined.indexOf(lowerSentence);
-        }
+        sentencePos = normalizedCombined.toLowerCase().indexOf(sentenceCore.toLowerCase());
       }
     }
 
     if (sentencePos === -1) {
       // Sentence truly not found anywhere, skip it
+      console.warn(`[Translation] Could not match sentence to paragraph:`, {
+        original: sentence.original,
+        core: sentenceCore,
+        searchedFrom: searchPos,
+        combinedTextLength: combinedText.length
+      });
       continue;
     }
 
+    // Find the actual boundaries in the original text
+    // The core might be offset by leading quotes in the original
+    let actualStart = sentencePos;
+    let actualEnd = sentencePos + sentenceCore.length;
+
+    // Expand backwards to include leading quotes
+    while (actualStart > 0 && /['"`'\u2018\u2019\u201A\u201B\u201C\u201D\u201E\u201F\u00AB\u00BB]/.test(combinedText[actualStart - 1])) {
+      actualStart--;
+    }
+
+    // Expand forwards to include trailing quotes
+    while (actualEnd < combinedText.length && /['"`'\u2018\u2019\u201A\u201B\u201C\u201D\u201E\u201F\u00AB\u00BB]/.test(combinedText[actualEnd])) {
+      actualEnd++;
+    }
+
+    // Extract the matched text from the original combinedText (preserves original quotes)
+    const matchedOriginal = combinedText.substring(actualStart, actualEnd);
+    sentence.original = matchedOriginal;
+
     // Advance search position past this sentence for next iteration
-    searchPos = sentencePos + sentence.original.length;
+    searchPos = actualEnd;
 
     // Find which paragraph contains this position
     for (const range of paragraphRanges) {
-      if (sentencePos >= range.start && sentencePos < range.end) {
+      if (actualStart >= range.start && actualStart < range.end) {
         paragraphSentences.get(range.index)!.push(sentence);
         break;
       }
@@ -477,6 +523,13 @@ export async function translatePage(
       results.set(paraIndex, {
         sentences,
         translatedAt: Date.now()
+      });
+    } else {
+      // Find the original paragraph text for logging
+      const para = includedParagraphs.find(p => p.index === paraIndex);
+      console.warn(`[Translation] Paragraph has no matched sentences:`, {
+        index: paraIndex,
+        text: para?.text?.substring(0, 100)
       });
     }
   }

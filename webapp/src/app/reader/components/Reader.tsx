@@ -5,6 +5,7 @@ import { useReaderStore } from '@/store/readerStore';
 import { storageService } from '@/lib/db';
 import { translatePage } from '@/services/translationService';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
+import { shouldTranslateElement } from '@/lib/translationFilter';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import type { ParagraphTranslation, FlattenedSentence } from '@/types/translation';
 import ReaderHeader from './ReaderHeader';
@@ -75,14 +76,18 @@ export default function Reader({ bookId }: ReaderProps) {
           for (let i = 0; i < calculatedPages.length; i++) {
             const range = getParagraphsForPage(calculatedPages, i);
             if (range) {
-              // Check if all paragraphs in this page are translated
+              // Check if all translatable paragraphs in this page are translated
               // Use paragraph.index (not array position) since translations are keyed by index
+              // Non-translatable elements (metadata, numeric headings) don't need translations
               let allTranslated = true;
               for (let j = range.start; j < range.end; j++) {
-                const paraIndex = contentData.paragraphs[j].index;
-                if (!cachedTranslations.has(paraIndex)) {
-                  allTranslated = false;
-                  break;
+                const para = contentData.paragraphs[j];
+                // Only check translation for elements that should be translated
+                if (shouldTranslateElement(para.elementType, para.originalText)) {
+                  if (!cachedTranslations.has(para.index)) {
+                    allTranslated = false;
+                    break;
+                  }
                 }
               }
               states.set(i, allTranslated ? 'translated' : 'untranslated');
@@ -117,13 +122,22 @@ export default function Reader({ bookId }: ReaderProps) {
 
     try {
       // Get paragraphs for this page with element type info
-      const pageParagraphs = content.paragraphs
-        .slice(range.start, range.end)
+      // Filter to only include translatable elements
+      const allParagraphs = content.paragraphs.slice(range.start, range.end);
+      const pageParagraphs = allParagraphs
+        .filter(p => shouldTranslateElement(p.elementType, p.originalText))
         .map(p => ({
           index: p.index,
           text: p.originalText,
           elementType: p.elementType,
         }));
+
+      // Skip API call if no translatable paragraphs
+      if (pageParagraphs.length === 0) {
+        setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'translated'));
+        translatingPagesRef.current.delete(pageIndex);
+        return;
+      }
 
       console.log(`Translating page ${pageIndex + 1} (${pageParagraphs.length} paragraphs)...`);
 

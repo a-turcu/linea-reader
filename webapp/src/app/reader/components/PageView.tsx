@@ -4,6 +4,7 @@ import React from 'react';
 import type { FlattenedSentence } from '@/types/translation';
 import type { ElementType } from '@/types/book';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
+import { shouldTranslateElement } from '@/lib/translationFilter';
 import { useReaderStore } from '@/store/readerStore';
 import { wordOverlayConfig } from '@/config/wordOverlay';
 import AlignedSentence from './AlignedSentence';
@@ -153,6 +154,12 @@ function getElementClasses(elementType?: ElementType, headingLevel?: number): st
   if (elementType === 'blockquote') {
     return 'mb-4 pl-4 border-l-4 border-base-300 italic';
   }
+  if (elementType === 'list-item') {
+    return 'mb-2 pl-4';
+  }
+  if (elementType === 'metadata') {
+    return 'mb-4 text-base-content/60 italic text-sm';
+  }
   // Default paragraph styling
   return 'mb-4';
 }
@@ -205,7 +212,13 @@ const TranslationContent = React.memo(function TranslationContent({
 }: {
   flatSentence: FlattenedSentence;
 }) {
-  const { globalIdx, paragraphIdx, localSentenceIdx, sentence } = flatSentence;
+  const { globalIdx, paragraphIdx, localSentenceIdx, sentence, originalText, elementType } = flatSentence;
+
+  // Non-translatable elements: show empty space instead of "..."
+  // This keeps the layout aligned without showing a loading placeholder
+  if (!shouldTranslateElement(elementType, originalText || sentence?.original || '')) {
+    return <span data-sentence-idx={globalIdx}>&nbsp;</span>;
+  }
 
   if (!sentence) {
     return (
