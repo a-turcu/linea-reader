@@ -12,10 +12,7 @@ export function shouldTranslateElement(elementType: ElementType | undefined, tex
   const type = elementType ?? 'paragraph';
 
   // Metadata is display-only, never translate
-  if (type === 'metadata') {
-    console.log(`[Filter] SKIP metadata: "${text.substring(0, 50)}..."`);
-    return false;
-  }
+  if (type === 'metadata') return false;
 
   // These types are always translated
   if (type === 'paragraph' || type === 'blockquote' || type === 'list-item') return true;
@@ -25,23 +22,13 @@ export function shouldTranslateElement(elementType: ElementType | undefined, tex
     const trimmed = text.trim();
 
     // Skip Roman numerals only (I, V, X, L, C, D, M with optional separators)
-    if (/^[IVXLCDM\s.\-—–]+$/i.test(trimmed)) {
-      console.log(`[Filter] SKIP Roman numeral heading: "${trimmed}"`);
-      return false;
-    }
+    if (/^[IVXLCDM\s.\-—–]+$/i.test(trimmed)) return false;
 
     // Skip digits only (with optional separators like "1.", "1:", "1 - 2")
-    if (/^[\d\s.\-—–:,]+$/.test(trimmed)) {
-      console.log(`[Filter] SKIP numeric heading: "${trimmed}"`);
-      return false;
-    }
+    if (/^[\d\s.\-—–:,]+$/.test(trimmed)) return false;
 
     // Translate if has any letter (Unicode letter property)
-    const hasLetter = /\p{L}/u.test(trimmed);
-    if (!hasLetter) {
-      console.log(`[Filter] SKIP heading without letters: "${trimmed}"`);
-    }
-    return hasLetter;
+    return /\p{L}/u.test(trimmed);
   }
 
   // Default: translate unknown types

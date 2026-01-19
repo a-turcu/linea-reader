@@ -361,9 +361,6 @@ export async function translatePage(
   // Call the server's translate-paragraph endpoint
   const translation = await translateParagraph(combinedText, sourceLang, targetLang);
 
-  // Debug: log what the server returned
-  console.log(`[Translation] Server returned ${translation.sentences.length} sentences for ${includedParagraphs.length} paragraphs`);
-
   // Match sentences to paragraphs using positional matching
   // Find where each sentence.original appears in combinedText and assign to correct paragraph
   const paragraphSentences = new Map<number, SentenceTranslation[]>();
@@ -383,6 +380,95 @@ export async function translatePage(
       // Then strip all quotes from start and end for matching
       .replace(/^['"]+/, '')
       .replace(/['"]+$/, '');
+  };
+
+  // All quote characters for detection
+  const allSingleQuotes = new Set(["'", "'", "'", "\u201A", "\u201B", "`", "\u2032", "\u2035"]);
+  const allDoubleQuotes = new Set(['"', '"', '"', '«', '»', "\u201E", "\u201F"]);
+
+  // Modernize quotes in text, converting to curly style (' ' or " ")
+  const modernizeQuotes = (text: string): string => {
+    let result = '';
+
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i];
+      const prevChar = i > 0 ? text[i - 1] : '';
+      const nextChar = i < text.length - 1 ? text[i + 1] : '';
+
+      if (allSingleQuotes.has(char)) {
+        // Determine if opening or closing based on context
+        const isWordBoundaryBefore = i === 0 || /[\s(\[{]/.test(prevChar);
+        const isWordBoundaryAfter = i === text.length - 1 || /[\s)\]}.!?,;:]/.test(nextChar);
+
+        if (isWordBoundaryBefore && !isWordBoundaryAfter) {
+          result += '\u2018'; // ' opening
+        } else {
+          result += '\u2019'; // ' closing/apostrophe
+        }
+      } else if (allDoubleQuotes.has(char)) {
+        const isWordBoundaryBefore = i === 0 || /[\s(\[{]/.test(prevChar);
+        const isWordBoundaryAfter = i === text.length - 1 || /[\s)\]}.!?,;:]/.test(nextChar);
+
+        if (isWordBoundaryBefore && !isWordBoundaryAfter) {
+          result += '\u201C'; // " opening
+        } else {
+          result += '\u201D'; // " closing
+        }
+      } else {
+        result += char;
+      }
+    }
+
+    return result;
+  };
+
+  // Ensure translation has matching quotes to original
+  const matchQuoteStyle = (original: string, translation: string): string => {
+    const origStart = original[0];
+    const origEnd = original[original.length - 1];
+    const transStart = translation[0];
+    const transEnd = translation[translation.length - 1];
+
+    let result = translation;
+
+    // Check if original starts with a quote
+    const origStartsWithSingle = allSingleQuotes.has(origStart);
+    const origStartsWithDouble = allDoubleQuotes.has(origStart);
+    const origEndsWithSingle = allSingleQuotes.has(origEnd);
+    const origEndsWithDouble = allDoubleQuotes.has(origEnd);
+
+    // Add opening quote if original has one but translation doesn't
+    if (origStartsWithSingle && !allSingleQuotes.has(transStart)) {
+      result = '\u2018' + result; // '
+    } else if (origStartsWithDouble && !allDoubleQuotes.has(transStart)) {
+      result = '\u201C' + result; // "
+    }
+
+    // Add closing quote if original has one but translation doesn't
+    const newEnd = result[result.length - 1];
+    if (origEndsWithSingle && !allSingleQuotes.has(newEnd)) {
+      result = result + '\u2019'; // '
+    } else if (origEndsWithDouble && !allDoubleQuotes.has(newEnd)) {
+      result = result + '\u201D'; // "
+    }
+
+    // If translation has wrong quote type, fix it
+    const resultStart = result[0];
+    const resultEnd = result[result.length - 1];
+
+    if (origStartsWithSingle && allDoubleQuotes.has(resultStart)) {
+      result = '\u2018' + result.substring(1);
+    } else if (origStartsWithDouble && allSingleQuotes.has(resultStart)) {
+      result = '\u201C' + result.substring(1);
+    }
+
+    if (origEndsWithSingle && allDoubleQuotes.has(resultEnd)) {
+      result = result.substring(0, result.length - 1) + '\u2019';
+    } else if (origEndsWithDouble && allSingleQuotes.has(resultEnd)) {
+      result = result.substring(0, result.length - 1) + '\u201D';
+    }
+
+    return result;
   };
 
   // Pre-compute matchable version of combined text
@@ -416,40 +502,29 @@ export async function translatePage(
 
     if (sentencePos === -1) {
       // Sentence truly not found anywhere, skip it
-      console.warn(`[Translation] Could not match sentence to paragraph:`, {
-        original: sentence.original,
-        core: sentenceCore,
-        searchedFrom: searchPos,
-        combinedTextLength: combinedText.length
-      });
+      console.warn(`[Translation] Could not match sentence: "${sentenceCore.substring(0, 50)}..."`);
       continue;
     }
 
-    // Find the actual boundaries in the original text
-    // The core might be offset by leading quotes in the original
-    let actualStart = sentencePos;
-    let actualEnd = sentencePos + sentenceCore.length;
+    // Use the server's original text directly (don't re-extract from combinedText)
+    // Just modernize the quotes to use consistent curly style
+    const modernizedOriginal = modernizeQuotes(sentence.original);
+    sentence.original = modernizedOriginal;
 
-    // Expand backwards to include leading quotes
-    while (actualStart > 0 && /['"`'\u2018\u2019\u201A\u201B\u201C\u201D\u201E\u201F\u00AB\u00BB]/.test(combinedText[actualStart - 1])) {
-      actualStart--;
+    // Modernize and match quote style for translations
+    if (sentence.azure) {
+      sentence.azure = matchQuoteStyle(modernizedOriginal, modernizeQuotes(sentence.azure));
+    }
+    if (sentence.groq) {
+      sentence.groq = matchQuoteStyle(modernizedOriginal, modernizeQuotes(sentence.groq));
     }
 
-    // Expand forwards to include trailing quotes
-    while (actualEnd < combinedText.length && /['"`'\u2018\u2019\u201A\u201B\u201C\u201D\u201E\u201F\u00AB\u00BB]/.test(combinedText[actualEnd])) {
-      actualEnd++;
-    }
-
-    // Extract the matched text from the original combinedText (preserves original quotes)
-    const matchedOriginal = combinedText.substring(actualStart, actualEnd);
-    sentence.original = matchedOriginal;
-
-    // Advance search position past this sentence for next iteration
-    searchPos = actualEnd;
+    // Advance search position past the matched core for next iteration
+    searchPos = sentencePos + sentenceCore.length;
 
     // Find which paragraph contains this position
     for (const range of paragraphRanges) {
-      if (actualStart >= range.start && actualStart < range.end) {
+      if (sentencePos >= range.start && sentencePos < range.end) {
         paragraphSentences.get(range.index)!.push(sentence);
         break;
       }
@@ -523,13 +598,6 @@ export async function translatePage(
       results.set(paraIndex, {
         sentences,
         translatedAt: Date.now()
-      });
-    } else {
-      // Find the original paragraph text for logging
-      const para = includedParagraphs.find(p => p.index === paraIndex);
-      console.warn(`[Translation] Paragraph has no matched sentences:`, {
-        index: paraIndex,
-        text: para?.text?.substring(0, 100)
       });
     }
   }
