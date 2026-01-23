@@ -321,6 +321,44 @@ Traditional SMT symmetrization (grow-diag-final) achieves near-100% coverage but
 
 ---
 
+## Close Similarity Confusion — The Biggest Remaining Challenge
+
+When two source words have very similar cosine similarities to the same target word, the argmax decision becomes essentially arbitrary. This is our most common error type and affects all methods equally.
+
+**Example**: "We gingen **eten**" → "We went **to eat**"
+
+```
+Similarity to "to":
+  gingen: 0.773
+  eten:   0.737  ← only 0.036 difference!
+```
+
+Result: "to" picks "gingen" instead of "eten" (wrong).
+
+### Why This Matters for Language Learning
+
+Wrong word associations are worse than missing translations:
+- **Incorrect alignment**: Learner forms wrong mental mapping
+- **Missing alignment**: Learner knows they don't know
+
+Research shows unlearning incorrect associations is harder than learning from scratch. A 5% error rate means ~1 error per 20-word sentence — noticeable and potentially harmful.
+
+### Approaches Tested
+
+| Approach | Result | F1 Change |
+|----------|--------|-----------|
+| Gap threshold (skip if gap < 0.03) | Removes equal TP and FP | -0.4% |
+| Position bias (weight=0.10) | +10 good, -7 bad changes | +0.2% |
+| Hybrid (gap + position) | Worse than baseline | -1.6% |
+
+**Conclusion**: No simple fix works. The problem is fundamental — embeddings capture semantics, not syntax.
+
+**See [SIMILARITY_CONFUSION.md](./SIMILARITY_CONFUSION.md) for full analysis.**
+
+For now, we accept ~3-5% error rate as an inherent limitation of embedding-based alignment.
+
+---
+
 ## Recommendations
 
 ### For Vocabulary Learning (Recommended)
@@ -418,7 +456,12 @@ uv run python ../alignment-method/test_alignment_methods.py --lang all --accalig
 
 ## Changelog
 
-**2024-01-23**: Major update
+**2025-01-23**: Implemented optimal as default
+- Switched server to use `optimal_bidirectional` method (F1=0.954, 98% coverage)
+- Documented "close similarity confusion" as primary remaining challenge
+- Added detailed error analysis with concrete examples
+
+**2025-01-23**: Major update
 - Added cross-language validation (5 languages, 75 sentences)
 - Switched default to Layer 6 embeddings (30% better discrimination)
 - Added AccAlign comparison (F1=0.976, 2x slower)
