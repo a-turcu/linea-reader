@@ -849,6 +849,450 @@ def length_adaptive_bidirectional(sim_matrix: np.ndarray, threshold: float = 0.7
     return sorted(alignment_set)
 
 
+# ============== SIMALIGN-STYLE METHODS ==============
+
+
+def itermax(sim_matrix: np.ndarray, n_iter: int = 2, alpha: float = 0.9) -> Alignment:
+    """
+    SimAlign IterMax: iteratively find alignments with discounting.
+
+    After finding initial alignments, discount already-aligned words
+    and find additional alignments. This increases recall.
+
+    Args:
+        sim_matrix: (m x n) similarity matrix
+        n_iter: Number of iterations
+        alpha: Discount factor for partially aligned words (0-1)
+
+    Returns:
+        List of (src_idx, tgt_idx) alignment pairs
+    """
+    m, n = sim_matrix.shape
+    alignment_set = set()
+    aligned_src = set()
+    aligned_tgt = set()
+
+    for iteration in range(n_iter):
+        # Build discount mask
+        mask = np.ones_like(sim_matrix)
+        for i in range(m):
+            for j in range(n):
+                src_aligned = i in aligned_src
+                tgt_aligned = j in aligned_tgt
+                if src_aligned and tgt_aligned:
+                    mask[i, j] = 0.0  # Both aligned: zero out
+                elif src_aligned or tgt_aligned:
+                    mask[i, j] = alpha  # One aligned: discount
+
+        # Find alignments on masked matrix
+        S_masked = sim_matrix * mask
+
+        # Forward argmax
+        for i in range(m):
+            j = int(np.argmax(S_masked[i, :]))
+            if S_masked[i, j] > 0:
+                alignment_set.add((i, j))
+                aligned_src.add(i)
+                aligned_tgt.add(j)
+
+        # Reverse argmax
+        for j in range(n):
+            i = int(np.argmax(S_masked[:, j]))
+            if S_masked[i, j] > 0:
+                alignment_set.add((i, j))
+                aligned_src.add(i)
+                aligned_tgt.add(j)
+
+    return sorted(alignment_set)
+
+
+def itermax_intersection(sim_matrix: np.ndarray, n_iter: int = 2, alpha: float = 0.9) -> Alignment:
+    """
+    IterMax variant that only keeps mutual agreements.
+
+    Same as itermax but filters to intersection (both directions agree).
+
+    Args:
+        sim_matrix: (m x n) similarity matrix
+        n_iter: Number of iterations
+        alpha: Discount factor
+
+    Returns:
+        List of (src_idx, tgt_idx) alignment pairs
+    """
+    m, n = sim_matrix.shape
+    alignment_set = set()
+    aligned_src = set()
+    aligned_tgt = set()
+
+    for iteration in range(n_iter):
+        mask = np.ones_like(sim_matrix)
+        for i in range(m):
+            for j in range(n):
+                src_aligned = i in aligned_src
+                tgt_aligned = j in aligned_tgt
+                if src_aligned and tgt_aligned:
+                    mask[i, j] = 0.0
+                elif src_aligned or tgt_aligned:
+                    mask[i, j] = alpha
+
+        S_masked = sim_matrix * mask
+
+        # Find mutual best matches
+        for i in range(m):
+            j_best = int(np.argmax(S_masked[i, :]))
+            i_best = int(np.argmax(S_masked[:, j_best]))
+            if i == i_best and S_masked[i, j_best] > 0:
+                alignment_set.add((i, j_best))
+                aligned_src.add(i)
+                aligned_tgt.add(j_best)
+
+    return sorted(alignment_set)
+
+
+def softmax_extraction(sim_matrix: np.ndarray, threshold: float = 0.1) -> Alignment:
+    """
+    Softmax-based extraction (awesome-align style).
+
+    Convert similarities to probabilities via row-wise softmax,
+    then threshold to get alignments.
+
+    Args:
+        sim_matrix: (m x n) similarity matrix
+        threshold: Minimum probability to create alignment
+
+    Returns:
+        List of (src_idx, tgt_idx) alignment pairs
+    """
+    from scipy.special import softmax as scipy_softmax
+
+    m, n = sim_matrix.shape
+
+    # Row-wise softmax (each source word's distribution over targets)
+    probs = scipy_softmax(sim_matrix, axis=1)
+
+    alignments = []
+    for i in range(m):
+        for j in range(n):
+            if probs[i, j] >= threshold:
+                alignments.append((i, j))
+
+    return alignments
+
+
+def softmax_bidirectional(sim_matrix: np.ndarray, threshold: float = 0.15) -> Alignment:
+    """
+    Bidirectional softmax: union of row-wise and column-wise softmax alignments.
+
+    Args:
+        sim_matrix: (m x n) similarity matrix
+        threshold: Minimum probability to create alignment
+
+    Returns:
+        List of (src_idx, tgt_idx) alignment pairs
+    """
+    from scipy.special import softmax as scipy_softmax
+
+    m, n = sim_matrix.shape
+    alignment_set = set()
+
+    # Row-wise (forward)
+    row_probs = scipy_softmax(sim_matrix, axis=1)
+    for i in range(m):
+        for j in range(n):
+            if row_probs[i, j] >= threshold:
+                alignment_set.add((i, j))
+
+    # Column-wise (reverse)
+    col_probs = scipy_softmax(sim_matrix, axis=0)
+    for i in range(m):
+        for j in range(n):
+            if col_probs[i, j] >= threshold:
+                alignment_set.add((i, j))
+
+    return sorted(alignment_set)
+
+
+def softmax_argmax(sim_matrix: np.ndarray) -> Alignment:
+    """
+    Softmax + argmax: each source picks highest probability target.
+
+    No threshold needed - just argmax on softmax probabilities.
+
+    Args:
+        sim_matrix: (m x n) similarity matrix
+
+    Returns:
+        List of (src_idx, tgt_idx) alignment pairs
+    """
+    from scipy.special import softmax as scipy_softmax
+
+    m, n = sim_matrix.shape
+    probs = scipy_softmax(sim_matrix, axis=1)
+
+    alignments = []
+    for i in range(m):
+        j = int(np.argmax(probs[i, :]))
+        alignments.append((i, j))
+
+    return alignments
+
+
+def argmax_intersection(sim_matrix: np.ndarray) -> Alignment:
+    """
+    Pure intersection: only align if both directions agree.
+
+    No thresholds - just mutual argmax (SimAlign ArgMax method).
+
+    Args:
+        sim_matrix: (m x n) similarity matrix
+
+    Returns:
+        List of (src_idx, tgt_idx) alignment pairs
+    """
+    m, n = sim_matrix.shape
+    alignments = []
+
+    for i in range(m):
+        j_best = int(np.argmax(sim_matrix[i, :]))
+        i_best = int(np.argmax(sim_matrix[:, j_best]))
+        if i == i_best:
+            alignments.append((i, j_best))
+
+    return alignments
+
+
+def argmax_union(sim_matrix: np.ndarray) -> Alignment:
+    """
+    Pure union: all alignments from both directions.
+
+    No thresholds - union of forward and reverse argmax.
+
+    Args:
+        sim_matrix: (m x n) similarity matrix
+
+    Returns:
+        List of (src_idx, tgt_idx) alignment pairs
+    """
+    m, n = sim_matrix.shape
+    alignment_set = set()
+
+    # Forward
+    for i in range(m):
+        j = int(np.argmax(sim_matrix[i, :]))
+        alignment_set.add((i, j))
+
+    # Reverse
+    for j in range(n):
+        i = int(np.argmax(sim_matrix[:, j]))
+        alignment_set.add((i, j))
+
+    return sorted(alignment_set)
+
+
+# ============== GROW-DIAG METHODS (Statistical MT Style) ==============
+
+
+def grow_diag(sim_matrix: np.ndarray) -> Alignment:
+    """
+    Grow-diag: start from intersection, grow to diagonal neighbors.
+
+    Traditional symmetrization from GIZA++/fast_align.
+    1. Start with intersection (mutual argmax)
+    2. Iteratively add alignments from union if they neighbor existing alignments
+
+    Args:
+        sim_matrix: (m x n) similarity matrix
+
+    Returns:
+        List of (src_idx, tgt_idx) alignment pairs
+    """
+    m, n = sim_matrix.shape
+
+    # Get forward and reverse argmax alignments
+    fwd = {(i, int(np.argmax(sim_matrix[i, :]))) for i in range(m)}
+    rev = {(int(np.argmax(sim_matrix[:, j])), j) for j in range(n)}
+
+    # Start with intersection
+    alignments = fwd & rev
+    union = fwd | rev
+
+    aligned_src = {i for i, j in alignments}
+    aligned_tgt = {j for i, j in alignments}
+
+    # Grow to neighbors (including diagonals)
+    neighbors = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+
+    changed = True
+    while changed:
+        changed = False
+        for i, j in list(union - alignments):
+            # Check if any neighbor is already aligned
+            for di, dj in neighbors:
+                ni, nj = i + di, j + dj
+                if (ni, nj) in alignments:
+                    # Add if at least one of src/tgt is unaligned
+                    if i not in aligned_src or j not in aligned_tgt:
+                        alignments.add((i, j))
+                        aligned_src.add(i)
+                        aligned_tgt.add(j)
+                        changed = True
+                        break
+
+    return sorted(alignments)
+
+
+def grow_diag_final(sim_matrix: np.ndarray) -> Alignment:
+    """
+    Grow-diag-final: grow-diag + add remaining unaligned pairs from union.
+
+    1. Run grow-diag
+    2. Add any remaining (src, tgt) from union where src OR tgt is unaligned
+
+    Args:
+        sim_matrix: (m x n) similarity matrix
+
+    Returns:
+        List of (src_idx, tgt_idx) alignment pairs
+    """
+    m, n = sim_matrix.shape
+
+    # Get forward and reverse
+    fwd = {(i, int(np.argmax(sim_matrix[i, :]))) for i in range(m)}
+    rev = {(int(np.argmax(sim_matrix[:, j])), j) for j in range(n)}
+
+    # Start with intersection
+    alignments = fwd & rev
+    union = fwd | rev
+
+    aligned_src = {i for i, j in alignments}
+    aligned_tgt = {j for i, j in alignments}
+
+    # Grow phase
+    neighbors = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+
+    changed = True
+    while changed:
+        changed = False
+        for i, j in list(union - alignments):
+            for di, dj in neighbors:
+                ni, nj = i + di, j + dj
+                if (ni, nj) in alignments:
+                    if i not in aligned_src or j not in aligned_tgt:
+                        alignments.add((i, j))
+                        aligned_src.add(i)
+                        aligned_tgt.add(j)
+                        changed = True
+                        break
+
+    # Final phase: add remaining from union if either side unaligned
+    for i, j in union:
+        if i not in aligned_src or j not in aligned_tgt:
+            alignments.add((i, j))
+            aligned_src.add(i)
+            aligned_tgt.add(j)
+
+    return sorted(alignments)
+
+
+def grow_diag_final_and(sim_matrix: np.ndarray) -> Alignment:
+    """
+    Grow-diag-final-and: most conservative, only add if BOTH sides unaligned.
+
+    Standard symmetrization for SMT systems.
+    1. Run grow-diag
+    2. Add remaining only if BOTH src AND tgt are unaligned
+
+    Args:
+        sim_matrix: (m x n) similarity matrix
+
+    Returns:
+        List of (src_idx, tgt_idx) alignment pairs
+    """
+    m, n = sim_matrix.shape
+
+    fwd = {(i, int(np.argmax(sim_matrix[i, :]))) for i in range(m)}
+    rev = {(int(np.argmax(sim_matrix[:, j])), j) for j in range(n)}
+
+    alignments = fwd & rev
+    union = fwd | rev
+
+    aligned_src = {i for i, j in alignments}
+    aligned_tgt = {j for i, j in alignments}
+
+    # Grow phase
+    neighbors = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+
+    changed = True
+    while changed:
+        changed = False
+        for i, j in list(union - alignments):
+            for di, dj in neighbors:
+                ni, nj = i + di, j + dj
+                if (ni, nj) in alignments:
+                    if i not in aligned_src or j not in aligned_tgt:
+                        alignments.add((i, j))
+                        aligned_src.add(i)
+                        aligned_tgt.add(j)
+                        changed = True
+                        break
+
+    # Final-and: only add if BOTH are unaligned
+    for i, j in union:
+        if i not in aligned_src and j not in aligned_tgt:
+            alignments.add((i, j))
+            aligned_src.add(i)
+            aligned_tgt.add(j)
+
+    return sorted(alignments)
+
+
+def grow_diag_rev_primary(sim_matrix: np.ndarray) -> Alignment:
+    """
+    Grow-diag variant using reverse as primary direction.
+
+    Instead of intersection, start with reverse alignments,
+    then grow using forward alignments as candidates.
+
+    Args:
+        sim_matrix: (m x n) similarity matrix
+
+    Returns:
+        List of (src_idx, tgt_idx) alignment pairs
+    """
+    m, n = sim_matrix.shape
+
+    fwd = {(i, int(np.argmax(sim_matrix[i, :]))) for i in range(m)}
+    rev = {(int(np.argmax(sim_matrix[:, j])), j) for j in range(n)}
+
+    # Start with reverse (our best single direction)
+    alignments = rev.copy()
+    candidates = fwd - rev  # Forward alignments not in reverse
+
+    aligned_src = {i for i, j in alignments}
+    aligned_tgt = {j for i, j in alignments}
+
+    # Grow phase: add forward alignments that neighbor reverse alignments
+    neighbors = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+
+    changed = True
+    while changed:
+        changed = False
+        for i, j in list(candidates):
+            for di, dj in neighbors:
+                ni, nj = i + di, j + dj
+                if (ni, nj) in alignments:
+                    if i not in aligned_src or j not in aligned_tgt:
+                        alignments.add((i, j))
+                        aligned_src.add(i)
+                        aligned_tgt.add(j)
+                        candidates.discard((i, j))
+                        changed = True
+                        break
+
+    return sorted(alignments)
+
+
 # Registry of all methods for easy iteration
 METHODS = {
     # Original methods
@@ -881,6 +1325,21 @@ METHODS = {
     "thresh_adaptive": threshold_adaptive,
     # Final recommended method
     "optimal": optimal_bidirectional,
+    # SimAlign-style methods
+    "itermax": itermax,
+    "itermax_inter": itermax_intersection,
+    # Softmax-based methods
+    "softmax": softmax_extraction,
+    "softmax_bidir": softmax_bidirectional,
+    "softmax_argmax": softmax_argmax,
+    # Pure argmax methods
+    "argmax_inter": argmax_intersection,
+    "argmax_union": argmax_union,
+    # Grow-diag methods (statistical MT style)
+    "grow_diag": grow_diag,
+    "grow_diag_final": grow_diag_final,
+    "grow_diag_final_and": grow_diag_final_and,
+    "grow_diag_rev": grow_diag_rev_primary,
 }
 
 
@@ -924,4 +1383,19 @@ def get_method_descriptions() -> dict:
         "thresh_adaptive": "Adaptive threshold from matrix median",
         # Final recommended method
         "optimal": "RECOMMENDED: reverse + conditional fallback (F1=0.948)",
+        # SimAlign-style methods
+        "itermax": "SimAlign IterMax: iterative with discount (n=2, α=0.9)",
+        "itermax_inter": "IterMax but only keep mutual agreements",
+        # Softmax-based methods
+        "softmax": "Softmax + threshold (awesome-align style)",
+        "softmax_bidir": "Bidirectional softmax (row + col)",
+        "softmax_argmax": "Softmax then argmax (no threshold)",
+        # Pure argmax methods
+        "argmax_inter": "Pure intersection (mutual argmax, no threshold)",
+        "argmax_union": "Pure union (fwd + rev argmax, no threshold)",
+        # Grow-diag methods
+        "grow_diag": "Grow-diag: intersection + grow to neighbors",
+        "grow_diag_final": "Grow-diag-final: + add if either unaligned",
+        "grow_diag_final_and": "Grow-diag-final-and: + add if both unaligned",
+        "grow_diag_rev": "Grow-diag starting from reverse (not intersection)",
     }
