@@ -9,6 +9,8 @@ Usage:
     python compute_similarities.py --lang nl          # Dutch-English
     python compute_similarities.py --lang de          # German-English
     python compute_similarities.py --lang all         # All languages
+    python compute_similarities.py --layer 6          # Use layer 6 embeddings
+    python compute_similarities.py --layer 6 --lang all  # Layer 6, all languages
 """
 
 import argparse
@@ -45,7 +47,7 @@ def load_multilang_data(lang: str) -> list[dict]:
     return data["sentences"]
 
 
-def compute_similarity_matrices_for_lang(aligner: SentenceAligner, lang: str) -> dict:
+def compute_similarity_matrices_for_lang(aligner: SentenceAligner, lang: str, layer: int = 8) -> dict:
     """
     Compute similarity matrices for a single language.
 
@@ -61,6 +63,8 @@ def compute_similarity_matrices_for_lang(aligner: SentenceAligner, lang: str) ->
     results = {
         "lang": lang,
         "target_lang": "en",
+        "layer": layer,
+        "model": "sentence-transformers/LaBSE",
         "sentences": []
     }
 
@@ -95,12 +99,16 @@ def compute_similarity_matrices_for_lang(aligner: SentenceAligner, lang: str) ->
     return results
 
 
-def save_results(results: dict, lang: str):
+def save_results(results: dict, lang: str, layer: int = None):
     """Save computed similarity matrices to file."""
     output_dir = Path(__file__).parent / "data" / "multilang"
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    output_path = output_dir / f"{lang}_en_matrices.json"
+    # Include layer in filename if not default (6)
+    if layer is not None and layer != 6:
+        output_path = output_dir / f"{lang}_en_matrices_layer{layer}.json"
+    else:
+        output_path = output_dir / f"{lang}_en_matrices.json"
 
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2, ensure_ascii=False)
@@ -120,6 +128,12 @@ def main():
         choices=SUPPORTED_LANGS + ["all"],
         help="Language to process (nl, de, it, es, fr, or 'all')"
     )
+    parser.add_argument(
+        "--layer",
+        type=int,
+        default=6,
+        help="Which transformer layer to extract embeddings from (default: 6, more discriminative for alignment)"
+    )
     args = parser.parse_args()
 
     # Determine which languages to process
@@ -129,22 +143,24 @@ def main():
         langs = [args.lang]
 
     print(f"Languages to process: {', '.join(langs)}")
+    print(f"Using layer: {args.layer}")
 
     # Initialize SimAlign once (expensive operation)
-    print("\nInitializing SimAlign (LaBSE model)...")
+    print(f"\nInitializing SimAlign (LaBSE model, layer {args.layer})...")
     aligner = SentenceAligner(
         model="sentence-transformers/LaBSE",
         token_type="bpe",
         matching_methods="fr",  # forward and reverse
-        device="cpu"
+        device="cpu",
+        layer=args.layer
     )
 
     # Process each language
     output_files = []
     for lang in langs:
         try:
-            results = compute_similarity_matrices_for_lang(aligner, lang)
-            output_path = save_results(results, lang)
+            results = compute_similarity_matrices_for_lang(aligner, lang, args.layer)
+            output_path = save_results(results, lang, args.layer)
             output_files.append(output_path)
         except FileNotFoundError as e:
             print(f"\nWarning: {e}")
@@ -154,7 +170,7 @@ def main():
     print(f"\n{'='*60}")
     print("SUMMARY")
     print(f"{'='*60}")
-    print(f"Processed {len(output_files)} language(s)")
+    print(f"Processed {len(output_files)} language(s) using layer {args.layer}")
     for path in output_files:
         print(f"  - {path}")
 

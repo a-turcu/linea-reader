@@ -13,3 +13,4 @@ __pycache__/
 nul
 tmpclaude*
 alignment-method/data/*
+alignment-method/results/*

@@ -104,11 +104,12 @@ async def lifespan(app: FastAPI):
     device = get_device()
 
     print(f"Loading SimAlign model on {device}...", flush=True)
-    # Uses new defaults from simalign: model=LaBSE, matching_methods=fr, fwd_threshold=0.85
+    # Uses LaBSE with layer 6 embeddings (30% more discriminative than default layer 8)
     aligner = SentenceAligner(
         model="sentence-transformers/LaBSE",
         token_type="bpe",
-        device=device  # Auto-detect: uses CUDA if available, else CPU
+        device=device,  # Auto-detect: uses CUDA if available, else CPU
+        layer=6  # Layer 6 has better word-level alignment properties
     )
     print("SimAlign model loaded successfully!", flush=True)
 

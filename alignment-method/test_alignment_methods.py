@@ -8,6 +8,8 @@ Usage:
     python test_alignment_methods.py --lang nl         # Dutch-English
     python test_alignment_methods.py --lang de         # German-English
     python test_alignment_methods.py --lang all        # All languages
+    python test_alignment_methods.py --layer 6         # Test layer 6 embeddings
+    python test_alignment_methods.py --layer 6 --lang all  # Layer 6, all languages
 """
 
 import argparse
@@ -24,15 +26,18 @@ Alignment = List[Tuple[int, int]]
 SUPPORTED_LANGS = ["nl", "de", "it", "es", "fr"]
 
 
-def load_data_multilang(lang: str):
+def load_data_multilang(lang: str, layer: int = 6):
     """Load pre-computed similarity matrices and golden alignments for a language."""
     data_dir = Path(__file__).parent / "data" / "multilang"
 
-    # Load similarity matrices
-    sim_path = data_dir / f"{lang}_en_matrices.json"
+    # Load similarity matrices (layer-specific filename if not default)
+    if layer != 6:
+        sim_path = data_dir / f"{lang}_en_matrices_layer{layer}.json"
+    else:
+        sim_path = data_dir / f"{lang}_en_matrices.json"
     if not sim_path.exists():
         raise FileNotFoundError(f"Similarity matrices not found: {sim_path}\n"
-                               f"Run: python compute_similarities.py --lang {lang}")
+                               f"Run: python compute_similarities.py --lang {lang} --layer {layer}")
 
     with open(sim_path, "r", encoding="utf-8") as f:
         sim_data = json.load(f)
@@ -116,18 +121,19 @@ def run_all_methods(sim_matrix: np.ndarray) -> dict:
     return results
 
 
-def evaluate_language(lang: str, verbose: bool = False) -> dict:
+def evaluate_language(lang: str, verbose: bool = False, layer: int = 6) -> dict:
     """
     Evaluate all alignment methods for a single language.
 
     Returns dict with per-method aggregated metrics.
     """
     print(f"\n{'='*80}")
-    print(f"{lang.upper()}-ENGLISH EVALUATION")
+    layer_info = f" (Layer {layer})" if layer != 6 else ""
+    print(f"{lang.upper()}-ENGLISH EVALUATION{layer_info}")
     print(f"{'='*80}")
 
     try:
-        sim_data, golden_data = load_data_multilang(lang)
+        sim_data, golden_data = load_data_multilang(lang, layer)
     except FileNotFoundError as e:
         print(f"Error: {e}")
         return None
@@ -254,6 +260,12 @@ def main():
         help="Language to evaluate (nl, de, it, es, fr, or 'all')"
     )
     parser.add_argument(
+        "--layer",
+        type=int,
+        default=6,
+        help="Which transformer layer was used for embeddings (default: 6)"
+    )
+    parser.add_argument(
         "--verbose",
         action="store_true",
         help="Show per-sentence details"
@@ -261,7 +273,8 @@ def main():
     args = parser.parse_args()
 
     print("=" * 80)
-    print("ALIGNMENT METHOD COMPARISON")
+    layer_info = f" (Layer {args.layer})" if args.layer != 6 else ""
+    print(f"ALIGNMENT METHOD COMPARISON{layer_info}")
     print("=" * 80)
 
     # Determine which languages to process
@@ -273,7 +286,7 @@ def main():
     # Evaluate each language
     all_results = []
     for lang in langs:
-        result = evaluate_language(lang, verbose=args.verbose)
+        result = evaluate_language(lang, verbose=args.verbose, layer=args.layer)
         if result:
             all_results.append(result)
             print_language_summary(result)
