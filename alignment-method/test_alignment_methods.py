@@ -2,8 +2,15 @@
 Test alignment methods against golden (human-created) alignments.
 
 Compares precision, recall, F1, and source coverage metrics.
+
+Usage:
+    python test_alignment_methods.py                   # Dutch only (default)
+    python test_alignment_methods.py --lang nl         # Dutch-English
+    python test_alignment_methods.py --lang de         # German-English
+    python test_alignment_methods.py --lang all        # All languages
 """
 
+import argparse
 import json
 from pathlib import Path
 from typing import List, Tuple, Set
@@ -13,15 +20,29 @@ from alignment_methods import METHODS, get_method_descriptions
 
 Alignment = List[Tuple[int, int]]
 
+# Supported languages for cross-language validation
+SUPPORTED_LANGS = ["nl", "de", "it", "es", "fr"]
 
-def load_data():
-    """Load pre-computed similarity matrices and golden alignments."""
-    data_dir = Path(__file__).parent / "data"
 
-    with open(data_dir / "similarity_matrices.json", "r", encoding="utf-8") as f:
+def load_data_multilang(lang: str):
+    """Load pre-computed similarity matrices and golden alignments for a language."""
+    data_dir = Path(__file__).parent / "data" / "multilang"
+
+    # Load similarity matrices
+    sim_path = data_dir / f"{lang}_en_matrices.json"
+    if not sim_path.exists():
+        raise FileNotFoundError(f"Similarity matrices not found: {sim_path}\n"
+                               f"Run: python compute_similarities.py --lang {lang}")
+
+    with open(sim_path, "r", encoding="utf-8") as f:
         sim_data = json.load(f)
 
-    with open(data_dir / "golden_alignments.json", "r", encoding="utf-8") as f:
+    # Load golden alignments from the source JSON
+    golden_path = data_dir / f"{lang}_en.json"
+    if not golden_path.exists():
+        raise FileNotFoundError(f"Golden alignments not found: {golden_path}")
+
+    with open(golden_path, "r", encoding="utf-8") as f:
         golden_data = json.load(f)
 
     return sim_data, golden_data
@@ -95,28 +116,23 @@ def run_all_methods(sim_matrix: np.ndarray) -> dict:
     return results
 
 
-def format_alignment(alignment: Alignment, src_tokens: list, tgt_tokens: list) -> str:
-    """Format alignment for display."""
-    lines = []
-    for src_idx, tgt_idx in alignment:
-        src_word = src_tokens[src_idx] if src_idx < len(src_tokens) else "?"
-        tgt_word = tgt_tokens[tgt_idx] if tgt_idx < len(tgt_tokens) else "?"
-        lines.append(f"  {src_idx}:{src_word} -> {tgt_idx}:{tgt_word}")
-    return "\n".join(lines)
+def evaluate_language(lang: str, verbose: bool = False) -> dict:
+    """
+    Evaluate all alignment methods for a single language.
 
+    Returns dict with per-method aggregated metrics.
+    """
+    print(f"\n{'='*80}")
+    print(f"{lang.upper()}-ENGLISH EVALUATION")
+    print(f"{'='*80}")
 
-def main():
-    print("=" * 80)
-    print("ALIGNMENT METHOD COMPARISON")
-    print("=" * 80)
+    try:
+        sim_data, golden_data = load_data_multilang(lang)
+    except FileNotFoundError as e:
+        print(f"Error: {e}")
+        return None
 
-    # Load data
-    sim_data, golden_data = load_data()
-
-    # Method descriptions
-    descriptions = get_method_descriptions()
-
-    # Aggregate metrics
+    # Aggregate metrics per method
     all_metrics = {name: [] for name in METHODS.keys()}
 
     # Process each sentence
@@ -137,93 +153,163 @@ def main():
             metrics = compute_metrics(alignments, golden_pairs, num_src)
             all_metrics[method_name].append(metrics)
 
-    # Print summary table
-    print("\n" + "=" * 80)
-    print("SUMMARY: Average Metrics Across All Sentences")
-    print("=" * 80)
-    print()
+        if verbose:
+            print(f"\n[{sent_id}] {sent_sim['source'][:50]}...")
+            for method_name, alignments in method_results.items():
+                metrics = compute_metrics(alignments, golden_pairs, num_src)
+                print(f"  {method_name:20s}: F1={metrics['f1']:.3f} P={metrics['precision']:.3f} R={metrics['recall']:.3f}")
 
-    header = f"{'Method':<20} {'Prec':>8} {'Recall':>8} {'F1':>8} {'SrcCov':>8} {'GoldCov':>8}"
-    print(header)
-    print("-" * len(header))
-
-    method_summaries = []
+    # Compute per-method averages
+    method_summaries = {}
     for method_name in METHODS.keys():
         metrics_list = all_metrics[method_name]
+        method_summaries[method_name] = {
+            "precision": np.mean([m["precision"] for m in metrics_list]),
+            "recall": np.mean([m["recall"] for m in metrics_list]),
+            "f1": np.mean([m["f1"] for m in metrics_list]),
+            "src_cov": np.mean([m["source_coverage"] for m in metrics_list]),
+            "gold_cov": np.mean([m["golden_coverage"] for m in metrics_list]),
+        }
 
-        avg_precision = np.mean([m["precision"] for m in metrics_list])
-        avg_recall = np.mean([m["recall"] for m in metrics_list])
-        avg_f1 = np.mean([m["f1"] for m in metrics_list])
-        avg_src_cov = np.mean([m["source_coverage"] for m in metrics_list])
-        avg_gold_cov = np.mean([m["golden_coverage"] for m in metrics_list])
+    return {
+        "lang": lang,
+        "num_sentences": len(sim_data["sentences"]),
+        "methods": method_summaries
+    }
 
-        method_summaries.append({
-            "name": method_name,
-            "precision": avg_precision,
-            "recall": avg_recall,
-            "f1": avg_f1,
-            "src_cov": avg_src_cov,
-            "gold_cov": avg_gold_cov,
-        })
 
-        print(f"{method_name:<20} {avg_precision:>8.3f} {avg_recall:>8.3f} {avg_f1:>8.3f} {avg_src_cov:>8.3f} {avg_gold_cov:>8.3f}")
+def print_language_summary(result: dict):
+    """Print summary table for a single language."""
+    print(f"\n{result['lang'].upper()}-English ({result['num_sentences']} sentences)")
+    print("-" * 70)
+
+    header = f"{'Method':<25} {'Prec':>8} {'Recall':>8} {'F1':>8} {'SrcCov':>8}"
+    print(header)
+    print("-" * 70)
+
+    for method_name, metrics in result["methods"].items():
+        print(f"{method_name:<25} {metrics['precision']:>8.3f} {metrics['recall']:>8.3f} "
+              f"{metrics['f1']:>8.3f} {metrics['src_cov']:>8.3f}")
+
+
+def print_aggregate_summary(all_results: list):
+    """Print aggregate summary across all languages."""
+    print(f"\n{'='*80}")
+    print("AGGREGATE SUMMARY (All Languages)")
+    print(f"{'='*80}")
+
+    # Aggregate metrics across languages
+    method_names = list(METHODS.keys())
+    aggregate = {name: {"precision": [], "recall": [], "f1": [], "src_cov": []}
+                 for name in method_names}
+
+    for result in all_results:
+        for method_name, metrics in result["methods"].items():
+            aggregate[method_name]["precision"].append(metrics["precision"])
+            aggregate[method_name]["recall"].append(metrics["recall"])
+            aggregate[method_name]["f1"].append(metrics["f1"])
+            aggregate[method_name]["src_cov"].append(metrics["src_cov"])
+
+    # Print aggregate table
+    header = f"{'Method':<25} {'Avg Prec':>10} {'Avg Recall':>12} {'Avg F1':>10} {'Avg Cov':>10}"
+    print(header)
+    print("-" * 80)
+
+    best_f1_method = None
+    best_f1_score = 0
+
+    for method_name in method_names:
+        avg_prec = np.mean(aggregate[method_name]["precision"])
+        avg_recall = np.mean(aggregate[method_name]["recall"])
+        avg_f1 = np.mean(aggregate[method_name]["f1"])
+        avg_cov = np.mean(aggregate[method_name]["src_cov"])
+
+        print(f"{method_name:<25} {avg_prec:>10.3f} {avg_recall:>12.3f} "
+              f"{avg_f1:>10.3f} {avg_cov:>10.3f}")
+
+        if avg_f1 > best_f1_score:
+            best_f1_score = avg_f1
+            best_f1_method = method_name
 
     print()
-    print("Legend:")
-    print("  Prec = Precision (correct alignments / predicted alignments)")
-    print("  Recall = Recall (correct alignments / golden alignments)")
-    print("  F1 = Harmonic mean of precision and recall")
-    print("  SrcCov = Source coverage (% source words with at least one alignment)")
-    print("  GoldCov = Golden coverage (% source words that should have alignments)")
+    print(f"Best overall F1: {best_f1_method} ({best_f1_score:.3f})")
 
-    # Find best methods
-    print("\n" + "=" * 80)
-    print("BEST METHODS")
+    # Print per-language F1 for best method
+    print(f"\nPer-language F1 for {best_f1_method}:")
+    for result in all_results:
+        f1 = result["methods"][best_f1_method]["f1"]
+        status = "PASS" if f1 >= 0.90 else "FAIL"
+        print(f"  {result['lang'].upper()}-English: F1={f1:.3f} [{status}]")
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Test alignment methods against golden alignments"
+    )
+    parser.add_argument(
+        "--lang",
+        type=str,
+        default="nl",
+        choices=SUPPORTED_LANGS + ["all"],
+        help="Language to evaluate (nl, de, it, es, fr, or 'all')"
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Show per-sentence details"
+    )
+    args = parser.parse_args()
+
+    print("=" * 80)
+    print("ALIGNMENT METHOD COMPARISON")
     print("=" * 80)
 
-    best_f1 = max(method_summaries, key=lambda x: x["f1"])
-    print(f"\nBest F1 Score: {best_f1['name']} ({best_f1['f1']:.3f})")
+    # Determine which languages to process
+    if args.lang == "all":
+        langs = SUPPORTED_LANGS
+    else:
+        langs = [args.lang]
 
-    best_precision = max(method_summaries, key=lambda x: x["precision"])
-    print(f"Best Precision: {best_precision['name']} ({best_precision['precision']:.3f})")
+    # Evaluate each language
+    all_results = []
+    for lang in langs:
+        result = evaluate_language(lang, verbose=args.verbose)
+        if result:
+            all_results.append(result)
+            print_language_summary(result)
 
-    best_recall = max(method_summaries, key=lambda x: x["recall"])
-    print(f"Best Recall: {best_recall['name']} ({best_recall['recall']:.3f})")
+    # Print aggregate summary if multiple languages
+    if len(all_results) > 1:
+        print_aggregate_summary(all_results)
 
-    full_coverage = [m for m in method_summaries if m["src_cov"] >= 0.99]
-    if full_coverage:
-        best_full_cov = max(full_coverage, key=lambda x: x["f1"])
-        print(f"Best F1 with 100% Coverage: {best_full_cov['name']} ({best_full_cov['f1']:.3f})")
-
-    # Method descriptions
-    print("\n" + "=" * 80)
+    # Print method descriptions
+    print(f"\n{'='*80}")
     print("METHOD DESCRIPTIONS")
-    print("=" * 80)
+    print(f"{'='*80}")
+    descriptions = get_method_descriptions()
     for name, desc in descriptions.items():
         print(f"  {name}: {desc}")
 
-    # Per-sentence details (optional verbose output)
-    print("\n" + "=" * 80)
-    print("PER-SENTENCE DETAILS")
-    print("=" * 80)
+    # Success criteria check
+    if args.lang == "all" and all_results:
+        print(f"\n{'='*80}")
+        print("SUCCESS CRITERIA CHECK")
+        print(f"{'='*80}")
 
-    for sent_sim, sent_golden in zip(sim_data["sentences"], golden_data["sentences"]):
-        sent_id = sent_sim["id"]
-        src_tokens = sent_sim["src_tokens"]
-        tgt_tokens = sent_sim["tgt_tokens"]
-        sim_matrix = np.array(sent_sim["sim_matrix"])
+        all_pass = True
+        for result in all_results:
+            f1 = result["methods"]["optimal"]["f1"]
+            if f1 < 0.90:
+                print(f"  FAIL: {result['lang'].upper()}-English F1={f1:.3f} < 0.90")
+                all_pass = False
+            else:
+                print(f"  PASS: {result['lang'].upper()}-English F1={f1:.3f} >= 0.90")
 
-        print(f"\n[{sent_id}] {sent_sim['source'][:60]}...")
-        print(f"    -> {sent_sim['translation'][:60]}...")
-
-        golden_pairs = golden_to_pairs(sent_golden["alignments"])
-        num_src = len(src_tokens)
-
-        method_results = run_all_methods(sim_matrix)
-
-        for method_name, alignments in method_results.items():
-            metrics = compute_metrics(alignments, golden_pairs, num_src)
-            print(f"  {method_name:20s}: F1={metrics['f1']:.3f} P={metrics['precision']:.3f} R={metrics['recall']:.3f} Cov={metrics['source_coverage']:.0%}")
+        print()
+        if all_pass:
+            print("All languages PASS the F1 >= 0.90 threshold!")
+        else:
+            print("Some languages FAIL the F1 >= 0.90 threshold.")
 
 
 if __name__ == "__main__":

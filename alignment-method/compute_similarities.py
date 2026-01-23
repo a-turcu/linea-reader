@@ -3,8 +3,15 @@ Pre-compute similarity matrices for alignment method comparison.
 
 Uses manually aligned sentence pairs and SimAlign's LaBSE model to compute
 word-level similarity matrices between source and translation.
+
+Usage:
+    python compute_similarities.py                    # Dutch only (original)
+    python compute_similarities.py --lang nl          # Dutch-English
+    python compute_similarities.py --lang de          # German-English
+    python compute_similarities.py --lang all         # All languages
 """
 
+import argparse
 import json
 import re
 import sys
@@ -15,52 +22,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "simalign"))
 from simalign import SentenceAligner
 
 
-# Manually aligned sentence pairs (source Dutch, translation English)
-# These are the first 10 sentences from "Het Diner" by Herman Koch
-SENTENCE_PAIRS = [
-    # Paragraph 1
-    (
-        "We gingen eten in het restaurant.",
-        "We went to eat at the restaurant."
-    ),
-    (
-        "Ik ga niet zeggen welk restaurant, want dan zit het er de volgende keer waarschijnlijk vol met mensen die komen kijken of wij er ook weer zitten.",
-        "I'm not going to say which restaurant, because then it will probably be full of people who come to see if we're there again."
-    ),
-    (
-        "Serge had gereserveerd.",
-        "Serge had made a reservation."
-    ),
-    (
-        "Dat doet hij altijd, reserveren.",
-        "That's what he always does, make a reservation."
-    ),
-    (
-        "Het restaurant is er zo een van het soort waar je drie maanden van tevoren moet bellen, of zes, of acht, ik ben inmiddels de tel kwijt.",
-        "The restaurant is one of those where you have to call three months in advance, or six, or eight, I've lost count."
-    ),
-    (
-        "Zelf wil ik nooit drie maanden van tevoren weten waar ik op een bepaalde avond ga eten, maar kennelijk zijn er mensen die daar totaal geen moeite mee hebben.",
-        "I would never want to know three months in advance where I'll be eating on a particular evening, but apparently there are people who have no problem with that."
-    ),
-    # Paragraph 2
-    (
-        "Serge reserveert nooit drie maanden van tevoren.",
-        "Serge never makes a reservation three months in advance."
-    ),
-    (
-        "Serge reserveert op de dag zelf, dat vindt hij een sport, zegt hij.",
-        "Serge makes a reservation on the same day, he thinks that's a challenge, he says."
-    ),
-    (
-        "Er zijn restaurants die altijd een tafeltje vrijhouden voor mensen als Serge Lohman, en dit restaurant is er een van.",
-        "There are restaurants that always keep a table free for people like Serge Lohman, and this restaurant is one of them."
-    ),
-    (
-        "Een van de vele moet ik eigenlijk zeggen.",
-        "One of many, I should say."
-    ),
-]
+# Supported languages for cross-language validation
+SUPPORTED_LANGS = ["nl", "de", "it", "es", "fr"]
 
 
 def tokenize(text: str) -> list[str]:
@@ -68,29 +31,50 @@ def tokenize(text: str) -> list[str]:
     return re.findall(r"[\w'-]+", text)
 
 
-def compute_similarity_matrices():
+def load_multilang_data(lang: str) -> list[dict]:
+    """Load sentence pairs from multilang JSON file."""
+    data_dir = Path(__file__).parent / "data" / "multilang"
+    file_path = data_dir / f"{lang}_en.json"
+
+    if not file_path.exists():
+        raise FileNotFoundError(f"Language file not found: {file_path}")
+
+    with open(file_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    return data["sentences"]
+
+
+def compute_similarity_matrices_for_lang(aligner: SentenceAligner, lang: str) -> dict:
     """
-    Compute and store similarity matrices for all sentence pairs.
+    Compute similarity matrices for a single language.
+
+    Returns dict with language info and computed matrices.
     """
-    print(f"Using {len(SENTENCE_PAIRS)} manually aligned sentence pairs")
+    print(f"\n{'='*60}")
+    print(f"Processing {lang.upper()}-English")
+    print(f"{'='*60}")
 
-    print("\nInitializing SimAlign (LaBSE model)...")
-    aligner = SentenceAligner(
-        model="sentence-transformers/LaBSE",
-        token_type="bpe",
-        matching_methods="fr",  # forward and reverse
-        device="cpu"
-    )
+    sentences = load_multilang_data(lang)
+    print(f"Loaded {len(sentences)} sentence pairs")
 
-    results = {"sentences": []}
+    results = {
+        "lang": lang,
+        "target_lang": "en",
+        "sentences": []
+    }
 
-    print("\nComputing similarity matrices...")
-    for i, (src, tgt) in enumerate(SENTENCE_PAIRS):
-        src_tokens = tokenize(src)
-        tgt_tokens = tokenize(tgt)
+    for sent in sentences:
+        sent_id = sent["id"]
+        src = sent["source"]
+        tgt = sent["translation"]
 
-        print(f"\n[{i}] Source: {src[:60]}...")
-        print(f"    Target: {tgt[:60]}...")
+        # Use pre-tokenized if available, otherwise tokenize
+        src_tokens = sent.get("src_tokens") or tokenize(src)
+        tgt_tokens = sent.get("tgt_tokens") or tokenize(tgt)
+
+        print(f"\n[{sent_id}] {src[:50]}...")
+        print(f"    -> {tgt[:50]}...")
         print(f"    Tokens: {len(src_tokens)} src, {len(tgt_tokens)} tgt")
 
         # Get alignments and similarity matrix from SimAlign
@@ -98,7 +82,7 @@ def compute_similarity_matrices():
 
         # Store results
         results["sentences"].append({
-            "id": i,
+            "id": sent_id,
             "source": src,
             "translation": tgt,
             "src_tokens": src_tokens,
@@ -108,16 +92,72 @@ def compute_similarity_matrices():
             "current_rev": aligns.get("rev", [])
         })
 
-    # Save to file
-    output_path = Path(__file__).parent / "data" / "similarity_matrices.json"
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    return results
+
+
+def save_results(results: dict, lang: str):
+    """Save computed similarity matrices to file."""
+    output_dir = Path(__file__).parent / "data" / "multilang"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    output_path = output_dir / f"{lang}_en_matrices.json"
 
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2, ensure_ascii=False)
 
-    print(f"\n\nSaved similarity matrices to {output_path}")
-    print(f"Total sentences: {len(results['sentences'])}")
+    print(f"\nSaved similarity matrices to {output_path}")
+    return output_path
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Compute similarity matrices for alignment method comparison"
+    )
+    parser.add_argument(
+        "--lang",
+        type=str,
+        default="nl",
+        choices=SUPPORTED_LANGS + ["all"],
+        help="Language to process (nl, de, it, es, fr, or 'all')"
+    )
+    args = parser.parse_args()
+
+    # Determine which languages to process
+    if args.lang == "all":
+        langs = SUPPORTED_LANGS
+    else:
+        langs = [args.lang]
+
+    print(f"Languages to process: {', '.join(langs)}")
+
+    # Initialize SimAlign once (expensive operation)
+    print("\nInitializing SimAlign (LaBSE model)...")
+    aligner = SentenceAligner(
+        model="sentence-transformers/LaBSE",
+        token_type="bpe",
+        matching_methods="fr",  # forward and reverse
+        device="cpu"
+    )
+
+    # Process each language
+    output_files = []
+    for lang in langs:
+        try:
+            results = compute_similarity_matrices_for_lang(aligner, lang)
+            output_path = save_results(results, lang)
+            output_files.append(output_path)
+        except FileNotFoundError as e:
+            print(f"\nWarning: {e}")
+            continue
+
+    # Summary
+    print(f"\n{'='*60}")
+    print("SUMMARY")
+    print(f"{'='*60}")
+    print(f"Processed {len(output_files)} language(s)")
+    for path in output_files:
+        print(f"  - {path}")
 
 
 if __name__ == "__main__":
-    compute_similarity_matrices()
+    main()

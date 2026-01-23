@@ -1,0 +1,278 @@
+{
+  "lang": "fr",
+  "target_lang": "en",
+  "description": "French-English sentence pairs with golden alignments for cross-language validation",
+  "sentences": [
+    {
+      "id": 0,
+      "source": "Nous sommes allés manger au restaurant.",
+      "translation": "We went to eat at the restaurant.",
+      "src_tokens": ["Nous", "sommes", "allés", "manger", "au", "restaurant"],
+      "tgt_tokens": ["We", "went", "to", "eat", "at", "the", "restaurant"],
+      "alignments": [
+        [0, [0]],
+        [1, []],
+        [2, [1]],
+        [3, [2, 3]],
+        [4, [4, 5]],
+        [5, [6]]
+      ],
+      "notes": "Simple sentence; 'sommes' auxiliary absorbed; 'au' -> 'at the'; 'manger' -> 'to eat'"
+    },
+    {
+      "id": 1,
+      "source": "Serge avait réservé.",
+      "translation": "Serge had made a reservation.",
+      "src_tokens": ["Serge", "avait", "réservé"],
+      "tgt_tokens": ["Serge", "had", "made", "a", "reservation"],
+      "alignments": [
+        [0, [0]],
+        [1, [1]],
+        [2, [2, 3, 4]]
+      ],
+      "notes": "Verb expansion: réservé -> 'made a reservation' (1->3 words)"
+    },
+    {
+      "id": 2,
+      "source": "C'est ce qu'il fait toujours, réserver.",
+      "translation": "That's what he always does, make a reservation.",
+      "src_tokens": ["C'est", "ce", "qu'il", "fait", "toujours", "réserver"],
+      "tgt_tokens": ["That's", "what", "he", "always", "does", "make", "a", "reservation"],
+      "alignments": [
+        [0, [0]],
+        [1, [1]],
+        [2, [2]],
+        [3, [4]],
+        [4, [3]],
+        [5, [5, 6, 7]]
+      ],
+      "notes": "Cleft construction; C'est ce qu'il -> 'That's what he'; réserver -> 'make a reservation'"
+    },
+    {
+      "id": 3,
+      "source": "Mais pour être honnête je n'avais aucune idée.",
+      "translation": "But to be honest I had no idea.",
+      "src_tokens": ["Mais", "pour", "être", "honnête", "je", "n'avais", "aucune", "idée"],
+      "tgt_tokens": ["But", "to", "be", "honest", "I", "had", "no", "idea"],
+      "alignments": [
+        [0, [0]],
+        [1, [1]],
+        [2, [2]],
+        [3, [3]],
+        [4, [4]],
+        [5, [5]],
+        [6, [6]],
+        [7, [7]]
+      ],
+      "notes": "Idiomatic expression; near-perfect 1:1 alignment"
+    },
+    {
+      "id": 4,
+      "source": "Peut-être ne se passait-il rien du tout.",
+      "translation": "Maybe nothing happened at all.",
+      "src_tokens": ["Peut-être", "ne", "se", "passait-il", "rien", "du", "tout"],
+      "tgt_tokens": ["Maybe", "nothing", "happened", "at", "all"],
+      "alignments": [
+        [0, [0]],
+        [1, []],
+        [2, []],
+        [3, [2]],
+        [4, [1]],
+        [5, [3]],
+        [6, [4]]
+      ],
+      "notes": "French negation 'ne...rien'; 'ne' and 'se' absorbed; inversion in French"
+    },
+    {
+      "id": 5,
+      "source": "Cela sonnait-il crédible?",
+      "translation": "Did this sound believable?",
+      "src_tokens": ["Cela", "sonnait-il", "crédible"],
+      "tgt_tokens": ["Did", "this", "sound", "believable"],
+      "alignments": [
+        [0, [1]],
+        [1, [0, 2]],
+        [2, [3]]
+      ],
+      "notes": "Short question with inversion; sonnait-il -> 'Did...sound'"
+    },
+    {
+      "id": 6,
+      "source": "Elle sourit et posa sa main à plat sur ma poitrine avec les doigts écartés.",
+      "translation": "She smiled and placed her hand flat on my chest with fingers spread.",
+      "src_tokens": ["Elle", "sourit", "et", "posa", "sa", "main", "à", "plat", "sur", "ma", "poitrine", "avec", "les", "doigts", "écartés"],
+      "tgt_tokens": ["She", "smiled", "and", "placed", "her", "hand", "flat", "on", "my", "chest", "with", "fingers", "spread"],
+      "alignments": [
+        [0, [0]],
+        [1, [1]],
+        [2, [2]],
+        [3, [3]],
+        [4, [4]],
+        [5, [5]],
+        [6, []],
+        [7, [6]],
+        [8, [7]],
+        [9, [8]],
+        [10, [9]],
+        [11, [10]],
+        [12, []],
+        [13, [11]],
+        [14, [12]]
+      ],
+      "notes": "Complex body description; 'à' and 'les' (article) not translated"
+    },
+    {
+      "id": 7,
+      "source": "Chaque famille malheureuse est malheureuse à sa façon.",
+      "translation": "Every unhappy family is unhappy in its own way.",
+      "src_tokens": ["Chaque", "famille", "malheureuse", "est", "malheureuse", "à", "sa", "façon"],
+      "tgt_tokens": ["Every", "unhappy", "family", "is", "unhappy", "in", "its", "own", "way"],
+      "alignments": [
+        [0, [0]],
+        [1, [2]],
+        [2, [1]],
+        [3, [3]],
+        [4, [4]],
+        [5, [5]],
+        [6, [6, 7]],
+        [7, [8]]
+      ],
+      "notes": "Tolstoy quote; French has adjective after noun; 'sa' -> 'its own'"
+    },
+    {
+      "id": 8,
+      "source": "Claire et moi sommes restés trois jours.",
+      "translation": "Claire and I stayed for three days.",
+      "src_tokens": ["Claire", "et", "moi", "sommes", "restés", "trois", "jours"],
+      "tgt_tokens": ["Claire", "and", "I", "stayed", "for", "three", "days"],
+      "alignments": [
+        [0, [0]],
+        [1, [1]],
+        [2, [2]],
+        [3, []],
+        [4, [3]],
+        [5, [5]],
+        [6, [6]]
+      ],
+      "notes": "Time phrase at end in French; 'sommes' auxiliary absorbed into 'stayed'"
+    },
+    {
+      "id": 9,
+      "source": "Le reste du temps nous étions assis principalement dans le jardin étouffant.",
+      "translation": "The rest of the time we mostly sat in the stuffy garden.",
+      "src_tokens": ["Le", "reste", "du", "temps", "nous", "étions", "assis", "principalement", "dans", "le", "jardin", "étouffant"],
+      "tgt_tokens": ["The", "rest", "of", "the", "time", "we", "mostly", "sat", "in", "the", "stuffy", "garden"],
+      "alignments": [
+        [0, [0]],
+        [1, [1]],
+        [2, [2, 3]],
+        [3, [4]],
+        [4, [5]],
+        [5, []],
+        [6, [7]],
+        [7, [6]],
+        [8, [8]],
+        [9, [9]],
+        [10, [11]],
+        [11, [10]]
+      ],
+      "notes": "Function words; 'du' -> 'of the'; 'étions' auxiliary absorbed; adjective position differs"
+    },
+    {
+      "id": 10,
+      "source": "Serge ne réserve jamais trois mois à l'avance.",
+      "translation": "Serge never makes a reservation three months in advance.",
+      "src_tokens": ["Serge", "ne", "réserve", "jamais", "trois", "mois", "à", "l'avance"],
+      "tgt_tokens": ["Serge", "never", "makes", "a", "reservation", "three", "months", "in", "advance"],
+      "alignments": [
+        [0, [0]],
+        [1, []],
+        [2, [2, 3, 4]],
+        [3, [1]],
+        [4, [5]],
+        [5, [6]],
+        [6, [7]],
+        [7, [8]]
+      ],
+      "notes": "French negation; 'ne' absorbed; réserve -> 'makes a reservation'"
+    },
+    {
+      "id": 11,
+      "source": "Il y a des restaurants qui gardent toujours une table libre pour des gens comme Serge Lohman.",
+      "translation": "There are restaurants that always keep a table free for people like Serge Lohman.",
+      "src_tokens": ["Il", "y", "a", "des", "restaurants", "qui", "gardent", "toujours", "une", "table", "libre", "pour", "des", "gens", "comme", "Serge", "Lohman"],
+      "tgt_tokens": ["There", "are", "restaurants", "that", "always", "keep", "a", "table", "free", "for", "people", "like", "Serge", "Lohman"],
+      "alignments": [
+        [0, [0]],
+        [1, []],
+        [2, [1]],
+        [3, []],
+        [4, [2]],
+        [5, [3]],
+        [6, [5]],
+        [7, [4]],
+        [8, [6]],
+        [9, [7]],
+        [10, [8]],
+        [11, [9]],
+        [12, []],
+        [13, [10]],
+        [14, [11]],
+        [15, [12]],
+        [16, [13]]
+      ],
+      "notes": "Existential construction; 'Il y a' -> 'There are'; 'des' articles not translated"
+    },
+    {
+      "id": 12,
+      "source": "J'avais seulement demandé si nous nous appellerions encore.",
+      "translation": "I had only asked if we would still call each other.",
+      "src_tokens": ["J'avais", "seulement", "demandé", "si", "nous", "nous", "appellerions", "encore"],
+      "tgt_tokens": ["I", "had", "only", "asked", "if", "we", "would", "still", "call", "each", "other"],
+      "alignments": [
+        [0, [0, 1]],
+        [1, [2]],
+        [2, [3]],
+        [3, [4]],
+        [4, [5]],
+        [5, [9, 10]],
+        [6, [6, 8]],
+        [7, [7]]
+      ],
+      "notes": "Indirect question; 'nous nous' reflexive -> 'each other'; 'J'avais' -> 'I had'"
+    },
+    {
+      "id": 13,
+      "source": "Dans mes pensées je l'encourageais.",
+      "translation": "In my thoughts I encouraged her.",
+      "src_tokens": ["Dans", "mes", "pensées", "je", "l'encourageais"],
+      "tgt_tokens": ["In", "my", "thoughts", "I", "encouraged", "her"],
+      "alignments": [
+        [0, [0]],
+        [1, [1]],
+        [2, [2]],
+        [3, [3]],
+        [4, [4, 5]]
+      ],
+      "notes": "Prepositional phrase fronting; 'l'encourageais' -> 'encouraged her'"
+    },
+    {
+      "id": 14,
+      "source": "C'était presque visible comment elle avalait la remarque.",
+      "translation": "It was almost visible how she swallowed the remark.",
+      "src_tokens": ["C'était", "presque", "visible", "comment", "elle", "avalait", "la", "remarque"],
+      "tgt_tokens": ["It", "was", "almost", "visible", "how", "she", "swallowed", "the", "remark"],
+      "alignments": [
+        [0, [0, 1]],
+        [1, [2]],
+        [2, [3]],
+        [3, [4]],
+        [4, [5]],
+        [5, [6]],
+        [6, [7]],
+        [7, [8]]
+      ],
+      "notes": "Metaphor with embedded clause; 'C'était' -> 'It was'"
+    }
+  ]
+}
