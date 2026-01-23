@@ -12,3 +12,4 @@ __pycache__/
 *.egg-info/
 nul
 tmpclaude*
+alignment-method/data/*
