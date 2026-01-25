@@ -105,7 +105,7 @@ async def lifespan(app: FastAPI):
 
     print(f"Loading SimAlign model on {device}...", flush=True)
     # Uses LaBSE with layer 6 embeddings (30% more discriminative than default layer 8)
-    # Alignment method: optimal_bidirectional (F1=0.958, 97% coverage across 5 languages)
+    # Alignment method: fwd_boost_sel_dep (F1=0.9708, best across 5 languages)
     aligner = SentenceAligner(
         model="sentence-transformers/LaBSE",
         token_type="bpe",
@@ -113,7 +113,7 @@ async def lifespan(app: FastAPI):
         layer=6  # Layer 6 has better word-level alignment properties
     )
     print("SimAlign model loaded successfully!", flush=True)
-    print("Using optimal_bidirectional alignment method (F1=0.958)", flush=True)
+    print("Using fwd_boost_sel_dep alignment method (F1=0.9708)", flush=True)
 
     # Pre-load common spaCy models
     print("Pre-loading spaCy models...", flush=True)
@@ -170,14 +170,16 @@ class AlignmentResponse(BaseModel):
 @app.post("/align", response_model=AlignmentResponse)
 async def align_words(request: AlignmentRequest):
     """
-    Align source words to target words using optimal_bidirectional method.
+    Align source words to target words using fwd_boost_sel_dep method.
 
     - **src_words**: List of source language words
     - **trg_words**: List of target language words
+    - **source_lang**: Source language code for spaCy features (optional)
+    - **target_lang**: Target language code for spaCy features (optional)
 
     Returns:
     - **fwd**: Forward alignments (threshold-filtered) as list of (src_idx, trg_idx)
-    - **rev**: optimal_bidirectional alignments (primary, F1=0.958) as list of (src_idx, trg_idx)
+    - **rev**: fwd_boost_sel_dep alignments (primary, F1=0.9708) as list of (src_idx, trg_idx)
     - **sim_matrix**: Similarity matrix for debugging (optional)
     """
     if aligner is None:
@@ -193,8 +195,19 @@ async def align_words(request: AlignmentRequest):
             request.trg_words
         )
 
-        # Compute alignments using optimal method
-        best_alignments = optimal_bidirectional(sim_matrix)
+        # Extract spaCy features for target tokens (needed for dependency propagation)
+        try:
+            nlp_tgt = get_nlp(request.target_lang)
+            tgt_features = get_token_features(nlp_tgt, request.trg_words)
+        except Exception:
+            tgt_features = []
+
+        # Compute alignments using best method (fwd_boost_sel_dep)
+        if tgt_features:
+            best_alignments = fwd_boost_sel_dep(sim_matrix, tgt_features)
+        else:
+            # Fallback to optimal_bidirectional if no spaCy features
+            best_alignments = optimal_bidirectional(sim_matrix)
 
         # Convert numpy array to list for JSON serialization
         sim_list = sim_matrix.tolist() if isinstance(sim_matrix, np.ndarray) else sim_matrix
@@ -793,7 +806,8 @@ async def translate_with_fallback(
 
 
 # ============== Alignment Methods ==============
-# fwd_boost_sel_dep: Best F1 (0.971) - uses forward boost + selective dependency propagation
+# fwd_boost_sel_dep: Best F1 (0.9708) - uses forward boost + selective dependency propagation
+# optimal_bidirectional: Fallback F1 (0.9582) - no spaCy features needed
 
 # Dependency relations that indicate function words (articles, prepositions, auxiliaries)
 FUNCTION_DEPS = {"aux", "auxpass", "mark", "case", "det", "cc", "prep"}
@@ -852,7 +866,7 @@ def fwd_boost_sel_dep(
 ) -> List[Tuple[int, int]]:
     """
     Best alignment method: Forward boost + selective dependency propagation.
-    F1=0.971, Coverage=94% across 5 languages.
+    F1=0.9708 across 5 languages (nl, de, it, es, fr).
 
     Algorithm:
     1. Forward boost: Boost similarity for pairs where source picks that target
@@ -918,7 +932,7 @@ def fwd_boost_sel_dep(
 def optimal_bidirectional(sim_matrix: np.ndarray) -> List[Tuple[int, int]]:
     """
     Fallback alignment method (no spaCy features needed).
-    F1=0.958, Coverage=97% across 5 languages.
+    F1=0.9582 across 5 languages (nl, de, it, es, fr).
 
     Strategy:
     - src > tgt (compression): Pure reverse alignment
@@ -973,7 +987,7 @@ def align_words_internal(
     target_lang: str = "en"
 ) -> Dict[str, List[Tuple[int, int]]]:
     """
-    Internal word alignment using fwd_boost_sel_dep (F1=0.971).
+    Internal word alignment using fwd_boost_sel_dep (F1=0.9708).
 
     Returns dict with:
     - fwd: Forward alignments (legacy, for compatibility)
@@ -995,8 +1009,19 @@ def align_words_internal(
     fwd, sim_tuple = _cached_sim_matrix(src_tuple, trg_tuple)
     sim_matrix = np.array(sim_tuple)
 
-    # Compute alignments using optimal method
-    best_alignments = optimal_bidirectional(sim_matrix)
+    # Extract spaCy features for target tokens (needed for dependency propagation)
+    try:
+        nlp_tgt = get_nlp(target_lang)
+        tgt_features = get_token_features(nlp_tgt, trg_tokens)
+    except Exception:
+        tgt_features = []
+
+    # Compute alignments using best method (fwd_boost_sel_dep)
+    if tgt_features:
+        best_alignments = fwd_boost_sel_dep(sim_matrix, tgt_features)
+    else:
+        # Fallback to optimal_bidirectional if no spaCy features
+        best_alignments = optimal_bidirectional(sim_matrix)
 
     return {
         "fwd": [list(pair) for pair in fwd],
