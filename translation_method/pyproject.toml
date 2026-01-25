@@ -1,7 +1,7 @@
 [project]
 name = "long-translation"
 version = "0.1.0"
-description = "Add your description here"
+description = "Translation experiments for interlinear reader"
 requires-python = ">=3.12"
 dependencies = [
     "httpx>=0.28.1",
@@ -9,4 +9,8 @@ dependencies = [
     "python-dotenv>=1.0.0",
     "groq>=0.4.0",
     "nl-core-news-sm @ https://github.com/explosion/spacy-models/releases/download/nl_core_news_sm-3.8.0/nl_core_news_sm-3.8.0-py3-none-any.whl",
+    "de-core-news-sm @ https://github.com/explosion/spacy-models/releases/download/de_core_news_sm-3.8.0/de_core_news_sm-3.8.0-py3-none-any.whl",
+    "it-core-news-sm @ https://github.com/explosion/spacy-models/releases/download/it_core_news_sm-3.8.0/it_core_news_sm-3.8.0-py3-none-any.whl",
+    "es-core-news-sm @ https://github.com/explosion/spacy-models/releases/download/es_core_news_sm-3.8.0/es_core_news_sm-3.8.0-py3-none-any.whl",
+    "fr-core-news-sm @ https://github.com/explosion/spacy-models/releases/download/fr_core_news_sm-3.8.0/fr_core_news_sm-3.8.0-py3-none-any.whl",
 ]

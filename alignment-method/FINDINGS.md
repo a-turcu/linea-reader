@@ -10,11 +10,91 @@ This document summarizes the findings from comparing different word alignment me
 - **Sentences**: 15 parallel sentences per language (75 total)
 - **Ground truth**: Manually created golden alignments with linguistic notes
 - **Embedding model**: LaBSE (Language-agnostic BERT Sentence Embedding), **Layer 6**
-- **Benchmark F1**: 0.964 (current_rev), 0.962 (fwd_rev_union), 0.954 (optimal)
+- **Benchmark F1**: 0.971 (fwd_boost+sel_dep), 0.969 (fwd_boost), 0.968 (current_rev), 0.958 (optimal)
 
-## The Three Best Methods
+## Coverage & Latency Benchmark
 
-### 1. `current_rev` (Reverse ArgMax) — F1: 0.964
+Full benchmark across all 75 sentences (5 languages):
+
+| Method | F1 | Precision | Recall | Coverage | Latency |
+|--------|------|-----------|--------|----------|---------|
+| **fwd_boost+sel_dep** | **0.9708** | 0.9701 | 0.9716 | 93.9% | 0.089ms |
+| fwd_boost | 0.9693 | 0.9685 | 0.9700 | 94.1% | 0.040ms |
+| current_rev | 0.9677 | 0.9669 | 0.9685 | 93.8% | 0.022ms |
+| optimal | 0.9581 | 0.9421 | 0.9748 | **97.4%** | 0.022ms |
+
+**sel_dep on different base methods:**
+
+| Base Method | Base F1 | With sel_dep | Change |
+|-------------|---------|--------------|--------|
+| current_rev | 0.9677 | 0.9677 | +0.0000 |
+| optimal | 0.9581 | 0.9589 | +0.0008 |
+| fwd_boost | 0.9693 | 0.9708 | **+0.0016** |
+
+Note: sel_dep only benefits `fwd_boost` because its mutual fwd-rev agreement criterion filters out bad anchors. Gap-based anchors (used by current_rev) cause as many regressions as improvements.
+
+**Notes:**
+- Latency = alignment computation only (excludes embedding)
+- spaCy feature extraction adds ~13ms/sentence overhead for `fwd_boost+sel_dep`
+- Coverage = % of source words with at least one alignment
+
+**Trade-offs:**
+- `fwd_boost+sel_dep`: Best F1 but 4x slower + requires spaCy
+- `optimal`: Best coverage (97.4%) but lowest F1 (0.958)
+- `current_rev`: Simplest, fast, good baseline
+
+---
+
+## The Four Best Methods
+
+### 1. `fwd_boost+sel_dep` (Forward Boost + Selective Dependency) — F1: 0.971
+
+**How it works**: Combines forward-reverse agreement boost with spaCy dependency parsing for uncertain function words.
+
+```python
+def fwd_boost_selective_dep(sim_matrix, src_features, tgt_features,
+                             fwd_boost_val=0.02, dep_boost=0.05, gap_threshold=0.04):
+    m, n = sim_matrix.shape
+
+    # Step 1: Boost forward-agreed pairs
+    fwd_best = [argmax(sim_matrix[i, :]) for i in range(m)]
+    boosted = sim_matrix.copy()
+    for i in range(m):
+        boosted[i, fwd_best[i]] += fwd_boost_val
+
+    # Step 2: Find strong anchors (mutual fwd-rev agreement, gap >= 0.08)
+    rev_aligns = current_rev(boosted)
+    tgt_to_src = {j: i for i, j in rev_aligns}
+    strong_anchors = {}
+    for i in range(m):
+        j = fwd_best[i]
+        if tgt_to_src.get(j) == i and gap(boosted[:, j]) >= 0.08:
+            strong_anchors[j] = i
+
+    # Step 3: Propagate to uncertain function words
+    for j in range(n):
+        if not tgt_features[j]["is_function"]:
+            continue
+        head_idx = tgt_features[j]["head_idx"]
+        if head_idx not in strong_anchors:
+            continue
+        if gap(boosted[:, j]) >= gap_threshold:  # Already confident
+            continue
+        boosted[strong_anchors[head_idx], j] += dep_boost
+
+    return current_rev(boosted)
+```
+
+**Why it works well**:
+- Uses **bidirectional agreement** to identify confident alignments
+- **Dependency parsing** resolves "to eat" → "eten" type confusions
+- **Selective**: only applies to uncertain function words (gap < 0.04)
+
+**Coverage**: 93.9% | **Latency**: 0.089ms (+13ms spaCy overhead)
+
+---
+
+### 2. `current_rev` (Reverse ArgMax) — F1: 0.968
 
 **How it works**: Each target word picks its single best source word.
 
@@ -32,11 +112,11 @@ def current_rev(sim_matrix):
 - Function words without good translations are **automatically skipped**
 - No threshold tuning needed
 
-**Coverage**: 94.3% (some source words remain unaligned)
+**Coverage**: 93.8% | **Latency**: 0.022ms
 
 ---
 
-### 2. `fwd_rev_union` (Forward + Reverse Union) — F1: 0.962
+### 3. `fwd_rev_union` (Forward + Reverse Union) — F1: 0.962
 
 **How it works**: Union of forward alignments (with threshold) and reverse alignments.
 
@@ -67,7 +147,7 @@ def fwd_rev_union(sim_matrix, threshold=0.85):
 
 ---
 
-### 3. `optimal` (Length-Adaptive Bidirectional) — F1: 0.954
+### 4. `optimal` (Length-Adaptive Bidirectional) — F1: 0.958
 
 **How it works**: Adapts strategy based on source vs target length.
 
@@ -96,7 +176,7 @@ def optimal(sim_matrix):
 - When source > target (compression): Extra source words are usually function words → don't force alignment
 - When source ≤ target (expansion): Content words might be orphaned → add fallback
 
-**Coverage**: 98.1% (highest among top methods)
+**Coverage**: 97.4% (highest among top methods) | **Latency**: 0.022ms
 
 ---
 
@@ -350,20 +430,81 @@ Research shows unlearning incorrect associations is harder than learning from sc
 | Gap threshold (skip if gap < 0.03) | Removes equal TP and FP | -0.4% |
 | Position bias (weight=0.10) | +10 good, -7 bad changes | +0.2% |
 | Hybrid (gap + position) | Worse than baseline | -1.6% |
+| **Forward boost (NEW)** | **+1 TP, -1 FP** | **+0.16%** |
+| Multi-sentence context | More context = worse | -1.8% |
 
-**Conclusion**: No simple fix works. The problem is fundamental — embeddings capture semantics, not syntax.
+**Best fix found**: `fwd_boost` - boost similarity for pairs where forward alignment agrees, then run reverse.
 
-**See [SIMILARITY_CONFUSION.md](./SIMILARITY_CONFUSION.md) for full analysis.**
+**See [SIMILARITY_CONFUSION.md](./SIMILARITY_CONFUSION.md) and [CONTEXT_EXPERIMENTS.md](./CONTEXT_EXPERIMENTS.md) for full analysis.**
 
-For now, we accept ~3-5% error rate as an inherent limitation of embedding-based alignment.
+The ~3-5% error rate remains an inherent limitation of embedding-based alignment.
 
 ---
 
 ## Recommendations
 
-### For Vocabulary Learning (Recommended)
+### For Maximum Precision (Recommended)
 
-**Use `current_rev`** (F1 = 0.964, 94% coverage)
+**Use `fwd_boost + selective_dep`** (F1 = 0.971, 94% coverage) — **NEW BEST METHOD**
+
+> **TODO: A/B Test with Users**
+> Compare precision-focused methods vs `optimal` (higher coverage, 97%) in production.
+> Key question: Do users prefer fewer errors or more complete translations?
+
+```python
+def fwd_boost_plus_selective_dep(sim_matrix, src_features, tgt_features,
+                                  fwd_boost_val=0.02, dep_boost=0.05, gap_threshold=0.04):
+    """
+    Combines forward boost with selective dependency propagation.
+
+    1. Boost similarity for forward-agreed pairs
+    2. For function words (aux, det, prep) with uncertain alignment (gap < 0.04),
+       propagate alignment from their syntactic head if it has a strong alignment
+    """
+    m, n = sim_matrix.shape
+
+    # Step 1: Forward boost
+    fwd_best = [argmax(sim_matrix[i, :]) for i in range(m)]
+    boosted = sim_matrix.copy()
+    for i in range(m):
+        boosted[i, fwd_best[i]] += fwd_boost_val
+
+    # Step 2: Find strong anchors (mutual forward-reverse agreement, gap >= 0.08)
+    rev_aligns = current_rev(boosted)
+    tgt_to_src = {j: i for i, j in rev_aligns}
+    strong_anchors = {j: i for i in range(m) if tgt_to_src.get(fwd_best[i]) == i
+                      and gap(boosted[:, fwd_best[i]]) >= 0.08 for j in [fwd_best[i]]}
+
+    # Step 3: Selective dep propagation for uncertain function words
+    for j in range(n):
+        if not tgt_features[j]["is_function"]:
+            continue
+        head_idx = tgt_features[j]["head_idx"]
+        if head_idx not in strong_anchors:
+            continue
+        if gap(boosted[:, j]) >= gap_threshold:  # Already confident
+            continue
+        boosted[strong_anchors[head_idx], j] += dep_boost
+
+    return current_rev(boosted)
+```
+
+**Rationale**:
+- Highest F1 score (0.9708 vs 0.9677 baseline, +0.31%)
+- Fixes the "eten → to" confusion by using spaCy dependency parsing
+- Selective: only propagates when alignment is uncertain (gap < 0.04)
+- Requires spaCy models for source and target languages
+
+**Key insight**: The infinitive marker "to" in "to eat" is a dependent of "eat" (dep=aux).
+Since "eat → eten" is a strong alignment, we propagate to "to → eten".
+
+### For Simplicity (No spaCy Required)
+
+**Use `fwd_boost`** (F1 = 0.969, 94% coverage)
+
+### For Simplicity
+
+**Use `current_rev`** (F1 = 0.968, 94% coverage)
 
 **Rationale**:
 - Highest precision — wrong associations hurt learning more than missing translations
@@ -413,6 +554,8 @@ The method generalizes well across all tested language pairs.
 ```
 alignment-method/
 ├── FINDINGS.md                   # This document
+├── SIMILARITY_CONFUSION.md       # Analysis of close-similarity errors
+├── CONTEXT_EXPERIMENTS.md        # Multi-sentence context experiments (NEW)
 ├── EMBEDDING_MODELS.md           # Research on embedding models and layers
 ├── ALIGNMENT_EXTRACTION_METHODS.md # Research on extraction algorithms
 ├── compute_similarities.py       # Pre-compute LaBSE similarity matrices
@@ -420,6 +563,10 @@ alignment-method/
 ├── alignment_methods.py          # All alignment method implementations
 ├── test_alignment_methods.py     # Comparison test runner
 ├── compare_layers.py             # Layer comparison benchmarks
+├── experiment_context_full.py    # Multi-sentence context benchmark
+├── experiment_bidirectional.py   # Bidirectional consistency methods
+├── experiment_tiebreak.py        # Tiebreak variations
+├── experiment_combined.py        # Combined method experiments
 └── data/
     └── multilang/
         ├── nl_en.json            # Dutch-English golden alignments
@@ -455,6 +602,77 @@ uv run python ../alignment-method/test_alignment_methods.py --lang all --accalig
 ---
 
 ## Changelog
+
+**2025-01-25**: Anchor + Dependency Inference Experiments
+- Tested a new approach: use LaBSE mutual agreements as anchors, then use spaCy dependency parsing to infer alignments for non-anchor words
+- Anchor analysis: 72% of target tokens are confidently anchored (mutual fwd-rev agreement with gap ≥ 0.08)
+- Tested 20 variants (v1-v20) exploring:
+  - Full inference (align all non-anchors via dependency)
+  - Function-word-only inference (existing sel_dep approach)
+  - Cross-lingual dependency matching (same dep type on both sides)
+  - POS matching for candidates
+  - Iterative propagation (2 passes)
+  - Sibling-based inference
+  - Combined scoring (dep + POS + position)
+- **Results:**
+
+| Method | Description | F1 |
+|--------|-------------|-----|
+| **anchor_dep_v5** | fwd_boost + sel_dep (function words only) | **0.9708** |
+| anchor_dep_v19 | fwd_boost + cross-lingual dep matching | 0.9708 |
+| fwd_boost | baseline without dep | 0.9693 |
+| anchor_dep_v1/v2/v3 | full inference (all words) | 0.85-0.91 |
+| anchor_dep_v20 | combined scoring | 0.9567 |
+
+- **Key findings:**
+  1. Full inference (trying to align ALL non-anchors via dependency) hurts F1 badly (-8%)
+  2. The best approach remains: only apply dep inference to **uncertain function words**
+  3. Cross-lingual dep matching (v19) doesn't improve over simple head propagation (v5)
+  4. Complex scoring schemes (v20) hurt performance
+  5. The 28% non-anchored tokens are mostly content words where similarity alone is sufficient
+- **Conclusion:** The existing `fwd_boost+sel_dep` (v5) remains the best method. More aggressive dep-based inference harms performance because:
+  - Content words don't follow the same dep propagation pattern as function words
+  - The LaBSE similarity is already highly accurate for content words
+  - Dependency parsing errors compound across languages
+
+**2025-01-25**: Selective Dependency on Different Base Methods
+- Tested sel_dep on top of current_rev, optimal, and fwd_boost
+- Results:
+  - current_rev+sel_dep: **+0.0000** (11 changes, net 0 - equal good and bad changes)
+  - optimal+sel_dep: **+0.0008** (marginal improvement)
+  - fwd_boost+sel_dep: **+0.0016** (best improvement)
+- Key insight: fwd_boost's mutual agreement criterion filters out bad anchors
+  - Gap-based anchors (current_rev) propagate to it:3 "ad -> to" (breaks correct alignment)
+  - Mutual anchors (fwd_boost) skip this case automatically
+- Conclusion: sel_dep only works well with fwd_boost base, not worth adding to other methods
+
+**2025-01-25**: Coverage & Latency Benchmark
+- Added comprehensive benchmark measuring F1, precision, recall, coverage, and latency
+- Results: fwd_boost+sel_dep has best F1 (0.9708) but 4x slower than baseline
+- optimal has best coverage (97.4%) but lowest F1 (0.9581)
+- spaCy feature extraction adds ~13ms per sentence overhead
+
+**2025-01-25**: POS tagging + Dependency parsing experiments
+- Added spaCy-based POS and dependency features
+- Found: naive dependency propagation hurts overall F1 (fixes some, breaks others)
+- Developed **selective dependency propagation**: only apply to uncertain function words
+- **New best method: `fwd_boost + selective_dep`** (F1=0.9708, +0.31% over baseline)
+- This method FIXES the "eten -> to" confusion case!
+- Requires spaCy models: en_core_web_sm + source language models
+
+**2025-01-25**: Context and bidirectional experiments
+- Tested multi-sentence context embedding (hypothesis: more context = better disambiguation)
+- Result: **More context = worse performance** (-1.8% F1 with 3-sentence context)
+- Tested bidirectional consistency methods
+- Found: forward-only alignments are 85% wrong, mutual agreements are 99.4% correct
+- **Previous best: `fwd_boost`** (F1=0.9693, +0.16% over current_rev)
+- Created CONTEXT_EXPERIMENTS.md documenting all experiments
+
+**2025-01-23**: Similarity confusion analysis
+- Created SIMILARITY_CONFUSION.md documenting the close-similarity problem
+- Tested gap threshold approach (removes equal TP and FP — no benefit)
+- Tested position bias approach (+0.2% F1 — marginal)
+- Concluded that ~5% error rate is inherent limitation of embedding-based alignment
 
 **2025-01-23**: Implemented optimal as default
 - Switched server to use `optimal_bidirectional` method (F1=0.954, 98% coverage)
