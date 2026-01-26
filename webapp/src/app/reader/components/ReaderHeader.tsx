@@ -13,7 +13,7 @@ interface ReaderHeaderProps {
 }
 
 export default function ReaderHeader({ title, onRetranslate, isTranslating }: ReaderHeaderProps) {
-  const { wordOverlayVisible, toggleWordOverlay, translationHidden, toggleTranslationHidden } = useReaderStore();
+  const { wordOverlayVisible, toggleWordOverlay, translationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
 
   return (
@@ -45,6 +45,15 @@ export default function ReaderHeader({ title, onRetranslate, isTranslating }: Re
           title="Toggle translation column (T)"
         >
           <span className="text-sm font-bold">T</span>
+        </button>
+
+        {/* View mode toggle */}
+        <button
+          className={`btn btn-sm btn-square ${viewMode === 'interlinear' ? 'btn-primary' : 'btn-ghost'}`}
+          onClick={() => setViewMode(viewMode === 'side-by-side' ? 'interlinear' : 'side-by-side')}
+          title="Toggle interlinear view (V)"
+        >
+          <span className="text-xs font-bold">V</span>
         </button>
 
         {/* Retranslate button */}

@@ -79,7 +79,7 @@ interface ReaderState {
   currentParagraphIndex: number;
   wordOverlayVisible: boolean;
   translationHidden: boolean;
-  viewMode: 'side-by-side' | 'overlay' | 'original-only';
+  viewMode: 'side-by-side' | 'interlinear' | 'overlay' | 'original-only';
   isLoading: boolean;
 
   // Pagination state

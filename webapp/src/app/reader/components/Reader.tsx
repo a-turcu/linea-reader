@@ -9,6 +9,7 @@ import type { Book, BookContent, Paragraph } from '@/types/book';
 import type { ParagraphTranslation, FlattenedSentence } from '@/types/translation';
 import ReaderHeader from './ReaderHeader';
 import PageView from './PageView';
+import InterlinearView from './InterlinearView';
 import PageNavigation from './PageNavigation';
 
 interface ReaderProps {
@@ -40,7 +41,7 @@ export default function Reader({ bookId }: ReaderProps) {
   // Debounce timer for saving last page
   const savePageTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const { wordOverlayVisible, setWordOverlayVisible, translationHidden, setTranslationHidden, toggleTranslationHidden } = useReaderStore();
+  const { wordOverlayVisible, setWordOverlayVisible, translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
 
   // Load book data
   useEffect(() => {
@@ -216,6 +217,11 @@ export default function Reader({ bookId }: ReaderProps) {
       if (e.key === 't' || e.key === 'T') {
         toggleTranslationHidden();
       }
+
+      // View mode toggle
+      if (e.key === 'v' || e.key === 'V') {
+        setViewMode(viewMode === 'side-by-side' ? 'interlinear' : 'side-by-side');
+      }
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
@@ -231,7 +237,7 @@ export default function Reader({ bookId }: ReaderProps) {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [currentPage, pages.length, handlePageChange, wordOverlayVisible, setWordOverlayVisible, toggleTranslationHidden]);
+  }, [currentPage, pages.length, handlePageChange, wordOverlayVisible, setWordOverlayVisible, toggleTranslationHidden, viewMode, setViewMode]);
 
   // Cleanup save timer on unmount
   useEffect(() => {
@@ -342,13 +348,22 @@ export default function Reader({ bookId }: ReaderProps) {
 
       {/* Main content area */}
       <main className="flex-1 min-h-0 px-8 py-6 overflow-hidden">
-        <div className="max-w-6xl mx-auto h-full">
-          <PageView
-            key={currentPage}
-            sentences={currentPageSentences}
-            showWordOverlay={wordOverlayVisible}
-            isLoading={isCurrentPageLoading}
-          />
+        <div className={`${viewMode === 'interlinear' ? 'max-w-3xl' : 'max-w-6xl'} mx-auto h-full`}>
+          {viewMode === 'interlinear' ? (
+            <InterlinearView
+              key={currentPage}
+              sentences={currentPageSentences}
+              showWordOverlay={wordOverlayVisible}
+              isLoading={isCurrentPageLoading}
+            />
+          ) : (
+            <PageView
+              key={currentPage}
+              sentences={currentPageSentences}
+              showWordOverlay={wordOverlayVisible}
+              isLoading={isCurrentPageLoading}
+            />
+          )}
         </div>
       </main>
 
