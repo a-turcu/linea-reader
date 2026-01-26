@@ -1,0 +1,247 @@
+'use client';
+
+import React, { useRef, useState, useLayoutEffect, useEffect, useMemo, useCallback } from 'react';
+import { useHoverStore } from '@/store/hoverStore';
+import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
+import { extractPunctuation } from '@/lib/alignmentUtils';
+
+interface InterlinearSentenceProps {
+  sentence: SentenceTranslation;
+  paragraphIdx: number;
+  sentenceIdx: number;
+}
+
+function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: InterlinearSentenceProps) {
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [sourceLineGroups, setSourceLineGroups] = useState<number[][] | null>(null);
+  const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
+
+  const { srcTokens, azureTokens, azureAlignments, original, azure } = sentence;
+  const key = `${paragraphIdx}-${sentenceIdx}`;
+
+  // Build alignment lookups
+  const { alignmentBySourceIdx, alignmentByTargetIdx } = useMemo(() => {
+    const bySourceIdx = new Map<number, AlignmentGroup>();
+    const byTargetIdx = new Map<number, AlignmentGroup>();
+    const seenGroupIds = new Set<number>();
+
+    for (const group of azureAlignments) {
+      if (group && !seenGroupIds.has(group.groupId)) {
+        seenGroupIds.add(group.groupId);
+        for (const srcIdx of group.sourceWords) {
+          bySourceIdx.set(srcIdx, group);
+        }
+        for (const tgtIdx of group.targetWords) {
+          byTargetIdx.set(tgtIdx, group);
+        }
+      }
+    }
+
+    return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
+  }, [azureAlignments]);
+
+  // Punctuation
+  const srcPunctuation = useMemo(() => extractPunctuation(original, srcTokens), [original, srcTokens]);
+  const tgtPunctuation = useMemo(() => extractPunctuation(azure, azureTokens), [azure, azureTokens]);
+
+  // Highlight checks
+  const isSourceHighlighted = (srcIdx: number): boolean => {
+    if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) return true;
+    if (hoveredSource?.key === key) {
+      const thisGroup = alignmentBySourceIdx.get(srcIdx);
+      const hoveredGroup = alignmentBySourceIdx.get(hoveredSource.wordIdx);
+      if (thisGroup && hoveredGroup && thisGroup === hoveredGroup) return true;
+    }
+    if (hoveredTarget?.key === key) {
+      const hoveredTargetGroup = alignmentByTargetIdx.get(hoveredTarget.wordIdx);
+      if (hoveredTargetGroup && hoveredTargetGroup.sourceWords.includes(srcIdx)) return true;
+    }
+    return false;
+  };
+
+  const isTargetHighlighted = (tgtIdx: number): boolean => {
+    if (hoveredTarget?.key === key && hoveredTarget.wordIdx === tgtIdx) return true;
+    if (hoveredTarget?.key === key) {
+      const thisGroup = alignmentByTargetIdx.get(tgtIdx);
+      const hoveredGroup = alignmentByTargetIdx.get(hoveredTarget.wordIdx);
+      if (thisGroup && hoveredGroup && thisGroup === hoveredGroup) return true;
+    }
+    if (hoveredSource?.key === key) {
+      const group = alignmentBySourceIdx.get(hoveredSource.wordIdx);
+      if (group && group.targetWords.includes(tgtIdx)) return true;
+    }
+    return false;
+  };
+
+  // Punctuation helpers
+  const getSrcPunctAfter = (idx: number) =>
+    srcPunctuation.afterTokens.find(p => p.afterTokenIndex === idx)?.punct || '';
+  const getSrcPunctBefore = (idx: number) =>
+    srcPunctuation.beforeTokens.find(p => p.beforeTokenIndex === idx)?.punct || '';
+  const getTgtPunctAfter = (idx: number) =>
+    tgtPunctuation.afterTokens.find(p => p.afterTokenIndex === idx)?.punct || '';
+  const getTgtPunctBefore = (idx: number) =>
+    tgtPunctuation.beforeTokens.find(p => p.beforeTokenIndex === idx)?.punct || '';
+
+  // Measure which source words are on which visual line
+  const measure = useCallback(() => {
+    const el = measureRef.current;
+    if (!el) return;
+
+    const wordEls = el.querySelectorAll<HTMLElement>('[data-src-idx]');
+    if (wordEls.length === 0) {
+      setSourceLineGroups([]);
+      return;
+    }
+
+    const lines: number[][] = [];
+    let currentLine: number[] = [];
+    let lastTop = -Infinity;
+
+    wordEls.forEach((wordEl) => {
+      const idx = parseInt(wordEl.getAttribute('data-src-idx')!);
+      const top = wordEl.offsetTop;
+
+      if (currentLine.length === 0 || Math.abs(top - lastTop) < 3) {
+        currentLine.push(idx);
+        if (currentLine.length === 1) lastTop = top;
+      } else {
+        lines.push(currentLine);
+        currentLine = [idx];
+        lastTop = top;
+      }
+    });
+    if (currentLine.length > 0) lines.push(currentLine);
+
+    setSourceLineGroups(lines);
+  }, []);
+
+  // Initial measurement (before paint)
+  useLayoutEffect(() => {
+    measure();
+  }, [measure, srcTokens]);
+
+  // Re-measure on container resize
+  useEffect(() => {
+    const el = measureRef.current;
+    if (!el) return;
+
+    const observer = new ResizeObserver(() => measure());
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [measure]);
+
+  // Distribute T4T tokens proportionally across source lines
+  const tgtLineGroups = useMemo(() => {
+    if (!sourceLineGroups || sourceLineGroups.length === 0) return [];
+
+    const totalSrc = srcTokens.length;
+    const totalTgt = azureTokens.length;
+    if (totalTgt === 0) return sourceLineGroups.map(() => []);
+
+    let tgtIdx = 0;
+    return sourceLineGroups.map((srcIndices, lineIdx) => {
+      let count: number;
+      if (lineIdx === sourceLineGroups.length - 1) {
+        count = totalTgt - tgtIdx;
+      } else {
+        count = Math.round((srcIndices.length / totalSrc) * totalTgt);
+        count = Math.max(0, Math.min(count, totalTgt - tgtIdx));
+      }
+
+      const indices = Array.from({ length: count }, (_, i) => tgtIdx + i);
+      tgtIdx += count;
+      return indices;
+    });
+  }, [sourceLineGroups, srcTokens.length, azureTokens.length]);
+
+  const hasLines = sourceLineGroups && sourceLineGroups.length > 0;
+
+  return (
+    <div className="relative">
+      {/* Hidden measurement div — always present, same width as container */}
+      <div
+        ref={measureRef}
+        className={hasLines ? 'absolute top-0 left-0 right-0 invisible pointer-events-none' : undefined}
+        aria-hidden={hasLines || undefined}
+      >
+        {srcPunctuation.beforeFirst && <span>{srcPunctuation.beforeFirst}</span>}
+        {srcTokens.map((token, idx) => {
+          const punctBefore = getSrcPunctBefore(idx);
+          const punctAfter = getSrcPunctAfter(idx);
+          const isLast = idx === srcTokens.length - 1;
+          return (
+            <span key={idx} data-src-idx={idx}>
+              {punctBefore}{token}{punctAfter}{!isLast && ' '}
+            </span>
+          );
+        })}
+      </div>
+
+      {/* Interleaved source + T4T lines */}
+      {hasLines && sourceLineGroups.map((srcIndices, lineIdx) => (
+        <React.Fragment key={lineIdx}>
+          {/* Source line */}
+          <div>
+            {lineIdx === 0 && srcPunctuation.beforeFirst && <span>{srcPunctuation.beforeFirst}</span>}
+            {srcIndices.map((srcIdx, i) => {
+              const punctBefore = getSrcPunctBefore(srcIdx);
+              const punctAfter = getSrcPunctAfter(srcIdx);
+              const isLastOnLine = i === srcIndices.length - 1;
+              const highlighted = isSourceHighlighted(srcIdx);
+              return (
+                <span key={srcIdx}>
+                  {punctBefore}
+                  <span
+                    className={`cursor-pointer ${
+                      highlighted
+                        ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
+                        : 'hover:bg-base-300/30'
+                    }`}
+                    onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, srcIdx)}
+                    onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
+                  >
+                    {srcTokens[srcIdx]}
+                  </span>
+                  {punctAfter}{!isLastOnLine && ' '}
+                </span>
+              );
+            })}
+          </div>
+
+          {/* T4T line */}
+          {tgtLineGroups[lineIdx] && tgtLineGroups[lineIdx].length > 0 && (
+            <div className="text-base-content/50" style={{ fontSize: '0.7em' }}>
+              {lineIdx === 0 && tgtPunctuation.beforeFirst && <span>{tgtPunctuation.beforeFirst}</span>}
+              {tgtLineGroups[lineIdx].map((tgtIdx, i) => {
+                const punctBefore = getTgtPunctBefore(tgtIdx);
+                const punctAfter = getTgtPunctAfter(tgtIdx);
+                const isLastOnLine = i === tgtLineGroups[lineIdx].length - 1;
+                const highlighted = isTargetHighlighted(tgtIdx);
+                return (
+                  <span key={tgtIdx}>
+                    {punctBefore}
+                    <span
+                      className={`cursor-pointer ${
+                        highlighted
+                          ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
+                          : 'hover:bg-base-300/30'
+                      }`}
+                      onMouseEnter={() => setTargetHover(paragraphIdx, sentenceIdx, tgtIdx)}
+                      onMouseLeave={() => setTargetHover(paragraphIdx, sentenceIdx, null)}
+                    >
+                      {azureTokens[tgtIdx]}
+                    </span>
+                    {punctAfter}{!isLastOnLine && ' '}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
+export default React.memo(InterlinearSentence);

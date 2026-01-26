@@ -4,9 +4,8 @@ import React from 'react';
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
-import { wordOverlayConfig } from '@/config/wordOverlay';
 import AlignedSentence from './AlignedSentence';
-import WordOverlay from './WordOverlay';
+import InterlinearSentence from './InterlinearSentence';
 
 interface InterlinearViewProps {
   sentences: FlattenedSentence[];
@@ -16,16 +15,14 @@ interface InterlinearViewProps {
 
 export default function InterlinearView({
   sentences,
-  showWordOverlay,
   isLoading = false,
 }: InterlinearViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
   const { translationHidden } = useReaderStore();
 
-  const originalLineHeight = Math.max(lineHeight, wordOverlayConfig.minLineHeight);
-
   const baseStyle = {
     fontSize: `${fontSize}px`,
+    lineHeight,
     fontFamily: FONT_FAMILIES[fontFamily],
   };
 
@@ -48,27 +45,13 @@ export default function InterlinearView({
         </div>
       ) : (
         paragraphs.map((para, paraIdx) => (
-          <div key={paraIdx} className="mb-8">
+          <div key={paraIdx} className="mb-6">
             {para.map((flatSentence) => (
-              <div key={flatSentence.globalIdx} className="mb-6">
-                {/* Source sentence */}
-                <div style={{ lineHeight: originalLineHeight }}>
-                  <OriginalContent
-                    flatSentence={flatSentence}
-                    showWordOverlay={showWordOverlay}
-                  />
-                </div>
-
-                {/* T4T translation below source */}
-                {!translationHidden && (
-                  <div
-                    className="text-base-content/50 mt-1"
-                    style={{ fontSize: '0.75em', lineHeight: originalLineHeight }}
-                  >
-                    <TranslationContent flatSentence={flatSentence} />
-                  </div>
-                )}
-              </div>
+              <SentenceContent
+                key={flatSentence.globalIdx}
+                flatSentence={flatSentence}
+                translationHidden={translationHidden}
+              />
             ))}
           </div>
         ))
@@ -101,70 +84,45 @@ function groupByParagraph(sentences: FlattenedSentence[]): FlattenedSentence[][]
   return paragraphs;
 }
 
-const OriginalContent = React.memo(function OriginalContent({
+const SentenceContent = React.memo(function SentenceContent({
   flatSentence,
-  showWordOverlay,
+  translationHidden,
 }: {
   flatSentence: FlattenedSentence;
-  showWordOverlay: boolean;
+  translationHidden: boolean;
 }) {
   const { globalIdx, paragraphIdx, localSentenceIdx, sentence, originalText } = flatSentence;
 
   if (!sentence) {
     return (
-      <span className="text-base-content/70" data-sentence-idx={globalIdx}>
-        {originalText || ''}{' '}
-      </span>
+      <div className="mb-1" data-sentence-idx={globalIdx}>
+        <span className="text-base-content/70">{originalText || ''} </span>
+      </div>
     );
   }
 
-  if (showWordOverlay) {
+  // When translation hidden, show plain hoverable source text
+  if (translationHidden) {
     return (
-      <span data-sentence-idx={globalIdx}>
-        <WordOverlay
+      <div className="mb-1" data-sentence-idx={globalIdx}>
+        <AlignedSentence
           sentence={sentence}
           paragraphIdx={paragraphIdx}
           sentenceIdx={localSentenceIdx}
+          side="original"
         />{' '}
-      </span>
+      </div>
     );
   }
 
+  // Interleaved: source lines alternating with T4T lines
   return (
-    <span data-sentence-idx={globalIdx}>
-      <AlignedSentence
+    <div className="mb-1" data-sentence-idx={globalIdx}>
+      <InterlinearSentence
         sentence={sentence}
         paragraphIdx={paragraphIdx}
         sentenceIdx={localSentenceIdx}
-        side="original"
-      />{' '}
-    </span>
-  );
-});
-
-const TranslationContent = React.memo(function TranslationContent({
-  flatSentence,
-}: {
-  flatSentence: FlattenedSentence;
-}) {
-  const { globalIdx, paragraphIdx, localSentenceIdx, sentence } = flatSentence;
-
-  if (!sentence) {
-    return (
-      <span className="text-base-content/40 italic" data-sentence-idx={globalIdx}>
-        ...{' '}
-      </span>
-    );
-  }
-
-  return (
-    <span data-sentence-idx={globalIdx}>
-      <AlignedSentence
-        sentence={sentence}
-        paragraphIdx={paragraphIdx}
-        sentenceIdx={localSentenceIdx}
-        side="translation"
-      />{' '}
-    </span>
+      />
+    </div>
   );
 });
