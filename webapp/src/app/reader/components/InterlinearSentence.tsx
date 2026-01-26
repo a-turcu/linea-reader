@@ -131,7 +131,7 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
     return () => observer.disconnect();
   }, [measure]);
 
-  // Distribute T4T tokens proportionally across source lines
+  // Distribute T4T tokens across source lines using alignment data
   const tgtLineGroups = useMemo(() => {
     if (!sourceLineGroups || sourceLineGroups.length === 0) return [];
 
@@ -139,21 +139,65 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
     const totalTgt = azureTokens.length;
     if (totalTgt === 0) return sourceLineGroups.map(() => []);
 
-    let tgtIdx = 0;
-    return sourceLineGroups.map((srcIndices, lineIdx) => {
-      let count: number;
-      if (lineIdx === sourceLineGroups.length - 1) {
-        count = totalTgt - tgtIdx;
-      } else {
-        count = Math.round((srcIndices.length / totalSrc) * totalTgt);
-        count = Math.max(0, Math.min(count, totalTgt - tgtIdx));
+    // Single line — all T4T tokens on that line
+    if (sourceLineGroups.length === 1) {
+      return [Array.from({ length: totalTgt }, (_, i) => i)];
+    }
+
+    // Compute effective source position for each T4T token
+    const effectiveSrcPos = computeEffectiveSrcPositions(totalTgt, azureAlignments, totalSrc);
+
+    // If no alignment data at all, fall back to proportional
+    if (!effectiveSrcPos) {
+      return proportionalDistribute(sourceLineGroups, totalSrc, totalTgt);
+    }
+
+    // Compute boundary midpoints between adjacent source lines
+    const boundaries: number[] = [];
+    for (let i = 0; i < sourceLineGroups.length - 1; i++) {
+      const lastOnLine = sourceLineGroups[i][sourceLineGroups[i].length - 1];
+      const firstOnNext = sourceLineGroups[i + 1][0];
+      boundaries.push((lastOnLine + firstOnNext) / 2);
+    }
+
+    // Find optimal T4T split point for each boundary
+    // Greedy left-to-right: for each boundary, find the split that maximizes
+    // (tokens before split aligned left of boundary) + (tokens after split aligned right)
+    const splits = [0];
+    for (const boundary of boundaries) {
+      const searchStart = splits[splits.length - 1];
+
+      // Count tokens from searchStart..end that are "right" of boundary
+      let rightCount = 0;
+      for (let j = searchStart; j < totalTgt; j++) {
+        if (effectiveSrcPos[j] > boundary) rightCount++;
       }
 
-      const indices = Array.from({ length: count }, (_, i) => tgtIdx + i);
-      tgtIdx += count;
-      return indices;
+      let leftCount = 0;
+      let bestSplit = searchStart;
+      let bestScore = rightCount; // score when all tokens go right
+
+      for (let t = searchStart; t < totalTgt; t++) {
+        if (effectiveSrcPos[t] <= boundary) leftCount++;
+        else rightCount--;
+
+        const score = leftCount + rightCount;
+        if (score > bestScore) {
+          bestScore = score;
+          bestSplit = t + 1;
+        }
+      }
+
+      splits.push(bestSplit);
+    }
+    splits.push(totalTgt);
+
+    // Build groups from split points
+    return splits.slice(0, -1).map((start, i) => {
+      const end = splits[i + 1];
+      return Array.from({ length: end - start }, (_, j) => start + j);
     });
-  }, [sourceLineGroups, srcTokens.length, azureTokens.length]);
+  }, [sourceLineGroups, srcTokens.length, azureTokens.length, azureAlignments]);
 
   const hasLines = sourceLineGroups && sourceLineGroups.length > 0;
 
@@ -242,6 +286,92 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
       ))}
     </div>
   );
+}
+
+/**
+ * For each T4T token, compute an effective source position based on alignments.
+ * Unaligned tokens are interpolated from their nearest aligned neighbors.
+ * Returns null if no alignment data exists.
+ */
+function computeEffectiveSrcPositions(
+  totalTgt: number,
+  azureAlignments: AlignmentGroup[],
+  totalSrc: number,
+): number[] | null {
+  const positions: (number | null)[] = new Array(totalTgt).fill(null);
+
+  const seenGroupIds = new Set<number>();
+  for (const group of azureAlignments) {
+    if (group && !seenGroupIds.has(group.groupId)) {
+      seenGroupIds.add(group.groupId);
+      // Use median source position for this alignment group
+      const sorted = [...group.sourceWords].sort((a, b) => a - b);
+      const median = sorted[Math.floor(sorted.length / 2)];
+      for (const tgtIdx of group.targetWords) {
+        if (tgtIdx < totalTgt) {
+          positions[tgtIdx] = median;
+        }
+      }
+    }
+  }
+
+  // Find first and last aligned token
+  let firstAligned = -1;
+  let lastAligned = -1;
+  for (let i = 0; i < totalTgt; i++) {
+    if (positions[i] !== null) {
+      if (firstAligned === -1) firstAligned = i;
+      lastAligned = i;
+    }
+  }
+
+  if (firstAligned === -1) return null;
+
+  // Extrapolate edges
+  for (let i = 0; i < firstAligned; i++) {
+    positions[i] = positions[firstAligned]!;
+  }
+  for (let i = lastAligned + 1; i < totalTgt; i++) {
+    positions[i] = positions[lastAligned]!;
+  }
+
+  // Linearly interpolate gaps between aligned tokens
+  let prev = firstAligned;
+  for (let i = firstAligned + 1; i <= lastAligned; i++) {
+    if (positions[i] !== null) {
+      if (i - prev > 1) {
+        const startVal = positions[prev]!;
+        const endVal = positions[i]!;
+        for (let j = prev + 1; j < i; j++) {
+          positions[j] = startVal + ((j - prev) / (i - prev)) * (endVal - startVal);
+        }
+      }
+      prev = i;
+    }
+  }
+
+  return positions as number[];
+}
+
+/** Fallback: distribute T4T tokens proportionally by source line size. */
+function proportionalDistribute(
+  sourceLineGroups: number[][],
+  totalSrc: number,
+  totalTgt: number,
+): number[][] {
+  let tgtIdx = 0;
+  return sourceLineGroups.map((srcIndices, lineIdx) => {
+    let count: number;
+    if (lineIdx === sourceLineGroups.length - 1) {
+      count = totalTgt - tgtIdx;
+    } else {
+      count = Math.round((srcIndices.length / totalSrc) * totalTgt);
+      count = Math.max(0, Math.min(count, totalTgt - tgtIdx));
+    }
+    const indices = Array.from({ length: count }, (_, i) => tgtIdx + i);
+    tgtIdx += count;
+    return indices;
+  });
 }
 
 export default React.memo(InterlinearSentence);
