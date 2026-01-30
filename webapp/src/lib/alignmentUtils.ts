@@ -3,38 +3,76 @@
  * Ported from extension/utils/simalignClient.js
  */
 
-import { AlignmentGroup, RawAlignment } from '@/types/translation';
+import { AlignmentGroup, RawAlignment, GradedPair } from '@/types/translation';
+
+// ============== Graded Alignment Thresholds ==============
+// Match server thresholds for consistent highlighting
+
+export const STRONG_THRESHOLD = 0.85;  // Strong highlight: solid purple
+export const WEAK_THRESHOLD = 0.70;    // Weak highlight: faded purple
+
+export type HighlightIntensity = 'strong' | 'weak' | 'none';
 
 /**
- * Convert raw SimAlign alignments to alignment groups for rendering
- * Uses reverse alignments as primary (allows many-to-one)
- * Uses forward alignments as fallback for unaligned source words
- * Groups source words together when they share overlapping target words
+ * Get highlight intensity from alignment score
+ */
+export function getHighlightIntensity(score: number): HighlightIntensity {
+  if (score >= STRONG_THRESHOLD) return 'strong';
+  if (score >= WEAK_THRESHOLD) return 'weak';
+  return 'none';
+}
+
+/**
+ * Get Tailwind CSS classes for highlight intensity (background-based)
+ */
+export function getHighlightClass(intensity: HighlightIntensity): string {
+  switch (intensity) {
+    case 'strong':
+      return 'bg-purple-300/60 dark:bg-purple-500/50 rounded-sm';
+    case 'weak':
+      return 'bg-purple-200/40 dark:bg-purple-400/25 rounded-sm';
+    default:
+      return '';
+  }
+}
+
+/**
+ * Convert raw SimAlign alignments to alignment groups for rendering.
  *
- * This implements the Union-Find algorithm to merge overlapping alignments.
+ * Each source word gets its OWN alignment group with its direct targets.
+ * NO Union-Find grouping - this prevents cascade highlighting where
+ * hovering one word highlights an entire sentence.
+ *
+ * Graded alignment scores are stored in pairScores for intensity-based
+ * highlighting (strong vs weak).
  */
 export function convertSimAlignToGroups(
   simalignResult: RawAlignment,
   sourceTokens: string[],
   targetTokens: string[]
 ): AlignmentGroup[] {
-  const { fwd = [], rev = [] } = simalignResult;
+  const { fwd = [], primary = [], graded = [] } = simalignResult;
 
   // Single highlight color for all alignment groups
   const highlightColor = 'rgba(139, 107, 183, 0.3)'; // Purple highlight
 
-  // Build reverse alignment map: source_idx -> Set<target_indices>
-  // In rev: each target picks its best source, so we need to invert
+  // Build graded scores map for fast lookup: "srcIdx-tgtIdx" -> score
+  const gradedScores = new Map<string, number>();
+  for (const pair of graded) {
+    gradedScores.set(`${pair.src}-${pair.tgt}`, pair.score);
+  }
+
+  // Build source -> targets map from primary alignments
   const sourceToTargets = new Map<number, Set<number>>();
 
-  for (const [srcIdx, tgtIdx] of rev) {
+  for (const [srcIdx, tgtIdx] of primary) {
     if (!sourceToTargets.has(srcIdx)) {
       sourceToTargets.set(srcIdx, new Set());
     }
     sourceToTargets.get(srcIdx)!.add(tgtIdx);
   }
 
-  // Track which sources have alignments from rev
+  // Track which sources have alignments from primary
   const alignedSources = new Set(sourceToTargets.keys());
 
   // Add forward alignments for unaligned source words
@@ -45,97 +83,41 @@ export function convertSimAlignToGroups(
     }
   }
 
-  // Group source words that share overlapping target words using Union-Find
-  const parent = new Map<number, number>();
-
-  // Initialize each source as its own parent
-  for (const srcIdx of sourceToTargets.keys()) {
-    parent.set(srcIdx, srcIdx);
-  }
-
-  // Find with path compression
-  function find(x: number): number {
-    if (parent.get(x) !== x) {
-      parent.set(x, find(parent.get(x)!));
-    }
-    return parent.get(x)!;
-  }
-
-  // Union two sources into the same group
-  function union(x: number, y: number): void {
-    const rootX = find(x);
-    const rootY = find(y);
-    if (rootX !== rootY) {
-      // Always use the smaller index as root for consistent ordering
-      if (rootX < rootY) {
-        parent.set(rootY, rootX);
-      } else {
-        parent.set(rootX, rootY);
-      }
-    }
-  }
-
-  // Build target -> sources map to find overlaps
-  const targetToSources = new Map<number, number[]>();
-  for (const [srcIdx, targets] of sourceToTargets.entries()) {
-    for (const tgtIdx of targets) {
-      if (!targetToSources.has(tgtIdx)) {
-        targetToSources.set(tgtIdx, []);
-      }
-      targetToSources.get(tgtIdx)!.push(srcIdx);
-    }
-  }
-
-  // Union sources that share the same target word
-  for (const sources of targetToSources.values()) {
-    if (sources.length > 1) {
-      for (let i = 1; i < sources.length; i++) {
-        union(sources[0], sources[i]);
-      }
-    }
-  }
-
-  // Collect sources by their root to form groups
-  const rootToSources = new Map<number, number[]>();
-  for (const srcIdx of sourceToTargets.keys()) {
-    const root = find(srcIdx);
-    if (!rootToSources.has(root)) {
-      rootToSources.set(root, []);
-    }
-    rootToSources.get(root)!.push(srcIdx);
-  }
-
-  // Create merged alignment groups
-  const mergedGroups: AlignmentGroup[] = [];
-  for (const sources of rootToSources.values()) {
-    // Merge all targets from all sources in this group
-    const allTargets = new Set<number>();
-    for (const srcIdx of sources) {
-      for (const tgtIdx of sourceToTargets.get(srcIdx)!) {
-        allTargets.add(tgtIdx);
-      }
-    }
-
-    mergedGroups.push({
-      sourceWords: sources.sort((a, b) => a - b),
-      targetWords: Array.from(allTargets).sort((a, b) => a - b),
-      groupId: -1, // Will be assigned below
-      color: highlightColor
-    });
-  }
-
-  // Sort groups by first source index for consistent ordering
-  mergedGroups.sort((a, b) => a.sourceWords[0] - b.sourceWords[0]);
-
-  // Assign group IDs and build sparse array indexed by source position
+  // Create one alignment group per source word (NO merging)
   const groups: AlignmentGroup[] = [];
-  mergedGroups.forEach((group, groupIndex) => {
-    group.groupId = groupIndex;
-    // Store the same group reference for each source word in the group
-    for (const srcIdx of group.sourceWords) {
-      groups[srcIdx] = group;
+  let groupId = 0;
+
+  for (const [srcIdx, targets] of sourceToTargets.entries()) {
+    // Collect all targets: primary alignments + weak graded alignments
+    const allTargets = new Set(targets);
+
+    // Add weak alignment targets for graded highlighting
+    for (const pair of graded) {
+      if (pair.src === srcIdx && pair.score >= WEAK_THRESHOLD) {
+        allTargets.add(pair.tgt);
+      }
     }
-  });
+
+    // Build pairScores map for this source word
+    const pairScores = new Map<string, number>();
+    for (const tgtIdx of allTargets) {
+      const key = `${srcIdx}-${tgtIdx}`;
+      const score = gradedScores.get(key);
+      if (score !== undefined) {
+        pairScores.set(key, score);
+      }
+    }
+
+    const group: AlignmentGroup = {
+      sourceWords: [srcIdx],  // Only this source word
+      targetWords: Array.from(allTargets).sort((a, b) => a - b),
+      groupId: groupId++,
+      color: highlightColor,
+      pairScores
+    };
+
+    groups[srcIdx] = group;
+  }
 
   return groups;
 }

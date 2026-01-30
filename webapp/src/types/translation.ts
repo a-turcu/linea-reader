@@ -26,12 +26,24 @@ export interface AlignmentGroup {
   targetWords: number[];  // Indices into translation tokens
   groupId: number;
   color?: string;
+  // Graded alignment: per-pair confidence scores
+  // Key format: "srcIdx-tgtIdx", value: similarity score 0-1
+  // Optional for backward compat with old cached data
+  pairScores?: Map<string, number>;
+}
+
+// Graded alignment pair with confidence score
+export interface GradedPair {
+  src: number;
+  tgt: number;
+  score: number;  // Similarity score 0-1
 }
 
 export interface RawAlignment {
-  fwd: [number, number][];  // Forward alignments [src, tgt]
-  rev: [number, number][];  // Reverse alignments [src, tgt]
-  sim_matrix?: number[][];  // Similarity matrix (optional)
+  fwd: [number, number][];      // Forward alignments [src, tgt] (legacy)
+  primary: [number, number][];  // Best alignments from fwd_boost_sel_dep
+  sim_matrix?: number[][];      // Similarity matrix (optional)
+  graded?: GradedPair[];        // All pairs above weak threshold with scores
 }
 
 // API request/response types
@@ -56,8 +68,8 @@ export interface TranslateParagraphResponse {
     src_tokens: string[];
     azure_tokens: string[];
     groq_tokens: string[];
-    azure_alignments: RawAlignment;
-    groq_alignments: RawAlignment;
+    azure_alignments: RawAlignment;  // Now includes graded field
+    groq_alignments: RawAlignment;   // Now includes graded field
   }>;
   timing?: TimingInfo;
 }

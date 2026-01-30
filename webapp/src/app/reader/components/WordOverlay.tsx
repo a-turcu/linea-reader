@@ -3,7 +3,14 @@
 import React, { useMemo } from 'react';
 import { useHoverStore } from '@/store/hoverStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
-import { checkConsecutive, extractPunctuation } from '@/lib/alignmentUtils';
+import {
+  checkConsecutive,
+  extractPunctuation,
+  getHighlightIntensity,
+  getHighlightClass,
+  HighlightIntensity,
+  STRONG_THRESHOLD
+} from '@/lib/alignmentUtils';
 import { wordOverlayConfig } from '@/config/wordOverlay';
 
 interface WordOverlayProps {
@@ -60,25 +67,51 @@ function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: WordOverlayProps) 
     return { alignmentByIdx: byIdx, azureAlignmentBySourceIdx: azureBySourceIdx, azureAlignmentByTargetIdx: azureByTargetIdx };
   }, [groqAlignments, azureAlignments]);
 
-  // Check if a source word should be highlighted - ONLY uses Azure alignments for consistency with T4T
-  const isSourceHighlighted = (srcIdx: number): boolean => {
-    // Highlight if this source is hovered
-    if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) return true;
+  // Helper: Get max score for a source word within a group
+  const getMaxScoreForSource = (group: AlignmentGroup, srcIdx: number): number => {
+    // Backward compat: old cached data doesn't have pairScores
+    if (!group.pairScores) return STRONG_THRESHOLD;
 
-    // Highlight if another source word in the same AZURE alignment group is hovered
+    let maxScore = 0;
+    for (const tgtIdx of group.targetWords) {
+      const pairKey = `${srcIdx}-${tgtIdx}`;
+      const score = group.pairScores.get(pairKey) ?? 0;
+      maxScore = Math.max(maxScore, score);
+    }
+    // Default to strong if no scores found
+    return maxScore > 0 ? maxScore : STRONG_THRESHOLD;
+  };
+
+  // Get highlight intensity for a source word - ONLY uses Azure alignments for consistency with T4T
+  const getSourceHighlightIntensity = (srcIdx: number): HighlightIntensity => {
+    // Direct hover on this word = always strong
+    if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) {
+      return 'strong';
+    }
+
+    // Check if another source word in the same AZURE alignment group is hovered
     if (hoveredSource?.key === key) {
       const thisAzureGroup = azureAlignmentBySourceIdx.get(srcIdx);
       const hoveredAzureGroup = azureAlignmentBySourceIdx.get(hoveredSource.wordIdx);
-      if (thisAzureGroup && hoveredAzureGroup && thisAzureGroup === hoveredAzureGroup) return true;
+      if (thisAzureGroup && hoveredAzureGroup && thisAzureGroup === hoveredAzureGroup) {
+        // Same group - get max score for this source word
+        const maxScore = getMaxScoreForSource(thisAzureGroup, srcIdx);
+        return getHighlightIntensity(maxScore);
+      }
     }
 
-    // Highlight if a target word in the same AZURE alignment group is hovered
+    // Check if a target word in the same AZURE alignment group is hovered
     if (hoveredTarget?.key === key) {
       const hoveredTargetGroup = azureAlignmentByTargetIdx.get(hoveredTarget.wordIdx);
-      if (hoveredTargetGroup && hoveredTargetGroup.sourceWords.includes(srcIdx)) return true;
+      if (hoveredTargetGroup && hoveredTargetGroup.sourceWords.includes(srcIdx)) {
+        // Get score for this source->hovered target pair
+        const pairKey = `${srcIdx}-${hoveredTarget.wordIdx}`;
+        const score = hoveredTargetGroup.pairScores?.get(pairKey) ?? STRONG_THRESHOLD;
+        return getHighlightIntensity(score);
+      }
     }
 
-    return false;
+    return 'none';
   };
 
   const elements: React.ReactNode[] = [];
@@ -117,7 +150,8 @@ function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: WordOverlayProps) 
           <span>
             {indices.map((idx, groupIdx) => {
               // Check highlighting for each word individually based on Azure alignments
-              const wordHighlighted = isSourceHighlighted(idx);
+              const intensity = getSourceHighlightIntensity(idx);
+              const highlightClass = getHighlightClass(intensity);
               return (
                 <span
                   key={idx}
@@ -125,11 +159,7 @@ function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: WordOverlayProps) 
                   onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, idx)}
                   onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
                 >
-                  <span className={`font-medium ${
-                    wordHighlighted
-                      ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
-                      : ''
-                  }`}>{srcTokens[idx]}</span>
+                  <span className={`font-medium ${highlightClass}`}>{srcTokens[idx]}</span>
                   {punctMap.afterTokens.find(p => p.afterTokenIndex === idx)?.punct || ''}
                   {groupIdx < indices.length - 1 ? ' ' : ''}
                 </span>
@@ -149,7 +179,8 @@ function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: WordOverlayProps) 
       const translationText = group
         ? group.targetWords.map(ti => groqTokens[ti]).join(' ')
         : '-';
-      const highlighted = isSourceHighlighted(i);
+      const intensity = getSourceHighlightIntensity(i);
+      const highlightClass = getHighlightClass(intensity);
       const currentIdx = i;
       const punct = punctMap.afterTokens.find(p => p.afterTokenIndex === i)?.punct || '';
 
@@ -160,11 +191,7 @@ function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: WordOverlayProps) 
           onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, currentIdx)}
           onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
         >
-          <span className={`font-medium ${
-            highlighted
-              ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
-              : ''
-          }`}>
+          <span className={`font-medium ${highlightClass}`}>
             {srcTokens[i]}{punct}
           </span>
           <span

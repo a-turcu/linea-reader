@@ -163,7 +163,7 @@ class AlignmentRequest(BaseModel):
 
 class AlignmentResponse(BaseModel):
     fwd: List[Tuple[int, int]]
-    rev: List[Tuple[int, int]]
+    primary: List[Tuple[int, int]]  # Best alignments from fwd_boost_sel_dep
     sim_matrix: Optional[List[List[float]]] = None
 
 
@@ -179,7 +179,7 @@ async def align_words(request: AlignmentRequest):
 
     Returns:
     - **fwd**: Forward alignments (threshold-filtered) as list of (src_idx, trg_idx)
-    - **rev**: fwd_boost_sel_dep alignments (primary, F1=0.9708) as list of (src_idx, trg_idx)
+    - **primary**: Best alignments from fwd_boost_sel_dep (F1=0.9708) as list of (src_idx, trg_idx)
     - **sim_matrix**: Similarity matrix for debugging (optional)
     """
     if aligner is None:
@@ -214,7 +214,7 @@ async def align_words(request: AlignmentRequest):
 
         return AlignmentResponse(
             fwd=alignments.get("fwd", []),
-            rev=best_alignments,
+            primary=best_alignments,
             sim_matrix=sim_list
         )
     except Exception as e:
@@ -447,6 +447,13 @@ class ParagraphTranslateRequest(BaseModel):
     target_lang: str = "en"
 
 
+class GradedPair(BaseModel):
+    """A single alignment pair with its confidence score."""
+    src: int
+    tgt: int
+    score: float
+
+
 class SentenceResult(BaseModel):
     original: str
     azure: str
@@ -454,8 +461,8 @@ class SentenceResult(BaseModel):
     src_tokens: List[str]
     azure_tokens: List[str]
     groq_tokens: List[str]
-    azure_alignments: Dict[str, List[Tuple[int, int]]]
-    groq_alignments: Dict[str, List[Tuple[int, int]]]
+    azure_alignments: Dict[str, Any]  # fwd, primary, and graded
+    groq_alignments: Dict[str, Any]   # fwd, primary, and graded
 
 
 class TimingInfo(BaseModel):
@@ -957,6 +964,39 @@ def optimal_bidirectional(sim_matrix: np.ndarray) -> List[Tuple[int, int]]:
     return sorted(alignment_set)
 
 
+# ============== Graded Alignments ==============
+# Extract alignment pairs with confidence scores for graded highlighting
+
+# Thresholds for graded alignment highlighting
+STRONG_THRESHOLD = 0.85  # Strong highlight: solid purple
+WEAK_THRESHOLD = 0.70    # Weak highlight: faded purple
+
+
+def extract_graded_alignments(
+    sim_matrix: np.ndarray,
+    best_alignments: List[Tuple[int, int]],
+    weak_threshold: float = WEAK_THRESHOLD
+) -> List[Dict[str, Any]]:
+    """
+    Extract all alignment pairs above weak_threshold with their scores.
+    Primary alignments (from best_alignments) are always included.
+
+    Returns list of {"src": int, "tgt": int, "score": float}
+    """
+    graded = []
+    primary_set = set(best_alignments)
+    m, n = sim_matrix.shape
+
+    for i in range(m):
+        for j in range(n):
+            score = float(sim_matrix[i, j])
+            is_primary = (i, j) in primary_set
+            if score >= weak_threshold or is_primary:
+                graded.append({"src": i, "tgt": j, "score": score})
+
+    return graded
+
+
 # LRU cache for similarity matrices - avoids recomputing embeddings
 # maxsize=10000 keeps recent matrices in memory
 @lru_cache(maxsize=10000)
@@ -985,21 +1025,20 @@ def align_words_internal(
     trg_tokens: List[str],
     source_lang: str = "en",
     target_lang: str = "en"
-) -> Dict[str, List[Tuple[int, int]]]:
+) -> Dict[str, Any]:
     """
     Internal word alignment using fwd_boost_sel_dep (F1=0.9708).
 
     Returns dict with:
     - fwd: Forward alignments (legacy, for compatibility)
-    - rev: fwd_boost_sel_dep alignments (best method)
-
-    Note: 'rev' contains our best alignments for frontend compatibility.
+    - primary: Best alignments from fwd_boost_sel_dep
+    - graded: All alignment pairs above weak threshold with confidence scores
     """
     if not aligner:
         raise HTTPException(status_code=503, detail="Model not loaded yet")
 
     if not src_tokens or not trg_tokens:
-        return {"fwd": [], "rev": []}
+        return {"fwd": [], "primary": [], "graded": []}
 
     # Convert to tuples for caching (lists aren't hashable)
     src_tuple = tuple(src_tokens)
@@ -1023,9 +1062,13 @@ def align_words_internal(
         # Fallback to optimal_bidirectional if no spaCy features
         best_alignments = optimal_bidirectional(sim_matrix)
 
+    # Extract graded alignments with confidence scores
+    graded = extract_graded_alignments(sim_matrix, best_alignments)
+
     return {
         "fwd": [list(pair) for pair in fwd],
-        "rev": [list(pair) for pair in best_alignments]
+        "primary": [list(pair) for pair in best_alignments],
+        "graded": graded
     }
 
 
@@ -1212,7 +1255,7 @@ async def translate_paragraph_fast(request: ParagraphTranslateRequest):
                 azure_tokens=azure_tokens,
                 groq_tokens=[],  # Empty
                 azure_alignments=azure_align,
-                groq_alignments={"fwd": [], "rev": []}  # Empty
+                groq_alignments={"fwd": [], "primary": [], "graded": []}  # Empty
             ))
 
         return ParagraphTranslateResponse(sentences=results)

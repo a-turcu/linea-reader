@@ -3,7 +3,13 @@
 import React, { useMemo, useCallback } from 'react';
 import { useHoverStore } from '@/store/hoverStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
-import { extractPunctuation } from '@/lib/alignmentUtils';
+import {
+  extractPunctuation,
+  getHighlightIntensity,
+  getHighlightClass,
+  HighlightIntensity,
+  STRONG_THRESHOLD
+} from '@/lib/alignmentUtils';
 
 interface AlignedSentenceProps {
   sentence: SentenceTranslation;
@@ -59,47 +65,98 @@ function AlignedSentence({
     return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
   }, [azureAlignments]);
 
-  // Check if a source word should be highlighted
-  const isSourceHighlighted = (srcIdx: number): boolean => {
-    // Highlight if this source is hovered
-    if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) return true;
+  // Get highlight intensity for a source word (graded highlighting)
+  const getSourceHighlightIntensity = (srcIdx: number): HighlightIntensity => {
+    // Direct hover on this word = always strong
+    if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) {
+      return 'strong';
+    }
 
-    // Highlight if another source word in the same alignment group is hovered
+    // Check if another source word in the same alignment group is hovered
     if (hoveredSource?.key === key) {
       const thisGroup = alignmentBySourceIdx.get(srcIdx);
       const hoveredGroup = alignmentBySourceIdx.get(hoveredSource.wordIdx);
-      if (thisGroup && hoveredGroup && thisGroup === hoveredGroup) return true;
+      if (thisGroup && hoveredGroup && thisGroup === hoveredGroup) {
+        // Same group - get max score for this source word
+        const maxScore = getMaxScoreForSource(thisGroup, srcIdx);
+        return getHighlightIntensity(maxScore);
+      }
     }
 
-    // Highlight if a target word in the same alignment group is hovered
-    // Use the alignment group to get ALL source words, not just direct mapping
+    // Check if a target word in the same alignment group is hovered
     if (hoveredTarget?.key === key) {
       const hoveredTargetGroup = alignmentByTargetIdx.get(hoveredTarget.wordIdx);
-      if (hoveredTargetGroup && hoveredTargetGroup.sourceWords.includes(srcIdx)) return true;
+      if (hoveredTargetGroup && hoveredTargetGroup.sourceWords.includes(srcIdx)) {
+        // Get score for this source->hovered target pair
+        const pairKey = `${srcIdx}-${hoveredTarget.wordIdx}`;
+        const score = hoveredTargetGroup.pairScores?.get(pairKey) ?? STRONG_THRESHOLD;
+        return getHighlightIntensity(score);
+      }
     }
 
-    return false;
+    return 'none';
   };
 
-  // Check if a target word should be highlighted
-  const isTargetHighlighted = (tgtIdx: number): boolean => {
-    // Highlight if this target is hovered
-    if (hoveredTarget?.key === key && hoveredTarget.wordIdx === tgtIdx) return true;
+  // Get highlight intensity for a target word (graded highlighting)
+  const getTargetHighlightIntensity = (tgtIdx: number): HighlightIntensity => {
+    // Direct hover on this word = always strong
+    if (hoveredTarget?.key === key && hoveredTarget.wordIdx === tgtIdx) {
+      return 'strong';
+    }
 
-    // Highlight if another target word in the same alignment group is hovered
+    // Check if another target word in the same alignment group is hovered
     if (hoveredTarget?.key === key) {
       const thisGroup = alignmentByTargetIdx.get(tgtIdx);
       const hoveredGroup = alignmentByTargetIdx.get(hoveredTarget.wordIdx);
-      if (thisGroup && hoveredGroup && thisGroup === hoveredGroup) return true;
+      if (thisGroup && hoveredGroup && thisGroup === hoveredGroup) {
+        // Same group - get max score for this target word
+        const maxScore = getMaxScoreForTarget(thisGroup, tgtIdx);
+        return getHighlightIntensity(maxScore);
+      }
     }
 
-    // Highlight if a source word that aligns to this target is hovered
+    // Check if a source word that aligns to this target is hovered
     if (hoveredSource?.key === key) {
       const group = alignmentBySourceIdx.get(hoveredSource.wordIdx);
-      if (group && group.targetWords.includes(tgtIdx)) return true;
+      if (group && group.targetWords.includes(tgtIdx)) {
+        // Get score for hovered source -> this target pair
+        const pairKey = `${hoveredSource.wordIdx}-${tgtIdx}`;
+        const score = group.pairScores?.get(pairKey) ?? STRONG_THRESHOLD;
+        return getHighlightIntensity(score);
+      }
     }
 
-    return false;
+    return 'none';
+  };
+
+  // Helper: Get max score for a source word within a group
+  const getMaxScoreForSource = (group: AlignmentGroup, srcIdx: number): number => {
+    // Backward compat: old cached data doesn't have pairScores
+    if (!group.pairScores) return STRONG_THRESHOLD;
+
+    let maxScore = 0;
+    for (const tgtIdx of group.targetWords) {
+      const pairKey = `${srcIdx}-${tgtIdx}`;
+      const score = group.pairScores.get(pairKey) ?? 0;
+      maxScore = Math.max(maxScore, score);
+    }
+    // Default to strong if no scores found
+    return maxScore > 0 ? maxScore : STRONG_THRESHOLD;
+  };
+
+  // Helper: Get max score for a target word within a group
+  const getMaxScoreForTarget = (group: AlignmentGroup, tgtIdx: number): number => {
+    // Backward compat: old cached data doesn't have pairScores
+    if (!group.pairScores) return STRONG_THRESHOLD;
+
+    let maxScore = 0;
+    for (const srcIdx of group.sourceWords) {
+      const pairKey = `${srcIdx}-${tgtIdx}`;
+      const score = group.pairScores.get(pairKey) ?? 0;
+      maxScore = Math.max(maxScore, score);
+    }
+    // Default to strong if no scores found
+    return maxScore > 0 ? maxScore : STRONG_THRESHOLD;
   };
 
   // Get punctuation after a specific token index
@@ -132,15 +189,13 @@ function AlignedSentence({
           const punctBefore = getSrcPunctBefore(idx);
           const punctAfter = getSrcPunctAfter(idx);
           const isLast = idx === srcTokens.length - 1;
+          const intensity = getSourceHighlightIntensity(idx);
+          const highlightClass = getHighlightClass(intensity);
           return (
             <span key={idx}>
               {punctBefore}
               <span
-                className={`cursor-pointer ${
-                  isSourceHighlighted(idx)
-                    ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
-                    : 'hover:bg-base-300/30'
-                }`}
+                className={`cursor-pointer ${highlightClass || 'hover:bg-base-300/30'}`}
                 onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, idx)}
                 onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
               >
@@ -162,15 +217,13 @@ function AlignedSentence({
         const punctBefore = getTgtPunctBefore(idx);
         const punctAfter = getTgtPunctAfter(idx);
         const isLast = idx === azureTokens.length - 1;
+        const intensity = getTargetHighlightIntensity(idx);
+        const highlightClass = getHighlightClass(intensity);
         return (
           <span key={idx}>
             {punctBefore}
             <span
-              className={`cursor-pointer ${
-                isTargetHighlighted(idx)
-                  ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
-                  : 'hover:bg-base-300/30'
-              }`}
+              className={`cursor-pointer ${highlightClass || 'hover:bg-base-300/30'}`}
               onMouseEnter={() => setTargetHover(paragraphIdx, sentenceIdx, idx)}
               onMouseLeave={() => setTargetHover(paragraphIdx, sentenceIdx, null)}
             >
