@@ -967,32 +967,54 @@ def optimal_bidirectional(sim_matrix: np.ndarray) -> List[Tuple[int, int]]:
 # ============== Graded Alignments ==============
 # Extract alignment pairs with confidence scores for graded highlighting
 
-# Thresholds for graded alignment highlighting
-STRONG_THRESHOLD = 0.85  # Strong highlight: solid purple
-WEAK_THRESHOLD = 0.70    # Weak highlight: faded purple
+# Gap threshold: if a runner-up is within this gap of the best, include as weak
+RUNNER_UP_GAP = 0.15  # e.g., if best=0.85 and runner-up=0.72, gap=0.13 < 0.15 → include
 
 
 def extract_graded_alignments(
     sim_matrix: np.ndarray,
     best_alignments: List[Tuple[int, int]],
-    weak_threshold: float = WEAK_THRESHOLD
+    runner_up_gap: float = RUNNER_UP_GAP
 ) -> List[Dict[str, Any]]:
     """
-    Extract all alignment pairs above weak_threshold with their scores.
-    Primary alignments (from best_alignments) are always included.
+    Extract alignment pairs with their scores.
 
-    Returns list of {"src": int, "tgt": int, "score": float}
+    - Primary alignments (from best_alignments) are always included and marked as primary
+    - Runner-up alignments are included if they're within runner_up_gap of the best
+
+    Returns list of {"src": int, "tgt": int, "score": float, "primary": bool}
     """
     graded = []
     primary_set = set(best_alignments)
     m, n = sim_matrix.shape
 
+    # Build map: target_idx -> best source and its score
+    tgt_to_best = {}
+    for (src, tgt) in best_alignments:
+        score = float(sim_matrix[src, tgt])
+        tgt_to_best[tgt] = (src, score)
+
+    # Also track best source for each target (for targets not in primary)
+    for j in range(n):
+        if j not in tgt_to_best:
+            best_src = int(np.argmax(sim_matrix[:, j]))
+            best_score = float(sim_matrix[best_src, j])
+            tgt_to_best[j] = (best_src, best_score)
+
     for i in range(m):
         for j in range(n):
             score = float(sim_matrix[i, j])
             is_primary = (i, j) in primary_set
-            if score >= weak_threshold or is_primary:
-                graded.append({"src": i, "tgt": j, "score": score})
+
+            if is_primary:
+                # Always include primary alignments
+                graded.append({"src": i, "tgt": j, "score": score, "primary": True})
+            else:
+                # Include runner-ups that are close to the best for this target
+                best_src, best_score = tgt_to_best.get(j, (None, 0))
+                gap = best_score - score
+                if gap <= runner_up_gap and score > 0.5:  # Must be reasonably similar
+                    graded.append({"src": i, "tgt": j, "score": score, "primary": False})
 
     return graded
 

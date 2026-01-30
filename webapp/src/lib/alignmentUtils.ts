@@ -3,23 +3,17 @@
  * Ported from extension/utils/simalignClient.js
  */
 
-import { AlignmentGroup, RawAlignment, GradedPair } from '@/types/translation';
-
-// ============== Graded Alignment Thresholds ==============
-// Match server thresholds for consistent highlighting
-
-export const STRONG_THRESHOLD = 0.85;  // Strong highlight: solid purple
-export const WEAK_THRESHOLD = 0.70;    // Weak highlight: faded purple
+import { AlignmentGroup, RawAlignment, GradedPair, AlignmentPairInfo } from '@/types/translation';
 
 export type HighlightIntensity = 'strong' | 'weak' | 'none';
 
 /**
- * Get highlight intensity from alignment score
+ * Get highlight intensity from graded pair info.
+ * - primary alignments (selected by fwd_boost_sel_dep) → strong
+ * - runner-up alignments (close to best) → weak
  */
-export function getHighlightIntensity(score: number): HighlightIntensity {
-  if (score >= STRONG_THRESHOLD) return 'strong';
-  if (score >= WEAK_THRESHOLD) return 'weak';
-  return 'none';
+export function getHighlightIntensity(isPrimary: boolean): HighlightIntensity {
+  return isPrimary ? 'strong' : 'weak';
 }
 
 /**
@@ -43,8 +37,10 @@ export function getHighlightClass(intensity: HighlightIntensity): string {
  * NO Union-Find grouping - this prevents cascade highlighting where
  * hovering one word highlights an entire sentence.
  *
- * Graded alignment scores are stored in pairScores for intensity-based
- * highlighting (strong vs weak).
+ * Graded alignment info (score + primary flag) is stored in pairInfo
+ * for intensity-based highlighting:
+ * - primary=true (selected by fwd_boost_sel_dep) → strong highlight
+ * - primary=false (close runner-up) → weak highlight
  */
 export function convertSimAlignToGroups(
   simalignResult: RawAlignment,
@@ -56,10 +52,13 @@ export function convertSimAlignToGroups(
   // Single highlight color for all alignment groups
   const highlightColor = 'rgba(139, 107, 183, 0.3)'; // Purple highlight
 
-  // Build graded scores map for fast lookup: "srcIdx-tgtIdx" -> score
-  const gradedScores = new Map<string, number>();
+  // Build graded info map for fast lookup: "srcIdx-tgtIdx" -> {score, primary}
+  const gradedInfo = new Map<string, AlignmentPairInfo>();
   for (const pair of graded) {
-    gradedScores.set(`${pair.src}-${pair.tgt}`, pair.score);
+    gradedInfo.set(`${pair.src}-${pair.tgt}`, {
+      score: pair.score,
+      primary: pair.primary ?? true  // Default to true for backward compat
+    });
   }
 
   // Build source -> targets map from primary alignments
@@ -88,23 +87,23 @@ export function convertSimAlignToGroups(
   let groupId = 0;
 
   for (const [srcIdx, targets] of sourceToTargets.entries()) {
-    // Collect all targets: primary alignments + weak graded alignments
+    // Collect all targets: primary alignments + runner-up graded alignments
     const allTargets = new Set(targets);
 
-    // Add weak alignment targets for graded highlighting
+    // Add runner-up targets from graded data
     for (const pair of graded) {
-      if (pair.src === srcIdx && pair.score >= WEAK_THRESHOLD) {
+      if (pair.src === srcIdx) {
         allTargets.add(pair.tgt);
       }
     }
 
-    // Build pairScores map for this source word
-    const pairScores = new Map<string, number>();
+    // Build pairInfo map for this source word
+    const pairInfo = new Map<string, AlignmentPairInfo>();
     for (const tgtIdx of allTargets) {
       const key = `${srcIdx}-${tgtIdx}`;
-      const score = gradedScores.get(key);
-      if (score !== undefined) {
-        pairScores.set(key, score);
+      const info = gradedInfo.get(key);
+      if (info !== undefined) {
+        pairInfo.set(key, info);
       }
     }
 
@@ -113,7 +112,7 @@ export function convertSimAlignToGroups(
       targetWords: Array.from(allTargets).sort((a, b) => a - b),
       groupId: groupId++,
       color: highlightColor,
-      pairScores
+      pairInfo
     };
 
     groups[srcIdx] = group;

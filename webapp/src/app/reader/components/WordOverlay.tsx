@@ -8,8 +8,7 @@ import {
   extractPunctuation,
   getHighlightIntensity,
   getHighlightClass,
-  HighlightIntensity,
-  STRONG_THRESHOLD
+  HighlightIntensity
 } from '@/lib/alignmentUtils';
 import { wordOverlayConfig } from '@/config/wordOverlay';
 
@@ -67,21 +66,6 @@ function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: WordOverlayProps) 
     return { alignmentByIdx: byIdx, azureAlignmentBySourceIdx: azureBySourceIdx, azureAlignmentByTargetIdx: azureByTargetIdx };
   }, [groqAlignments, azureAlignments]);
 
-  // Helper: Get max score for a source word within a group
-  const getMaxScoreForSource = (group: AlignmentGroup, srcIdx: number): number => {
-    // Backward compat: old cached data doesn't have pairScores
-    if (!group.pairScores) return STRONG_THRESHOLD;
-
-    let maxScore = 0;
-    for (const tgtIdx of group.targetWords) {
-      const pairKey = `${srcIdx}-${tgtIdx}`;
-      const score = group.pairScores.get(pairKey) ?? 0;
-      maxScore = Math.max(maxScore, score);
-    }
-    // Default to strong if no scores found
-    return maxScore > 0 ? maxScore : STRONG_THRESHOLD;
-  };
-
   // Get highlight intensity for a source word - ONLY uses Azure alignments for consistency with T4T
   const getSourceHighlightIntensity = (srcIdx: number): HighlightIntensity => {
     // Direct hover on this word = always strong
@@ -89,25 +73,15 @@ function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: WordOverlayProps) 
       return 'strong';
     }
 
-    // Check if another source word in the same AZURE alignment group is hovered
-    if (hoveredSource?.key === key) {
-      const thisAzureGroup = azureAlignmentBySourceIdx.get(srcIdx);
-      const hoveredAzureGroup = azureAlignmentBySourceIdx.get(hoveredSource.wordIdx);
-      if (thisAzureGroup && hoveredAzureGroup && thisAzureGroup === hoveredAzureGroup) {
-        // Same group - get max score for this source word
-        const maxScore = getMaxScoreForSource(thisAzureGroup, srcIdx);
-        return getHighlightIntensity(maxScore);
-      }
-    }
-
     // Check if a target word in the same AZURE alignment group is hovered
     if (hoveredTarget?.key === key) {
       const hoveredTargetGroup = azureAlignmentByTargetIdx.get(hoveredTarget.wordIdx);
       if (hoveredTargetGroup && hoveredTargetGroup.sourceWords.includes(srcIdx)) {
-        // Get score for this source->hovered target pair
+        // Get info for this source->hovered target pair
         const pairKey = `${srcIdx}-${hoveredTarget.wordIdx}`;
-        const score = hoveredTargetGroup.pairScores?.get(pairKey) ?? STRONG_THRESHOLD;
-        return getHighlightIntensity(score);
+        const info = hoveredTargetGroup.pairInfo?.get(pairKey);
+        // Default to strong for backward compat or missing data
+        return getHighlightIntensity(info?.primary ?? true);
       }
     }
 

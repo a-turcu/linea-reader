@@ -21,22 +21,28 @@ export interface SentenceTranslation {
   groqAlignments: AlignmentGroup[];
 }
 
+export interface AlignmentPairInfo {
+  score: number;    // Similarity score 0-1
+  primary: boolean; // True if selected by alignment algorithm (always strong)
+}
+
 export interface AlignmentGroup {
   sourceWords: number[];  // Indices into srcTokens
   targetWords: number[];  // Indices into translation tokens
   groupId: number;
   color?: string;
-  // Graded alignment: per-pair confidence scores
-  // Key format: "srcIdx-tgtIdx", value: similarity score 0-1
+  // Graded alignment: per-pair info (score + primary flag)
+  // Key format: "srcIdx-tgtIdx"
   // Optional for backward compat with old cached data
-  pairScores?: Map<string, number>;
+  pairInfo?: Map<string, AlignmentPairInfo>;
 }
 
 // Graded alignment pair with confidence score
 export interface GradedPair {
   src: number;
   tgt: number;
-  score: number;  // Similarity score 0-1
+  score: number;    // Similarity score 0-1
+  primary: boolean; // True if selected by fwd_boost_sel_dep (always strong)
 }
 
 export interface RawAlignment {

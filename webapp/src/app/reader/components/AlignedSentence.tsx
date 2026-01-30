@@ -7,8 +7,7 @@ import {
   extractPunctuation,
   getHighlightIntensity,
   getHighlightClass,
-  HighlightIntensity,
-  STRONG_THRESHOLD
+  HighlightIntensity
 } from '@/lib/alignmentUtils';
 
 interface AlignedSentenceProps {
@@ -72,25 +71,15 @@ function AlignedSentence({
       return 'strong';
     }
 
-    // Check if another source word in the same alignment group is hovered
-    if (hoveredSource?.key === key) {
-      const thisGroup = alignmentBySourceIdx.get(srcIdx);
-      const hoveredGroup = alignmentBySourceIdx.get(hoveredSource.wordIdx);
-      if (thisGroup && hoveredGroup && thisGroup === hoveredGroup) {
-        // Same group - get max score for this source word
-        const maxScore = getMaxScoreForSource(thisGroup, srcIdx);
-        return getHighlightIntensity(maxScore);
-      }
-    }
-
     // Check if a target word in the same alignment group is hovered
     if (hoveredTarget?.key === key) {
       const hoveredTargetGroup = alignmentByTargetIdx.get(hoveredTarget.wordIdx);
       if (hoveredTargetGroup && hoveredTargetGroup.sourceWords.includes(srcIdx)) {
-        // Get score for this source->hovered target pair
+        // Get info for this source->hovered target pair
         const pairKey = `${srcIdx}-${hoveredTarget.wordIdx}`;
-        const score = hoveredTargetGroup.pairScores?.get(pairKey) ?? STRONG_THRESHOLD;
-        return getHighlightIntensity(score);
+        const info = hoveredTargetGroup.pairInfo?.get(pairKey);
+        // Default to strong for backward compat or missing data
+        return getHighlightIntensity(info?.primary ?? true);
       }
     }
 
@@ -104,59 +93,19 @@ function AlignedSentence({
       return 'strong';
     }
 
-    // Check if another target word in the same alignment group is hovered
-    if (hoveredTarget?.key === key) {
-      const thisGroup = alignmentByTargetIdx.get(tgtIdx);
-      const hoveredGroup = alignmentByTargetIdx.get(hoveredTarget.wordIdx);
-      if (thisGroup && hoveredGroup && thisGroup === hoveredGroup) {
-        // Same group - get max score for this target word
-        const maxScore = getMaxScoreForTarget(thisGroup, tgtIdx);
-        return getHighlightIntensity(maxScore);
-      }
-    }
-
     // Check if a source word that aligns to this target is hovered
     if (hoveredSource?.key === key) {
       const group = alignmentBySourceIdx.get(hoveredSource.wordIdx);
       if (group && group.targetWords.includes(tgtIdx)) {
-        // Get score for hovered source -> this target pair
+        // Get info for hovered source -> this target pair
         const pairKey = `${hoveredSource.wordIdx}-${tgtIdx}`;
-        const score = group.pairScores?.get(pairKey) ?? STRONG_THRESHOLD;
-        return getHighlightIntensity(score);
+        const info = group.pairInfo?.get(pairKey);
+        // Default to strong for backward compat or missing data
+        return getHighlightIntensity(info?.primary ?? true);
       }
     }
 
     return 'none';
-  };
-
-  // Helper: Get max score for a source word within a group
-  const getMaxScoreForSource = (group: AlignmentGroup, srcIdx: number): number => {
-    // Backward compat: old cached data doesn't have pairScores
-    if (!group.pairScores) return STRONG_THRESHOLD;
-
-    let maxScore = 0;
-    for (const tgtIdx of group.targetWords) {
-      const pairKey = `${srcIdx}-${tgtIdx}`;
-      const score = group.pairScores.get(pairKey) ?? 0;
-      maxScore = Math.max(maxScore, score);
-    }
-    // Default to strong if no scores found
-    return maxScore > 0 ? maxScore : STRONG_THRESHOLD;
-  };
-
-  // Helper: Get max score for a target word within a group
-  const getMaxScoreForTarget = (group: AlignmentGroup, tgtIdx: number): number => {
-    // Backward compat: old cached data doesn't have pairScores
-    if (!group.pairScores) return STRONG_THRESHOLD;
-
-    let maxScore = 0;
-    for (const srcIdx of group.sourceWords) {
-      const pairKey = `${srcIdx}-${tgtIdx}`;
-      const score = group.pairScores.get(pairKey) ?? 0;
-      maxScore = Math.max(maxScore, score);
-    }
-    // Default to strong if no scores found
-    return maxScore > 0 ? maxScore : STRONG_THRESHOLD;
   };
 
   // Get punctuation after a specific token index
