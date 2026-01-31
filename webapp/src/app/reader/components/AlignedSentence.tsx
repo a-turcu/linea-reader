@@ -66,6 +66,11 @@ function AlignedSentence({
 
   // Get highlight intensity for a source word (gap-based confidence)
   const getSourceHighlightIntensity = (srcIdx: number): HighlightIntensity => {
+    // No highlight for words without alignment
+    if (!alignmentBySourceIdx.has(srcIdx)) {
+      return 'none';
+    }
+
     // Direct hover on this word = always strong
     if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) {
       return 'strong';
@@ -88,6 +93,11 @@ function AlignedSentence({
 
   // Get highlight intensity for a target word (gap-based confidence)
   const getTargetHighlightIntensity = (tgtIdx: number): HighlightIntensity => {
+    // No highlight for words without alignment
+    if (!alignmentByTargetIdx.has(tgtIdx)) {
+      return 'none';
+    }
+
     // Direct hover on this word = always strong
     if (hoveredTarget?.key === key && hoveredTarget.wordIdx === tgtIdx) {
       return 'strong';
@@ -140,11 +150,14 @@ function AlignedSentence({
           const isLast = idx === srcTokens.length - 1;
           const intensity = getSourceHighlightIntensity(idx);
           const highlightClass = getHighlightClass(intensity);
+          const hasAlignment = alignmentBySourceIdx.has(idx);
+          // Grey hover for words with no alignment, normal hover for aligned words
+          const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-gray-400/50 dark:hover:bg-gray-500/50 rounded-sm';
           return (
             <span key={idx}>
               {punctBefore}
               <span
-                className={`cursor-pointer ${highlightClass || 'hover:bg-base-300/30'}`}
+                className={`cursor-pointer ${highlightClass || hoverClass}`}
                 onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, idx)}
                 onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
               >
@@ -168,11 +181,14 @@ function AlignedSentence({
         const isLast = idx === azureTokens.length - 1;
         const intensity = getTargetHighlightIntensity(idx);
         const highlightClass = getHighlightClass(intensity);
+        const hasAlignment = alignmentByTargetIdx.has(idx);
+        // Grey hover for words with no alignment, normal hover for aligned words
+        const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-gray-400/50 dark:hover:bg-gray-500/50 rounded-sm';
         return (
           <span key={idx}>
             {punctBefore}
             <span
-              className={`cursor-pointer ${highlightClass || 'hover:bg-base-300/30'}`}
+              className={`cursor-pointer ${highlightClass || hoverClass}`}
               onMouseEnter={() => setTargetHover(paragraphIdx, sentenceIdx, idx)}
               onMouseLeave={() => setTargetHover(paragraphIdx, sentenceIdx, null)}
             >
