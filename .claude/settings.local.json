@@ -27,7 +27,17 @@
       "Bash(python:*)",
       "mcp__plugin_context7_context7__query-docs",
       "Bash(ls:*)",
-      "Bash(npx next build)"
+      "Bash(npx next build)",
+      "Bash(powershell -Command \"Get-ChildItem ''C:\\\\Users\\\\alexa\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\Default\\\\IndexedDB'' | Where-Object { $_Name -like ''*localhost*'' } | Select-Object Name\")",
+      "Bash(powershell -Command \"ls ''C:\\\\Users\\\\alexa\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\Default\\\\IndexedDB'' | Select-String ''localhost''\")",
+      "Bash(powershell -Command \"ls ''$env:USERPROFILE\\\\.claude'' -Recurse -Filter ''*.json'' 2>$null | Select-Object FullName\")",
+      "Bash(findstr:*)",
+      "Bash(powershell -NoProfile -Command \"Get-ChildItem ''C:/Users/alexa/AppData/Local/Google/Chrome/User Data/Default/IndexedDB'' -Name | Select-String -Pattern ''localhost|3000''\")",
+      "Bash(powershell -NoProfile -Command \"Get-ChildItem ''C:/Users/alexa/.claude'' -Recurse -Filter ''*.json'' | Select-Object FullName\")",
+      "Bash(powershell -NoProfile -Command \"Get-ChildItem ''C:/Users/alexa/AppData/Local/BraveSoftware/Brave-Browser/User Data/Default/IndexedDB'' -Name 2>$null | Select-String -Pattern ''localhost|3000''\")",
+      "Bash(powershell:*)",
+      "Bash(npx:*)",
+      "mcp__playwright__browser_snapshot"
     ],
     "deny": [],
     "ask": []
