@@ -64,7 +64,7 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
         const pairKey = `${srcIdx}-${hoveredTarget.wordIdx}`;
         const info = hoveredTargetGroup.pairInfo?.get(pairKey);
         // Default to strong for backward compat or missing data
-        return getHighlightIntensity(info?.primary ?? true);
+        return getHighlightIntensity(info?.confident ?? true);
       }
     }
 
@@ -86,7 +86,7 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
         const pairKey = `${hoveredSource.wordIdx}-${tgtIdx}`;
         const info = group.pairInfo?.get(pairKey);
         // Default to strong for backward compat or missing data
-        return getHighlightIntensity(info?.primary ?? true);
+        return getHighlightIntensity(info?.confident ?? true);
       }
     }
 

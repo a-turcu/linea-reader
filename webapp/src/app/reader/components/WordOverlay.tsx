@@ -81,7 +81,7 @@ function WordOverlay({ sentence, paragraphIdx, sentenceIdx }: WordOverlayProps) 
         const pairKey = `${srcIdx}-${hoveredTarget.wordIdx}`;
         const info = hoveredTargetGroup.pairInfo?.get(pairKey);
         // Default to strong for backward compat or missing data
-        return getHighlightIntensity(info?.primary ?? true);
+        return getHighlightIntensity(info?.confident ?? true);
       }
     }
 

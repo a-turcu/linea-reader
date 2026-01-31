@@ -8,12 +8,12 @@ import { AlignmentGroup, RawAlignment, GradedPair, AlignmentPairInfo } from '@/t
 export type HighlightIntensity = 'strong' | 'weak' | 'none';
 
 /**
- * Get highlight intensity from graded pair info.
- * - primary alignments (selected by fwd_boost_sel_dep) → strong
- * - runner-up alignments (close to best) → weak
+ * Get highlight intensity from gap-based confidence.
+ * - confident (large gap) → strong highlight
+ * - uncertain (small gap) → weak highlight (warns learner this might be wrong)
  */
-export function getHighlightIntensity(isPrimary: boolean): HighlightIntensity {
-  return isPrimary ? 'strong' : 'weak';
+export function getHighlightIntensity(isConfident: boolean): HighlightIntensity {
+  return isConfident ? 'strong' : 'weak';
 }
 
 /**
@@ -24,7 +24,7 @@ export function getHighlightClass(intensity: HighlightIntensity): string {
     case 'strong':
       return 'bg-purple-300/60 dark:bg-purple-500/50 rounded-sm';
     case 'weak':
-      return 'bg-purple-200/40 dark:bg-purple-400/25 rounded-sm';
+      return 'bg-yellow-200/60 dark:bg-yellow-500/40 rounded-sm';  // Yellow for uncertain
     default:
       return '';
   }
@@ -37,10 +37,9 @@ export function getHighlightClass(intensity: HighlightIntensity): string {
  * NO Union-Find grouping - this prevents cascade highlighting where
  * hovering one word highlights an entire sentence.
  *
- * Graded alignment info (score + primary flag) is stored in pairInfo
- * for intensity-based highlighting:
- * - primary=true (selected by fwd_boost_sel_dep) → strong highlight
- * - primary=false (close runner-up) → weak highlight
+ * Graded alignment info uses gap-based confidence:
+ * - confident=true (gap >= 0.05) → strong highlight (purple)
+ * - confident=false (gap < 0.05) → weak highlight (yellow, warns learner)
  */
 export function convertSimAlignToGroups(
   simalignResult: RawAlignment,
@@ -52,12 +51,13 @@ export function convertSimAlignToGroups(
   // Single highlight color for all alignment groups
   const highlightColor = 'rgba(139, 107, 183, 0.3)'; // Purple highlight
 
-  // Build graded info map for fast lookup: "srcIdx-tgtIdx" -> {score, primary}
+  // Build graded info map for fast lookup: "srcIdx-tgtIdx" -> {score, gap, confident}
   const gradedInfo = new Map<string, AlignmentPairInfo>();
   for (const pair of graded) {
     gradedInfo.set(`${pair.src}-${pair.tgt}`, {
       score: pair.score,
-      primary: pair.primary ?? true  // Default to true for backward compat
+      gap: pair.gap ?? 1.0,
+      confident: pair.confident ?? true  // Default to confident for backward compat
     });
   }
 
@@ -87,15 +87,7 @@ export function convertSimAlignToGroups(
   let groupId = 0;
 
   for (const [srcIdx, targets] of sourceToTargets.entries()) {
-    // Collect all targets: primary alignments + runner-up graded alignments
     const allTargets = new Set(targets);
-
-    // Add runner-up targets from graded data
-    for (const pair of graded) {
-      if (pair.src === srcIdx) {
-        allTargets.add(pair.tgt);
-      }
-    }
 
     // Build pairInfo map for this source word
     const pairInfo = new Map<string, AlignmentPairInfo>();

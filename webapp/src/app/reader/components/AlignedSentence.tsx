@@ -64,7 +64,7 @@ function AlignedSentence({
     return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
   }, [azureAlignments]);
 
-  // Get highlight intensity for a source word (graded highlighting)
+  // Get highlight intensity for a source word (gap-based confidence)
   const getSourceHighlightIntensity = (srcIdx: number): HighlightIntensity => {
     // Direct hover on this word = always strong
     if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) {
@@ -78,15 +78,15 @@ function AlignedSentence({
         // Get info for this source->hovered target pair
         const pairKey = `${srcIdx}-${hoveredTarget.wordIdx}`;
         const info = hoveredTargetGroup.pairInfo?.get(pairKey);
-        // Default to strong for backward compat or missing data
-        return getHighlightIntensity(info?.primary ?? true);
+        // Default to confident for backward compat or missing data
+        return getHighlightIntensity(info?.confident ?? true);
       }
     }
 
     return 'none';
   };
 
-  // Get highlight intensity for a target word (graded highlighting)
+  // Get highlight intensity for a target word (gap-based confidence)
   const getTargetHighlightIntensity = (tgtIdx: number): HighlightIntensity => {
     // Direct hover on this word = always strong
     if (hoveredTarget?.key === key && hoveredTarget.wordIdx === tgtIdx) {
@@ -100,8 +100,8 @@ function AlignedSentence({
         // Get info for hovered source -> this target pair
         const pairKey = `${hoveredSource.wordIdx}-${tgtIdx}`;
         const info = group.pairInfo?.get(pairKey);
-        // Default to strong for backward compat or missing data
-        return getHighlightIntensity(info?.primary ?? true);
+        // Default to confident for backward compat or missing data
+        return getHighlightIntensity(info?.confident ?? true);
       }
     }
 

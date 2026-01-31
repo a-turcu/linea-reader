@@ -967,54 +967,48 @@ def optimal_bidirectional(sim_matrix: np.ndarray) -> List[Tuple[int, int]]:
 # ============== Graded Alignments ==============
 # Extract alignment pairs with confidence scores for graded highlighting
 
-# Gap threshold: if a runner-up is within this gap of the best, include as weak
-RUNNER_UP_GAP = 0.15  # e.g., if best=0.85 and runner-up=0.72, gap=0.13 < 0.15 → include
+# Gap threshold: alignments with gap >= this are "confident", below are "uncertain"
+CONFIDENCE_GAP_THRESHOLD = 0.05  # Based on SIMILARITY_CONFUSION.md analysis
 
 
 def extract_graded_alignments(
     sim_matrix: np.ndarray,
     best_alignments: List[Tuple[int, int]],
-    runner_up_gap: float = RUNNER_UP_GAP
 ) -> List[Dict[str, Any]]:
     """
-    Extract alignment pairs with their scores.
+    Extract alignment pairs with their confidence based on gap.
 
-    - Primary alignments (from best_alignments) are always included and marked as primary
-    - Runner-up alignments are included if they're within runner_up_gap of the best
+    For each primary alignment, compute the gap between best and second-best score.
+    - Large gap (>= 0.05) = confident alignment (strong highlight)
+    - Small gap (< 0.05) = uncertain alignment (weak highlight)
 
-    Returns list of {"src": int, "tgt": int, "score": float, "primary": bool}
+    This tells the learner: "this alignment might not be accurate"
+
+    Returns list of {"src": int, "tgt": int, "score": float, "gap": float, "confident": bool}
     """
     graded = []
-    primary_set = set(best_alignments)
     m, n = sim_matrix.shape
 
-    # Build map: target_idx -> best source and its score
-    tgt_to_best = {}
     for (src, tgt) in best_alignments:
         score = float(sim_matrix[src, tgt])
-        tgt_to_best[tgt] = (src, score)
 
-    # Also track best source for each target (for targets not in primary)
-    for j in range(n):
-        if j not in tgt_to_best:
-            best_src = int(np.argmax(sim_matrix[:, j]))
-            best_score = float(sim_matrix[best_src, j])
-            tgt_to_best[j] = (best_src, best_score)
+        # Compute gap: difference between best and second-best source for this target
+        col = sim_matrix[:, tgt]
+        sorted_scores = np.sort(col)[::-1]  # Descending
+        if len(sorted_scores) > 1:
+            gap = float(sorted_scores[0] - sorted_scores[1])
+        else:
+            gap = 1.0  # Only one source word, fully confident
 
-    for i in range(m):
-        for j in range(n):
-            score = float(sim_matrix[i, j])
-            is_primary = (i, j) in primary_set
+        confident = gap >= CONFIDENCE_GAP_THRESHOLD
 
-            if is_primary:
-                # Always include primary alignments
-                graded.append({"src": i, "tgt": j, "score": score, "primary": True})
-            else:
-                # Include runner-ups that are close to the best for this target
-                best_src, best_score = tgt_to_best.get(j, (None, 0))
-                gap = best_score - score
-                if gap <= runner_up_gap and score > 0.5:  # Must be reasonably similar
-                    graded.append({"src": i, "tgt": j, "score": score, "primary": False})
+        graded.append({
+            "src": src,
+            "tgt": tgt,
+            "score": score,
+            "gap": round(gap, 4),
+            "confident": confident
+        })
 
     return graded
 
@@ -1084,7 +1078,7 @@ def align_words_internal(
         # Fallback to optimal_bidirectional if no spaCy features
         best_alignments = optimal_bidirectional(sim_matrix)
 
-    # Extract graded alignments with confidence scores
+    # Extract graded alignments with gap-based confidence
     graded = extract_graded_alignments(sim_matrix, best_alignments)
 
     return {

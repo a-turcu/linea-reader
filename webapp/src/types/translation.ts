@@ -22,8 +22,9 @@ export interface SentenceTranslation {
 }
 
 export interface AlignmentPairInfo {
-  score: number;    // Similarity score 0-1
-  primary: boolean; // True if selected by alignment algorithm (always strong)
+  score: number;      // Similarity score 0-1
+  gap: number;        // Gap between best and second-best
+  confident: boolean; // True if gap >= threshold (strong highlight)
 }
 
 export interface AlignmentGroup {
@@ -31,25 +32,26 @@ export interface AlignmentGroup {
   targetWords: number[];  // Indices into translation tokens
   groupId: number;
   color?: string;
-  // Graded alignment: per-pair info (score + primary flag)
+  // Graded alignment: per-pair info with gap-based confidence
   // Key format: "srcIdx-tgtIdx"
   // Optional for backward compat with old cached data
   pairInfo?: Map<string, AlignmentPairInfo>;
 }
 
-// Graded alignment pair with confidence score
+// Graded alignment pair with gap-based confidence
 export interface GradedPair {
   src: number;
   tgt: number;
-  score: number;    // Similarity score 0-1
-  primary: boolean; // True if selected by fwd_boost_sel_dep (always strong)
+  score: number;      // Similarity score 0-1
+  gap: number;        // Gap between best and second-best (higher = more confident)
+  confident: boolean; // True if gap >= threshold (strong highlight)
 }
 
 export interface RawAlignment {
   fwd: [number, number][];      // Forward alignments [src, tgt] (legacy)
   primary: [number, number][];  // Best alignments from fwd_boost_sel_dep
   sim_matrix?: number[][];      // Similarity matrix (optional)
-  graded?: GradedPair[];        // All pairs above weak threshold with scores
+  graded?: GradedPair[];        // Primary alignments with gap-based confidence
 }
 
 // API request/response types
