@@ -37,7 +37,9 @@
       "Bash(powershell -NoProfile -Command \"Get-ChildItem ''C:/Users/alexa/AppData/Local/BraveSoftware/Brave-Browser/User Data/Default/IndexedDB'' -Name 2>$null | Select-String -Pattern ''localhost|3000''\")",
       "Bash(powershell:*)",
       "Bash(npx:*)",
-      "mcp__playwright__browser_snapshot"
+      "mcp__playwright__browser_snapshot",
+      "mcp__playwright__browser_wait_for",
+      "mcp__playwright__browser_evaluate"
     ],
     "deny": [],
     "ask": []

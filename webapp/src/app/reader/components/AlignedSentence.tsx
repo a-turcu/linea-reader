@@ -43,7 +43,12 @@ function AlignedSentence({
     const uniqueGroups: AlignmentGroup[] = [];
 
     for (const group of azureAlignments) {
-      if (group && !seenGroupIds.has(group.groupId)) {
+      // Validate group has required fields and they're arrays (handles malformed cached data)
+      if (group &&
+          typeof group.groupId === 'number' &&
+          !seenGroupIds.has(group.groupId) &&
+          Array.isArray(group.sourceWords) &&
+          Array.isArray(group.targetWords)) {
         seenGroupIds.add(group.groupId);
         uniqueGroups.push(group);
       }
