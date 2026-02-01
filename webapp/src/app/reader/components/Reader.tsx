@@ -436,6 +436,29 @@ export default function Reader({ bookId }: ReaderProps) {
   // Check if current page is loading
   const isCurrentPageLoading = pageTranslationStates.get(currentPage) === 'loading';
 
+  // Find the last fully translated page (for end-of-content prompt)
+  const lastTranslatedPage = useMemo(() => {
+    for (let i = pages.length - 1; i >= 0; i--) {
+      if (pageTranslationStates.get(i) === 'translated') {
+        return i;
+      }
+    }
+    return -1;
+  }, [pages.length, pageTranslationStates]);
+
+  // Show prompt when approaching untranslated content
+  // Show when: we're within 1 page of the last translated page and there's more to translate
+  const showTranslateMorePrompt = useMemo(() => {
+    if (lastTranslatedPage < 0) return false;
+    if (lastTranslatedPage >= pages.length - 1) return false; // All pages translated
+    return currentPage >= lastTranslatedPage - 1;
+  }, [currentPage, lastTranslatedPage, pages.length]);
+
+  // Handle "translate more" click - opens modal
+  const handleTranslateMore = useCallback(() => {
+    setIsTranslationModalOpen(true);
+  }, []);
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -479,6 +502,23 @@ export default function Reader({ bookId }: ReaderProps) {
           )}
         </div>
       </main>
+
+      {/* End-of-content translation prompt */}
+      {showTranslateMorePrompt && (
+        <div className="px-8 py-2 bg-warning/10 border-t border-warning/20">
+          <div className="max-w-6xl mx-auto flex items-center justify-between">
+            <span className="text-sm text-warning-content">
+              You're approaching untranslated content.
+            </span>
+            <button
+              className="btn btn-sm btn-warning"
+              onClick={handleTranslateMore}
+            >
+              Translate more pages
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Page navigation */}
       <PageNavigation
