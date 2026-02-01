@@ -20,11 +20,14 @@ const API_BASE = 'http://localhost:8000';
 /**
  * Translate a paragraph using the server's /translate-paragraph endpoint.
  * Uses Groq LLM for T4T translation with Azure fallback.
+ *
+ * @param signal Optional AbortSignal to cancel the request
  */
 export async function translateParagraph(
   text: string,
   sourceLang: string,
-  targetLang: string
+  targetLang: string,
+  signal?: AbortSignal
 ): Promise<ParagraphTranslation> {
   const request: TranslateParagraphRequest = {
     text,
@@ -37,7 +40,8 @@ export async function translateParagraph(
     headers: {
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify(request)
+    body: JSON.stringify(request),
+    signal
   });
 
   if (!response.ok) {
@@ -451,18 +455,20 @@ function matchSentencesToParagraphs(
  * 1. Filter out metadata paragraphs (ISBN, copyright, etc.) - these get passthrough
  * 2. Collect translatable paragraphs up to MAX_WORDS limit
  * 3. Join with newlines and send as single request
- * 4. Server uses spaCy to split sentences, translates via Azure+Groq
+ * 4. Server uses spaCy to split sentences, translates via LLM
  * 5. Match returned sentences back to original paragraphs
  *
  * @param paragraphs Array of paragraph texts
  * @param sourceLang Source language code
  * @param targetLang Target language code
+ * @param signal Optional AbortSignal to cancel the request
  * @returns Map of paragraph index -> ParagraphTranslation
  */
 export async function translatePage(
   paragraphs: { index: number; text: string }[],
   sourceLang: string,
-  targetLang: string
+  targetLang: string,
+  signal?: AbortSignal
 ): Promise<Map<number, ParagraphTranslation>> {
   const results = new Map<number, ParagraphTranslation>();
 
@@ -518,7 +524,7 @@ export async function translatePage(
   }
 
   // Call the server's translate-paragraph endpoint
-  const translation = await translateParagraph(combinedText, sourceLang, targetLang);
+  const translation = await translateParagraph(combinedText, sourceLang, targetLang, signal);
 
   // Match sentences to paragraphs using positional matching
   // Find where each sentence.original appears in combinedText and assign to correct paragraph

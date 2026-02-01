@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { FiArrowLeft, FiSliders, FiRefreshCw } from 'react-icons/fi';
+import { FiArrowLeft, FiSliders, FiRefreshCw, FiDownload } from 'react-icons/fi';
 import { useReaderStore } from '@/store/readerStore';
 import FontSettingsPanel from '@/components/FontSettingsPanel';
 
@@ -10,9 +10,10 @@ interface ReaderHeaderProps {
   title: string;
   onRetranslate?: () => void;
   isTranslating?: boolean;
+  onOpenTranslateModal?: () => void;
 }
 
-export default function ReaderHeader({ title, onRetranslate, isTranslating }: ReaderHeaderProps) {
+export default function ReaderHeader({ title, onRetranslate, isTranslating, onOpenTranslateModal }: ReaderHeaderProps) {
   const { translationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
 
@@ -46,6 +47,17 @@ export default function ReaderHeader({ title, onRetranslate, isTranslating }: Re
         >
           <span className="text-xs font-bold">V</span>
         </button>
+
+        {/* Translate ahead button */}
+        {onOpenTranslateModal && (
+          <button
+            className="btn btn-sm btn-square btn-ghost"
+            onClick={onOpenTranslateModal}
+            title="Translate pages ahead"
+          >
+            <FiDownload className="w-4 h-4" />
+          </button>
+        )}
 
         {/* Retranslate button */}
         {onRetranslate && (
