@@ -4,7 +4,11 @@ import React, { useMemo } from 'react';
 import { useHoverStore } from '@/store/hoverStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
 import { checkConsecutive, extractPunctuation } from '@/lib/alignmentUtils';
-import { wordOverlayConfig } from '@/config/wordOverlay';
+// Overlay styling constants
+const overlayConfig = {
+  translationTop: '-1.2em',
+  translationFontSize: '0.7em',
+};
 
 interface T4TOverlayProps {
   sentence: SentenceTranslation;
@@ -13,8 +17,8 @@ interface T4TOverlayProps {
 }
 
 /**
- * Like WordOverlay but uses azure (T4T) alignments/tokens instead of groq (W4W).
- * Shows thought-for-thought translations above each source word.
+ * Shows T4T (thought-for-thought) translations above each source word.
+ * Uses azure alignments/tokens.
  */
 function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
   const { hoveredSource, hoveredTarget, setSourceHover } = useHoverStore();
@@ -119,7 +123,7 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
           </span>
           <span
             className="absolute left-0 right-0 text-base-content/50 dark:text-base-content/40 whitespace-nowrap"
-            style={{ top: wordOverlayConfig.translationTop, fontSize: wordOverlayConfig.translationFontSize }}
+            style={{ top: overlayConfig.translationTop, fontSize: overlayConfig.translationFontSize }}
           >{translationText}</span>
         </span>
       );
@@ -149,7 +153,7 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
           </span>
           <span
             className="absolute left-0 right-0 text-base-content/50 dark:text-base-content/40 whitespace-nowrap"
-            style={{ top: wordOverlayConfig.translationTop, fontSize: wordOverlayConfig.translationFontSize }}
+            style={{ top: overlayConfig.translationTop, fontSize: overlayConfig.translationFontSize }}
           >
             {translationText}
           </span>

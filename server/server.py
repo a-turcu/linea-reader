@@ -38,8 +38,6 @@ AZURE_API_KEY = os.getenv("AZURE_API_KEY")
 AZURE_REGION = os.getenv("AZURE_REGION", "westeurope")
 AZURE_ENDPOINT = "https://api.cognitive.microsofttranslator.com/translate"
 
-# Feature flag for triplet translation (single LLM call for both T4T and W4W)
-USE_TRIPLET_TRANSLATION = os.getenv("USE_TRIPLET_TRANSLATION", "true").lower() == "true"
 
 # Initialize Groq client
 groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
@@ -228,8 +226,7 @@ async def health_check():
         "status": "ok",
         "model_loaded": aligner is not None,
         "azure_configured": AZURE_API_KEY is not None,
-        "groq_configured": GROQ_API_KEY is not None,
-        "triplet_translation_enabled": USE_TRIPLET_TRANSLATION
+        "groq_configured": GROQ_API_KEY is not None
     }
 
 
@@ -383,54 +380,27 @@ async def split_sentences(request: SplitSentencesRequest):
 
 # ============== Paragraph Translation Endpoint ==============
 
-# Word-for-word translation prompt (from extension)
-WORD_TRANSLATION_SYSTEM_PROMPT = """You are a language learning assistant. Your task is to provide a strict word-for-word translation that maintains the EXACT same word count and order as the original text.
+
+# ============== LLM Translation Prompts ==============
+# Single LLM call produces natural T4T (thought-for-thought) translations
+
+TRANSLATION_SYSTEM_PROMPT = """You are an expert translator for language learning. Given numbered sentences, provide a natural, fluent translation for each.
 
 RULES:
-1. Each word in the source must map to exactly one word (or hyphenated phrase) in English
-2. Keep the SAME word order as the original
-3. The output must have the SAME number of words as the input
-4. For articles/prepositions with no direct equivalent, use the closest English word
-5. Keep punctuation attached to the corresponding word
-6. PRESERVE ALL PIPE SEPARATORS ( | ) exactly as they appear in the input
-
-Output ONLY the word-for-word translation, nothing else."""
-
-WORD_TRANSLATION_USER_TEMPLATE = """Translate this {SOURCE_LANGUAGE} text word-for-word to {TARGET_LANGUAGE}, maintaining exact word count and order:
-
-{TEXT_TO_TRANSLATE}"""
-
-
-# ============== LLM Triplet Translation Prompts ==============
-# Single LLM call produces both T4T (thought-for-thought) and W4W (word-for-word)
-
-TRIPLET_SYSTEM_PROMPT = """You are an expert translator for language learning. Given numbered sentences, provide both translation types for each.
-
-Translation types:
-- T (thought-for-thought): Natural, fluent, idiomatic translation
-- W (word-for-word): Literal translation preserving EXACT source word order
-
-RULES:
-- Preserve original punctuation in both translations
-- For W: Keep EXACT word order from source, translate each word literally even if unnatural
-- For T: Produce natural, idiomatic English
+- Preserve original punctuation in translations
+- Produce natural, idiomatic English
 - Output MUST have same number of entries as input sentences
 - Use the EXACT format shown below, no JSON, no markdown
 
 Output format (use this exact structure):
-1.
-T: [natural translation]
-W: [word-for-word translation]
+1. [translation]
+2. [translation]"""
 
-2.
-T: [natural translation]
-W: [word-for-word translation]"""
-
-TRIPLET_USER_TEMPLATE = """Translate these {SOURCE_LANGUAGE} sentences to {TARGET_LANGUAGE}:
+TRANSLATION_USER_TEMPLATE = """Translate these {SOURCE_LANGUAGE} sentences to {TARGET_LANGUAGE}:
 
 {SENTENCES}
 
-Provide T and W for each sentence using the numbered format."""
+Provide the translation for each sentence using the numbered format."""
 
 
 def tokenize(text: str) -> List[str]:
@@ -456,13 +426,10 @@ class GradedPair(BaseModel):
 
 class SentenceResult(BaseModel):
     original: str
-    azure: str
-    groq: str
+    azure: str  # T4T (thought-for-thought) translation
     src_tokens: List[str]
     azure_tokens: List[str]
-    groq_tokens: List[str]
     azure_alignments: Dict[str, Any]  # fwd, primary, and graded
-    groq_alignments: Dict[str, Any]   # fwd, primary, and graded
 
 
 class TimingInfo(BaseModel):
@@ -502,148 +469,59 @@ async def translate_azure_internal(text: str, source_lang: str, target_lang: str
     return data[0]["translations"][0]["text"]
 
 
-async def translate_groq_internal(text: str, source_lang: str, target_lang: str) -> str:
-    """Internal Groq translation helper for word-for-word translation"""
-    if not groq_client:
-        raise HTTPException(status_code=500, detail="Groq API key not configured")
 
-    # Map language codes to names
-    lang_names = {
-        "nl": "Dutch", "it": "Italian", "de": "German",
-        "fr": "French", "es": "Spanish", "en": "English"
-    }
-    source_name = lang_names.get(source_lang, source_lang)
-    target_name = lang_names.get(target_lang, target_lang)
+# ============== LLM Translation ==============
 
-    user_message = WORD_TRANSLATION_USER_TEMPLATE \
-        .replace("{SOURCE_LANGUAGE}", source_name) \
-        .replace("{TARGET_LANGUAGE}", target_name) \
-        .replace("{TEXT_TO_TRANSLATE}", text)
-
-    # GPT-OSS-120B (commented out - has refusal issues)
-    # completion = groq_client.chat.completions.create(
-    #     model="openai/gpt-oss-120b",
-    #     messages=[
-    #         {"role": "system", "content": WORD_TRANSLATION_SYSTEM_PROMPT},
-    #         {"role": "user", "content": user_message}
-    #     ],
-    #     max_completion_tokens=8192,
-    #     temperature=0.1,
-    #     reasoning_effort="low",
-    #     stream=False,
-    #     stop=None
-    # )
-
-    # Qwen3-32B
-    completion = groq_client.chat.completions.create(
-        model="qwen/qwen3-32b",
-        messages=[
-            {"role": "system", "content": WORD_TRANSLATION_SYSTEM_PROMPT},
-            {"role": "user", "content": user_message}
-        ],
-        max_completion_tokens=4096,
-        temperature=0.1,
-        reasoning_effort="none",
-        stream=False,
-        stop=None
-    )
-
-    content = completion.choices[0].message.content
-    if not content:
-        return ""
-
-    content = content.strip()
-
-    # Detect model refusals - return empty so Azure translation can be used as fallback
-    refusal_indicators = ["sorry", "can't", "cannot", "unable to", "i'm not able", "i am not able"]
-    content_lower = content.lower()
-    if any(indicator in content_lower for indicator in refusal_indicators) and len(content) < 200:
-        print(f"[WARN] Model refused translation: {content[:100]}...", flush=True)
-        return ""
-
-    return content
-
-
-# ============== LLM Triplet Translation ==============
-
-def parse_triplet_response(content: str, expected_count: int) -> List[Dict[str, str]]:
+def parse_translation_response(content: str, expected_count: int) -> List[str]:
     """
-    Parse the numbered triplet format from LLM response.
+    Parse the numbered translation format from LLM response.
 
     Expected format:
-    1.
-    T: Translation one
-    W: Word for word one
+    1. Translation one
+    2. Translation two
 
-    2.
-    T: Translation two
-    W: Word for word two
-
-    Returns list of {"t4t": ..., "w4w": ...} dicts indexed by sentence number.
+    Returns list of translations indexed by sentence number.
     """
-    triplets: Dict[int, Dict[str, str]] = {}
+    translations: Dict[int, str] = {}
 
-    # Pattern to match numbered blocks
-    # Matches: "1." or "1:" or "1)" at start of line, followed by T: and W: lines
-    # Using ' *' (space only) instead of '\s*' to avoid consuming newlines
-    # Using [^\n]* to ensure we stay on a single line
-    block_pattern = re.compile(
-        r'^(\d+)[.):] *\n'  # Number followed by delimiter and newline
-        r'T: *([^\n]*)\n'   # T: line (thought-for-thought)
-        r'W: *([^\n]*)',    # W: line (word-for-word)
-        re.MULTILINE
-    )
+    # Pattern to match numbered translations: "1. translation" or "1: translation"
+    # Matches the number and everything after until the next number or end
+    line_pattern = re.compile(r'^(\d+)[.):]\s*(.+?)(?=\n\d+[.):]\s|\Z)', re.MULTILINE | re.DOTALL)
 
-    # Try primary pattern
-    matches = block_pattern.findall(content)
+    matches = line_pattern.findall(content)
 
     if matches:
         for match in matches:
             idx = int(match[0]) - 1  # Convert to 0-based index
-            t4t = match[1].strip()
-            w4w = match[2].strip()
-            triplets[idx] = {"t4t": t4t, "w4w": w4w}
+            translation = match[1].strip()
+            # Remove any trailing newlines within the translation
+            translation = translation.split('\n')[0].strip()
+            translations[idx] = translation
     else:
-        # Fallback: try more flexible parsing
-        # Split by number patterns and parse each block
-        blocks = re.split(r'\n(?=\d+[.):]\s)', content)
-
-        for block in blocks:
-            block = block.strip()
-            if not block:
+        # Fallback: try line-by-line parsing
+        lines = content.strip().split('\n')
+        for line in lines:
+            line = line.strip()
+            if not line:
                 continue
-
-            # Extract number
-            num_match = re.match(r'^(\d+)[.):]\s*', block)
-            if not num_match:
-                continue
-
-            idx = int(num_match.group(1)) - 1
-
-            # Extract T (thought-for-thought)
-            t_match = re.search(r'^T: *([^\n]*)', block, re.MULTILINE)
-            t4t = t_match.group(1).strip() if t_match else ""
-
-            # Extract W (word-for-word)
-            w_match = re.search(r'^W: *([^\n]*)', block, re.MULTILINE)
-            w4w = w_match.group(1).strip() if w_match else ""
-
-            if t4t or w4w:
-                triplets[idx] = {"t4t": t4t, "w4w": w4w}
+            num_match = re.match(r'^(\d+)[.):]\s*(.+)', line)
+            if num_match:
+                idx = int(num_match.group(1)) - 1
+                translations[idx] = num_match.group(2).strip()
 
     # Convert to list, filling gaps with empty translations
     result = []
     for i in range(expected_count):
-        if i in triplets:
-            result.append(triplets[i])
+        if i in translations:
+            result.append(translations[i])
         else:
-            print(f"[WARN] Missing triplet for sentence {i+1}", flush=True)
-            result.append({"t4t": "", "w4w": ""})
+            print(f"[WARN] Missing translation for sentence {i+1}", flush=True)
+            result.append("")
 
-    # Warn if we got extra triplets
-    max_idx = max(triplets.keys()) if triplets else -1
+    # Warn if we got extra translations
+    max_idx = max(translations.keys()) if translations else -1
     if max_idx >= expected_count:
-        print(f"[WARN] LLM returned more triplets than expected ({max_idx + 1} vs {expected_count})", flush=True)
+        print(f"[WARN] LLM returned more translations than expected ({max_idx + 1} vs {expected_count})", flush=True)
 
     return result
 
@@ -689,42 +567,32 @@ def repair_punctuation(original: str, translation: str) -> str:
     return translation
 
 
-def validate_and_repair_triplets(
+def validate_and_repair_translations(
     sentences: List[str],
-    triplets: List[Dict[str, str]]
-) -> List[Dict[str, str]]:
+    translations: List[str]
+) -> List[str]:
     """
-    Validate triplet output and repair punctuation issues.
-    Triplets are already matched by index from parse_triplet_response.
+    Validate translation output and repair punctuation issues.
+    Translations are already matched by index from parse_translation_response.
     """
     repaired = []
     for i, orig_sentence in enumerate(sentences):
-        if i < len(triplets):
-            t4t = triplets[i].get("t4t", "")
-            w4w = triplets[i].get("w4w", "")
-        else:
-            t4t = ""
-            w4w = ""
-
-        repaired.append({
-            "original": orig_sentence,
-            "t4t": repair_punctuation(orig_sentence, t4t),
-            "w4w": repair_punctuation(orig_sentence, w4w)
-        })
+        translation = translations[i] if i < len(translations) else ""
+        repaired.append(repair_punctuation(orig_sentence, translation))
 
     return repaired
 
 
-async def translate_triplet_internal(
+async def translate_llm_internal(
     sentences: List[str],
     source_lang: str,
     target_lang: str
-) -> tuple[List[Dict[str, str]], float]:
+) -> tuple[List[str], float]:
     """
-    Translate sentences using Llama 3.3-70B triplet approach.
-    Returns tuple of (list of {"t4t", "w4w"} dictionaries, llm_time_ms).
+    Translate sentences using Llama 3.3-70B.
+    Returns tuple of (list of translations, llm_time_ms).
 
-    Single API call produces both thought-for-thought and word-for-word translations.
+    Single API call produces natural T4T translations.
     Uses numbered text format (not JSON) to avoid quote escaping issues.
     """
     if not groq_client:
@@ -741,18 +609,18 @@ async def translate_triplet_internal(
     # Format sentences as numbered list
     sentences_text = "\n".join(f"{i+1}. {s}" for i, s in enumerate(sentences))
 
-    user_message = (TRIPLET_USER_TEMPLATE
+    user_message = (TRANSLATION_USER_TEMPLATE
         .replace("{SOURCE_LANGUAGE}", source_name)
         .replace("{TARGET_LANGUAGE}", target_name)
         .replace("{SENTENCES}", sentences_text))
 
-    print(f"[TRIPLET] Calling Llama 3.3-70B with {len(sentences)} sentences...", flush=True)
+    print(f"[LLM] Calling Llama 3.3-70B with {len(sentences)} sentences...", flush=True)
 
     llm_start = time.perf_counter()
     completion = groq_client.chat.completions.create(
         model="llama-3.3-70b-versatile",
         messages=[
-            {"role": "system", "content": TRIPLET_SYSTEM_PROMPT},
+            {"role": "system", "content": TRANSLATION_SYSTEM_PROMPT},
             {"role": "user", "content": user_message}
         ],
         max_completion_tokens=8192,
@@ -768,34 +636,30 @@ async def translate_triplet_internal(
     content = content.strip()
 
     # Parse the numbered format response
-    triplets = parse_triplet_response(content, len(sentences))
+    translations = parse_translation_response(content, len(sentences))
 
-    print(f"[TRIPLET] Parsed {len(triplets)} triplets in {llm_time_ms:.0f}ms", flush=True)
-    return triplets, llm_time_ms
+    print(f"[LLM] Parsed {len(translations)} translations in {llm_time_ms:.0f}ms", flush=True)
+    return translations, llm_time_ms
 
 
 async def translate_with_fallback(
     sentences: List[str],
     source_lang: str,
     target_lang: str
-) -> tuple[List[str], List[str], float]:
+) -> tuple[List[str], float]:
     """
     Translate with graceful fallback:
-    1. Try triplet translation
-    2. If fails, fall back to Azure-only (no W4W)
+    1. Try LLM translation (Groq)
+    2. If fails, fall back to Azure
 
-    Returns (t4t_translations, w4w_translations, llm_time_ms)
+    Returns (translations, llm_time_ms)
     """
     try:
-        triplets, llm_time_ms = await translate_triplet_internal(sentences, source_lang, target_lang)
-        triplets = validate_and_repair_triplets(sentences, triplets)
-        return (
-            [t["t4t"] for t in triplets],
-            [t["w4w"] for t in triplets],
-            llm_time_ms
-        )
+        translations, llm_time_ms = await translate_llm_internal(sentences, source_lang, target_lang)
+        translations = validate_and_repair_translations(sentences, translations)
+        return (translations, llm_time_ms)
     except Exception as e:
-        print(f"[WARN] Triplet translation failed, falling back to Azure: {e}", flush=True)
+        print(f"[WARN] LLM translation failed, falling back to Azure: {e}", flush=True)
 
         # Fallback: Azure only (using pipe separator method)
         azure_start = time.perf_counter()
@@ -808,8 +672,7 @@ async def translate_with_fallback(
         while len(azure_translations) < len(sentences):
             azure_translations.append("")
 
-        # Return empty W4W - webapp will show only T4T
-        return (azure_translations[:len(sentences)], [""] * len(sentences), azure_time_ms)
+        return (azure_translations[:len(sentences)], azure_time_ms)
 
 
 # ============== Alignment Methods ==============
@@ -1153,48 +1016,29 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
         if not sentences:
             return ParagraphTranslateResponse(sentences=[], timing=TimingInfo())
 
-        # Step 2: Choose translation method based on feature flag
-        if USE_TRIPLET_TRANSLATION:
-            # NEW: Single LLM call for both translations (with fallback to Azure-only)
-            azure_sentences, groq_sentences, llm_time_ms = await translate_with_fallback(
-                sentences, request.source_lang, request.target_lang
-            )
-        else:
-            # OLD: Parallel Azure + Groq calls with pipe separator
-            old_start = time.perf_counter()
-            joined = " | ".join(sentences)
-            azure_result, groq_result = await asyncio.gather(
-                translate_azure_internal(joined, request.source_lang, request.target_lang),
-                translate_groq_internal(joined, request.source_lang, request.target_lang)
-            )
-            llm_time_ms = (time.perf_counter() - old_start) * 1000
-            azure_sentences = [s.strip() for s in azure_result.split(" | ")]
-            groq_sentences = [s.strip() for s in groq_result.split(" | ")]
+        # Step 2: Translate using LLM with Azure fallback
+        translations, llm_time_ms = await translate_with_fallback(
+            sentences, request.source_lang, request.target_lang
+        )
 
         # Step 3: Process each sentence with alignment
         align_start = time.perf_counter()
         results = []
         for i, orig in enumerate(sentences):
-            azure_trans = azure_sentences[i] if i < len(azure_sentences) else ""
-            groq_trans = groq_sentences[i] if i < len(groq_sentences) else ""
+            translation = translations[i] if i < len(translations) else ""
 
             src_tokens = tokenize(orig)
-            azure_tokens = tokenize(azure_trans)
-            groq_tokens = tokenize(groq_trans)
+            azure_tokens = tokenize(translation)
 
             # Get alignments (pass languages for spaCy feature extraction)
             azure_align = align_words_internal(src_tokens, azure_tokens, request.source_lang, request.target_lang)
-            groq_align = align_words_internal(src_tokens, groq_tokens, request.source_lang, request.target_lang)
 
             results.append(SentenceResult(
                 original=orig,
-                azure=azure_trans,
-                groq=groq_trans,
+                azure=translation,
                 src_tokens=src_tokens,
                 azure_tokens=azure_tokens,
-                groq_tokens=groq_tokens,
-                azure_alignments=azure_align,
-                groq_alignments=groq_align
+                azure_alignments=azure_align
             ))
         alignment_time_ms = (time.perf_counter() - align_start) * 1000
 
@@ -1260,18 +1104,15 @@ async def translate_paragraph_fast(request: ParagraphTranslateRequest):
             src_tokens = tokenize(orig)
             azure_tokens = tokenize(azure_trans)
 
-            # Get Azure alignment only (skip Groq for speed)
+            # Get Azure alignment
             azure_align = align_words_internal(src_tokens, azure_tokens, request.source_lang, request.target_lang)
 
             results.append(SentenceResult(
                 original=orig,
                 azure=azure_trans,
-                groq="",  # Empty - will be filled by full translation
                 src_tokens=src_tokens,
                 azure_tokens=azure_tokens,
-                groq_tokens=[],  # Empty
-                azure_alignments=azure_align,
-                groq_alignments={"fwd": [], "primary": [], "graded": []}  # Empty
+                azure_alignments=azure_align
             ))
 
         return ParagraphTranslateResponse(sentences=results)

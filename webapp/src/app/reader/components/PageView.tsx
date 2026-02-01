@@ -4,27 +4,20 @@ import React from 'react';
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
-import { wordOverlayConfig } from '@/config/wordOverlay';
 import AlignedSentence from './AlignedSentence';
-import WordOverlay from './WordOverlay';
 import TranslationCover from './TranslationCover';
 
 interface PageViewProps {
   sentences: FlattenedSentence[];
-  showWordOverlay: boolean;
   isLoading?: boolean;
 }
 
 export default function PageView({
   sentences,
-  showWordOverlay,
   isLoading = false,
 }: PageViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
   const { translationHidden, toggleTranslationHidden } = useReaderStore();
-
-  // Original column uses larger line height to accommodate word overlay
-  const originalLineHeight = Math.max(lineHeight, wordOverlayConfig.minLineHeight);
 
   const baseStyle = {
     fontSize: `${fontSize}px`,
@@ -57,7 +50,7 @@ export default function PageView({
         />
       </div>
 
-      <div className="grid gap-x-8" style={{ gridTemplateColumns: '1fr 1fr', lineHeight: originalLineHeight }}>
+      <div className="grid gap-x-8" style={{ gridTemplateColumns: '1fr 1fr', lineHeight }}>
         {isLoading ? (
           <>
             {/* Empty left cell */}
@@ -77,7 +70,6 @@ export default function PageView({
                   <OriginalContent
                     key={flatSentence.globalIdx}
                     flatSentence={flatSentence}
-                    showWordOverlay={showWordOverlay}
                   />
                 ))}
               </p>
@@ -126,10 +118,8 @@ function groupByParagraph(sentences: FlattenedSentence[]): FlattenedSentence[][]
 // Render original side content
 const OriginalContent = React.memo(function OriginalContent({
   flatSentence,
-  showWordOverlay,
 }: {
   flatSentence: FlattenedSentence;
-  showWordOverlay: boolean;
 }) {
   const { globalIdx, paragraphIdx, localSentenceIdx, sentence, originalText } = flatSentence;
 
@@ -137,18 +127,6 @@ const OriginalContent = React.memo(function OriginalContent({
     return (
       <span className="text-base-content/70" data-sentence-idx={globalIdx}>
         {originalText || ''}{' '}
-      </span>
-    );
-  }
-
-  if (showWordOverlay) {
-    return (
-      <span data-sentence-idx={globalIdx}>
-        <WordOverlay
-          sentence={sentence}
-          paragraphIdx={paragraphIdx}
-          sentenceIdx={localSentenceIdx}
-        />{' '}
       </span>
     );
   }

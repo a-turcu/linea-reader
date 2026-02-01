@@ -39,7 +39,9 @@
       "Bash(npx:*)",
       "mcp__playwright__browser_snapshot",
       "mcp__playwright__browser_wait_for",
-      "mcp__playwright__browser_evaluate"
+      "mcp__playwright__browser_evaluate",
+      "Bash(lsof:*)",
+      "Bash(netstat:*)"
     ],
     "deny": [],
     "ask": []

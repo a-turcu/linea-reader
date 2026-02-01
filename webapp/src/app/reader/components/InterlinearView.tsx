@@ -9,7 +9,6 @@ import InterlinearSentence from './InterlinearSentence';
 
 interface InterlinearViewProps {
   sentences: FlattenedSentence[];
-  showWordOverlay: boolean;
   isLoading?: boolean;
 }
 

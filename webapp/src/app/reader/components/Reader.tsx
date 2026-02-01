@@ -41,7 +41,7 @@ export default function Reader({ bookId }: ReaderProps) {
   // Debounce timer for saving last page
   const savePageTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const { wordOverlayVisible, setWordOverlayVisible, translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
+  const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
 
   // Load book data
   useEffect(() => {
@@ -205,14 +205,6 @@ export default function Reader({ bookId }: ReaderProps) {
         handlePageChange(pages.length - 1);
       }
 
-      // Word overlay toggle
-      if (e.key === 'w' || e.key === 'W') {
-        setWordOverlayVisible(!wordOverlayVisible);
-      }
-      if (e.key === 'Shift') {
-        setWordOverlayVisible(true);
-      }
-
       // Translation hide toggle (for self-testing)
       if (e.key === 't' || e.key === 'T') {
         toggleTranslationHidden();
@@ -224,20 +216,12 @@ export default function Reader({ bookId }: ReaderProps) {
       }
     };
 
-    const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.key === 'Shift') {
-        setWordOverlayVisible(false);
-      }
-    };
-
     window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [currentPage, pages.length, handlePageChange, wordOverlayVisible, setWordOverlayVisible, toggleTranslationHidden, viewMode, setViewMode]);
+  }, [currentPage, pages.length, handlePageChange, toggleTranslationHidden, viewMode, setViewMode]);
 
   // Cleanup save timer on unmount
   useEffect(() => {
@@ -353,14 +337,12 @@ export default function Reader({ bookId }: ReaderProps) {
             <InterlinearView
               key={currentPage}
               sentences={currentPageSentences}
-              showWordOverlay={wordOverlayVisible}
               isLoading={isCurrentPageLoading}
             />
           ) : (
             <PageView
               key={currentPage}
               sentences={currentPageSentences}
-              showWordOverlay={wordOverlayVisible}
               isLoading={isCurrentPageLoading}
             />
           )}

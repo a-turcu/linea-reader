@@ -1,8 +1,7 @@
 /**
  * Translation Service - API client for the server
  *
- * Uses single Groq LLM call (triplet translation) for both T4T and W4W translations.
- * No longer uses two-phase progressive loading (Azure fast → Groq full).
+ * Uses Groq LLM for T4T (thought-for-thought) translations with Azure fallback.
  */
 
 import type {
@@ -20,7 +19,7 @@ const API_BASE = 'http://localhost:8000';
 
 /**
  * Translate a paragraph using the server's /translate-paragraph endpoint.
- * Uses single Groq LLM call for both T4T and W4W translations (triplet translation).
+ * Uses Groq LLM for T4T translation with Azure fallback.
  */
 export async function translateParagraph(
   text: string,
@@ -52,12 +51,9 @@ export async function translateParagraph(
   const sentences: SentenceTranslation[] = data.sentences.map(s => ({
     original: s.original,
     azure: s.azure,
-    groq: s.groq,
     srcTokens: s.src_tokens,
     azureTokens: s.azure_tokens,
-    groqTokens: s.groq_tokens,
-    azureAlignments: convertSimAlignToGroups(s.azure_alignments, s.src_tokens, s.azure_tokens),
-    groqAlignments: convertSimAlignToGroups(s.groq_alignments, s.src_tokens, s.groq_tokens)
+    azureAlignments: convertSimAlignToGroups(s.azure_alignments, s.src_tokens, s.azure_tokens)
   }));
 
   // Include timing info if available
@@ -110,7 +106,6 @@ export async function checkServerHealth(): Promise<{
   status: string;
   model_loaded: boolean;
   azure_configured: boolean;
-  groq_configured: boolean;
 }> {
   const response = await fetch(`${API_BASE}/health`);
   if (!response.ok) {
@@ -278,12 +273,9 @@ function createPassthroughTranslation(text: string): ParagraphTranslation {
   const sentence: SentenceTranslation = {
     original: text.trim(),
     azure: text.trim(),      // Same as original (no translation)
-    groq: text.trim(),       // Same as original (no translation)
     srcTokens: tokens,
     azureTokens: tokens,     // Same tokens
-    groqTokens: tokens,      // Same tokens
     azureAlignments: alignments,
-    groqAlignments: alignments,
   };
 
   return {
@@ -301,8 +293,8 @@ export type ProgressiveCallback = (
 ) => void;
 
 /**
- * Translate multiple paragraphs using single Groq LLM call (triplet translation).
- * Returns both T4T and W4W translations in one request.
+ * Translate multiple paragraphs using Groq LLM.
+ * Returns T4T translations.
  *
  * @param paragraphs Array of paragraph texts
  * @param sourceLang Source language code
@@ -444,8 +436,7 @@ function matchSentencesToParagraphs(
     if (sentences.length > 0) {
       results.set(paraIndex, {
         sentences,
-        translatedAt: Date.now(),
-        isPartial: translation.isPartial
+        translatedAt: Date.now()
       });
     }
   }
@@ -624,16 +615,12 @@ export async function translatePage(
         }
       }
 
-      // If the original now ends with a closing quote, ensure translations do too
+      // If the original now ends with a closing quote, ensure translation does too
       const origTrailingQuote = getTrailingQuote(sentence.original);
       if (origTrailingQuote) {
-        // Add the quote to azure translation if it doesn't already end with one
+        // Add the quote to translation if it doesn't already end with one
         if (sentence.azure && !endsWithQuote(sentence.azure)) {
           sentence.azure = sentence.azure + origTrailingQuote;
-        }
-        // Add the quote to groq translation if it doesn't already end with one
-        if (sentence.groq && !endsWithQuote(sentence.groq)) {
-          sentence.groq = sentence.groq + origTrailingQuote;
         }
       }
     }

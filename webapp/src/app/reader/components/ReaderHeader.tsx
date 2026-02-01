@@ -13,7 +13,7 @@ interface ReaderHeaderProps {
 }
 
 export default function ReaderHeader({ title, onRetranslate, isTranslating }: ReaderHeaderProps) {
-  const { wordOverlayVisible, toggleWordOverlay, translationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
+  const { translationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
 
   return (
@@ -29,16 +29,7 @@ export default function ReaderHeader({ title, onRetranslate, isTranslating }: Re
       </div>
 
       <div className="flex-none flex items-center gap-1">
-        {/* Word-for-word overlay toggle */}
-        <button
-          className={`btn btn-sm btn-square ${wordOverlayVisible ? 'btn-primary' : 'btn-ghost'}`}
-          onClick={toggleWordOverlay}
-          title="Toggle word-for-word overlay (W)"
-        >
-          <span className="text-xs font-bold">W</span>
-        </button>
-
-        {/* Thought-for-thought translation toggle */}
+        {/* Translation toggle */}
         <button
           className={`btn btn-sm btn-square ${translationHidden ? 'btn-primary' : 'btn-ghost'}`}
           onClick={toggleTranslationHidden}

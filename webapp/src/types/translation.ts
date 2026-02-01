@@ -1,7 +1,6 @@
 export interface ParagraphTranslation {
   sentences: SentenceTranslation[];
   translatedAt: number;
-  isPartial?: boolean;  // True if this is Azure-only (no Groq W4W yet)
   timing?: {
     llm_ms: number;
     alignment_ms: number;
@@ -12,13 +11,10 @@ export interface ParagraphTranslation {
 
 export interface SentenceTranslation {
   original: string;
-  azure: string;          // Thought-for-thought translation
-  groq: string;           // Word-for-word translation
+  azure: string;          // T4T (thought-for-thought) translation
   srcTokens: string[];
   azureTokens: string[];
-  groqTokens: string[];
   azureAlignments: AlignmentGroup[];
-  groqAlignments: AlignmentGroup[];
 }
 
 export interface AlignmentPairInfo {
@@ -72,12 +68,9 @@ export interface TranslateParagraphResponse {
   sentences: Array<{
     original: string;
     azure: string;
-    groq: string;
     src_tokens: string[];
     azure_tokens: string[];
-    groq_tokens: string[];
-    azure_alignments: RawAlignment;  // Now includes graded field
-    groq_alignments: RawAlignment;   // Now includes graded field
+    azure_alignments: RawAlignment;  // Includes graded field
   }>;
   timing?: TimingInfo;
 }
