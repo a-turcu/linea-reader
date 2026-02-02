@@ -415,6 +415,8 @@ class ParagraphTranslateRequest(BaseModel):
     text: str
     source_lang: str = "nl"
     target_lang: str = "en"
+    book_title: Optional[str] = None  # For logging
+    page_number: Optional[int] = None  # For logging
 
 
 class GradedPair(BaseModel):
@@ -614,8 +616,6 @@ async def translate_llm_internal(
         .replace("{TARGET_LANGUAGE}", target_name)
         .replace("{SENTENCES}", sentences_text))
 
-    print(f"[LLM] Calling Llama 3.3-70B with {len(sentences)} sentences...", flush=True)
-
     llm_start = time.perf_counter()
     completion = groq_client.chat.completions.create(
         model="llama-3.3-70b-versatile",
@@ -638,7 +638,6 @@ async def translate_llm_internal(
     # Parse the numbered format response
     translations = parse_translation_response(content, len(sentences))
 
-    print(f"[LLM] Parsed {len(translations)} translations in {llm_time_ms:.0f}ms", flush=True)
     return translations, llm_time_ms
 
 
@@ -974,6 +973,14 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
 
     Returns structured translation data for each sentence with timing info.
     """
+    # Build context string for logging
+    context_parts = []
+    if request.book_title:
+        context_parts.append(f'"{request.book_title}"')
+    if request.page_number is not None:
+        context_parts.append(f"page {request.page_number + 1}")
+    context_str = f" [{' '.join(context_parts)}]" if context_parts else ""
+
     try:
         total_start = time.perf_counter()
         llm_time_ms = 0.0
@@ -1051,13 +1058,17 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
             total_ms=round(total_time_ms, 1)
         )
 
-        print(f"[TIMING] LLM: {llm_time_ms:.0f}ms | Align: {alignment_time_ms:.0f}ms | Split: {split_time_ms:.0f}ms | Total: {total_time_ms:.0f}ms", flush=True)
+        print(f"[TRANSLATE]{context_str} OK | {len(sentences)} sentences | LLM {llm_time_ms:.0f}ms | Align {alignment_time_ms:.0f}ms | Total {total_time_ms:.0f}ms", flush=True)
 
         return ParagraphTranslateResponse(sentences=results, timing=timing)
 
+    except asyncio.CancelledError:
+        print(f"[TRANSLATE]{context_str} CANCELLED", flush=True)
+        raise
     except HTTPException:
         raise
     except Exception as e:
+        print(f"[TRANSLATE]{context_str} ERROR: {str(e)}", flush=True)
         raise HTTPException(status_code=500, detail=f"Paragraph translation error: {str(e)}")
 
 

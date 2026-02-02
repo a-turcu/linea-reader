@@ -55,6 +55,8 @@ export interface TranslateParagraphRequest {
   text: string;
   source_lang: string;
   target_lang: string;
+  book_title?: string;    // For server logging
+  page_number?: number;   // For server logging (0-indexed)
 }
 
 export interface TimingInfo {

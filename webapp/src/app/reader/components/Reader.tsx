@@ -216,7 +216,8 @@ export default function Reader({ bookId }: ReaderProps) {
         pageParagraphs,
         book.sourceLanguage,
         book.targetLanguage,
-        controller.signal
+        controller.signal,
+        { bookTitle: book.title, pageNumber: pageIndex }
       );
 
       // Update translations state

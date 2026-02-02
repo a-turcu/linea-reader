@@ -18,21 +18,33 @@ import { convertSimAlignToGroups } from '@/lib/alignmentUtils';
 const API_BASE = 'http://localhost:8000';
 
 /**
+ * Context for logging - passed to server for better log messages
+ */
+export interface TranslationContext {
+  bookTitle?: string;
+  pageNumber?: number;  // 0-indexed
+}
+
+/**
  * Translate a paragraph using the server's /translate-paragraph endpoint.
  * Uses Groq LLM for T4T translation with Azure fallback.
  *
  * @param signal Optional AbortSignal to cancel the request
+ * @param context Optional context for server logging (book title, page number)
  */
 export async function translateParagraph(
   text: string,
   sourceLang: string,
   targetLang: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  context?: TranslationContext
 ): Promise<ParagraphTranslation> {
   const request: TranslateParagraphRequest = {
     text,
     source_lang: sourceLang,
-    target_lang: targetLang
+    target_lang: targetLang,
+    book_title: context?.bookTitle,
+    page_number: context?.pageNumber
   };
 
   const response = await fetch(`${API_BASE}/translate-paragraph`, {
@@ -462,13 +474,15 @@ function matchSentencesToParagraphs(
  * @param sourceLang Source language code
  * @param targetLang Target language code
  * @param signal Optional AbortSignal to cancel the request
+ * @param context Optional context for server logging (book title, page number)
  * @returns Map of paragraph index -> ParagraphTranslation
  */
 export async function translatePage(
   paragraphs: { index: number; text: string }[],
   sourceLang: string,
   targetLang: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  context?: TranslationContext
 ): Promise<Map<number, ParagraphTranslation>> {
   const results = new Map<number, ParagraphTranslation>();
 
@@ -524,7 +538,7 @@ export async function translatePage(
   }
 
   // Call the server's translate-paragraph endpoint
-  const translation = await translateParagraph(combinedText, sourceLang, targetLang, signal);
+  const translation = await translateParagraph(combinedText, sourceLang, targetLang, signal, context);
 
   // Match sentences to paragraphs using positional matching
   // Find where each sentence.original appears in combinedText and assign to correct paragraph
