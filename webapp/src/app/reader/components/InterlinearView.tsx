@@ -51,24 +51,23 @@ export default function InterlinearView({
 
   return (
     <div className="h-full overflow-auto" style={baseStyle}>
-      {isLoading ? (
-        <div className="flex justify-center gap-2 text-base-content/50">
-          <span className="loading loading-spinner loading-sm"></span>
+      {isLoading && (
+        <div className="flex items-center gap-2 text-base-content/50 mb-4">
+          <span className="loading loading-spinner loading-xs"></span>
           <span>Translating...</span>
         </div>
-      ) : (
-        paragraphs.map((para, paraIdx) => (
-          <div key={paraIdx} className="mb-6">
-            {para.map((flatSentence) => (
-              <SentenceContent
-                key={flatSentence.globalIdx}
-                flatSentence={flatSentence}
-                translationHidden={translationHidden}
-              />
-            ))}
-          </div>
-        ))
       )}
+      {paragraphs.map((para, paraIdx) => (
+        <div key={paraIdx} className="mb-6">
+          {para.map((flatSentence) => (
+            <SentenceContent
+              key={flatSentence.globalIdx}
+              flatSentence={flatSentence}
+              translationHidden={translationHidden}
+            />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }

@@ -509,8 +509,9 @@ export default function Reader({ bookId }: ReaderProps) {
   }, [content, pages, currentPage, translations]);
 
   // Check if current page is in a loading state
+  // Only 'translating' shows loading - during 'aligning' we already have text to show
   const currentPageState = pageTranslationStates.get(currentPage);
-  const isCurrentPageLoading = currentPageState === 'translating' || currentPageState === 'aligning';
+  const isCurrentPageLoading = currentPageState === 'translating';
 
   // Find the last fully translated page (for end-of-content prompt)
   // A page is "translated" if it has 'translated', 'aligning', or 'complete' state

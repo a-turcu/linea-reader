@@ -65,40 +65,35 @@ export default function PageView({
       </div>
 
       <div className="grid gap-x-8" style={{ gridTemplateColumns: '1fr 1fr', lineHeight }}>
-        {isLoading ? (
-          <>
-            {/* Empty left cell */}
-            <div></div>
-            {/* Loading indicator in right cell */}
-            <div className="flex justify-center gap-2 text-base-content/50">
-              <span className="loading loading-spinner loading-sm"></span>
-              <span>Translating...</span>
-            </div>
-          </>
-        ) : (
-          paragraphs.map((para, paraIdx) => (
-            <React.Fragment key={paraIdx}>
-              {/* Left cell - Original paragraph */}
-              <p className="mb-4">
-                {para.map((flatSentence) => (
-                  <OriginalContent
-                    key={flatSentence.globalIdx}
-                    flatSentence={flatSentence}
-                  />
-                ))}
-              </p>
-              {/* Right cell - Translation paragraph */}
-              <p className="mb-4 text-base-content/80">
-                {para.map((flatSentence) => (
+        {paragraphs.map((para, paraIdx) => (
+          <React.Fragment key={paraIdx}>
+            {/* Left cell - Original paragraph (always shown) */}
+            <p className="mb-4">
+              {para.map((flatSentence) => (
+                <OriginalContent
+                  key={flatSentence.globalIdx}
+                  flatSentence={flatSentence}
+                />
+              ))}
+            </p>
+            {/* Right cell - Translation paragraph or loading indicator */}
+            <p className="mb-4 text-base-content/80">
+              {isLoading && paraIdx === 0 ? (
+                <span className="inline-flex items-center gap-2 text-base-content/50">
+                  <span className="loading loading-spinner loading-xs"></span>
+                  <span>Translating...</span>
+                </span>
+              ) : (
+                para.map((flatSentence) => (
                   <TranslationContent
                     key={flatSentence.globalIdx}
                     flatSentence={flatSentence}
                   />
-                ))}
-              </p>
-            </React.Fragment>
-          ))
-        )}
+                ))
+              )}
+            </p>
+          </React.Fragment>
+        ))}
       </div>
     </div>
   );
