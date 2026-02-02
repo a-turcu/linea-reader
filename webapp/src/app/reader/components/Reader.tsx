@@ -69,6 +69,9 @@ export default function Reader({ bookId }: ReaderProps) {
   // AbortControllers for cancelling translation requests
   const abortControllersRef = useRef<Map<number, AbortController>>(new Map());
 
+  // Batch translation ID - incremented to cancel in-progress batches when navigating
+  const currentBatchIdRef = useRef(0);
+
   // Debounce timer for saving last page
   const savePageTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -335,6 +338,9 @@ export default function Reader({ bookId }: ReaderProps) {
     if (newPage < 0 || newPage >= pages.length) return;
     setCurrentPage(newPage);
 
+    // Cancel any in-progress batch translation
+    currentBatchIdRef.current++;
+
     // Cancel out-of-range translation requests (keep nothing extra)
     cancelOutOfRangeRequests(newPage, 0);
 
@@ -439,10 +445,19 @@ export default function Reader({ bookId }: ReaderProps) {
 
     if (pagesToTranslate.length === 0) return;
 
+    // Increment batch ID - this batch will check if it's still active
+    const batchId = ++currentBatchIdRef.current;
+
     // Translate pages sequentially to avoid overwhelming the server
     for (const pageIdx of pagesToTranslate) {
       // Check if still mounted/not cancelled
       if (!content || !book) break;
+
+      // Check if this batch was superseded (user navigated or started new batch)
+      if (currentBatchIdRef.current !== batchId) {
+        console.log(`Batch ${batchId} cancelled, stopping at page ${pageIdx + 1}`);
+        break;
+      }
 
       await translatePageContent(pageIdx, pageTranslationStates.get(pageIdx) === 'partial');
     }
@@ -456,11 +471,76 @@ export default function Reader({ bookId }: ReaderProps) {
     handleTranslateRange(currentPage, endPage);
   }, [content, book, currentPage, pages.length, handleTranslateRange]);
 
+  // Sync page translation state with actual translations when navigating
+  // This handles the case where a page was translated in a batch but user navigated before state was synced
+  useEffect(() => {
+    const state = pageTranslationStates.get(currentPage);
+
+    // Skip if already in a good state
+    if (state === 'translating' || state === 'aligning' || state === 'translated' || state === 'complete') {
+      return;
+    }
+
+    // Check if we have actual translations in the map
+    const range = getParagraphsForPage(pages, currentPage);
+    if (!range) return;
+
+    let hasAllTranslations = true;
+    let allAligned = true;
+    let hasGaps = false;
+
+    for (let i = range.start; i < range.end; i++) {
+      const trans = translations.get(i);
+      if (!trans || !trans.sentences || trans.sentences.length === 0) {
+        hasAllTranslations = false;
+        break;
+      }
+      if (hasTranslationGaps(trans)) {
+        hasGaps = true;
+        hasAllTranslations = false;
+        break;
+      }
+      if (!trans.sentences.some(s => s.azureAlignments !== null)) {
+        allAligned = false;
+      }
+    }
+
+    // If translations exist but state is stale, sync it
+    if (hasAllTranslations) {
+      const newState: PageTranslationState = allAligned ? 'complete' : 'translated';
+      setPageTranslationStates(prev => new Map(prev).set(currentPage, newState));
+    } else if (hasGaps && state !== 'partial') {
+      setPageTranslationStates(prev => new Map(prev).set(currentPage, 'partial'));
+    }
+  }, [currentPage, pages, translations, pageTranslationStates]);
+
   // Check if current page needs translation
   const currentPageNeedsTranslation = useMemo(() => {
     const state = pageTranslationStates.get(currentPage);
-    return state === 'untranslated' || state === 'partial';
-  }, [currentPage, pageTranslationStates]);
+
+    // If we're translating, aligning, translated, or complete, don't show prompt
+    if (state === 'translating' || state === 'aligning' || state === 'translated' || state === 'complete') {
+      return false;
+    }
+
+    // Also check translations map directly (in case state hasn't synced yet)
+    const range = getParagraphsForPage(pages, currentPage);
+    if (range) {
+      let hasAllTranslations = true;
+      for (let i = range.start; i < range.end; i++) {
+        const trans = translations.get(i);
+        if (!trans || !trans.sentences || trans.sentences.length === 0 || hasTranslationGaps(trans)) {
+          hasAllTranslations = false;
+          break;
+        }
+      }
+      if (hasAllTranslations) {
+        return false;
+      }
+    }
+
+    return state === 'untranslated' || state === 'partial' || !state;
+  }, [currentPage, pageTranslationStates, pages, translations]);
 
   // Get flattened sentences for current page
   const currentPageSentences = useMemo((): FlattenedSentence[] => {
