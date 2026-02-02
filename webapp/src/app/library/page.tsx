@@ -51,7 +51,10 @@ export default function LibraryPage() {
     }
   };
 
-  // Start translation in background after import
+  // Number of pages to translate on initial import
+  const INITIAL_PAGES_TO_TRANSLATE = 5;
+
+  // Start translation in background after import (first 5 pages only)
   const startBackgroundTranslation = async (
     book: Book,
     paragraphs: Paragraph[]
@@ -59,9 +62,10 @@ export default function LibraryPage() {
     console.log(`[Background] Starting translation for "${book.title}"...`);
 
     const pages = calculatePages(paragraphs);
-    console.log(`[Background] Book has ${pages.length} pages to translate`);
+    const pagesToTranslate = Math.min(INITIAL_PAGES_TO_TRANSLATE, pages.length);
+    console.log(`[Background] Book has ${pages.length} pages, translating first ${pagesToTranslate}`);
 
-    for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+    for (let pageIndex = 0; pageIndex < pagesToTranslate; pageIndex++) {
       try {
         const range = getParagraphsForPage(pages, pageIndex);
         if (!range) continue;
@@ -71,7 +75,7 @@ export default function LibraryPage() {
           .slice(range.start, range.end)
           .map(p => ({ index: p.index, text: p.originalText }));
 
-        console.log(`[Background] Translating page ${pageIndex + 1}/${pages.length} (${pageParagraphs.length} paragraphs)...`);
+        console.log(`[Background] Translating page ${pageIndex + 1}/${pagesToTranslate} (${pageParagraphs.length} paragraphs)...`);
 
         // Translate
         const results = await translatePage(
@@ -85,14 +89,14 @@ export default function LibraryPage() {
           await storageService.saveTranslation(book.id, index, translation);
         }
 
-        console.log(`[Background] Page ${pageIndex + 1}/${pages.length} complete`);
+        console.log(`[Background] Page ${pageIndex + 1}/${pagesToTranslate} complete`);
       } catch (error) {
         console.error(`[Background] Failed to translate page ${pageIndex + 1}:`, error);
         // Continue with next page even if one fails
       }
     }
 
-    console.log(`[Background] Translation complete for "${book.title}"`);
+    console.log(`[Background] Initial translation complete for "${book.title}" (${pagesToTranslate} pages)`);
   };
 
   const handleImport = async (

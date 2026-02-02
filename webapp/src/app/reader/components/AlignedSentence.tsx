@@ -34,9 +34,15 @@ function AlignedSentence({
 
   // Build alignment lookups - memoized to avoid rebuilding on every render
   // Collect unique groups first (azureAlignments is a sparse array with same group at multiple indices)
+  // Returns empty maps if alignments are null (not yet computed)
   const { alignmentBySourceIdx, alignmentByTargetIdx } = useMemo(() => {
     const bySourceIdx = new Map<number, AlignmentGroup>();
     const byTargetIdx = new Map<number, AlignmentGroup>();
+
+    // Handle null alignments (translation complete, alignment pending)
+    if (!azureAlignments) {
+      return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
+    }
 
     // Collect unique groups (avoid processing same group multiple times)
     const seenGroupIds = new Set<number>();

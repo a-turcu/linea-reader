@@ -35,6 +35,12 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
   const { alignmentBySourceIdx, alignmentByTargetIdx } = useMemo(() => {
     const bySourceIdx = new Map<number, AlignmentGroup>();
     const byTargetIdx = new Map<number, AlignmentGroup>();
+
+    // Handle null alignments (translation complete, alignment pending)
+    if (!azureAlignments) {
+      return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
+    }
+
     const seenGroupIds = new Set<number>();
 
     for (const group of azureAlignments) {

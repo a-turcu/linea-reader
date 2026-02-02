@@ -24,10 +24,16 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
   const { srcTokens, azureTokens, azureAlignments, original, azure } = sentence;
   const key = `${paragraphIdx}-${sentenceIdx}`;
 
-  // Build alignment lookups
+  // Build alignment lookups (handles null alignments)
   const { alignmentBySourceIdx, alignmentByTargetIdx } = useMemo(() => {
     const bySourceIdx = new Map<number, AlignmentGroup>();
     const byTargetIdx = new Map<number, AlignmentGroup>();
+
+    // Handle null alignments (translation complete, alignment pending)
+    if (!azureAlignments) {
+      return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
+    }
+
     const seenGroupIds = new Set<number>();
 
     for (const group of azureAlignments) {
@@ -309,9 +315,12 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
  */
 function computeEffectiveSrcPositions(
   totalTgt: number,
-  azureAlignments: AlignmentGroup[],
+  azureAlignments: AlignmentGroup[] | null,
   totalSrc: number,
 ): number[] | null {
+  // Handle null alignments
+  if (!azureAlignments) return null;
+
   const positions: (number | null)[] = new Array(totalTgt).fill(null);
 
   const seenGroupIds = new Set<number>();

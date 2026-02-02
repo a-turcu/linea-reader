@@ -1,6 +1,7 @@
 export interface ParagraphTranslation {
   sentences: SentenceTranslation[];
   translatedAt: number;
+  alignedAt?: number;  // When alignment was completed (if done separately)
   timing?: {
     llm_ms: number;
     alignment_ms: number;
@@ -14,7 +15,7 @@ export interface SentenceTranslation {
   azure: string;          // T4T (thought-for-thought) translation
   srcTokens: string[];
   azureTokens: string[];
-  azureAlignments: AlignmentGroup[];
+  azureAlignments: AlignmentGroup[] | null;  // null if alignment was skipped
 }
 
 export interface AlignmentPairInfo {
@@ -57,6 +58,7 @@ export interface TranslateParagraphRequest {
   target_lang: string;
   book_title?: string;    // For server logging
   page_number?: number;   // For server logging (0-indexed)
+  skip_alignment?: boolean;  // Skip alignment for fast translation
 }
 
 export interface TimingInfo {
@@ -72,8 +74,34 @@ export interface TranslateParagraphResponse {
     azure: string;
     src_tokens: string[];
     azure_tokens: string[];
-    azure_alignments: RawAlignment;  // Includes graded field
+    azure_alignments: RawAlignment | null;  // null if skip_alignment was true
   }>;
+  timing?: TimingInfo;
+}
+
+// Request/response types for /align-sentences endpoint
+export interface SentenceForAlignment {
+  original: string;
+  translation: string;
+  src_tokens: string[];
+  tgt_tokens: string[];
+}
+
+export interface AlignSentencesRequest {
+  sentences: SentenceForAlignment[];
+  source_lang: string;
+  target_lang: string;
+  book_title?: string;    // For server logging
+  page_number?: number;   // For server logging (0-indexed)
+}
+
+export interface AlignedSentenceResult {
+  original: string;
+  azure_alignments: RawAlignment;
+}
+
+export interface AlignSentencesResponse {
+  alignments: AlignedSentenceResult[];
   timing?: TimingInfo;
 }
 

@@ -3,7 +3,7 @@
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
 import { useReaderStore } from '@/store/readerStore';
 import { storageService } from '@/lib/db';
-import { translatePage } from '@/services/translationService';
+import { translatePage, translatePageFast, alignTranslations } from '@/services/translationService';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import type { ParagraphTranslation, FlattenedSentence } from '@/types/translation';
@@ -18,12 +18,19 @@ interface ReaderProps {
 }
 
 // Translation states for a page
-type PageTranslationState = 'untranslated' | 'loading' | 'translated' | 'partial';
+type PageTranslationState =
+  | 'untranslated'   // No translation
+  | 'translating'    // LLM in progress
+  | 'translated'     // Has translation, no alignment
+  | 'aligning'       // Alignment in progress
+  | 'complete'       // Fully done (translation + alignment)
+  | 'partial';       // Some sentences failed
 
-// Number of pages to pre-load ahead of current page
-const PRELOAD_AHEAD = 2;
 // Debounce delay for saving last page (ms)
 const SAVE_PAGE_DEBOUNCE = 1000;
+
+// Number of pages to translate at once when user requests translation
+const PAGES_PER_BATCH = 5;
 
 /**
  * Check if a paragraph translation has gaps (empty or missing sentences).
@@ -49,6 +56,12 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Translation modal state
   const [isTranslationModalOpen, setIsTranslationModalOpen] = useState(false);
+
+  // Translation activity for header progress indicator
+  const [translationActivity, setTranslationActivity] = useState<{
+    pageIndex: number;
+    phase: 'translating' | 'aligning';
+  } | null>(null);
 
   // Track which pages are currently being translated (to prevent duplicate requests)
   const translatingPagesRef = useRef<Set<number>>(new Set());
@@ -96,6 +109,7 @@ export default function Reader({ bookId }: ReaderProps) {
             if (range) {
               // Check translation status for this page
               let allTranslated = true;
+              let allAligned = true;
               let hasAnyTranslation = false;
               let hasGaps = false;
 
@@ -103,17 +117,25 @@ export default function Reader({ bookId }: ReaderProps) {
                 const translation = cachedTranslations.get(j);
                 if (!translation) {
                   allTranslated = false;
+                  allAligned = false;
                 } else {
                   hasAnyTranslation = true;
                   if (hasTranslationGaps(translation)) {
                     hasGaps = true;
                     allTranslated = false;
                   }
+                  // Check if aligned (any sentence has alignments)
+                  const hasAlignments = translation.sentences.some(s => s.azureAlignments !== null);
+                  if (!hasAlignments) {
+                    allAligned = false;
+                  }
                 }
               }
 
               // Determine state
-              if (allTranslated && !hasGaps) {
+              if (allTranslated && !hasGaps && allAligned) {
+                states.set(i, 'complete');
+              } else if (allTranslated && !hasGaps) {
                 states.set(i, 'translated');
               } else if (hasAnyTranslation && hasGaps) {
                 states.set(i, 'partial');
@@ -135,27 +157,39 @@ export default function Reader({ bookId }: ReaderProps) {
   }, [bookId]);
 
   // Cancel translation requests for pages outside the current view window
-  const cancelOutOfRangeRequests = useCallback((currentPageIdx: number) => {
+  const cancelOutOfRangeRequests = useCallback((currentPageIdx: number, keepRange: number = 0) => {
     for (const [pageIdx, controller] of abortControllersRef.current) {
-      // Keep current page and pages ahead within preload range
-      if (pageIdx < currentPageIdx || pageIdx > currentPageIdx + PRELOAD_AHEAD) {
+      // Keep current page and pages within keep range
+      if (pageIdx < currentPageIdx || pageIdx > currentPageIdx + keepRange) {
         console.log(`Cancelling translation for page ${pageIdx + 1} (out of range)`);
         controller.abort();
         abortControllersRef.current.delete(pageIdx);
-        // Reset page state from 'loading' to 'untranslated'
+        // Reset page state from in-progress states to their previous stable state
         setPageTranslationStates(prev => {
           const next = new Map(prev);
-          if (next.get(pageIdx) === 'loading') {
+          const state = next.get(pageIdx);
+          if (state === 'translating') {
             next.set(pageIdx, 'untranslated');
+          } else if (state === 'aligning') {
+            next.set(pageIdx, 'translated');
           }
           return next;
         });
         translatingPagesRef.current.delete(pageIdx);
       }
     }
+    // Clear activity if cancelled page was showing progress
+    setTranslationActivity(prev => {
+      if (prev && (prev.pageIndex < currentPageIdx || prev.pageIndex > currentPageIdx + keepRange)) {
+        return null;
+      }
+      return prev;
+    });
   }, []);
 
-  // Translate a specific page (also retranslates partial pages with gaps)
+  // Translate a specific page using two-phase approach:
+  // Phase 1: Fast translation (no alignment) - shows text immediately
+  // Phase 2: Add alignments - enables word hover features
   const translatePageContent = useCallback(async (pageIndex: number, forceRetranslate: boolean = false) => {
     if (!content || !book || !pages[pageIndex]) return;
 
@@ -164,8 +198,8 @@ export default function Reader({ bookId }: ReaderProps) {
 
     const currentState = pageTranslationStates.get(pageIndex);
 
-    // Skip if fully translated (unless forced or partial)
-    if (!forceRetranslate && currentState === 'translated') return;
+    // Skip if fully done (unless forced)
+    if (!forceRetranslate && (currentState === 'complete' || currentState === 'translated')) return;
 
     const range = getParagraphsForPage(pages, pageIndex);
     if (!range) return;
@@ -190,12 +224,13 @@ export default function Reader({ bookId }: ReaderProps) {
     const controller = new AbortController();
     abortControllersRef.current.set(pageIndex, controller);
 
-    // Mark as loading
+    // Mark as translating
     translatingPagesRef.current.add(pageIndex);
-    setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'loading'));
+    setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'translating'));
+    setTranslationActivity({ pageIndex, phase: 'translating' });
 
     try {
-      // Get paragraphs for this page (only untranslated ones if retranslating partial)
+      // Get paragraphs for this page
       let pageParagraphs = content.paragraphs
         .slice(range.start, range.end)
         .map(p => ({ index: p.index, text: p.originalText }));
@@ -208,11 +243,9 @@ export default function Reader({ bookId }: ReaderProps) {
         });
       }
 
-      const action = forceRetranslate ? 'Retranslating gaps for' : 'Translating';
-      console.log(`${action} page ${pageIndex + 1} (${pageParagraphs.length} paragraphs)...`);
 
-      // Translate with abort signal
-      const results = await translatePage(
+      // PHASE 1: Fast translation (no alignment)
+      const fastResults = await translatePageFast(
         pageParagraphs,
         book.sourceLanguage,
         book.targetLanguage,
@@ -220,65 +253,90 @@ export default function Reader({ bookId }: ReaderProps) {
         { bookTitle: book.title, pageNumber: pageIndex }
       );
 
-      // Update translations state
+      // Update translations state immediately (shows text to user)
       setTranslations(prev => {
         const next = new Map(prev);
-        for (const [index, translation] of results) {
+        for (const [index, translation] of fastResults) {
           next.set(index, translation);
         }
         return next;
       });
 
-      // Cache results
-      for (const [index, translation] of results) {
+      // Cache fast results (without alignment)
+      for (const [index, translation] of fastResults) {
         await storageService.saveTranslation(bookId, index, translation);
       }
 
-      // Mark as translated
+      // Mark as translated (text visible, no alignment yet)
       setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'translated'));
 
-      // Log timing if available
-      const firstResult = results.values().next().value;
-      if (firstResult?.timing) {
-        console.log(`Page ${pageIndex + 1} complete | LLM: ${firstResult.timing.llm_ms}ms | Align: ${firstResult.timing.alignment_ms}ms`);
+      // Yield to browser to allow React to render the translation before starting alignment
+      // This ensures the user sees the text immediately, not after alignment completes
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      // Check if request was aborted during translation
+      if (controller.signal.aborted) return;
+
+      // PHASE 2: Add alignments
+      setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'aligning'));
+      setTranslationActivity({ pageIndex, phase: 'aligning' });
+
+      const alignedResults = await alignTranslations(
+        fastResults,
+        book.sourceLanguage,
+        book.targetLanguage,
+        controller.signal,
+        { bookTitle: book.title, pageNumber: pageIndex }
+      );
+
+      // Update with aligned results
+      setTranslations(prev => {
+        const next = new Map(prev);
+        for (const [index, translation] of alignedResults) {
+          next.set(index, translation);
+        }
+        return next;
+      });
+
+      // Cache aligned results
+      for (const [index, translation] of alignedResults) {
+        await storageService.saveTranslation(bookId, index, translation);
       }
+
+      // Mark as complete
+      setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'complete'));
+
     } catch (error) {
       // Check if this was an abort
       if (error instanceof Error && error.name === 'AbortError') {
         console.log(`Translation for page ${pageIndex + 1} was cancelled`);
-        // Don't mark as untranslated - the state was already reset in cancelOutOfRangeRequests
         return;
       }
       console.error(`Failed to translate page ${pageIndex + 1}:`, error);
-      setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'untranslated'));
+      // Revert to previous stable state
+      const prevState = pageTranslationStates.get(pageIndex);
+      if (prevState === 'aligning') {
+        setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'translated'));
+      } else {
+        setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'untranslated'));
+      }
     } finally {
       translatingPagesRef.current.delete(pageIndex);
       abortControllersRef.current.delete(pageIndex);
+      setTranslationActivity(prev => prev?.pageIndex === pageIndex ? null : prev);
     }
-  }, [content, book, pages, bookId, pageTranslationStates]);
+  }, [content, book, pages, bookId, pageTranslationStates, translations]);
 
-  // Translate current page and pre-load ahead (including partial pages with gaps)
-  useEffect(() => {
-    if (!content || !book || pages.length === 0) return;
-
-    const pagesToLoad = getPreloadPages(pages, currentPage, PRELOAD_AHEAD);
-
-    for (const pageIdx of pagesToLoad) {
-      const state = pageTranslationStates.get(pageIdx);
-      // Translate untranslated pages or retranslate partial pages (with gaps)
-      if (state === 'untranslated' || state === 'partial') {
-        translatePageContent(pageIdx, state === 'partial');
-      }
-    }
-  }, [currentPage, pages, content, book, pageTranslationStates, translatePageContent]);
+  // NO automatic translation on page change - user must request it
+  // This effect is intentionally removed to give users control over translation
 
   // Handle page change
   const handlePageChange = useCallback((newPage: number) => {
     if (newPage < 0 || newPage >= pages.length) return;
     setCurrentPage(newPage);
 
-    // Cancel out-of-range translation requests
-    cancelOutOfRangeRequests(newPage);
+    // Cancel out-of-range translation requests (keep nothing extra)
+    cancelOutOfRangeRequests(newPage, 0);
 
     // Debounced save to IndexedDB
     if (savePageTimerRef.current) {
@@ -361,8 +419,9 @@ export default function Reader({ bookId }: ReaderProps) {
     }
     setPageTranslationStates(states);
 
-    // Current page will be re-translated by the useEffect
-  }, [content, book, bookId, pages.length]);
+    // Translate current page immediately
+    translatePageContent(currentPage, true);
+  }, [content, book, bookId, pages.length, currentPage, translatePageContent]);
 
   // Batch translate a range of pages
   const handleTranslateRange = useCallback(async (startPage: number, endPage: number) => {
@@ -372,7 +431,8 @@ export default function Reader({ bookId }: ReaderProps) {
     const pagesToTranslate: number[] = [];
     for (let i = startPage; i <= endPage; i++) {
       const state = pageTranslationStates.get(i);
-      if (state !== 'translated' && state !== 'loading') {
+      // Include untranslated, partial, and translated-but-not-aligned pages
+      if (state === 'untranslated' || state === 'partial' || state === 'translated') {
         pagesToTranslate.push(i);
       }
     }
@@ -384,9 +444,23 @@ export default function Reader({ bookId }: ReaderProps) {
       // Check if still mounted/not cancelled
       if (!content || !book) break;
 
-      await translatePageContent(pageIdx);
+      await translatePageContent(pageIdx, pageTranslationStates.get(pageIdx) === 'partial');
     }
   }, [content, book, pageTranslationStates, translatePageContent]);
+
+  // Translate current page + next N pages
+  const handleTranslateNext = useCallback((numPages: number = PAGES_PER_BATCH) => {
+    if (!content || !book) return;
+
+    const endPage = Math.min(currentPage + numPages - 1, pages.length - 1);
+    handleTranslateRange(currentPage, endPage);
+  }, [content, book, currentPage, pages.length, handleTranslateRange]);
+
+  // Check if current page needs translation
+  const currentPageNeedsTranslation = useMemo(() => {
+    const state = pageTranslationStates.get(currentPage);
+    return state === 'untranslated' || state === 'partial';
+  }, [currentPage, pageTranslationStates]);
 
   // Get flattened sentences for current page
   const currentPageSentences = useMemo((): FlattenedSentence[] => {
@@ -434,31 +508,38 @@ export default function Reader({ bookId }: ReaderProps) {
     return result;
   }, [content, pages, currentPage, translations]);
 
-  // Check if current page is loading
-  const isCurrentPageLoading = pageTranslationStates.get(currentPage) === 'loading';
+  // Check if current page is in a loading state
+  const currentPageState = pageTranslationStates.get(currentPage);
+  const isCurrentPageLoading = currentPageState === 'translating' || currentPageState === 'aligning';
 
   // Find the last fully translated page (for end-of-content prompt)
+  // A page is "translated" if it has 'translated', 'aligning', or 'complete' state
   const lastTranslatedPage = useMemo(() => {
     for (let i = pages.length - 1; i >= 0; i--) {
-      if (pageTranslationStates.get(i) === 'translated') {
+      const state = pageTranslationStates.get(i);
+      if (state === 'translated' || state === 'aligning' || state === 'complete') {
         return i;
       }
     }
     return -1;
   }, [pages.length, pageTranslationStates]);
 
-  // Show prompt when approaching untranslated content
-  // Show when: we're within 1 page of the last translated page and there's more to translate
+  // Show "translate more" banner when we're at the last translated page
+  // and there are more untranslated pages ahead
   const showTranslateMorePrompt = useMemo(() => {
     if (lastTranslatedPage < 0) return false;
     if (lastTranslatedPage >= pages.length - 1) return false; // All pages translated
-    return currentPage >= lastTranslatedPage - 1;
+    // Show when at or past the last translated page
+    return currentPage >= lastTranslatedPage;
   }, [currentPage, lastTranslatedPage, pages.length]);
 
-  // Handle "translate more" click - opens modal
+  // Handle "translate more" click - translates next batch
   const handleTranslateMore = useCallback(() => {
-    setIsTranslationModalOpen(true);
-  }, []);
+    // Start from current page or first untranslated page
+    const startPage = Math.max(currentPage, lastTranslatedPage + 1);
+    const endPage = Math.min(startPage + PAGES_PER_BATCH - 1, pages.length - 1);
+    handleTranslateRange(startPage, endPage);
+  }, [currentPage, lastTranslatedPage, pages.length, handleTranslateRange]);
 
   if (isLoading) {
     return (
@@ -483,6 +564,7 @@ export default function Reader({ bookId }: ReaderProps) {
         onRetranslate={handleRetranslate}
         isTranslating={isCurrentPageLoading}
         onOpenTranslateModal={() => setIsTranslationModalOpen(true)}
+        translationActivity={translationActivity}
       />
 
       {/* Main content area */}
@@ -493,29 +575,33 @@ export default function Reader({ bookId }: ReaderProps) {
               key={currentPage}
               sentences={currentPageSentences}
               isLoading={isCurrentPageLoading}
+              showTranslatePrompt={currentPageNeedsTranslation}
+              onTranslate={() => handleTranslateNext(PAGES_PER_BATCH)}
             />
           ) : (
             <PageView
               key={currentPage}
               sentences={currentPageSentences}
               isLoading={isCurrentPageLoading}
+              showTranslatePrompt={currentPageNeedsTranslation}
+              onTranslate={() => handleTranslateNext(PAGES_PER_BATCH)}
             />
           )}
         </div>
       </main>
 
       {/* End-of-content translation prompt */}
-      {showTranslateMorePrompt && (
-        <div className="px-8 py-2 bg-warning/10 border-t border-warning/20">
+      {showTranslateMorePrompt && !currentPageNeedsTranslation && (
+        <div className="px-8 py-2 bg-info/10 border-t border-info/20">
           <div className="max-w-6xl mx-auto flex items-center justify-between">
-            <span className="text-sm text-warning-content">
-              You're approaching untranslated content.
+            <span className="text-sm text-info-content">
+              You've reached the end of translated content.
             </span>
             <button
-              className="btn btn-sm btn-warning"
+              className="btn btn-sm btn-info"
               onClick={handleTranslateMore}
             >
-              Translate more pages
+              Translate next {PAGES_PER_BATCH} pages
             </button>
           </div>
         </div>

@@ -11,7 +11,10 @@ import type {
   SplitSentencesResponse,
   ParagraphTranslation,
   SentenceTranslation,
-  TimingInfo
+  TimingInfo,
+  AlignSentencesRequest,
+  AlignSentencesResponse,
+  SentenceForAlignment
 } from '@/types/translation';
 import { convertSimAlignToGroups } from '@/lib/alignmentUtils';
 
@@ -31,20 +34,23 @@ export interface TranslationContext {
  *
  * @param signal Optional AbortSignal to cancel the request
  * @param context Optional context for server logging (book title, page number)
+ * @param skipAlignment If true, skip alignment for faster translation
  */
 export async function translateParagraph(
   text: string,
   sourceLang: string,
   targetLang: string,
   signal?: AbortSignal,
-  context?: TranslationContext
+  context?: TranslationContext,
+  skipAlignment: boolean = false
 ): Promise<ParagraphTranslation> {
   const request: TranslateParagraphRequest = {
     text,
     source_lang: sourceLang,
     target_lang: targetLang,
     book_title: context?.bookTitle,
-    page_number: context?.pageNumber
+    page_number: context?.pageNumber,
+    skip_alignment: skipAlignment
   };
 
   const response = await fetch(`${API_BASE}/translate-paragraph`, {
@@ -63,13 +69,15 @@ export async function translateParagraph(
 
   const data: TranslateParagraphResponse = await response.json();
 
-  // Convert raw response to our internal format with alignment groups
+  // Convert raw response to our internal format with alignment groups (or null)
   const sentences: SentenceTranslation[] = data.sentences.map(s => ({
     original: s.original,
     azure: s.azure,
     srcTokens: s.src_tokens,
     azureTokens: s.azure_tokens,
-    azureAlignments: convertSimAlignToGroups(s.azure_alignments, s.src_tokens, s.azure_tokens)
+    azureAlignments: s.azure_alignments
+      ? convertSimAlignToGroups(s.azure_alignments, s.src_tokens, s.azure_tokens)
+      : null
   }));
 
   // Include timing info if available
@@ -78,9 +86,13 @@ export async function translateParagraph(
     translatedAt: Date.now()
   };
 
+  // Set alignedAt if we have alignments
+  if (!skipAlignment) {
+    result.alignedAt = Date.now();
+  }
+
   if (data.timing) {
     result.timing = data.timing;
-    console.log(`[Timing] LLM: ${data.timing.llm_ms}ms | Align: ${data.timing.alignment_ms}ms | Total: ${data.timing.total_ms}ms`);
   }
 
   return result;
@@ -657,4 +669,191 @@ export async function translatePage(
   }
 
   return results;
+}
+
+/**
+ * Translate page without alignment (fast path).
+ * Returns translations immediately - alignments will be null.
+ * Call alignTranslations() separately to add alignments.
+ *
+ * @param paragraphs Array of paragraph texts
+ * @param sourceLang Source language code
+ * @param targetLang Target language code
+ * @param signal Optional AbortSignal to cancel the request
+ * @param context Optional context for server logging
+ * @returns Map of paragraph index -> ParagraphTranslation (without alignments)
+ */
+export async function translatePageFast(
+  paragraphs: { index: number; text: string }[],
+  sourceLang: string,
+  targetLang: string,
+  signal?: AbortSignal,
+  context?: TranslationContext
+): Promise<Map<number, ParagraphTranslation>> {
+  const results = new Map<number, ParagraphTranslation>();
+
+  if (paragraphs.length === 0) return results;
+
+  // Separate paragraphs into translatable and passthrough
+  const translatableParagraphs: { index: number; text: string }[] = [];
+  const passthroughParagraphs: { index: number; text: string }[] = [];
+
+  for (const para of paragraphs) {
+    if (shouldTranslate(para.text)) {
+      translatableParagraphs.push(para);
+    } else {
+      passthroughParagraphs.push(para);
+    }
+  }
+
+  // Add passthrough translations immediately
+  for (const para of passthroughParagraphs) {
+    results.set(para.index, createPassthroughTranslation(para.text));
+  }
+
+  if (translatableParagraphs.length === 0) return results;
+
+  // Collect paragraphs up to word limit
+  let totalWords = 0;
+  const includedParagraphs: { index: number; text: string }[] = [];
+
+  for (const para of translatableParagraphs) {
+    const wordCount = countWords(para.text);
+    if (totalWords + wordCount > MAX_WORDS && includedParagraphs.length > 0) {
+      break;
+    }
+    includedParagraphs.push(para);
+    totalWords += wordCount;
+  }
+
+  // Build combined text
+  let combinedText = '';
+  for (let i = 0; i < includedParagraphs.length; i++) {
+    combinedText += includedParagraphs[i].text;
+    if (i < includedParagraphs.length - 1) {
+      combinedText += '\n\n';
+    }
+  }
+
+  // Translate WITHOUT alignment (skip_alignment=true)
+  const translation = await translateParagraph(
+    combinedText,
+    sourceLang,
+    targetLang,
+    signal,
+    context,
+    true  // skipAlignment
+  );
+
+  // Match sentences to paragraphs
+  const matched = matchSentencesToParagraphs(translation, includedParagraphs, combinedText);
+
+  // Merge results
+  for (const [index, trans] of matched) {
+    results.set(index, trans);
+  }
+
+  return results;
+}
+
+/**
+ * Add alignments to already-translated paragraphs.
+ * Call this after translatePageFast() to complete the translation.
+ *
+ * @param translations Map of paragraph translations (with null alignments)
+ * @param sourceLang Source language code
+ * @param targetLang Target language code
+ * @param signal Optional AbortSignal to cancel the request
+ * @param context Optional context for server logging
+ * @returns Updated map with alignments added
+ */
+export async function alignTranslations(
+  translations: Map<number, ParagraphTranslation>,
+  sourceLang: string,
+  targetLang: string,
+  signal?: AbortSignal,
+  context?: TranslationContext
+): Promise<Map<number, ParagraphTranslation>> {
+  // Collect all sentences that need alignment
+  const sentencesToAlign: SentenceForAlignment[] = [];
+  const sentenceMapping: { paraIndex: number; sentenceIndex: number }[] = [];
+
+  for (const [paraIndex, para] of translations) {
+    for (let i = 0; i < para.sentences.length; i++) {
+      const sentence = para.sentences[i];
+      // Only align sentences that don't have alignments yet
+      if (sentence.azureAlignments === null) {
+        sentencesToAlign.push({
+          original: sentence.original,
+          translation: sentence.azure,
+          src_tokens: sentence.srcTokens,
+          tgt_tokens: sentence.azureTokens
+        });
+        sentenceMapping.push({ paraIndex, sentenceIndex: i });
+      }
+    }
+  }
+
+  if (sentencesToAlign.length === 0) {
+    return translations;
+  }
+
+  // Call the alignment endpoint
+  const request: AlignSentencesRequest = {
+    sentences: sentencesToAlign,
+    source_lang: sourceLang,
+    target_lang: targetLang,
+    book_title: context?.bookTitle,
+    page_number: context?.pageNumber
+  };
+
+  const response = await fetch(`${API_BASE}/align-sentences`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(request),
+    signal
+  });
+
+  if (!response.ok) {
+    const error = await response.text();
+    throw new Error(`Alignment failed: ${error}`);
+  }
+
+  const data: AlignSentencesResponse = await response.json();
+
+  // Update translations with alignment data
+  const updatedTranslations = new Map<number, ParagraphTranslation>();
+
+  for (const [paraIndex, para] of translations) {
+    // Clone the paragraph
+    const updatedPara: ParagraphTranslation = {
+      ...para,
+      sentences: [...para.sentences],
+      alignedAt: Date.now()
+    };
+    updatedTranslations.set(paraIndex, updatedPara);
+  }
+
+  // Apply alignments
+  for (let i = 0; i < data.alignments.length; i++) {
+    const alignment = data.alignments[i];
+    const mapping = sentenceMapping[i];
+    const para = updatedTranslations.get(mapping.paraIndex);
+    if (para) {
+      const sentence = para.sentences[mapping.sentenceIndex];
+      // Clone sentence and add alignments
+      para.sentences[mapping.sentenceIndex] = {
+        ...sentence,
+        azureAlignments: convertSimAlignToGroups(
+          alignment.azure_alignments,
+          sentence.srcTokens,
+          sentence.azureTokens
+        )
+      };
+    }
+  }
+
+  return updatedTranslations;
 }

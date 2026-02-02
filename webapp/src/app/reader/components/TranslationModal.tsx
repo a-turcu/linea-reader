@@ -4,12 +4,21 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { FiX, FiDownload } from 'react-icons/fi';
 import type { PageBoundary } from '@/lib/pagination';
 
+// Translation states for a page (must match Reader.tsx)
+type PageTranslationState =
+  | 'untranslated'
+  | 'translating'
+  | 'translated'
+  | 'aligning'
+  | 'complete'
+  | 'partial';
+
 interface TranslationModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentPage: number;
   pages: PageBoundary[];
-  pageTranslationStates: Map<number, 'untranslated' | 'loading' | 'translated' | 'partial'>;
+  pageTranslationStates: Map<number, PageTranslationState>;
   onTranslateRange: (startPage: number, endPage: number) => Promise<void>;
 }
 
@@ -50,7 +59,8 @@ export default function TranslationModal({
       totalWords += page.wordCount;
 
       const state = pageTranslationStates.get(i);
-      if (state === 'translated') {
+      // Consider translated, aligning, and complete as "translated"
+      if (state === 'translated' || state === 'aligning' || state === 'complete') {
         translatedPages++;
       } else {
         untranslatedPages++;

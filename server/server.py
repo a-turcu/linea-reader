@@ -417,6 +417,7 @@ class ParagraphTranslateRequest(BaseModel):
     target_lang: str = "en"
     book_title: Optional[str] = None  # For logging
     page_number: Optional[int] = None  # For logging
+    skip_alignment: bool = False  # Skip alignment step for fast translation
 
 
 class GradedPair(BaseModel):
@@ -431,7 +432,7 @@ class SentenceResult(BaseModel):
     azure: str  # T4T (thought-for-thought) translation
     src_tokens: List[str]
     azure_tokens: List[str]
-    azure_alignments: Dict[str, Any]  # fwd, primary, and graded
+    azure_alignments: Optional[Dict[str, Any]] = None  # fwd, primary, and graded (None if skip_alignment)
 
 
 class TimingInfo(BaseModel):
@@ -974,12 +975,9 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
     Returns structured translation data for each sentence with timing info.
     """
     # Build context string for logging
-    context_parts = []
-    if request.book_title:
-        context_parts.append(f'"{request.book_title}"')
-    if request.page_number is not None:
-        context_parts.append(f"page {request.page_number + 1}")
-    context_str = f" [{' '.join(context_parts)}]" if context_parts else ""
+    book_str = f'"{request.book_title}"' if request.book_title else "Unknown"
+    page_str = f"p.{request.page_number + 1}" if request.page_number is not None else ""
+    context_str = f"{book_str} {page_str}".strip()
 
     try:
         total_start = time.perf_counter()
@@ -1028,26 +1026,44 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
             sentences, request.source_lang, request.target_lang
         )
 
-        # Step 3: Process each sentence with alignment
+        # Step 3: Process each sentence (with or without alignment)
         align_start = time.perf_counter()
         results = []
-        for i, orig in enumerate(sentences):
-            translation = translations[i] if i < len(translations) else ""
 
-            src_tokens = tokenize(orig)
-            azure_tokens = tokenize(translation)
+        if request.skip_alignment:
+            # Fast path: return translations without alignment
+            for i, orig in enumerate(sentences):
+                translation = translations[i] if i < len(translations) else ""
+                src_tokens = tokenize(orig)
+                azure_tokens = tokenize(translation)
 
-            # Get alignments (pass languages for spaCy feature extraction)
-            azure_align = align_words_internal(src_tokens, azure_tokens, request.source_lang, request.target_lang)
+                results.append(SentenceResult(
+                    original=orig,
+                    azure=translation,
+                    src_tokens=src_tokens,
+                    azure_tokens=azure_tokens,
+                    azure_alignments=None  # No alignment
+                ))
+            alignment_time_ms = 0.0
+        else:
+            # Full path: include alignment
+            for i, orig in enumerate(sentences):
+                translation = translations[i] if i < len(translations) else ""
 
-            results.append(SentenceResult(
-                original=orig,
-                azure=translation,
-                src_tokens=src_tokens,
-                azure_tokens=azure_tokens,
-                azure_alignments=azure_align
-            ))
-        alignment_time_ms = (time.perf_counter() - align_start) * 1000
+                src_tokens = tokenize(orig)
+                azure_tokens = tokenize(translation)
+
+                # Get alignments (pass languages for spaCy feature extraction)
+                azure_align = align_words_internal(src_tokens, azure_tokens, request.source_lang, request.target_lang)
+
+                results.append(SentenceResult(
+                    original=orig,
+                    azure=translation,
+                    src_tokens=src_tokens,
+                    azure_tokens=azure_tokens,
+                    azure_alignments=azure_align
+                ))
+            alignment_time_ms = (time.perf_counter() - align_start) * 1000
 
         total_time_ms = (time.perf_counter() - total_start) * 1000
 
@@ -1058,17 +1074,20 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
             total_ms=round(total_time_ms, 1)
         )
 
-        print(f"[TRANSLATE]{context_str} OK | {len(sentences)} sentences | LLM {llm_time_ms:.0f}ms | Align {alignment_time_ms:.0f}ms | Total {total_time_ms:.0f}ms", flush=True)
+        if request.skip_alignment:
+            print(f"{context_str} | Translate OK | {llm_time_ms:.0f}ms", flush=True)
+        else:
+            print(f"{context_str} | Translate+Align OK | LLM {llm_time_ms:.0f}ms | Align {alignment_time_ms:.0f}ms", flush=True)
 
         return ParagraphTranslateResponse(sentences=results, timing=timing)
 
     except asyncio.CancelledError:
-        print(f"[TRANSLATE]{context_str} CANCELLED", flush=True)
+        print(f"{context_str} | Translate CANCELLED", flush=True)
         raise
     except HTTPException:
         raise
     except Exception as e:
-        print(f"[TRANSLATE]{context_str} ERROR: {str(e)}", flush=True)
+        print(f"{context_str} | Translate ERROR: {str(e)}", flush=True)
         raise HTTPException(status_code=500, detail=f"Paragraph translation error: {str(e)}")
 
 
@@ -1132,6 +1151,94 @@ async def translate_paragraph_fast(request: ParagraphTranslateRequest):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Fast translation error: {str(e)}")
+
+
+# ============== Alignment-Only Endpoint ==============
+
+class SentenceForAlignment(BaseModel):
+    """Single sentence to align (already translated)."""
+    original: str
+    translation: str
+    src_tokens: List[str]
+    tgt_tokens: List[str]
+
+
+class AlignSentencesRequest(BaseModel):
+    """Request to align multiple already-translated sentences."""
+    sentences: List[SentenceForAlignment]
+    source_lang: str = "nl"
+    target_lang: str = "en"
+    book_title: Optional[str] = None  # For logging
+    page_number: Optional[int] = None  # For logging
+
+
+class AlignedSentenceResult(BaseModel):
+    """Result of aligning a single sentence."""
+    original: str
+    azure_alignments: Dict[str, Any]
+
+
+class AlignSentencesResponse(BaseModel):
+    """Response with alignments for all sentences."""
+    alignments: List[AlignedSentenceResult]
+    timing: Optional[TimingInfo] = None
+
+
+@app.post("/align-sentences", response_model=AlignSentencesResponse)
+async def align_sentences(request: AlignSentencesRequest):
+    """
+    Align already-translated sentences.
+
+    Use this endpoint when you have translations from /translate-paragraph
+    with skip_alignment=True and now want to add alignments.
+
+    - **sentences**: List of sentence objects with original, translation, and tokens
+    - **source_lang**: Source language code (nl, it, en, etc.)
+    - **target_lang**: Target language code
+
+    Returns alignment data for each sentence.
+    """
+    # Build context string for logging
+    book_str = f'"{request.book_title}"' if request.book_title else "Unknown"
+    page_str = f"p.{request.page_number + 1}" if request.page_number is not None else ""
+    context_str = f"{book_str} {page_str}".strip()
+
+    try:
+        total_start = time.perf_counter()
+
+        results = []
+        for sent in request.sentences:
+            # Get alignments using the internal function
+            alignments = align_words_internal(
+                sent.src_tokens,
+                sent.tgt_tokens,
+                request.source_lang,
+                request.target_lang
+            )
+
+            results.append(AlignedSentenceResult(
+                original=sent.original,
+                azure_alignments=alignments
+            ))
+
+        total_time_ms = (time.perf_counter() - total_start) * 1000
+
+        timing = TimingInfo(
+            llm_ms=0,
+            alignment_ms=round(total_time_ms, 1),
+            sentence_split_ms=0,
+            total_ms=round(total_time_ms, 1)
+        )
+
+        print(f"{context_str} | Align OK | {total_time_ms:.0f}ms", flush=True)
+
+        return AlignSentencesResponse(alignments=results, timing=timing)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"{context_str} | Align ERROR: {str(e)}", flush=True)
+        raise HTTPException(status_code=500, detail=f"Alignment error: {str(e)}")
 
 
 if __name__ == "__main__":

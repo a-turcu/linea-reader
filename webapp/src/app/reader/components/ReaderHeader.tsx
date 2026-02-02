@@ -5,15 +5,20 @@ import Link from 'next/link';
 import { FiArrowLeft, FiSliders, FiRefreshCw, FiDownload } from 'react-icons/fi';
 import { useReaderStore } from '@/store/readerStore';
 import FontSettingsPanel from '@/components/FontSettingsPanel';
+import TranslationProgress from './TranslationProgress';
 
 interface ReaderHeaderProps {
   title: string;
   onRetranslate?: () => void;
   isTranslating?: boolean;
   onOpenTranslateModal?: () => void;
+  translationActivity?: {
+    pageIndex: number;
+    phase: 'translating' | 'aligning';
+  } | null;
 }
 
-export default function ReaderHeader({ title, onRetranslate, isTranslating, onOpenTranslateModal }: ReaderHeaderProps) {
+export default function ReaderHeader({ title, onRetranslate, isTranslating, onOpenTranslateModal, translationActivity }: ReaderHeaderProps) {
   const { translationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
 
@@ -25,8 +30,9 @@ export default function ReaderHeader({ title, onRetranslate, isTranslating, onOp
         </Link>
       </div>
 
-      <div className="flex-1 px-4">
+      <div className="flex-1 px-4 flex items-center gap-4">
         <h1 className="text-lg font-semibold truncate">{title}</h1>
+        <TranslationProgress activity={translationActivity ?? null} />
       </div>
 
       <div className="flex-none flex items-center gap-1">
