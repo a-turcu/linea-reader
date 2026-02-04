@@ -7,8 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Interlinear Reader is a language learning application that provides word-by-word translations while preserving the original word order. It exists as both a **Next.js webapp** (primary) and a **Chrome extension**. Currently supports Dutch and Italian to English translation.
 
 The application uses:
-- **Groq LLM (Llama 3.3-70B)**: Single "triplet translation" call produces both T4T and W4W translations
-- **Azure Translator API**: Fallback for T4T if Groq fails
+- **Groq LLM (Llama 3.3-70B)**: Produces T4T (thought-for-thought) translations
 - **SimAlign (LaBSE model)**: Word alignment between source and translated text
 
 ## Architecture
@@ -49,39 +48,37 @@ reader/
 
 ## Terminology
 
-The app uses two translation types, both produced by a single Groq LLM call:
+The app uses T4T (thought-for-thought) translations:
 
 | Term | Aliases | Description |
 |------|---------|-------------|
-| **Thought-for-thought (T4T)** | t4t, thought translation, `azure` field | Natural, fluent sentence translation |
-| **Word-for-word (W4W)** | w4w, word translation, `groq` field | Literal word-by-word translation preserving word order |
+| **Thought-for-thought (T4T)** | t4t, thought translation, `t4t` field | Natural, fluent sentence translation |
 
-Note: The field names `azure` and `groq` are legacy - both now come from the same Groq triplet translation call.
+The `t4t` field name is used throughout the codebase for translation data.
 
 ## Translation Pipeline
 
-The server uses **triplet translation**: a single Groq LLM call (Llama 3.3-70B) that produces both T4T and W4W translations together. The prompt asks the model to output a numbered format:
+The server uses Groq LLM (Llama 3.3-70B) for T4T translations. The prompt asks the model to output a numbered format:
 
 ```
-1.
-T: [natural translation]
-W: [word-for-word translation]
-
-2.
-T: ...
-W: ...
+1. [translation]
+2. [translation]
 ```
 
 **Pipeline steps:**
 1. Text truncated to max ~2600 words
 2. spaCy splits text into sentences (language-specific models)
-3. Sentences joined with " | " delimiter
-4. Single Groq API call produces both translations
+3. Sentences formatted as numbered list
+4. Single Groq API call produces translations
 5. Response parsed and validated (punctuation repair)
-6. SimAlign generates word alignments for both T4T and W4W
+6. SimAlign generates word alignments
 7. Results returned with tokens and alignment data
 
-**Fallback**: If Groq fails, Azure Translator provides T4T only (no W4W).
+**Smart Translation Skipping**: When translating a range of pages, the system skips:
+- Pages that are already fully translated ('complete' state)
+- Individual paragraphs that already have translations
+
+This prevents redundant API calls when re-translating partially completed content.
 
 ## Webapp Structure (webapp/src/)
 
@@ -186,9 +183,7 @@ cp .env.example .env
 ```
 
 Required keys in `.env`:
-- `GROQ_API_KEY` - Groq API key (primary)
-- `AZURE_API_KEY` - Azure Translator API key (fallback)
-- `AZURE_REGION` - Azure region (default: westeurope)
+- `GROQ_API_KEY` - Groq API key for translation
 
 ## Server API
 
@@ -207,22 +202,19 @@ Required keys in `.env`:
   "sentences": [
     {
       "original": "Ik eet brood.",
-      "azure": "I eat bread.",        // T4T (thought-for-thought)
-      "groq": "I eat bread.",         // W4W (word-for-word)
+      "t4t": "I eat bread.",          // T4T (thought-for-thought)
       "src_tokens": ["Ik", "eet", "brood"],
-      "azure_tokens": ["I", "eat", "bread"],
-      "groq_tokens": ["I", "eat", "bread"],
-      "azure_alignments": { "fwd": [...], "rev": [...] },
-      "groq_alignments": { "fwd": [...], "rev": [...] }
+      "t4t_tokens": ["I", "eat", "bread"],
+      "t4t_alignments": { "fwd": [...], "primary": [...], "graded": [...] }
     }
   ],
-  "timing": { "llm_ms": 1200, "align_ms": 50, "split_ms": 10 }
+  "timing": { "llm_ms": 1200, "alignment_ms": 50, "sentence_split_ms": 10, "total_ms": 1260 }
 }
 ```
 
-### POST /translate-paragraph-fast
+### POST /align-sentences
 
-Azure-only fast path (T4T only, no W4W). Used for progressive loading.
+Add alignments to already-translated sentences (used for two-phase translation).
 
 ### POST /align
 
@@ -271,12 +263,11 @@ Returns server status and configuration info.
 
 **Translations not working**
 - Verify server is running: `curl http://localhost:8000/health`
-- Check API keys in `server/.env`
+- Check `GROQ_API_KEY` in `server/.env`
 - Check browser console for errors
 
 **Alignments look wrong**
 - Verify server has CUDA/GPU support for better SimAlign performance
-- Check that both T4T and W4W translations were generated (not fallback mode)
 
 **Webapp not loading**
 - Ensure `npm run dev` is running in webapp/

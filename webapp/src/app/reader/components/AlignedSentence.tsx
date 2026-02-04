@@ -24,25 +24,31 @@ function AlignedSentence({
   side
 }: AlignedSentenceProps) {
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
-  const { original, azure, srcTokens, azureTokens, azureAlignments } = sentence;
+  const { original, t4t, srcTokens, t4tTokens, t4tAlignments } = sentence;
 
   // Extract punctuation from original texts to restore in display
   const srcPunctuation = useMemo(() => extractPunctuation(original, srcTokens), [original, srcTokens]);
-  const tgtPunctuation = useMemo(() => extractPunctuation(azure, azureTokens), [azure, azureTokens]);
+  const tgtPunctuation = useMemo(() => extractPunctuation(t4t, t4tTokens), [t4t, t4tTokens]);
 
   const key = `${paragraphIdx}-${sentenceIdx}`;
 
   // Build alignment lookups - memoized to avoid rebuilding on every render
-  // Collect unique groups first (azureAlignments is a sparse array with same group at multiple indices)
+  // Collect unique groups first (t4tAlignments is a sparse array with same group at multiple indices)
+  // Returns empty maps if alignments are null (not yet computed)
   const { alignmentBySourceIdx, alignmentByTargetIdx } = useMemo(() => {
     const bySourceIdx = new Map<number, AlignmentGroup>();
     const byTargetIdx = new Map<number, AlignmentGroup>();
+
+    // Handle null alignments (translation complete, alignment pending)
+    if (!t4tAlignments) {
+      return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
+    }
 
     // Collect unique groups (avoid processing same group multiple times)
     const seenGroupIds = new Set<number>();
     const uniqueGroups: AlignmentGroup[] = [];
 
-    for (const group of azureAlignments) {
+    for (const group of t4tAlignments) {
       // Validate group has required fields and they're arrays (handles malformed cached data)
       if (group &&
           typeof group.groupId === 'number' &&
@@ -67,7 +73,7 @@ function AlignedSentence({
     }
 
     return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
-  }, [azureAlignments]);
+  }, [t4tAlignments]);
 
   // Get highlight intensity for a source word (gap-based confidence)
   const getSourceHighlightIntensity = (srcIdx: number): HighlightIntensity => {
@@ -180,10 +186,10 @@ function AlignedSentence({
   return (
     <span className="inline">
       {tgtPunctuation.beforeFirst && <span>{tgtPunctuation.beforeFirst}</span>}
-      {azureTokens.map((token, idx) => {
+      {t4tTokens.map((token, idx) => {
         const punctBefore = getTgtPunctBefore(idx);
         const punctAfter = getTgtPunctAfter(idx);
-        const isLast = idx === azureTokens.length - 1;
+        const isLast = idx === t4tTokens.length - 1;
         const intensity = getTargetHighlightIntensity(idx);
         const highlightClass = getHighlightClass(intensity);
         const hasAlignment = alignmentByTargetIdx.has(idx);

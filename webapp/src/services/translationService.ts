@@ -1,8 +1,7 @@
 /**
  * Translation Service - API client for the server
  *
- * Uses single Groq LLM call (triplet translation) for both T4T and W4W translations.
- * No longer uses two-phase progressive loading (Azure fast → Groq full).
+ * Uses Groq LLM for T4T (thought-for-thought) translations.
  */
 
 import type {
@@ -12,25 +11,46 @@ import type {
   SplitSentencesResponse,
   ParagraphTranslation,
   SentenceTranslation,
-  TimingInfo
+  TimingInfo,
+  AlignSentencesRequest,
+  AlignSentencesResponse,
+  SentenceForAlignment
 } from '@/types/translation';
 import { convertSimAlignToGroups } from '@/lib/alignmentUtils';
 
 const API_BASE = 'http://localhost:8000';
 
 /**
+ * Context for logging - passed to server for better log messages
+ */
+export interface TranslationContext {
+  bookTitle?: string;
+  pageNumber?: number;  // 0-indexed
+}
+
+/**
  * Translate a paragraph using the server's /translate-paragraph endpoint.
- * Uses single Groq LLM call for both T4T and W4W translations (triplet translation).
+ * Uses Groq LLM for T4T translation.
+ *
+ * @param signal Optional AbortSignal to cancel the request
+ * @param context Optional context for server logging (book title, page number)
+ * @param skipAlignment If true, skip alignment for faster translation
  */
 export async function translateParagraph(
   text: string,
   sourceLang: string,
-  targetLang: string
+  targetLang: string,
+  signal?: AbortSignal,
+  context?: TranslationContext,
+  skipAlignment: boolean = false
 ): Promise<ParagraphTranslation> {
   const request: TranslateParagraphRequest = {
     text,
     source_lang: sourceLang,
-    target_lang: targetLang
+    target_lang: targetLang,
+    book_title: context?.bookTitle,
+    page_number: context?.pageNumber,
+    skip_alignment: skipAlignment
   };
 
   const response = await fetch(`${API_BASE}/translate-paragraph`, {
@@ -38,7 +58,8 @@ export async function translateParagraph(
     headers: {
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify(request)
+    body: JSON.stringify(request),
+    signal
   });
 
   if (!response.ok) {
@@ -48,16 +69,15 @@ export async function translateParagraph(
 
   const data: TranslateParagraphResponse = await response.json();
 
-  // Convert raw response to our internal format with alignment groups
+  // Convert raw response to our internal format with alignment groups (or null)
   const sentences: SentenceTranslation[] = data.sentences.map(s => ({
     original: s.original,
-    azure: s.azure,
-    groq: s.groq,
+    t4t: s.t4t,
     srcTokens: s.src_tokens,
-    azureTokens: s.azure_tokens,
-    groqTokens: s.groq_tokens,
-    azureAlignments: convertSimAlignToGroups(s.azure_alignments, s.src_tokens, s.azure_tokens),
-    groqAlignments: convertSimAlignToGroups(s.groq_alignments, s.src_tokens, s.groq_tokens)
+    t4tTokens: s.t4t_tokens,
+    t4tAlignments: s.t4t_alignments
+      ? convertSimAlignToGroups(s.t4t_alignments, s.src_tokens, s.t4t_tokens)
+      : null
   }));
 
   // Include timing info if available
@@ -66,9 +86,13 @@ export async function translateParagraph(
     translatedAt: Date.now()
   };
 
+  // Set alignedAt if we have alignments
+  if (!skipAlignment) {
+    result.alignedAt = Date.now();
+  }
+
   if (data.timing) {
     result.timing = data.timing;
-    console.log(`[Timing] LLM: ${data.timing.llm_ms}ms | Align: ${data.timing.alignment_ms}ms | Total: ${data.timing.total_ms}ms`);
   }
 
   return result;
@@ -109,7 +133,6 @@ export async function splitSentences(
 export async function checkServerHealth(): Promise<{
   status: string;
   model_loaded: boolean;
-  azure_configured: boolean;
   groq_configured: boolean;
 }> {
   const response = await fetch(`${API_BASE}/health`);
@@ -119,35 +142,6 @@ export async function checkServerHealth(): Promise<{
   return response.json();
 }
 
-/**
- * Translate paragraph with simple fallback (Azure only)
- * Used when Groq/alignment is not needed
- */
-export async function translateSimple(
-  text: string,
-  sourceLang: string,
-  targetLang: string
-): Promise<string> {
-  const response = await fetch(`${API_BASE}/translate/azure`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      text,
-      source_lang: sourceLang,
-      target_lang: targetLang
-    })
-  });
-
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Translation failed: ${error}`);
-  }
-
-  const data = await response.json();
-  return data.translated;
-}
 
 const MAX_WORDS = 2600;
 
@@ -277,13 +271,10 @@ function createPassthroughTranslation(text: string): ParagraphTranslation {
 
   const sentence: SentenceTranslation = {
     original: text.trim(),
-    azure: text.trim(),      // Same as original (no translation)
-    groq: text.trim(),       // Same as original (no translation)
+    t4t: text.trim(),        // Same as original (no translation)
     srcTokens: tokens,
-    azureTokens: tokens,     // Same tokens
-    groqTokens: tokens,      // Same tokens
-    azureAlignments: alignments,
-    groqAlignments: alignments,
+    t4tTokens: tokens,       // Same tokens
+    t4tAlignments: alignments,
   };
 
   return {
@@ -301,8 +292,8 @@ export type ProgressiveCallback = (
 ) => void;
 
 /**
- * Translate multiple paragraphs using single Groq LLM call (triplet translation).
- * Returns both T4T and W4W translations in one request.
+ * Translate multiple paragraphs using Groq LLM.
+ * Returns T4T translations.
  *
  * @param paragraphs Array of paragraph texts
  * @param sourceLang Source language code
@@ -444,8 +435,7 @@ function matchSentencesToParagraphs(
     if (sentences.length > 0) {
       results.set(paraIndex, {
         sentences,
-        translatedAt: Date.now(),
-        isPartial: translation.isPartial
+        translatedAt: Date.now()
       });
     }
   }
@@ -460,18 +450,22 @@ function matchSentencesToParagraphs(
  * 1. Filter out metadata paragraphs (ISBN, copyright, etc.) - these get passthrough
  * 2. Collect translatable paragraphs up to MAX_WORDS limit
  * 3. Join with newlines and send as single request
- * 4. Server uses spaCy to split sentences, translates via Azure+Groq
+ * 4. Server uses spaCy to split sentences, translates via LLM
  * 5. Match returned sentences back to original paragraphs
  *
  * @param paragraphs Array of paragraph texts
  * @param sourceLang Source language code
  * @param targetLang Target language code
+ * @param signal Optional AbortSignal to cancel the request
+ * @param context Optional context for server logging (book title, page number)
  * @returns Map of paragraph index -> ParagraphTranslation
  */
 export async function translatePage(
   paragraphs: { index: number; text: string }[],
   sourceLang: string,
-  targetLang: string
+  targetLang: string,
+  signal?: AbortSignal,
+  context?: TranslationContext
 ): Promise<Map<number, ParagraphTranslation>> {
   const results = new Map<number, ParagraphTranslation>();
 
@@ -527,7 +521,7 @@ export async function translatePage(
   }
 
   // Call the server's translate-paragraph endpoint
-  const translation = await translateParagraph(combinedText, sourceLang, targetLang);
+  const translation = await translateParagraph(combinedText, sourceLang, targetLang, signal, context);
 
   // Match sentences to paragraphs using positional matching
   // Find where each sentence.original appears in combinedText and assign to correct paragraph
@@ -624,16 +618,12 @@ export async function translatePage(
         }
       }
 
-      // If the original now ends with a closing quote, ensure translations do too
+      // If the original now ends with a closing quote, ensure translation does too
       const origTrailingQuote = getTrailingQuote(sentence.original);
       if (origTrailingQuote) {
-        // Add the quote to azure translation if it doesn't already end with one
-        if (sentence.azure && !endsWithQuote(sentence.azure)) {
-          sentence.azure = sentence.azure + origTrailingQuote;
-        }
-        // Add the quote to groq translation if it doesn't already end with one
-        if (sentence.groq && !endsWithQuote(sentence.groq)) {
-          sentence.groq = sentence.groq + origTrailingQuote;
+        // Add the quote to translation if it doesn't already end with one
+        if (sentence.t4t && !endsWithQuote(sentence.t4t)) {
+          sentence.t4t = sentence.t4t + origTrailingQuote;
         }
       }
     }
@@ -650,4 +640,191 @@ export async function translatePage(
   }
 
   return results;
+}
+
+/**
+ * Translate page without alignment (fast path).
+ * Returns translations immediately - alignments will be null.
+ * Call alignTranslations() separately to add alignments.
+ *
+ * @param paragraphs Array of paragraph texts
+ * @param sourceLang Source language code
+ * @param targetLang Target language code
+ * @param signal Optional AbortSignal to cancel the request
+ * @param context Optional context for server logging
+ * @returns Map of paragraph index -> ParagraphTranslation (without alignments)
+ */
+export async function translatePageFast(
+  paragraphs: { index: number; text: string }[],
+  sourceLang: string,
+  targetLang: string,
+  signal?: AbortSignal,
+  context?: TranslationContext
+): Promise<Map<number, ParagraphTranslation>> {
+  const results = new Map<number, ParagraphTranslation>();
+
+  if (paragraphs.length === 0) return results;
+
+  // Separate paragraphs into translatable and passthrough
+  const translatableParagraphs: { index: number; text: string }[] = [];
+  const passthroughParagraphs: { index: number; text: string }[] = [];
+
+  for (const para of paragraphs) {
+    if (shouldTranslate(para.text)) {
+      translatableParagraphs.push(para);
+    } else {
+      passthroughParagraphs.push(para);
+    }
+  }
+
+  // Add passthrough translations immediately
+  for (const para of passthroughParagraphs) {
+    results.set(para.index, createPassthroughTranslation(para.text));
+  }
+
+  if (translatableParagraphs.length === 0) return results;
+
+  // Collect paragraphs up to word limit
+  let totalWords = 0;
+  const includedParagraphs: { index: number; text: string }[] = [];
+
+  for (const para of translatableParagraphs) {
+    const wordCount = countWords(para.text);
+    if (totalWords + wordCount > MAX_WORDS && includedParagraphs.length > 0) {
+      break;
+    }
+    includedParagraphs.push(para);
+    totalWords += wordCount;
+  }
+
+  // Build combined text
+  let combinedText = '';
+  for (let i = 0; i < includedParagraphs.length; i++) {
+    combinedText += includedParagraphs[i].text;
+    if (i < includedParagraphs.length - 1) {
+      combinedText += '\n\n';
+    }
+  }
+
+  // Translate WITHOUT alignment (skip_alignment=true)
+  const translation = await translateParagraph(
+    combinedText,
+    sourceLang,
+    targetLang,
+    signal,
+    context,
+    true  // skipAlignment
+  );
+
+  // Match sentences to paragraphs
+  const matched = matchSentencesToParagraphs(translation, includedParagraphs, combinedText);
+
+  // Merge results
+  for (const [index, trans] of matched) {
+    results.set(index, trans);
+  }
+
+  return results;
+}
+
+/**
+ * Add alignments to already-translated paragraphs.
+ * Call this after translatePageFast() to complete the translation.
+ *
+ * @param translations Map of paragraph translations (with null alignments)
+ * @param sourceLang Source language code
+ * @param targetLang Target language code
+ * @param signal Optional AbortSignal to cancel the request
+ * @param context Optional context for server logging
+ * @returns Updated map with alignments added
+ */
+export async function alignTranslations(
+  translations: Map<number, ParagraphTranslation>,
+  sourceLang: string,
+  targetLang: string,
+  signal?: AbortSignal,
+  context?: TranslationContext
+): Promise<Map<number, ParagraphTranslation>> {
+  // Collect all sentences that need alignment
+  const sentencesToAlign: SentenceForAlignment[] = [];
+  const sentenceMapping: { paraIndex: number; sentenceIndex: number }[] = [];
+
+  for (const [paraIndex, para] of translations) {
+    for (let i = 0; i < para.sentences.length; i++) {
+      const sentence = para.sentences[i];
+      // Only align sentences that don't have alignments yet
+      if (sentence.t4tAlignments === null) {
+        sentencesToAlign.push({
+          original: sentence.original,
+          translation: sentence.t4t,
+          src_tokens: sentence.srcTokens,
+          tgt_tokens: sentence.t4tTokens
+        });
+        sentenceMapping.push({ paraIndex, sentenceIndex: i });
+      }
+    }
+  }
+
+  if (sentencesToAlign.length === 0) {
+    return translations;
+  }
+
+  // Call the alignment endpoint
+  const request: AlignSentencesRequest = {
+    sentences: sentencesToAlign,
+    source_lang: sourceLang,
+    target_lang: targetLang,
+    book_title: context?.bookTitle,
+    page_number: context?.pageNumber
+  };
+
+  const response = await fetch(`${API_BASE}/align-sentences`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(request),
+    signal
+  });
+
+  if (!response.ok) {
+    const error = await response.text();
+    throw new Error(`Alignment failed: ${error}`);
+  }
+
+  const data: AlignSentencesResponse = await response.json();
+
+  // Update translations with alignment data
+  const updatedTranslations = new Map<number, ParagraphTranslation>();
+
+  for (const [paraIndex, para] of translations) {
+    // Clone the paragraph
+    const updatedPara: ParagraphTranslation = {
+      ...para,
+      sentences: [...para.sentences],
+      alignedAt: Date.now()
+    };
+    updatedTranslations.set(paraIndex, updatedPara);
+  }
+
+  // Apply alignments
+  for (let i = 0; i < data.alignments.length; i++) {
+    const alignment = data.alignments[i];
+    const mapping = sentenceMapping[i];
+    const para = updatedTranslations.get(mapping.paraIndex);
+    if (para) {
+      const sentence = para.sentences[mapping.sentenceIndex];
+      // Clone sentence and add alignments
+      para.sentences[mapping.sentenceIndex] = {
+        ...sentence,
+        t4tAlignments: convertSimAlignToGroups(
+          alignment.t4t_alignments,
+          sentence.srcTokens,
+          sentence.t4tTokens
+        )
+      };
+    }
+  }
+
+  return updatedTranslations;
 }

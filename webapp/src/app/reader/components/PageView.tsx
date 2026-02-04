@@ -4,32 +4,39 @@ import React from 'react';
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
-import { wordOverlayConfig } from '@/config/wordOverlay';
 import AlignedSentence from './AlignedSentence';
-import WordOverlay from './WordOverlay';
 import TranslationCover from './TranslationCover';
+import TranslationPrompt from './TranslationPrompt';
 
 interface PageViewProps {
   sentences: FlattenedSentence[];
-  showWordOverlay: boolean;
   isLoading?: boolean;
+  showTranslatePrompt?: boolean;
+  onTranslate?: () => void;
 }
 
 export default function PageView({
   sentences,
-  showWordOverlay,
   isLoading = false,
+  showTranslatePrompt = false,
+  onTranslate,
 }: PageViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
   const { translationHidden, toggleTranslationHidden } = useReaderStore();
-
-  // Original column uses larger line height to accommodate word overlay
-  const originalLineHeight = Math.max(lineHeight, wordOverlayConfig.minLineHeight);
 
   const baseStyle = {
     fontSize: `${fontSize}px`,
     fontFamily: FONT_FAMILIES[fontFamily],
   };
+
+  // Show translate prompt if page needs translation
+  if (showTranslatePrompt && !isLoading && onTranslate) {
+    return (
+      <div className="h-full" style={baseStyle}>
+        <TranslationPrompt onTranslate={onTranslate} />
+      </div>
+    );
+  }
 
   // Empty state
   if (sentences.length === 0) {
@@ -57,42 +64,36 @@ export default function PageView({
         />
       </div>
 
-      <div className="grid gap-x-8" style={{ gridTemplateColumns: '1fr 1fr', lineHeight: originalLineHeight }}>
-        {isLoading ? (
-          <>
-            {/* Empty left cell */}
-            <div></div>
-            {/* Loading indicator in right cell */}
-            <div className="flex justify-center gap-2 text-base-content/50">
-              <span className="loading loading-spinner loading-sm"></span>
-              <span>Translating...</span>
-            </div>
-          </>
-        ) : (
-          paragraphs.map((para, paraIdx) => (
-            <React.Fragment key={paraIdx}>
-              {/* Left cell - Original paragraph */}
-              <p className="mb-4">
-                {para.map((flatSentence) => (
-                  <OriginalContent
-                    key={flatSentence.globalIdx}
-                    flatSentence={flatSentence}
-                    showWordOverlay={showWordOverlay}
-                  />
-                ))}
-              </p>
-              {/* Right cell - Translation paragraph */}
-              <p className="mb-4 text-base-content/80">
-                {para.map((flatSentence) => (
+      <div className="grid gap-x-8" style={{ gridTemplateColumns: '1fr 1fr', lineHeight }}>
+        {paragraphs.map((para, paraIdx) => (
+          <React.Fragment key={paraIdx}>
+            {/* Left cell - Original paragraph (always shown) */}
+            <p className="mb-4">
+              {para.map((flatSentence) => (
+                <OriginalContent
+                  key={flatSentence.globalIdx}
+                  flatSentence={flatSentence}
+                />
+              ))}
+            </p>
+            {/* Right cell - Translation paragraph or loading indicator */}
+            <p className="mb-4 text-base-content/80">
+              {isLoading && paraIdx === 0 ? (
+                <span className="inline-flex items-center gap-2 text-base-content/50">
+                  <span className="loading loading-spinner loading-xs"></span>
+                  <span>Translating...</span>
+                </span>
+              ) : (
+                para.map((flatSentence) => (
                   <TranslationContent
                     key={flatSentence.globalIdx}
                     flatSentence={flatSentence}
                   />
-                ))}
-              </p>
-            </React.Fragment>
-          ))
-        )}
+                ))
+              )}
+            </p>
+          </React.Fragment>
+        ))}
       </div>
     </div>
   );
@@ -126,10 +127,8 @@ function groupByParagraph(sentences: FlattenedSentence[]): FlattenedSentence[][]
 // Render original side content
 const OriginalContent = React.memo(function OriginalContent({
   flatSentence,
-  showWordOverlay,
 }: {
   flatSentence: FlattenedSentence;
-  showWordOverlay: boolean;
 }) {
   const { globalIdx, paragraphIdx, localSentenceIdx, sentence, originalText } = flatSentence;
 
@@ -137,18 +136,6 @@ const OriginalContent = React.memo(function OriginalContent({
     return (
       <span className="text-base-content/70" data-sentence-idx={globalIdx}>
         {originalText || ''}{' '}
-      </span>
-    );
-  }
-
-  if (showWordOverlay) {
-    return (
-      <span data-sentence-idx={globalIdx}>
-        <WordOverlay
-          sentence={sentence}
-          paragraphIdx={paragraphIdx}
-          sentenceIdx={localSentenceIdx}
-        />{' '}
       </span>
     );
   }

@@ -13,9 +13,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'simalignAlign':
       handler = handleAlignRequest(message.data);
       break;
-    case 'translateAzure':
-      handler = handleAzureRequest(message.data);
-      break;
     case 'translateGroq':
       handler = handleGroqRequest(message.data);
       break;
@@ -42,24 +39,6 @@ async function handleAlignRequest(data) {
 
   if (!response.ok) {
     throw new Error(`SimAlign API error: ${response.status} ${response.statusText}`);
-  }
-
-  return await response.json();
-}
-
-/**
- * Make Azure translation request via proxy
- */
-async function handleAzureRequest(data) {
-  const response = await fetch(`${API_BASE_URL}/translate/azure`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data)
-  });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || `Azure proxy error: ${response.status}`);
   }
 
   return await response.json();

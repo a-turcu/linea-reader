@@ -4,7 +4,11 @@ import React, { useMemo } from 'react';
 import { useHoverStore } from '@/store/hoverStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
 import { checkConsecutive, extractPunctuation } from '@/lib/alignmentUtils';
-import { wordOverlayConfig } from '@/config/wordOverlay';
+// Overlay styling constants
+const overlayConfig = {
+  translationTop: '-1.2em',
+  translationFontSize: '0.7em',
+};
 
 interface T4TOverlayProps {
   sentence: SentenceTranslation;
@@ -13,12 +17,12 @@ interface T4TOverlayProps {
 }
 
 /**
- * Like WordOverlay but uses azure (T4T) alignments/tokens instead of groq (W4W).
- * Shows thought-for-thought translations above each source word.
+ * Shows T4T (thought-for-thought) translations above each source word.
+ * Uses t4t alignments/tokens.
  */
 function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
   const { hoveredSource, hoveredTarget, setSourceHover } = useHoverStore();
-  const { srcTokens, azureTokens, azureAlignments } = sentence;
+  const { srcTokens, t4tTokens, t4tAlignments } = sentence;
 
   const punctMap = useMemo(
     () => extractPunctuation(sentence.original, srcTokens),
@@ -27,13 +31,19 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
 
   const key = `${paragraphIdx}-${sentenceIdx}`;
 
-  // Build azure alignment lookups
+  // Build t4t alignment lookups
   const { alignmentBySourceIdx, alignmentByTargetIdx } = useMemo(() => {
     const bySourceIdx = new Map<number, AlignmentGroup>();
     const byTargetIdx = new Map<number, AlignmentGroup>();
+
+    // Handle null alignments (translation complete, alignment pending)
+    if (!t4tAlignments) {
+      return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
+    }
+
     const seenGroupIds = new Set<number>();
 
-    for (const group of azureAlignments) {
+    for (const group of t4tAlignments) {
       if (group && !seenGroupIds.has(group.groupId)) {
         seenGroupIds.add(group.groupId);
         for (const srcIdx of group.sourceWords) {
@@ -46,7 +56,7 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
     }
 
     return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
-  }, [azureAlignments]);
+  }, [t4tAlignments]);
 
   const isSourceHighlighted = (srcIdx: number): boolean => {
     if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) return true;
@@ -89,7 +99,7 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
 
     if (isConsecutiveGroupStart && group) {
       const indices = group.sourceWords;
-      const translationText = group.targetWords.map(ti => azureTokens[ti]).join(' ');
+      const translationText = group.targetWords.map(ti => t4tTokens[ti]).join(' ');
 
       elements.push(
         <span
@@ -119,7 +129,7 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
           </span>
           <span
             className="absolute left-0 right-0 text-base-content/50 dark:text-base-content/40 whitespace-nowrap"
-            style={{ top: wordOverlayConfig.translationTop, fontSize: wordOverlayConfig.translationFontSize }}
+            style={{ top: overlayConfig.translationTop, fontSize: overlayConfig.translationFontSize }}
           >{translationText}</span>
         </span>
       );
@@ -127,7 +137,7 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
       i = indices[indices.length - 1] + 1;
     } else {
       const translationText = group
-        ? group.targetWords.map(ti => azureTokens[ti]).join(' ')
+        ? group.targetWords.map(ti => t4tTokens[ti]).join(' ')
         : '-';
       const highlighted = isSourceHighlighted(i);
       const currentIdx = i;
@@ -149,7 +159,7 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
           </span>
           <span
             className="absolute left-0 right-0 text-base-content/50 dark:text-base-content/40 whitespace-nowrap"
-            style={{ top: wordOverlayConfig.translationTop, fontSize: wordOverlayConfig.translationFontSize }}
+            style={{ top: overlayConfig.translationTop, fontSize: overlayConfig.translationFontSize }}
           >
             {translationText}
           </span>
