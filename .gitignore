@@ -12,5 +12,8 @@ __pycache__/
 *.egg-info/
 nul
 tmpclaude*
-.playwright-mcp/*
+alignment-method/data/*
+alignment-method/results/*
+translation_method/middle_translations/*.json
 data/*
+.playwright-mcp/*

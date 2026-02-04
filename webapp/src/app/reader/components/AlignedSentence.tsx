@@ -3,7 +3,12 @@
 import React, { useMemo, useCallback } from 'react';
 import { useHoverStore } from '@/store/hoverStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
-import { extractPunctuation } from '@/lib/alignmentUtils';
+import {
+  extractPunctuation,
+  getHighlightIntensity,
+  getHighlightClass,
+  HighlightIntensity
+} from '@/lib/alignmentUtils';
 
 interface AlignedSentenceProps {
   sentence: SentenceTranslation;
@@ -19,26 +24,37 @@ function AlignedSentence({
   side
 }: AlignedSentenceProps) {
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
-  const { original, azure, srcTokens, azureTokens, azureAlignments } = sentence;
+  const { original, t4t, srcTokens, t4tTokens, t4tAlignments } = sentence;
 
   // Extract punctuation from original texts to restore in display
   const srcPunctuation = useMemo(() => extractPunctuation(original, srcTokens), [original, srcTokens]);
-  const tgtPunctuation = useMemo(() => extractPunctuation(azure, azureTokens), [azure, azureTokens]);
+  const tgtPunctuation = useMemo(() => extractPunctuation(t4t, t4tTokens), [t4t, t4tTokens]);
 
   const key = `${paragraphIdx}-${sentenceIdx}`;
 
   // Build alignment lookups - memoized to avoid rebuilding on every render
-  // Collect unique groups first (azureAlignments is a sparse array with same group at multiple indices)
+  // Collect unique groups first (t4tAlignments is a sparse array with same group at multiple indices)
+  // Returns empty maps if alignments are null (not yet computed)
   const { alignmentBySourceIdx, alignmentByTargetIdx } = useMemo(() => {
     const bySourceIdx = new Map<number, AlignmentGroup>();
     const byTargetIdx = new Map<number, AlignmentGroup>();
+
+    // Handle null alignments (translation complete, alignment pending)
+    if (!t4tAlignments) {
+      return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
+    }
 
     // Collect unique groups (avoid processing same group multiple times)
     const seenGroupIds = new Set<number>();
     const uniqueGroups: AlignmentGroup[] = [];
 
-    for (const group of azureAlignments) {
-      if (group && !seenGroupIds.has(group.groupId)) {
+    for (const group of t4tAlignments) {
+      // Validate group has required fields and they're arrays (handles malformed cached data)
+      if (group &&
+          typeof group.groupId === 'number' &&
+          !seenGroupIds.has(group.groupId) &&
+          Array.isArray(group.sourceWords) &&
+          Array.isArray(group.targetWords)) {
         seenGroupIds.add(group.groupId);
         uniqueGroups.push(group);
       }
@@ -57,49 +73,60 @@ function AlignedSentence({
     }
 
     return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
-  }, [azureAlignments]);
+  }, [t4tAlignments]);
 
-  // Check if a source word should be highlighted
-  const isSourceHighlighted = (srcIdx: number): boolean => {
-    // Highlight if this source is hovered
-    if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) return true;
-
-    // Highlight if another source word in the same alignment group is hovered
-    if (hoveredSource?.key === key) {
-      const thisGroup = alignmentBySourceIdx.get(srcIdx);
-      const hoveredGroup = alignmentBySourceIdx.get(hoveredSource.wordIdx);
-      if (thisGroup && hoveredGroup && thisGroup === hoveredGroup) return true;
+  // Get highlight intensity for a source word (gap-based confidence)
+  const getSourceHighlightIntensity = (srcIdx: number): HighlightIntensity => {
+    // No highlight for words without alignment
+    if (!alignmentBySourceIdx.has(srcIdx)) {
+      return 'none';
     }
 
-    // Highlight if a target word in the same alignment group is hovered
-    // Use the alignment group to get ALL source words, not just direct mapping
+    // Direct hover on this word = always strong
+    if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) {
+      return 'strong';
+    }
+
+    // Check if a target word in the same alignment group is hovered
     if (hoveredTarget?.key === key) {
       const hoveredTargetGroup = alignmentByTargetIdx.get(hoveredTarget.wordIdx);
-      if (hoveredTargetGroup && hoveredTargetGroup.sourceWords.includes(srcIdx)) return true;
+      if (hoveredTargetGroup && hoveredTargetGroup.sourceWords.includes(srcIdx)) {
+        // Get info for this source->hovered target pair
+        const pairKey = `${srcIdx}-${hoveredTarget.wordIdx}`;
+        const info = hoveredTargetGroup.pairInfo?.get(pairKey);
+        // Default to confident for backward compat or missing data
+        return getHighlightIntensity(info?.confident ?? true);
+      }
     }
 
-    return false;
+    return 'none';
   };
 
-  // Check if a target word should be highlighted
-  const isTargetHighlighted = (tgtIdx: number): boolean => {
-    // Highlight if this target is hovered
-    if (hoveredTarget?.key === key && hoveredTarget.wordIdx === tgtIdx) return true;
-
-    // Highlight if another target word in the same alignment group is hovered
-    if (hoveredTarget?.key === key) {
-      const thisGroup = alignmentByTargetIdx.get(tgtIdx);
-      const hoveredGroup = alignmentByTargetIdx.get(hoveredTarget.wordIdx);
-      if (thisGroup && hoveredGroup && thisGroup === hoveredGroup) return true;
+  // Get highlight intensity for a target word (gap-based confidence)
+  const getTargetHighlightIntensity = (tgtIdx: number): HighlightIntensity => {
+    // No highlight for words without alignment
+    if (!alignmentByTargetIdx.has(tgtIdx)) {
+      return 'none';
     }
 
-    // Highlight if a source word that aligns to this target is hovered
+    // Direct hover on this word = always strong
+    if (hoveredTarget?.key === key && hoveredTarget.wordIdx === tgtIdx) {
+      return 'strong';
+    }
+
+    // Check if a source word that aligns to this target is hovered
     if (hoveredSource?.key === key) {
       const group = alignmentBySourceIdx.get(hoveredSource.wordIdx);
-      if (group && group.targetWords.includes(tgtIdx)) return true;
+      if (group && group.targetWords.includes(tgtIdx)) {
+        // Get info for hovered source -> this target pair
+        const pairKey = `${hoveredSource.wordIdx}-${tgtIdx}`;
+        const info = group.pairInfo?.get(pairKey);
+        // Default to confident for backward compat or missing data
+        return getHighlightIntensity(info?.confident ?? true);
+      }
     }
 
-    return false;
+    return 'none';
   };
 
   // Get punctuation after a specific token index
@@ -132,15 +159,16 @@ function AlignedSentence({
           const punctBefore = getSrcPunctBefore(idx);
           const punctAfter = getSrcPunctAfter(idx);
           const isLast = idx === srcTokens.length - 1;
+          const intensity = getSourceHighlightIntensity(idx);
+          const highlightClass = getHighlightClass(intensity);
+          const hasAlignment = alignmentBySourceIdx.has(idx);
+          // Grey hover for words with no alignment, normal hover for aligned words
+          const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-gray-400/50 dark:hover:bg-gray-500/50 rounded-sm';
           return (
             <span key={idx}>
               {punctBefore}
               <span
-                className={`cursor-pointer ${
-                  isSourceHighlighted(idx)
-                    ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
-                    : 'hover:bg-base-300/30'
-                }`}
+                className={`cursor-pointer ${highlightClass || hoverClass}`}
                 onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, idx)}
                 onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
               >
@@ -158,19 +186,20 @@ function AlignedSentence({
   return (
     <span className="inline">
       {tgtPunctuation.beforeFirst && <span>{tgtPunctuation.beforeFirst}</span>}
-      {azureTokens.map((token, idx) => {
+      {t4tTokens.map((token, idx) => {
         const punctBefore = getTgtPunctBefore(idx);
         const punctAfter = getTgtPunctAfter(idx);
-        const isLast = idx === azureTokens.length - 1;
+        const isLast = idx === t4tTokens.length - 1;
+        const intensity = getTargetHighlightIntensity(idx);
+        const highlightClass = getHighlightClass(intensity);
+        const hasAlignment = alignmentByTargetIdx.has(idx);
+        // Grey hover for words with no alignment, normal hover for aligned words
+        const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-gray-400/50 dark:hover:bg-gray-500/50 rounded-sm';
         return (
           <span key={idx}>
             {punctBefore}
             <span
-              className={`cursor-pointer ${
-                isTargetHighlighted(idx)
-                  ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
-                  : 'hover:bg-base-300/30'
-              }`}
+              className={`cursor-pointer ${highlightClass || hoverClass}`}
               onMouseEnter={() => setTargetHover(paragraphIdx, sentenceIdx, idx)}
               onMouseLeave={() => setTargetHover(paragraphIdx, sentenceIdx, null)}
             >

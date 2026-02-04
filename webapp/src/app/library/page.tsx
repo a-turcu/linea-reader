@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation';
 import { FiPlus, FiSettings } from 'react-icons/fi';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
+import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
+import { translatePage } from '@/services/translationService';
 import type { Book, BookContent, Paragraph } from '@/types/book';
-import { parseEpub } from '@/lib/epubParser';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
 import DeleteConfirmDialog from './components/DeleteConfirmDialog';
@@ -50,6 +51,54 @@ export default function LibraryPage() {
     }
   };
 
+  // Number of pages to translate on initial import
+  const INITIAL_PAGES_TO_TRANSLATE = 5;
+
+  // Start translation in background after import (first 5 pages only)
+  const startBackgroundTranslation = async (
+    book: Book,
+    paragraphs: Paragraph[]
+  ) => {
+    console.log(`[Background] Starting translation for "${book.title}"...`);
+
+    const pages = calculatePages(paragraphs);
+    const pagesToTranslate = Math.min(INITIAL_PAGES_TO_TRANSLATE, pages.length);
+    console.log(`[Background] Book has ${pages.length} pages, translating first ${pagesToTranslate}`);
+
+    for (let pageIndex = 0; pageIndex < pagesToTranslate; pageIndex++) {
+      try {
+        const range = getParagraphsForPage(pages, pageIndex);
+        if (!range) continue;
+
+        // Get paragraphs for this page
+        const pageParagraphs = paragraphs
+          .slice(range.start, range.end)
+          .map(p => ({ index: p.index, text: p.originalText }));
+
+        console.log(`[Background] Translating page ${pageIndex + 1}/${pagesToTranslate} (${pageParagraphs.length} paragraphs)...`);
+
+        // Translate
+        const results = await translatePage(
+          pageParagraphs,
+          book.sourceLanguage,
+          book.targetLanguage
+        );
+
+        // Cache results to IndexedDB
+        for (const [index, translation] of results) {
+          await storageService.saveTranslation(book.id, index, translation);
+        }
+
+        console.log(`[Background] Page ${pageIndex + 1}/${pagesToTranslate} complete`);
+      } catch (error) {
+        console.error(`[Background] Failed to translate page ${pageIndex + 1}:`, error);
+        // Continue with next page even if one fails
+      }
+    }
+
+    console.log(`[Background] Initial translation complete for "${book.title}" (${pagesToTranslate} pages)`);
+  };
+
   const handleImport = async (
     file: File,
     title: string,
@@ -57,60 +106,33 @@ export default function LibraryPage() {
     targetLanguage: string
   ) => {
     try {
-      const extension = file.name.split('.').pop()?.toLowerCase();
-      let paragraphs: Paragraph[];
-      let bookMetadata: Partial<Book> = {};
+      // Read file content
+      const text = await file.text();
 
-      if (extension === 'epub') {
-        // Parse EPUB file
-        console.log('[Import] Parsing EPUB file...');
-        const parsed = await parseEpub(file);
+      // Parse into paragraphs (split on double newlines or single newlines for TXT)
+      const rawParagraphs = text
+        .split(/\n\s*\n/)
+        .map(p => p.trim())
+        .filter(p => p.length > 0);
 
-        paragraphs = parsed.paragraphs;
-        bookMetadata = {
-          title: parsed.title || title,
-          author: parsed.author,
-          format: 'epub',
-          coverImageUrl: parsed.coverImageUrl,
-        };
-
-        console.log(`[Import] Extracted ${paragraphs.length} paragraphs from EPUB`);
-        const headingCount = paragraphs.filter(p => p.elementType === 'heading').length;
-        console.log(`[Import] Found ${headingCount} headings`);
-      } else {
-        // Parse TXT file
-        const text = await file.text();
-
-        // Parse into paragraphs (split on double newlines)
-        const rawParagraphs = text
-          .split(/\n\s*\n/)
-          .map(p => p.trim())
-          .filter(p => p.length > 0);
-
-        // Create paragraphs array
-        paragraphs = rawParagraphs.map((text, index) => ({
-          index,
-          originalText: text,
-          status: 'pending' as const,
-        }));
-
-        bookMetadata = { format: 'txt' };
-      }
+      // Create paragraphs array
+      const paragraphs: Paragraph[] = rawParagraphs.map((text, index) => ({
+        index,
+        originalText: text,
+        status: 'pending' as const
+      }));
 
       // Create book metadata
       const book: Book = {
         id: crypto.randomUUID(),
-        title: bookMetadata.title || title,
-        author: bookMetadata.author,
+        title,
         sourceLanguage,
         targetLanguage,
         createdAt: Date.now(),
         updatedAt: Date.now(),
         progress: 0,
         paragraphCount: paragraphs.length,
-        translationHidden: true, // Start with translation hidden for self-testing
-        format: bookMetadata.format,
-        coverImageUrl: bookMetadata.coverImageUrl,
+        translationHidden: true // Start with translation hidden for self-testing
       };
 
       // Create book content
@@ -126,7 +148,8 @@ export default function LibraryPage() {
       // Update store
       addBook(book);
 
-      // Translation happens when the book is opened in the Reader
+      // Start background translation (don't await - runs async)
+      startBackgroundTranslation(book, paragraphs);
     } catch (error) {
       console.error('Failed to import file:', error);
       alert('Failed to import file. Please try again.');

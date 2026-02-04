@@ -2,18 +2,24 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { FiArrowLeft, FiSliders, FiRefreshCw } from 'react-icons/fi';
+import { FiArrowLeft, FiSliders, FiRefreshCw, FiDownload } from 'react-icons/fi';
 import { useReaderStore } from '@/store/readerStore';
 import FontSettingsPanel from '@/components/FontSettingsPanel';
+import TranslationProgress from './TranslationProgress';
 
 interface ReaderHeaderProps {
   title: string;
   onRetranslate?: () => void;
   isTranslating?: boolean;
+  onOpenTranslateModal?: () => void;
+  translationActivity?: {
+    pageIndex: number;
+    phase: 'translating' | 'aligning';
+  } | null;
 }
 
-export default function ReaderHeader({ title, onRetranslate, isTranslating }: ReaderHeaderProps) {
-  const { wordOverlayVisible, toggleWordOverlay, translationHidden, toggleTranslationHidden } = useReaderStore();
+export default function ReaderHeader({ title, onRetranslate, isTranslating, onOpenTranslateModal, translationActivity }: ReaderHeaderProps) {
+  const { translationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
 
   return (
@@ -24,21 +30,13 @@ export default function ReaderHeader({ title, onRetranslate, isTranslating }: Re
         </Link>
       </div>
 
-      <div className="flex-1 px-4">
+      <div className="flex-1 px-4 flex items-center gap-4">
         <h1 className="text-lg font-semibold truncate">{title}</h1>
+        <TranslationProgress activity={translationActivity ?? null} />
       </div>
 
       <div className="flex-none flex items-center gap-1">
-        {/* Word-for-word overlay toggle */}
-        <button
-          className={`btn btn-sm btn-square ${wordOverlayVisible ? 'btn-primary' : 'btn-ghost'}`}
-          onClick={toggleWordOverlay}
-          title="Toggle word-for-word overlay (W)"
-        >
-          <span className="text-xs font-bold">W</span>
-        </button>
-
-        {/* Thought-for-thought translation toggle */}
+        {/* Translation toggle */}
         <button
           className={`btn btn-sm btn-square ${translationHidden ? 'btn-primary' : 'btn-ghost'}`}
           onClick={toggleTranslationHidden}
@@ -46,6 +44,26 @@ export default function ReaderHeader({ title, onRetranslate, isTranslating }: Re
         >
           <span className="text-sm font-bold">T</span>
         </button>
+
+        {/* View mode toggle */}
+        <button
+          className={`btn btn-sm btn-square ${viewMode === 'interlinear' ? 'btn-primary' : 'btn-ghost'}`}
+          onClick={() => setViewMode(viewMode === 'side-by-side' ? 'interlinear' : 'side-by-side')}
+          title="Toggle interlinear view (V)"
+        >
+          <span className="text-xs font-bold">V</span>
+        </button>
+
+        {/* Translate ahead button */}
+        {onOpenTranslateModal && (
+          <button
+            className="btn btn-sm btn-square btn-ghost"
+            onClick={onOpenTranslateModal}
+            title="Translate pages ahead"
+          >
+            <FiDownload className="w-4 h-4" />
+          </button>
+        )}
 
         {/* Retranslate button */}
         {onRetranslate && (
