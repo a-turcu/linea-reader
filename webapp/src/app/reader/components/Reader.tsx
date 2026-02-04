@@ -34,13 +34,13 @@ const PAGES_PER_BATCH = 5;
 
 /**
  * Check if a paragraph translation has gaps (empty or missing sentences).
- * A gap is when the translation exists but the azure field is empty/missing.
+ * A gap is when the translation exists but the t4t field is empty/missing.
  */
 function hasTranslationGaps(translation: ParagraphTranslation): boolean {
   if (!translation.sentences || translation.sentences.length === 0) {
     return true;
   }
-  return translation.sentences.some(s => !s.azure || s.azure.trim() === '');
+  return translation.sentences.some(s => !s.t4t || s.t4t.trim() === '');
 }
 
 export default function Reader({ bookId }: ReaderProps) {
@@ -128,7 +128,7 @@ export default function Reader({ bookId }: ReaderProps) {
                     allTranslated = false;
                   }
                   // Check if aligned (any sentence has alignments)
-                  const hasAlignments = translation.sentences.some(s => s.azureAlignments !== null);
+                  const hasAlignments = translation.sentences.some(s => s.t4tAlignments !== null);
                   if (!hasAlignments) {
                     allAligned = false;
                   }
@@ -238,14 +238,32 @@ export default function Reader({ bookId }: ReaderProps) {
         .slice(range.start, range.end)
         .map(p => ({ index: p.index, text: p.originalText }));
 
-      // If retranslating partial, only include paragraphs with gaps
-      if (forceRetranslate && currentState === 'partial') {
-        pageParagraphs = pageParagraphs.filter(p => {
-          const trans = translations.get(p.index);
-          return !trans || hasTranslationGaps(trans);
-        });
-      }
+      // Smart skipping: Filter out paragraphs that are already fully translated
+      // This prevents re-translating content that already exists
+      pageParagraphs = pageParagraphs.filter(p => {
+        const existing = translations.get(p.index);
+        if (!existing) return true; // No translation - include
+        if (hasTranslationGaps(existing)) return true; // Has gaps - include
+        return false; // Already complete - skip
+      });
 
+      // If nothing to translate, mark page complete and return early
+      if (pageParagraphs.length === 0) {
+        console.log(`Page ${pageIndex + 1}: All paragraphs already translated, skipping`);
+        // Check if all paragraphs have alignments to determine final state
+        let allAligned = true;
+        for (let i = range.start; i < range.end; i++) {
+          const trans = translations.get(i);
+          if (trans && !trans.sentences.some(s => s.t4tAlignments !== null)) {
+            allAligned = false;
+            break;
+          }
+        }
+        setPageTranslationStates(prev => new Map(prev).set(pageIndex, allAligned ? 'complete' : 'translated'));
+        translatingPagesRef.current.delete(pageIndex);
+        abortControllersRef.current.delete(pageIndex);
+        return;
+      }
 
       // PHASE 1: Fast translation (no alignment)
       const fastResults = await translatePageFast(
@@ -306,8 +324,20 @@ export default function Reader({ bookId }: ReaderProps) {
         await storageService.saveTranslation(bookId, index, translation);
       }
 
-      // Mark as complete
-      setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'complete'));
+      // Check if ALL paragraphs on the page are now complete (including previously translated ones)
+      // This handles the case where we only translated some paragraphs
+      let allComplete = true;
+      for (let i = range.start; i < range.end; i++) {
+        // Check the updated translations map
+        const trans = alignedResults.get(i) || translations.get(i);
+        if (!trans || hasTranslationGaps(trans) || !trans.sentences.some(s => s.t4tAlignments !== null)) {
+          allComplete = false;
+          break;
+        }
+      }
+
+      // Mark as complete if all paragraphs are done
+      setPageTranslationStates(prev => new Map(prev).set(pageIndex, allComplete ? 'complete' : 'translated'));
 
     } catch (error) {
       // Check if this was an abort
@@ -500,7 +530,7 @@ export default function Reader({ bookId }: ReaderProps) {
         hasAllTranslations = false;
         break;
       }
-      if (!trans.sentences.some(s => s.azureAlignments !== null)) {
+      if (!trans.sentences.some(s => s.t4tAlignments !== null)) {
         allAligned = false;
       }
     }

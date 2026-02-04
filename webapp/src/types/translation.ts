@@ -12,10 +12,10 @@ export interface ParagraphTranslation {
 
 export interface SentenceTranslation {
   original: string;
-  azure: string;          // T4T (thought-for-thought) translation
+  t4t: string;            // T4T (thought-for-thought) translation
   srcTokens: string[];
-  azureTokens: string[];
-  azureAlignments: AlignmentGroup[] | null;  // null if alignment was skipped
+  t4tTokens: string[];
+  t4tAlignments: AlignmentGroup[] | null;  // null if alignment was skipped
 }
 
 export interface AlignmentPairInfo {
@@ -71,10 +71,10 @@ export interface TimingInfo {
 export interface TranslateParagraphResponse {
   sentences: Array<{
     original: string;
-    azure: string;
+    t4t: string;
     src_tokens: string[];
-    azure_tokens: string[];
-    azure_alignments: RawAlignment | null;  // null if skip_alignment was true
+    t4t_tokens: string[];
+    t4t_alignments: RawAlignment | null;  // null if skip_alignment was true
   }>;
   timing?: TimingInfo;
 }
@@ -97,7 +97,7 @@ export interface AlignSentencesRequest {
 
 export interface AlignedSentenceResult {
   original: string;
-  azure_alignments: RawAlignment;
+  t4t_alignments: RawAlignment;
 }
 
 export interface AlignSentencesResponse {

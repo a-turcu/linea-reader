@@ -1,7 +1,7 @@
 /**
  * Translation Service - API client for the server
  *
- * Uses Groq LLM for T4T (thought-for-thought) translations with Azure fallback.
+ * Uses Groq LLM for T4T (thought-for-thought) translations.
  */
 
 import type {
@@ -30,7 +30,7 @@ export interface TranslationContext {
 
 /**
  * Translate a paragraph using the server's /translate-paragraph endpoint.
- * Uses Groq LLM for T4T translation with Azure fallback.
+ * Uses Groq LLM for T4T translation.
  *
  * @param signal Optional AbortSignal to cancel the request
  * @param context Optional context for server logging (book title, page number)
@@ -72,11 +72,11 @@ export async function translateParagraph(
   // Convert raw response to our internal format with alignment groups (or null)
   const sentences: SentenceTranslation[] = data.sentences.map(s => ({
     original: s.original,
-    azure: s.azure,
+    t4t: s.t4t,
     srcTokens: s.src_tokens,
-    azureTokens: s.azure_tokens,
-    azureAlignments: s.azure_alignments
-      ? convertSimAlignToGroups(s.azure_alignments, s.src_tokens, s.azure_tokens)
+    t4tTokens: s.t4t_tokens,
+    t4tAlignments: s.t4t_alignments
+      ? convertSimAlignToGroups(s.t4t_alignments, s.src_tokens, s.t4t_tokens)
       : null
   }));
 
@@ -133,7 +133,7 @@ export async function splitSentences(
 export async function checkServerHealth(): Promise<{
   status: string;
   model_loaded: boolean;
-  azure_configured: boolean;
+  groq_configured: boolean;
 }> {
   const response = await fetch(`${API_BASE}/health`);
   if (!response.ok) {
@@ -142,35 +142,6 @@ export async function checkServerHealth(): Promise<{
   return response.json();
 }
 
-/**
- * Translate paragraph with simple fallback (Azure only)
- * Used when Groq/alignment is not needed
- */
-export async function translateSimple(
-  text: string,
-  sourceLang: string,
-  targetLang: string
-): Promise<string> {
-  const response = await fetch(`${API_BASE}/translate/azure`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      text,
-      source_lang: sourceLang,
-      target_lang: targetLang
-    })
-  });
-
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Translation failed: ${error}`);
-  }
-
-  const data = await response.json();
-  return data.translated;
-}
 
 const MAX_WORDS = 2600;
 
@@ -300,10 +271,10 @@ function createPassthroughTranslation(text: string): ParagraphTranslation {
 
   const sentence: SentenceTranslation = {
     original: text.trim(),
-    azure: text.trim(),      // Same as original (no translation)
+    t4t: text.trim(),        // Same as original (no translation)
     srcTokens: tokens,
-    azureTokens: tokens,     // Same tokens
-    azureAlignments: alignments,
+    t4tTokens: tokens,       // Same tokens
+    t4tAlignments: alignments,
   };
 
   return {
@@ -651,8 +622,8 @@ export async function translatePage(
       const origTrailingQuote = getTrailingQuote(sentence.original);
       if (origTrailingQuote) {
         // Add the quote to translation if it doesn't already end with one
-        if (sentence.azure && !endsWithQuote(sentence.azure)) {
-          sentence.azure = sentence.azure + origTrailingQuote;
+        if (sentence.t4t && !endsWithQuote(sentence.t4t)) {
+          sentence.t4t = sentence.t4t + origTrailingQuote;
         }
       }
     }
@@ -782,12 +753,12 @@ export async function alignTranslations(
     for (let i = 0; i < para.sentences.length; i++) {
       const sentence = para.sentences[i];
       // Only align sentences that don't have alignments yet
-      if (sentence.azureAlignments === null) {
+      if (sentence.t4tAlignments === null) {
         sentencesToAlign.push({
           original: sentence.original,
-          translation: sentence.azure,
+          translation: sentence.t4t,
           src_tokens: sentence.srcTokens,
-          tgt_tokens: sentence.azureTokens
+          tgt_tokens: sentence.t4tTokens
         });
         sentenceMapping.push({ paraIndex, sentenceIndex: i });
       }
@@ -846,10 +817,10 @@ export async function alignTranslations(
       // Clone sentence and add alignments
       para.sentences[mapping.sentenceIndex] = {
         ...sentence,
-        azureAlignments: convertSimAlignToGroups(
-          alignment.azure_alignments,
+        t4tAlignments: convertSimAlignToGroups(
+          alignment.t4t_alignments,
           sentence.srcTokens,
-          sentence.azureTokens
+          sentence.t4tTokens
         )
       };
     }

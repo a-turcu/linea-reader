@@ -21,7 +21,7 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
   const [sourceLineGroups, setSourceLineGroups] = useState<number[][] | null>(null);
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
 
-  const { srcTokens, azureTokens, azureAlignments, original, azure } = sentence;
+  const { srcTokens, t4tTokens, t4tAlignments, original, t4t } = sentence;
   const key = `${paragraphIdx}-${sentenceIdx}`;
 
   // Build alignment lookups (handles null alignments)
@@ -30,13 +30,13 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
     const byTargetIdx = new Map<number, AlignmentGroup>();
 
     // Handle null alignments (translation complete, alignment pending)
-    if (!azureAlignments) {
+    if (!t4tAlignments) {
       return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
     }
 
     const seenGroupIds = new Set<number>();
 
-    for (const group of azureAlignments) {
+    for (const group of t4tAlignments) {
       if (group && !seenGroupIds.has(group.groupId)) {
         seenGroupIds.add(group.groupId);
         for (const srcIdx of group.sourceWords) {
@@ -49,11 +49,11 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
     }
 
     return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
-  }, [azureAlignments]);
+  }, [t4tAlignments]);
 
   // Punctuation
   const srcPunctuation = useMemo(() => extractPunctuation(original, srcTokens), [original, srcTokens]);
-  const tgtPunctuation = useMemo(() => extractPunctuation(azure, azureTokens), [azure, azureTokens]);
+  const tgtPunctuation = useMemo(() => extractPunctuation(t4t, t4tTokens), [t4t, t4tTokens]);
 
   // Get highlight intensity for a source word (graded highlighting)
   const getSourceHighlightIntensity = (srcIdx: number): HighlightIntensity => {
@@ -162,7 +162,7 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
     if (!sourceLineGroups || sourceLineGroups.length === 0) return [];
 
     const totalSrc = srcTokens.length;
-    const totalTgt = azureTokens.length;
+    const totalTgt = t4tTokens.length;
     if (totalTgt === 0) return sourceLineGroups.map(() => []);
 
     // Single line — all T4T tokens on that line
@@ -171,7 +171,7 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
     }
 
     // Compute effective source position for each T4T token
-    const effectiveSrcPos = computeEffectiveSrcPositions(totalTgt, azureAlignments, totalSrc);
+    const effectiveSrcPos = computeEffectiveSrcPositions(totalTgt, t4tAlignments, totalSrc);
 
     // If no alignment data at all, fall back to proportional
     if (!effectiveSrcPos) {
@@ -223,7 +223,7 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
       const end = splits[i + 1];
       return Array.from({ length: end - start }, (_, j) => start + j);
     });
-  }, [sourceLineGroups, srcTokens.length, azureTokens.length, azureAlignments]);
+  }, [sourceLineGroups, srcTokens.length, t4tTokens.length, t4tAlignments]);
 
   const hasLines = sourceLineGroups && sourceLineGroups.length > 0;
 
@@ -294,7 +294,7 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
                       onMouseEnter={() => setTargetHover(paragraphIdx, sentenceIdx, tgtIdx)}
                       onMouseLeave={() => setTargetHover(paragraphIdx, sentenceIdx, null)}
                     >
-                      {azureTokens[tgtIdx]}
+                      {t4tTokens[tgtIdx]}
                     </span>
                     {punctAfter}{!isLastOnLine && ' '}
                   </span>
@@ -315,16 +315,16 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
  */
 function computeEffectiveSrcPositions(
   totalTgt: number,
-  azureAlignments: AlignmentGroup[] | null,
+  t4tAlignments: AlignmentGroup[] | null,
   totalSrc: number,
 ): number[] | null {
   // Handle null alignments
-  if (!azureAlignments) return null;
+  if (!t4tAlignments) return null;
 
   const positions: (number | null)[] = new Array(totalTgt).fill(null);
 
   const seenGroupIds = new Set<number>();
-  for (const group of azureAlignments) {
+  for (const group of t4tAlignments) {
     if (group && !seenGroupIds.has(group.groupId)) {
       seenGroupIds.add(group.groupId);
       // Use median source position for this alignment group

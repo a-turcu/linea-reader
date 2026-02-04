@@ -2,7 +2,7 @@
 Interlinear Reader API Server
 Backend for the Chrome extension and webapp
 - Word alignment using simalign
-- Translation proxy for Azure Translator and Groq LLM
+- Translation using Groq LLM
 - Sentence splitting using spaCy
 - Paragraph translation with alignment
 """
@@ -10,8 +10,6 @@ Backend for the Chrome extension and webapp
 import sys
 import os
 import re
-import json
-import uuid
 import asyncio
 import time
 from contextlib import asynccontextmanager
@@ -21,7 +19,6 @@ from functools import lru_cache
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'simalign'))
 
 from dotenv import load_dotenv
-import httpx
 from groq import Groq
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -34,16 +31,10 @@ import spacy
 load_dotenv()
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-AZURE_API_KEY = os.getenv("AZURE_API_KEY")
-AZURE_REGION = os.getenv("AZURE_REGION", "westeurope")
-AZURE_ENDPOINT = "https://api.cognitive.microsofttranslator.com/translate"
 
 
 # Initialize Groq client
 groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
-
-# Global HTTP client for Azure API calls (avoids connection overhead per request)
-http_client: httpx.AsyncClient | None = None
 
 # Import simalign after path setup
 from simalign import SentenceAligner
@@ -96,7 +87,7 @@ def get_device():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global aligner, http_client
+    global aligner
 
     # Detect best device for SimAlign
     device = get_device()
@@ -122,16 +113,9 @@ async def lifespan(app: FastAPI):
             print(f"Warning: Could not load {lang} model: {e}", flush=True)
     print("spaCy models loaded!", flush=True)
 
-    # Initialize global HTTP client for Azure API (connection pooling)
-    http_client = httpx.AsyncClient(timeout=60.0)
-    print("HTTP client initialized!", flush=True)
-
     yield
 
     # Cleanup
-    if http_client:
-        await http_client.aclose()
-        http_client = None
     aligner = None
     nlp_models.clear()
 
@@ -225,59 +209,11 @@ async def health_check():
     return {
         "status": "ok",
         "model_loaded": aligner is not None,
-        "azure_configured": AZURE_API_KEY is not None,
         "groq_configured": GROQ_API_KEY is not None
     }
 
 
 # ============== Translation Proxy Endpoints ==============
-
-class AzureTranslateRequest(BaseModel):
-    text: str
-    source_lang: str = "nl"
-    target_lang: str = "en"
-
-
-class AzureTranslateResponse(BaseModel):
-    translated: str
-
-
-@app.post("/translate/azure", response_model=AzureTranslateResponse)
-async def translate_azure(request: AzureTranslateRequest):
-    """Proxy endpoint for Azure Translator API"""
-    if not AZURE_API_KEY:
-        raise HTTPException(status_code=500, detail="Azure API key not configured")
-    if not http_client:
-        raise HTTPException(status_code=503, detail="HTTP client not initialized")
-
-    url = f"{AZURE_ENDPOINT}?api-version=3.0&from={request.source_lang}&to={request.target_lang}"
-
-    try:
-        response = await http_client.post(
-            url,
-            headers={
-                "Ocp-Apim-Subscription-Key": AZURE_API_KEY,
-                "Ocp-Apim-Subscription-Region": AZURE_REGION,
-                "Content-Type": "application/json",
-                "X-ClientTraceId": str(uuid.uuid4())
-            },
-            json=[{"text": request.text}],
-            timeout=30.0
-        )
-        response.raise_for_status()
-        data = response.json()
-
-        if not data or not data[0].get("translations"):
-            raise HTTPException(status_code=500, detail="Invalid Azure response")
-
-        return AzureTranslateResponse(
-            translated=data[0]["translations"][0]["text"]
-        )
-    except httpx.HTTPStatusError as e:
-        raise HTTPException(status_code=e.response.status_code, detail=f"Azure API error: {e}")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Azure translation error: {str(e)}")
-
 
 class GroqTranslateRequest(BaseModel):
     text: str
@@ -429,10 +365,10 @@ class GradedPair(BaseModel):
 
 class SentenceResult(BaseModel):
     original: str
-    azure: str  # T4T (thought-for-thought) translation
+    t4t: str  # T4T (thought-for-thought) translation
     src_tokens: List[str]
-    azure_tokens: List[str]
-    azure_alignments: Optional[Dict[str, Any]] = None  # fwd, primary, and graded (None if skip_alignment)
+    t4t_tokens: List[str]
+    t4t_alignments: Optional[Dict[str, Any]] = None  # fwd, primary, and graded (None if skip_alignment)
 
 
 class TimingInfo(BaseModel):
@@ -445,32 +381,6 @@ class TimingInfo(BaseModel):
 class ParagraphTranslateResponse(BaseModel):
     sentences: List[SentenceResult]
     timing: Optional[TimingInfo] = None
-
-
-async def translate_azure_internal(text: str, source_lang: str, target_lang: str) -> str:
-    """Internal Azure translation helper"""
-    if not AZURE_API_KEY:
-        raise HTTPException(status_code=500, detail="Azure API key not configured")
-    if not http_client:
-        raise HTTPException(status_code=503, detail="HTTP client not initialized")
-
-    url = f"{AZURE_ENDPOINT}?api-version=3.0&from={source_lang}&to={target_lang}"
-
-    response = await http_client.post(
-        url,
-        headers={
-            "Ocp-Apim-Subscription-Key": AZURE_API_KEY,
-            "Ocp-Apim-Subscription-Region": AZURE_REGION,
-            "Content-Type": "application/json",
-            "X-ClientTraceId": str(uuid.uuid4())
-        },
-        json=[{"text": text}],
-        timeout=60.0
-    )
-    response.raise_for_status()
-    data = response.json()
-    return data[0]["translations"][0]["text"]
-
 
 
 # ============== LLM Translation ==============
@@ -642,37 +552,20 @@ async def translate_llm_internal(
     return translations, llm_time_ms
 
 
-async def translate_with_fallback(
+async def translate_with_groq(
     sentences: List[str],
     source_lang: str,
     target_lang: str
 ) -> tuple[List[str], float]:
     """
-    Translate with graceful fallback:
-    1. Try LLM translation (Groq)
-    2. If fails, fall back to Azure
+    Translate sentences using Groq LLM.
 
     Returns (translations, llm_time_ms)
+    Raises HTTPException on failure (no fallback).
     """
-    try:
-        translations, llm_time_ms = await translate_llm_internal(sentences, source_lang, target_lang)
-        translations = validate_and_repair_translations(sentences, translations)
-        return (translations, llm_time_ms)
-    except Exception as e:
-        print(f"[WARN] LLM translation failed, falling back to Azure: {e}", flush=True)
-
-        # Fallback: Azure only (using pipe separator method)
-        azure_start = time.perf_counter()
-        joined = " | ".join(sentences)
-        azure_result = await translate_azure_internal(joined, source_lang, target_lang)
-        azure_time_ms = (time.perf_counter() - azure_start) * 1000
-        azure_translations = [s.strip() for s in azure_result.split(" | ")]
-
-        # Pad if needed
-        while len(azure_translations) < len(sentences):
-            azure_translations.append("")
-
-        return (azure_translations[:len(sentences)], azure_time_ms)
+    translations, llm_time_ms = await translate_llm_internal(sentences, source_lang, target_lang)
+    translations = validate_and_repair_translations(sentences, translations)
+    return (translations, llm_time_ms)
 
 
 # ============== Alignment Methods ==============
@@ -969,7 +862,7 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
     Pipeline:
     1. Truncate to MAX_WORDS (2600) if needed
     2. Split text into sentences using spaCy
-    3. Translate via triplet (single LLM) or Azure+Groq (parallel) based on feature flag
+    3. Translate via Groq LLM
     4. Align each sentence pair using SimAlign
 
     Returns structured translation data for each sentence with timing info.
@@ -1021,8 +914,8 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
         if not sentences:
             return ParagraphTranslateResponse(sentences=[], timing=TimingInfo())
 
-        # Step 2: Translate using LLM with Azure fallback
-        translations, llm_time_ms = await translate_with_fallback(
+        # Step 2: Translate using Groq LLM
+        translations, llm_time_ms = await translate_with_groq(
             sentences, request.source_lang, request.target_lang
         )
 
@@ -1035,14 +928,14 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
             for i, orig in enumerate(sentences):
                 translation = translations[i] if i < len(translations) else ""
                 src_tokens = tokenize(orig)
-                azure_tokens = tokenize(translation)
+                t4t_tokens = tokenize(translation)
 
                 results.append(SentenceResult(
                     original=orig,
-                    azure=translation,
+                    t4t=translation,
                     src_tokens=src_tokens,
-                    azure_tokens=azure_tokens,
-                    azure_alignments=None  # No alignment
+                    t4t_tokens=t4t_tokens,
+                    t4t_alignments=None  # No alignment
                 ))
             alignment_time_ms = 0.0
         else:
@@ -1051,17 +944,17 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
                 translation = translations[i] if i < len(translations) else ""
 
                 src_tokens = tokenize(orig)
-                azure_tokens = tokenize(translation)
+                t4t_tokens = tokenize(translation)
 
                 # Get alignments (pass languages for spaCy feature extraction)
-                azure_align = align_words_internal(src_tokens, azure_tokens, request.source_lang, request.target_lang)
+                t4t_align = align_words_internal(src_tokens, t4t_tokens, request.source_lang, request.target_lang)
 
                 results.append(SentenceResult(
                     original=orig,
-                    azure=translation,
+                    t4t=translation,
                     src_tokens=src_tokens,
-                    azure_tokens=azure_tokens,
-                    azure_alignments=azure_align
+                    t4t_tokens=t4t_tokens,
+                    t4t_alignments=t4t_align
                 ))
             alignment_time_ms = (time.perf_counter() - align_start) * 1000
 
@@ -1091,68 +984,6 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
         raise HTTPException(status_code=500, detail=f"Paragraph translation error: {str(e)}")
 
 
-@app.post("/translate-paragraph-fast", response_model=ParagraphTranslateResponse)
-async def translate_paragraph_fast(request: ParagraphTranslateRequest):
-    """
-    Fast Azure-only translation for progressive loading.
-    Returns T4T (thought-for-thought) translation quickly (~200-500ms).
-    Groq fields will be empty - client should follow up with full translation.
-
-    Use this endpoint first to show something to the user quickly,
-    then call /translate-paragraph for the complete W4W translation.
-    """
-    try:
-        # Step 0: Truncate to word limit
-        text = truncate_to_word_limit(request.text, MAX_WORDS)
-
-        # Step 1: Split into sentences
-        nlp = get_nlp(request.source_lang)
-        paragraphs = [p.strip() for p in text.split('\n\n') if p.strip()]
-        sentences = []
-        for para in paragraphs:
-            doc = nlp(para)
-            para_sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
-            sentences.extend(para_sentences)
-
-        if not sentences:
-            return ParagraphTranslateResponse(sentences=[])
-
-        # Step 2: Join with pipe separator
-        joined = " | ".join(sentences)
-
-        # Step 3: Translate ONLY with Azure (fast path - no Groq)
-        azure_result = await translate_azure_internal(joined, request.source_lang, request.target_lang)
-
-        # Step 4: Split on pipes
-        azure_sentences = [s.strip() for s in azure_result.split(" | ")]
-
-        # Step 5: Process each sentence with Azure alignment only
-        results = []
-        for i, orig in enumerate(sentences):
-            azure_trans = azure_sentences[i] if i < len(azure_sentences) else ""
-
-            src_tokens = tokenize(orig)
-            azure_tokens = tokenize(azure_trans)
-
-            # Get Azure alignment
-            azure_align = align_words_internal(src_tokens, azure_tokens, request.source_lang, request.target_lang)
-
-            results.append(SentenceResult(
-                original=orig,
-                azure=azure_trans,
-                src_tokens=src_tokens,
-                azure_tokens=azure_tokens,
-                azure_alignments=azure_align
-            ))
-
-        return ParagraphTranslateResponse(sentences=results)
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Fast translation error: {str(e)}")
-
-
 # ============== Alignment-Only Endpoint ==============
 
 class SentenceForAlignment(BaseModel):
@@ -1175,7 +1006,7 @@ class AlignSentencesRequest(BaseModel):
 class AlignedSentenceResult(BaseModel):
     """Result of aligning a single sentence."""
     original: str
-    azure_alignments: Dict[str, Any]
+    t4t_alignments: Dict[str, Any]
 
 
 class AlignSentencesResponse(BaseModel):
@@ -1218,7 +1049,7 @@ async def align_sentences(request: AlignSentencesRequest):
 
             results.append(AlignedSentenceResult(
                 original=sent.original,
-                azure_alignments=alignments
+                t4t_alignments=alignments
             ))
 
         total_time_ms = (time.perf_counter() - total_start) * 1000
