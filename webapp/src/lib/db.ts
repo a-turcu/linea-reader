@@ -3,7 +3,7 @@
  */
 
 import Dexie, { type Table } from 'dexie';
-import type { Book, BookContent } from '@/types/book';
+import type { Book, BookContent, Paragraph } from '@/types/book';
 import type { ParagraphTranslation } from '@/types/translation';
 
 interface TranslationRecord {
@@ -11,15 +11,32 @@ interface TranslationRecord {
   data: ParagraphTranslation;
 }
 
+// Database-specific type to avoid Dexie's recursive type issue with TOCItem
+interface BookContentRecord {
+  bookId: string;
+  paragraphs: Paragraph[];
+  // TOC stored as JSON blob to avoid recursive type issues
+  toc?: unknown;
+}
+
 class ReaderDatabase extends Dexie {
   books!: Table<Book>;
-  bookContents!: Table<BookContent>;
+  bookContents!: Table<BookContentRecord>;
   translations!: Table<TranslationRecord>;
 
   constructor() {
     super('ReaderDB');
+
+    // Version 1: Initial schema
     this.version(1).stores({
       books: 'id, title, createdAt, updatedAt',
+      bookContents: 'bookId',
+      translations: 'key'
+    });
+
+    // Version 2: Add hash index for deduplication
+    this.version(2).stores({
+      books: 'id, title, createdAt, updatedAt, hash',
       bookContents: 'bookId',
       translations: 'key'
     });
@@ -37,6 +54,10 @@ export const storageService = {
 
   async getBook(id: string): Promise<Book | undefined> {
     return db.books.get(id);
+  },
+
+  async getBookByHash(hash: string): Promise<Book | undefined> {
+    return db.books.where('hash').equals(hash).first();
   },
 
   async getAllBooks(): Promise<Book[]> {
@@ -58,11 +79,12 @@ export const storageService = {
 
   // Book Content
   async saveBookContent(content: BookContent): Promise<void> {
-    await db.bookContents.put(content);
+    await db.bookContents.put(content as BookContentRecord);
   },
 
   async getBookContent(bookId: string): Promise<BookContent | undefined> {
-    return db.bookContents.get(bookId);
+    const record = await db.bookContents.get(bookId);
+    return record as BookContent | undefined;
   },
 
   // Translations

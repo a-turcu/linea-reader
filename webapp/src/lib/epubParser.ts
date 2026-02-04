@@ -1,24 +1,19 @@
-import ePub, { Book as EpubBook } from 'epubjs';
-import type { Paragraph, ElementType } from '@/types/book';
+import ePub, { Book as EpubBook, NavItem } from 'epubjs';
+import type { Paragraph, ElementType, TOCItem } from '@/types/book';
 import {
   detectElementTypeFromDOM,
   detectHeadingFromText,
   guessHeadingLevel,
 } from './elementTypeDetector';
+import { ImportError } from './importErrors';
+import { svgToPng, isSvgUrl } from './svgToPng';
 
 // Section interface (epubjs types are incomplete)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 interface EpubSection {
   href: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   load: (request: any) => Promise<Document>;
   unload: () => void;
-}
-
-// Extended spine type to include spineItems (not in @types/epubjs)
-interface ExtendedSpine {
-  spineItems?: EpubSection[];
-  each?: (callback: (section: EpubSection) => void) => void;
 }
 
 export interface ParsedEpub {
@@ -27,6 +22,12 @@ export interface ParsedEpub {
   language?: string;
   coverImageUrl?: string;
   paragraphs: Paragraph[];
+  publisher?: string;
+  description?: string;
+  series?: string;
+  seriesIndex?: number;
+  subtitle?: string;
+  toc?: TOCItem[];
 }
 
 export interface ParseOptions {
@@ -52,8 +53,23 @@ export async function parseEpub(
   file: File,
   options: ParseOptions = {}
 ): Promise<ParsedEpub> {
+  // Validate file
+  if (!file || file.size === 0) {
+    throw new ImportError('File is empty', 'EMPTY_FILE');
+  }
+  if (!file.name.toLowerCase().endsWith('.epub')) {
+    throw new ImportError('Not an EPUB file', 'INVALID_FORMAT');
+  }
+
   const opts = { ...DEFAULT_OPTIONS, ...options };
-  const arrayBuffer = await file.arrayBuffer();
+  let arrayBuffer: ArrayBuffer;
+
+  try {
+    arrayBuffer = await file.arrayBuffer();
+  } catch {
+    throw new ImportError('Failed to read file', 'PARSE_ERROR');
+  }
+
   console.log('[EPUB] Creating book from ArrayBuffer, size:', arrayBuffer.byteLength);
 
   const book = ePub(arrayBuffer);
@@ -77,6 +93,10 @@ export async function parseEpub(
   const metadata = await extractMetadata(book);
   console.log('[EPUB] Metadata:', metadata);
 
+  // Extract TOC
+  const toc = await extractTOC(book);
+  console.log('[EPUB] TOC items:', toc.length);
+
   // Extract content from all spine sections
   const paragraphs = await extractContent(book, opts);
   console.log('[EPUB] Total paragraphs extracted:', paragraphs.length);
@@ -84,23 +104,63 @@ export async function parseEpub(
   return {
     ...metadata,
     paragraphs,
+    toc,
   };
 }
 
 /**
  * Extract book metadata
  */
-async function extractMetadata(book: EpubBook): Promise<Omit<ParsedEpub, 'paragraphs'>> {
+async function extractMetadata(book: EpubBook): Promise<Omit<ParsedEpub, 'paragraphs' | 'toc'>> {
   const metadata = book.packaging?.metadata || {};
 
+  // Extract cover with SVG-to-PNG fallback
   let coverImageUrl: string | undefined;
   try {
     const coverUrl = await book.coverUrl();
     if (coverUrl) {
-      coverImageUrl = coverUrl;
+      // Check if it's an SVG and convert to PNG if so
+      if (isSvgUrl(coverUrl)) {
+        const pngUrl = await svgToPng(coverUrl);
+        coverImageUrl = pngUrl || coverUrl;
+      } else {
+        coverImageUrl = coverUrl;
+      }
     }
   } catch {
     // Cover not available
+  }
+
+  // Extract publisher and description
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const metadataAny = metadata as any;
+  const publisher = metadataAny.publisher || undefined;
+  const description = metadataAny.description || undefined;
+
+  // Parse Calibre series metadata from meta tags
+  let series: string | undefined;
+  let seriesIndex: number | undefined;
+
+  // Access raw metadata for Calibre series info
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const packaging = book.packaging as any;
+  if (packaging?.metadata) {
+    // Try to find Calibre series metadata
+    // Format: <meta name="calibre:series" content="Series Name"/>
+    // Format: <meta name="calibre:series_index" content="1"/>
+    const rawMeta = packaging.metadata;
+
+    // Check if there's a meta array or object with Calibre info
+    if (rawMeta['calibre:series']) {
+      series = rawMeta['calibre:series'];
+    }
+    if (rawMeta['calibre:series_index']) {
+      const indexStr = rawMeta['calibre:series_index'];
+      const parsed = parseFloat(indexStr);
+      if (!isNaN(parsed)) {
+        seriesIndex = parsed;
+      }
+    }
   }
 
   return {
@@ -108,7 +168,43 @@ async function extractMetadata(book: EpubBook): Promise<Omit<ParsedEpub, 'paragr
     author: metadata.creator || undefined,
     language: metadata.language || undefined,
     coverImageUrl,
+    publisher,
+    description,
+    series,
+    seriesIndex,
   };
+}
+
+/**
+ * Extract table of contents from the EPUB navigation
+ */
+async function extractTOC(book: EpubBook): Promise<TOCItem[]> {
+  try {
+    await book.loaded.navigation;
+    const nav = book.navigation;
+    if (!nav?.toc) return [];
+
+    let id = 0;
+
+    function convertNavItem(item: NavItem): TOCItem {
+      const tocItem: TOCItem = {
+        id: id++,
+        label: item.label?.trim() || '',
+        href: item.href || '',
+      };
+
+      if (item.subitems && item.subitems.length > 0) {
+        tocItem.subitems = item.subitems.map(convertNavItem);
+      }
+
+      return tocItem;
+    }
+
+    return nav.toc.map(convertNavItem);
+  } catch {
+    // Navigation not available
+    return [];
+  }
 }
 
 /**

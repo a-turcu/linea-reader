@@ -14,6 +14,7 @@
     "daisyui": "^5.5.14",
     "dexie": "^4.2.1",
     "epubjs": "^0.3.93",
+    "js-md5": "^0.8.3",
     "next": "16.1.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
@@ -22,6 +23,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/js-md5": "^0.8.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

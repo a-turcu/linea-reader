@@ -20,11 +20,25 @@ export interface Book {
   translationHidden?: boolean; // Whether T4T translation column is hidden (for self-testing)
   format?: 'txt' | 'epub'; // File format
   coverImageUrl?: string; // Cover image data URL
+  hash?: string; // Partial file hash for deduplication
+  publisher?: string;
+  description?: string;
+  series?: string;
+  seriesIndex?: number;
+  subtitle?: string;
+}
+
+export interface TOCItem {
+  id: number;
+  label: string;
+  href: string;
+  subitems?: TOCItem[];
 }
 
 export interface BookContent {
   bookId: string;
   paragraphs: Paragraph[];
+  toc?: TOCItem[];
 }
 
 export interface Paragraph {

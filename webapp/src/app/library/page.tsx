@@ -7,10 +7,14 @@ import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
 import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
 import { translatePage } from '@/services/translationService';
+import { partialMD5 } from '@/lib/fileHash';
+import { parseEpub } from '@/lib/epubParser';
+import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
 import DeleteConfirmDialog from './components/DeleteConfirmDialog';
+import DuplicateBookDialog from './components/DuplicateBookDialog';
 
 export default function LibraryPage() {
   const router = useRouter();
@@ -18,6 +22,7 @@ export default function LibraryPage() {
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
+  const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
 
   // Load books from IndexedDB on mount
   useEffect(() => {
@@ -106,44 +111,101 @@ export default function LibraryPage() {
     targetLanguage: string
   ) => {
     try {
-      // Read file content
-      const text = await file.text();
+      // Validate file
+      if (!file || file.size === 0) {
+        throw new ImportError('File is empty', 'EMPTY_FILE');
+      }
 
-      // Parse into paragraphs (split on double newlines or single newlines for TXT)
-      const rawParagraphs = text
-        .split(/\n\s*\n/)
-        .map(p => p.trim())
-        .filter(p => p.length > 0);
+      const isEpub = file.name.toLowerCase().endsWith('.epub');
+      const isTxt = file.name.toLowerCase().endsWith('.txt');
 
-      // Create paragraphs array
-      const paragraphs: Paragraph[] = rawParagraphs.map((text, index) => ({
-        index,
-        originalText: text,
-        status: 'pending' as const
-      }));
+      if (!isEpub && !isTxt) {
+        throw new ImportError('Unsupported file format', 'INVALID_FORMAT');
+      }
+
+      // Compute file hash for deduplication
+      const hash = await partialMD5(file);
+      console.log('[Import] File hash:', hash);
+
+      // Check for duplicate
+      const existingBook = await storageService.getBookByHash(hash);
+      if (existingBook) {
+        console.log('[Import] Duplicate detected:', existingBook.title);
+        setDuplicateBook(existingBook);
+        return;
+      }
+
+      let paragraphs: Paragraph[];
+      let coverImageUrl: string | undefined;
+      let author: string | undefined;
+      let publisher: string | undefined;
+      let description: string | undefined;
+      let series: string | undefined;
+      let seriesIndex: number | undefined;
+      let toc: BookContent['toc'];
+
+      if (isEpub) {
+        // Parse EPUB file
+        const parsed = await parseEpub(file);
+        paragraphs = parsed.paragraphs;
+        coverImageUrl = parsed.coverImageUrl;
+        author = parsed.author;
+        publisher = parsed.publisher;
+        description = parsed.description;
+        series = parsed.series;
+        seriesIndex = parsed.seriesIndex;
+        toc = parsed.toc;
+      } else {
+        // Parse TXT file
+        const text = await file.text();
+        const rawParagraphs = text
+          .split(/\n\s*\n/)
+          .map(p => p.trim())
+          .filter(p => p.length > 0);
+
+        paragraphs = rawParagraphs.map((text, index) => ({
+          index,
+          originalText: text,
+          status: 'pending' as const
+        }));
+      }
 
       // Create book metadata
       const book: Book = {
         id: crypto.randomUUID(),
         title,
+        author,
         sourceLanguage,
         targetLanguage,
         createdAt: Date.now(),
         updatedAt: Date.now(),
         progress: 0,
         paragraphCount: paragraphs.length,
-        translationHidden: true // Start with translation hidden for self-testing
+        translationHidden: true, // Start with translation hidden for self-testing
+        format: isEpub ? 'epub' : 'txt',
+        coverImageUrl,
+        hash,
+        publisher,
+        description,
+        series,
+        seriesIndex,
       };
 
       // Create book content
       const content: BookContent = {
         bookId: book.id,
-        paragraphs
+        paragraphs,
+        toc,
       };
 
       // Save to IndexedDB
-      await storageService.saveBook(book);
-      await storageService.saveBookContent(content);
+      try {
+        await storageService.saveBook(book);
+        await storageService.saveBookContent(content);
+      } catch (error) {
+        console.error('Failed to save book:', error);
+        throw new ImportError('Failed to save book to storage', 'STORAGE_ERROR');
+      }
 
       // Update store
       addBook(book);
@@ -152,8 +214,14 @@ export default function LibraryPage() {
       startBackgroundTranslation(book, paragraphs);
     } catch (error) {
       console.error('Failed to import file:', error);
-      alert('Failed to import file. Please try again.');
+      const message = getErrorMessage(error);
+      alert(message);
     }
+  };
+
+  const handleOpenDuplicate = (book: Book) => {
+    setDuplicateBook(null);
+    router.push(`/reader?bookId=${book.id}`);
   };
 
   if (isLoading) {
@@ -207,6 +275,14 @@ export default function LibraryPage() {
         isOpen={bookToDelete !== null}
         onClose={() => setBookToDelete(null)}
         onConfirm={handleConfirmDelete}
+      />
+
+      {/* Duplicate book dialog */}
+      <DuplicateBookDialog
+        book={duplicateBook}
+        isOpen={duplicateBook !== null}
+        onClose={() => setDuplicateBook(null)}
+        onOpenBook={handleOpenDuplicate}
       />
     </div>
   );
