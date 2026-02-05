@@ -77,25 +77,27 @@ export default function Reader({ bookId }: ReaderProps) {
 
   const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
 
-  // View transition fade state
-  const [viewFadeClass, setViewFadeClass] = useState('opacity-100');
+  // View transition merge state
+  const [viewClipPath, setViewClipPath] = useState('inset(0 0)');
   const [renderedViewMode, setRenderedViewMode] = useState(viewMode);
   const prevViewModeRef = useRef(viewMode);
 
-  // Crossfade when viewMode changes
+  // Merge transition: close from sides to center, switch content, open from center
   useEffect(() => {
     if (viewMode !== prevViewModeRef.current) {
       prevViewModeRef.current = viewMode;
-      // Fade out
-      setViewFadeClass('opacity-0');
+      // Close toward center
+      setViewClipPath('inset(0 50%)');
       const timer = setTimeout(() => {
         // Switch content
         setRenderedViewMode(viewMode);
-        // Fade in
+        // Double rAF ensures browser paints closed state before opening
         requestAnimationFrame(() => {
-          setViewFadeClass('opacity-100');
+          requestAnimationFrame(() => {
+            setViewClipPath('inset(0 0)');
+          });
         });
-      }, 150);
+      }, 300);
       return () => clearTimeout(timer);
     }
   }, [viewMode]);
@@ -718,7 +720,13 @@ export default function Reader({ bookId }: ReaderProps) {
       {/* Main content area */}
       <main className="flex-1 min-h-0 px-8 py-6 overflow-hidden">
         <div className={`${renderedViewMode === 'interlinear' ? 'max-w-3xl' : 'max-w-6xl'} mx-auto h-full transition-[max-width] duration-300 ease-in-out`}>
-          <div className={`h-full transition-opacity duration-150 ease-in-out ${viewFadeClass}`}>
+          <div
+            className="h-full"
+            style={{
+              clipPath: viewClipPath,
+              transition: 'clip-path 300ms ease-in-out',
+            }}
+          >
             {renderedViewMode === 'interlinear' ? (
               <InterlinearView
                 key={currentPage}
