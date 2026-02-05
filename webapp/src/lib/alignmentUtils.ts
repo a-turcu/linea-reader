@@ -128,6 +128,13 @@ export function checkConsecutive(indices: number[]): boolean {
 // to avoid losing closing quotes at sentence endings. They'll appear after the previous word.
 const OPENING_PUNCT = new Set(['(', '[', '{', '¿', '¡', '«', '‹', '„', '‚']);
 
+// Normalize quotes to ASCII for matching (handles curly vs straight quote mismatches)
+function normalizeForMatching(str: string): string {
+  return str
+    .replace(/[\u2018\u2019\u201A\u201B\u2032\u2035`]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F\u00AB\u00BB]/g, '"');
+}
+
 /**
  * Extract punctuation positions from original text
  * Returns punctuation that appears before first token, before each token, and after each token
@@ -152,9 +159,13 @@ export function extractPunctuation(
 
   if (tokens.length === 0) return punctuationMap;
 
+  // Normalize text for matching (handles curly vs straight quote differences)
+  const normalizedText = normalizeForMatching(text);
+
   let searchPos = 0;
 
-  const firstTokenPos = text.indexOf(tokens[0]);
+  const normalizedFirstToken = normalizeForMatching(tokens[0]);
+  const firstTokenPos = normalizedText.indexOf(normalizedFirstToken);
   if (firstTokenPos > 0) {
     const beforeFirst = text.substring(0, firstTokenPos).replace(/\s+/g, '');
     if (beforeFirst) {
@@ -163,13 +174,20 @@ export function extractPunctuation(
   }
 
   tokens.forEach((token, idx) => {
-    const tokenPos = text.indexOf(token, searchPos);
+    const normalizedToken = normalizeForMatching(token);
+    const tokenPos = normalizedText.indexOf(normalizedToken, searchPos);
     if (tokenPos === -1) return;
 
-    const tokenEnd = tokenPos + token.length;
+    const tokenEnd = tokenPos + normalizedToken.length;
     const nextTokenPos = idx < tokens.length - 1
-      ? text.indexOf(tokens[idx + 1], tokenEnd)
+      ? normalizedText.indexOf(normalizeForMatching(tokens[idx + 1]), tokenEnd)
       : text.length;
+
+    if (nextTokenPos === -1) {
+      searchPos = tokenEnd;
+      return;
+    }
+
     const betweenTokens = text.substring(tokenEnd, nextTokenPos);
     const allPunct = betweenTokens.replace(/\s+/g, '');
 
