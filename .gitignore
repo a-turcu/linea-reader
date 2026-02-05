@@ -17,3 +17,4 @@ alignment-method/results/*
 translation_method/middle_translations/*.json
 data/*
 .playwright-mcp/*
+notes/*
