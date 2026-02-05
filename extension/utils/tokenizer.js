@@ -27,12 +27,5 @@ function tokenize(sentence) {
   const tokens = sentence
     .match(/[\p{L}\p{N}'-]+/gu) || [];
 
-  // Debug: Log tokens with special characters
-  tokens.forEach((token, idx) => {
-    if (/[^\x00-\x7F]/.test(token)) {
-      console.log(`Token ${idx}: "${token}" (${token.length} chars, codes: ${[...token].map(c => c.charCodeAt(0)).join(', ')})`);
-    }
-  });
-
   return tokens;
 }

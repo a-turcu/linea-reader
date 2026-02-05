@@ -7,16 +7,6 @@
 // API calls are proxied through the background service worker -> server
 // API keys are stored in server/.env (not in extension)
 
-// Language code mapping
-const SIMALIGN_LANGUAGE_CODES = {
-  'Dutch': 'nl',
-  'English': 'en',
-  'Italian': 'it',
-  'German': 'de',
-  'French': 'fr',
-  'Spanish': 'es'
-};
-
 /**
  * Main entry point: Get translations and alignments using simalign
  * Uses Groq LLM for T4T (thought-for-thought) translations

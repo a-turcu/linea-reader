@@ -108,21 +108,6 @@ export function calculatePages(
 }
 
 /**
- * Get the page index that contains a specific paragraph.
- */
-export function getPageForParagraph(
-  pages: PageBoundary[],
-  paragraphIdx: number
-): number {
-  for (const page of pages) {
-    if (paragraphIdx >= page.startParagraphIdx && paragraphIdx < page.endParagraphIdx) {
-      return page.pageIndex;
-    }
-  }
-  return pages.length - 1; // Default to last page
-}
-
-/**
  * Get paragraph indices for a specific page.
  */
 export function getParagraphsForPage(
