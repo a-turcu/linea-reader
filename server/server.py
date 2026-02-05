@@ -126,11 +126,13 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Enable CORS for browser extension
+# Enable CORS - configurable via CORS_ORIGINS env var (comma-separated)
+cors_origins_str = os.getenv("CORS_ORIGINS", "*")
+cors_origins = [o.strip() for o in cors_origins_str.split(",")] if cors_origins_str != "*" else ["*"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allow all origins for development
-    allow_credentials=True,
+    allow_origins=cors_origins,
+    allow_credentials=cors_origins != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -211,6 +213,12 @@ async def health_check():
         "model_loaded": aligner is not None,
         "groq_configured": GROQ_API_KEY is not None
     }
+
+
+@app.get("/ping")
+async def ping():
+    """RunPod load-balancing health check endpoint"""
+    return {"status": "healthy"}
 
 
 # ============== Translation Proxy Endpoints ==============
@@ -1074,4 +1082,5 @@ async def align_sentences(request: AlignSentencesRequest):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    port = int(os.getenv("PORT", "8000"))
+    uvicorn.run(app, host="0.0.0.0", port=port)

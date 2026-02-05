@@ -52,11 +52,15 @@
       "Bash(wsl -d Ubuntu -- bash -c \"ls -la ''/mnt/c/Users/alexa/Documents/Projects/reader/server/''\")",
       "Bash(timeout 30 wsl:*)",
       "Bash(wsl -d Ubuntu -- bash -c \"cd /home/alex/projects/reader/server && rm -rf .venv __pycache__ && source /home/alex/.local/bin/env && uv sync 2>&1\")",
-      "Bash(wsl -d Ubuntu -- bash -c:*)"
+      "Bash(wsl -d Ubuntu -- bash -c:*)",
+      "WebFetch(domain:docs.runpod.io)",
+      "WebFetch(domain:www.runpod.io)",
+      "Bash(chmod:*)",
+      "Bash(git -c color.status=always status -u)",
+      "Bash(docker:*)"
     ],
     "deny": [],
     "ask": []
-    
   },
   "outputStyle": "default"
 }

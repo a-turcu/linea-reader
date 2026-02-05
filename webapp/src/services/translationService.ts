@@ -18,7 +18,9 @@ import type {
 } from '@/types/translation';
 import { convertSimAlignToGroups } from '@/lib/alignmentUtils';
 
-const API_BASE = 'http://localhost:8000';
+// In production: set NEXT_PUBLIC_API_URL=/api (proxied through Next.js API route to RunPod)
+// In development: defaults to http://localhost:8000 (direct to local server)
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 /**
  * Context for logging - passed to server for better log messages
