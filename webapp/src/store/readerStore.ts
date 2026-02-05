@@ -76,7 +76,6 @@ const translationLRUCache = new LRUCache<string, ParagraphTranslation>(MAX_CACHE
 interface ReaderState {
   bookId: string | null;
   paragraphs: Paragraph[];
-  currentParagraphIndex: number;
   translationHidden: boolean;
   viewMode: 'side-by-side' | 'interlinear' | 'overlay' | 'original-only';
   isLoading: boolean;
@@ -92,7 +91,6 @@ interface ReaderState {
   // Actions
   setBookId: (id: string | null) => void;
   setParagraphs: (paragraphs: Paragraph[]) => void;
-  setCurrentParagraph: (index: number) => void;
   toggleTranslationHidden: () => void;
   setTranslationHidden: (hidden: boolean) => void;
   setViewMode: (mode: ReaderState['viewMode']) => void;
@@ -116,7 +114,6 @@ interface ReaderState {
 export const useReaderStore = create<ReaderState>()((set, get) => ({
   bookId: null,
   paragraphs: [],
-  currentParagraphIndex: 0,
   translationHidden: true, // Default to hidden for self-testing
   viewMode: 'side-by-side',
   isLoading: false,
@@ -128,8 +125,6 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
   setBookId: (id) => set({ bookId: id }),
 
   setParagraphs: (paragraphs) => set({ paragraphs }),
-
-  setCurrentParagraph: (index) => set({ currentParagraphIndex: index }),
 
   toggleTranslationHidden: () => set((state) => ({
     translationHidden: !state.translationHidden

@@ -387,11 +387,10 @@ function untranslateSentence(sentenceSpan) {
  * Shows original sentence with alignment formatting (no subtitles) + T4T translation below
  * @param {HTMLElement} sentenceSpan - The sentence span element
  * @param {string} originalText - Original sentence text
- * @param {string} translatedText - T4T translation text (unused, kept for compatibility)
  * @param {string[]} sourceTokens - Source language tokens
  * @param {Object} t4tData - T4T translation data with targetTokens and alignmentGroups
  */
-function renderSimpleTranslation(sentenceSpan, originalText, translatedText, sourceTokens, t4tData) {
+function renderSimpleTranslation(sentenceSpan, originalText, sourceTokens, t4tData) {
   const container = document.createElement('div');
   container.className = 'simalign-simple-translation-container';
 
@@ -462,7 +461,6 @@ async function handleFirstClick(sentenceSpan) {
     renderSimpleTranslation(
       sentenceSpan,
       result.original,
-      result.translations.t4t.translated,
       result.sourceTokens,
       result.translations.t4t
     );
@@ -699,7 +697,6 @@ function toggleToSimpleView(sentenceSpan) {
   renderSimpleTranslation(
     sentenceSpan,
     sentenceSpan.translationData.original,
-    sentenceSpan.translationData.translations.t4t.translated,
     sentenceSpan.translationData.sourceTokens,
     sentenceSpan.translationData.translations.t4t
   );
@@ -724,21 +721,6 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
   // Reconstruct original text from source tokens for punctuation extraction
   const originalText = sentenceSpan.translationData ? sentenceSpan.translationData.original : sourceTokens.join(' ');
   const punctMap = extractPunctuation(originalText, sourceTokens);
-
-  // DISABLED: Identify all groups and assign colors
-  // const groupColors = new Map();
-  // let colorIndex = 0;
-  // const seenGroupIds = new Set();
-
-  // alignmentGroups.forEach(group => {
-  //   if (group && group.sourceWords && group.sourceWords.length > 1) {
-  //     if (!seenGroupIds.has(group.groupId)) {
-  //       groupColors.set(group.groupId, colorIndex % 5);
-  //       colorIndex++;
-  //       seenGroupIds.add(group.groupId);
-  //     }
-  //   }
-  // });
 
   if (punctMap.beforeFirst) {
     container.appendChild(document.createTextNode(punctMap.beforeFirst));
@@ -767,14 +749,6 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
         const wordsWrapper = document.createElement('span');
         wordsWrapper.className = 'simalign-group-words-wrapper';
 
-        // DISABLED: Apply color to consecutive groups
-        // if (group.sourceWords.length > 1) {
-        //     const colorIdx = groupColors.get(group.groupId);
-        //     if (colorIdx !== undefined) {
-        //         wordsWrapper.classList.add(`simalign-group-color-${colorIdx}`);
-        //     }
-        // }
-        
         // Add words and punctuation
         indices.forEach((idx, groupIdx) => {
            const wordSpan = document.createElement('span');
@@ -828,14 +802,6 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
             // Word has alignment - wrap in underline wrapper for visual clarity
             const wordWrapper = document.createElement('span');
             wordWrapper.className = 'simalign-group-words-wrapper';
-
-            // DISABLED: Check if this is a group and apply color
-            // if (group.sourceWords.length > 1) {
-            //     const colorIdx = groupColors.get(group.groupId);
-            //     if (colorIdx !== undefined) {
-            //         wordWrapper.classList.add(`simalign-group-color-${colorIdx}`);
-            //     }
-            // }
 
             wordWrapper.appendChild(wordSpan);
             wordContainer.appendChild(wordWrapper);
