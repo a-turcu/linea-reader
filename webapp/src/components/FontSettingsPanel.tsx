@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { useSettingsStore, FONT_SIZE_LIMITS, FONT_FAMILIES, FontFamily } from '@/store/settingsStore';
 import Slider from './Slider';
 
@@ -10,6 +11,31 @@ interface FontSettingsPanelProps {
 
 export default function FontSettingsPanel({ isOpen, onClose }: FontSettingsPanelProps) {
   const { fontSize, fontFamily, setFontSize, setFontFamily } = useSettingsStore();
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // Close on click outside
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function handleClickOutside(e: MouseEvent) {
+      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+        // Also check if the click was on the toggle button (parent handles that)
+        const toggleButton = panelRef.current.parentElement?.querySelector('button');
+        if (toggleButton && toggleButton.contains(e.target as Node)) return;
+        onClose();
+      }
+    }
+
+    // Delay to avoid closing immediately from the opening click
+    const timer = setTimeout(() => {
+      document.addEventListener('mousedown', handleClickOutside);
+    }, 0);
+
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -18,7 +44,7 @@ export default function FontSettingsPanel({ isOpen, onClose }: FontSettingsPanel
   };
 
   return (
-    <div className="absolute right-0 top-full mt-2 z-50 bg-base-100 rounded-lg shadow-xl border border-base-300 p-4 w-80">
+    <div ref={panelRef} className="absolute right-0 top-full mt-2 z-50 bg-base-100 rounded-lg shadow-xl border border-base-300 p-4 w-80">
       <h3 className="text-sm font-semibold mb-4">Text Settings</h3>
 
       {/* Font Family Selection */}

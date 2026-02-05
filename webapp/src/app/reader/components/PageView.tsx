@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
@@ -23,6 +23,7 @@ export default function PageView({
 }: PageViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
   const { translationHidden, toggleTranslationHidden } = useReaderStore();
+  const translationColRef = useRef<HTMLDivElement>(null);
 
   const baseStyle = {
     fontSize: `${fontSize}px`,
@@ -61,6 +62,7 @@ export default function PageView({
         <TranslationCover
           isVisible={translationHidden && !isLoading}
           onReveal={toggleTranslationHidden}
+          columnRef={translationColRef}
         />
       </div>
 
@@ -76,22 +78,36 @@ export default function PageView({
                 />
               ))}
             </p>
-            {/* Right cell - Translation paragraph or loading indicator */}
-            <p className="mb-4 text-base-content/80">
-              {isLoading && paraIdx === 0 ? (
-                <span className="inline-flex items-center gap-2 text-base-content/50">
-                  <span className="loading loading-spinner loading-xs"></span>
-                  <span>Translating...</span>
-                </span>
+            {/* Right cell - Translation paragraph or skeleton loader */}
+            <div ref={paraIdx === 0 ? translationColRef : undefined} className="mb-4 text-base-content/80">
+              {isLoading ? (
+                <div className="space-y-2">
+                  {paraIdx === 0 && (
+                    <span className="inline-flex items-center gap-2 text-base-content/50 text-sm mb-2">
+                      <span className="loading loading-spinner loading-xs"></span>
+                      <span>Translating...</span>
+                    </span>
+                  )}
+                  {/* Skeleton lines that mimic paragraph text */}
+                  <div className="space-y-1.5 animate-pulse">
+                    <div className="h-[1em] bg-base-300/60 rounded w-full"></div>
+                    <div className="h-[1em] bg-base-300/60 rounded w-[90%]"></div>
+                    {paraIdx % 2 === 0 && (
+                      <div className="h-[1em] bg-base-300/60 rounded w-[75%]"></div>
+                    )}
+                  </div>
+                </div>
               ) : (
-                para.map((flatSentence) => (
-                  <TranslationContent
-                    key={flatSentence.globalIdx}
-                    flatSentence={flatSentence}
-                  />
-                ))
+                <p>
+                  {para.map((flatSentence) => (
+                    <TranslationContent
+                      key={flatSentence.globalIdx}
+                      flatSentence={flatSentence}
+                    />
+                  ))}
+                </p>
               )}
-            </p>
+            </div>
           </React.Fragment>
         ))}
       </div>

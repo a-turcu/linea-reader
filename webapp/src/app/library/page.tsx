@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { FiPlus, FiSettings } from 'react-icons/fi';
+import { FiPlus } from 'react-icons/fi';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
 import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
@@ -246,9 +246,6 @@ export default function LibraryPage() {
           >
             <FiPlus className="w-4 h-4" />
             Import
-          </button>
-          <button className="btn btn-ghost btn-sm btn-circle">
-            <FiSettings className="w-5 h-5" />
           </button>
         </div>
       </header>

@@ -77,6 +77,29 @@ export default function Reader({ bookId }: ReaderProps) {
 
   const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
 
+  // View transition fade state
+  const [viewFadeClass, setViewFadeClass] = useState('opacity-100');
+  const [renderedViewMode, setRenderedViewMode] = useState(viewMode);
+  const prevViewModeRef = useRef(viewMode);
+
+  // Crossfade when viewMode changes
+  useEffect(() => {
+    if (viewMode !== prevViewModeRef.current) {
+      prevViewModeRef.current = viewMode;
+      // Fade out
+      setViewFadeClass('opacity-0');
+      const timer = setTimeout(() => {
+        // Switch content
+        setRenderedViewMode(viewMode);
+        // Fade in
+        requestAnimationFrame(() => {
+          setViewFadeClass('opacity-100');
+        });
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [viewMode]);
+
   // Load book data
   useEffect(() => {
     async function loadBook() {
@@ -389,20 +412,31 @@ export default function Reader({ bookId }: ReaderProps) {
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Navigation keys
+      // Ignore keyboard shortcuts when typing in input fields
+      const target = e.target as HTMLElement;
+      const isInputFocused = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
+
+      // Navigation keys (work even in inputs, with preventDefault)
       if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        if (isInputFocused) return;
         e.preventDefault();
         handlePageChange(currentPage + 1);
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        if (isInputFocused) return;
         e.preventDefault();
         handlePageChange(currentPage - 1);
       } else if (e.key === 'Home') {
+        if (isInputFocused) return;
         e.preventDefault();
         handlePageChange(0);
       } else if (e.key === 'End') {
+        if (isInputFocused) return;
         e.preventDefault();
         handlePageChange(pages.length - 1);
       }
+
+      // Skip letter shortcuts when typing in inputs
+      if (isInputFocused) return;
 
       // Translation hide toggle (for self-testing)
       if (e.key === 't' || e.key === 'T') {
@@ -683,24 +717,26 @@ export default function Reader({ bookId }: ReaderProps) {
 
       {/* Main content area */}
       <main className="flex-1 min-h-0 px-8 py-6 overflow-hidden">
-        <div className={`${viewMode === 'interlinear' ? 'max-w-3xl' : 'max-w-6xl'} mx-auto h-full`}>
-          {viewMode === 'interlinear' ? (
-            <InterlinearView
-              key={currentPage}
-              sentences={currentPageSentences}
-              isLoading={isCurrentPageLoading}
-              showTranslatePrompt={currentPageNeedsTranslation}
-              onTranslate={() => handleTranslateNext(PAGES_PER_BATCH)}
-            />
-          ) : (
-            <PageView
-              key={currentPage}
-              sentences={currentPageSentences}
-              isLoading={isCurrentPageLoading}
-              showTranslatePrompt={currentPageNeedsTranslation}
-              onTranslate={() => handleTranslateNext(PAGES_PER_BATCH)}
-            />
-          )}
+        <div className={`${renderedViewMode === 'interlinear' ? 'max-w-3xl' : 'max-w-6xl'} mx-auto h-full transition-[max-width] duration-300 ease-in-out`}>
+          <div className={`h-full transition-opacity duration-150 ease-in-out ${viewFadeClass}`}>
+            {renderedViewMode === 'interlinear' ? (
+              <InterlinearView
+                key={currentPage}
+                sentences={currentPageSentences}
+                isLoading={isCurrentPageLoading}
+                showTranslatePrompt={currentPageNeedsTranslation}
+                onTranslate={() => handleTranslateNext(PAGES_PER_BATCH)}
+              />
+            ) : (
+              <PageView
+                key={currentPage}
+                sentences={currentPageSentences}
+                isLoading={isCurrentPageLoading}
+                showTranslatePrompt={currentPageNeedsTranslation}
+                onTranslate={() => handleTranslateNext(PAGES_PER_BATCH)}
+              />
+            )}
+          </div>
         </div>
       </main>
 

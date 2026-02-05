@@ -5,6 +5,7 @@ import { useEffect, useState, useRef } from 'react';
 interface TranslationCoverProps {
   isVisible: boolean;
   onReveal: () => void;
+  columnRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 // Minimum top position to avoid covering header buttons
@@ -16,7 +17,7 @@ const HEADER_HEIGHT = 72;
  * Semi-transparent to show text scrolling underneath.
  * Uses fixed positioning to avoid affecting scroll dimensions.
  */
-export default function TranslationCover({ isVisible, onReveal }: TranslationCoverProps) {
+export default function TranslationCover({ isVisible, onReveal, columnRef }: TranslationCoverProps) {
   // Start with shouldRender and isAnimating matching isVisible to prevent flash on page changes
   const [shouldRender, setShouldRender] = useState(isVisible);
   const [isAnimating, setIsAnimating] = useState(isVisible);
@@ -46,12 +47,12 @@ export default function TranslationCover({ isVisible, onReveal }: TranslationCov
 
   // Track the column position for fixed elements
   useEffect(() => {
-    if (!isVisible || !anchorRef.current) return;
+    if (!isVisible) return;
 
     const updatePosition = () => {
-      const parent = anchorRef.current?.parentElement;
-      if (parent) {
-        setColumnRect(parent.getBoundingClientRect());
+      const el = columnRef?.current ?? anchorRef.current?.parentElement;
+      if (el) {
+        setColumnRect(el.getBoundingClientRect());
       }
     };
 
@@ -65,7 +66,7 @@ export default function TranslationCover({ isVisible, onReveal }: TranslationCov
       window.removeEventListener('resize', updatePosition);
       clearInterval(interval);
     };
-  }, [isVisible]);
+  }, [isVisible, columnRef]);
 
   if (!shouldRender) return null;
 
@@ -75,8 +76,9 @@ export default function TranslationCover({ isVisible, onReveal }: TranslationCov
       <div ref={anchorRef} className="absolute top-0 left-0 w-0 h-0" />
 
       {/* Backdrop - fixed position, semi-transparent, covers only the text area */}
+      {/* pointer-events: none allows scrolling through the cover */}
       <div
-        className={`fixed z-[100] cursor-pointer select-none bg-base-100/80 backdrop-blur-[2px] transition-opacity duration-100 ${
+        className={`fixed z-[100] select-none bg-base-100/80 backdrop-blur-[2px] transition-opacity duration-100 pointer-events-none ${
           isAnimating ? 'opacity-100' : 'opacity-0'
         }`}
         style={{
@@ -85,14 +87,12 @@ export default function TranslationCover({ isVisible, onReveal }: TranslationCov
           left: columnRect ? columnRect.left - 16 : '50%',
           width: columnRect ? columnRect.width + 16 : '50%', // +16 to compensate for left offset, stops at column edge
         }}
-        onClick={onReveal}
-        role="button"
-        aria-label="Click or press T to reveal translation"
+        aria-hidden="true"
       />
 
-      {/* Label - centered over the right column */}
+      {/* Label - centered over the right column, pointer-events-auto to capture clicks */}
       <div
-        className={`fixed top-1/2 -translate-y-1/2 z-[101] flex flex-col items-center gap-2 cursor-pointer transition-opacity duration-100 ${
+        className={`fixed top-1/2 -translate-y-1/2 z-[101] flex flex-col items-center gap-2 cursor-pointer pointer-events-auto transition-opacity duration-100 ${
           isAnimating ? 'opacity-100' : 'opacity-0'
         }`}
         style={{
