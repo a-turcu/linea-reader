@@ -21,3 +21,4 @@ data/*
 .playwright-mcp/*
 *.jpg
 *.png
+server/loadtest*.txt
