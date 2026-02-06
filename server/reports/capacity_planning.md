@@ -138,6 +138,8 @@ Active workers and long idle timeouts solve the same problem (keeping workers wa
 
 **Cost per user**: ~$0.12/month.
 
+**Zero usage = zero cost.** With 0 active workers, no workers run when there are no requests. If nobody uses the app, you pay nothing.
+
 ## Reproducing These Results
 
 ```bash
