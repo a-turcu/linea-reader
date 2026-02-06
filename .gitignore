@@ -2,7 +2,9 @@ brainstorm/*
 key.txt
 .claude/*
 .env
+.env.local
 server/.env
+webapp/.env.local
 
 # Python
 .venv/
@@ -18,3 +20,4 @@ translation_method/middle_translations/*.json
 data/*
 .playwright-mcp/*
 *.jpg
+*.png

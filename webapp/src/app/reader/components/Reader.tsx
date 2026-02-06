@@ -240,12 +240,15 @@ export default function Reader({ bookId }: ReaderProps) {
 
       // Smart skipping: Filter out paragraphs that are already fully translated
       // This prevents re-translating content that already exists
-      pageParagraphs = pageParagraphs.filter(p => {
-        const existing = translations.get(p.index);
-        if (!existing) return true; // No translation - include
-        if (hasTranslationGaps(existing)) return true; // Has gaps - include
-        return false; // Already complete - skip
-      });
+      // Skip this filter when forceRetranslate is true (stale closure may still see old translations)
+      if (!forceRetranslate) {
+        pageParagraphs = pageParagraphs.filter(p => {
+          const existing = translations.get(p.index);
+          if (!existing) return true; // No translation - include
+          if (hasTranslationGaps(existing)) return true; // Has gaps - include
+          return false; // Already complete - skip
+        });
+      }
 
       // If nothing to translate, mark page complete and return early
       if (pageParagraphs.length === 0) {

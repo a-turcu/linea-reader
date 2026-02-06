@@ -37,10 +37,11 @@ RUN python -m spacy download nl_core_news_sm && \
     python -m spacy download it_core_news_sm
 
 # Default environment variables
-ENV PORT=8000
+# RunPod load balancing defaults to port 80
+ENV PORT=80
 ENV WORKERS=1
 ENV CORS_ORIGINS=*
 
-EXPOSE 8000
+EXPOSE 80
 
 CMD ["/app/start.sh"]

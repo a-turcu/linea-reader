@@ -57,7 +57,9 @@
       "WebFetch(domain:www.runpod.io)",
       "Bash(chmod:*)",
       "Bash(git -c color.status=always status -u)",
-      "Bash(docker:*)"
+      "Bash(docker:*)",
+      "Bash(runpodctl get:*)",
+      "Bash(python3:*)"
     ],
     "deny": [],
     "ask": []
