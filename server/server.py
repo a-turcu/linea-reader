@@ -104,6 +104,11 @@ async def lifespan(app: FastAPI):
     print("SimAlign model loaded successfully!", flush=True)
     print("Using fwd_boost_sel_dep alignment method (F1=0.9708)", flush=True)
 
+    # Warmup: trigger PyTorch JIT compilation so first real request is fast
+    print("Warming up SimAlign model...", flush=True)
+    aligner.get_word_aligns_with_scores(["hello", "world"], ["hallo", "wereld"])
+    print("SimAlign warmup complete!", flush=True)
+
     # Pre-load common spaCy models
     print("Pre-loading spaCy models...", flush=True)
     for lang in ["nl", "en"]:
