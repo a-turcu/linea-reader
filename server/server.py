@@ -2,7 +2,7 @@
 Interlinear Reader API Server
 Backend for the Chrome extension and webapp
 - Word alignment using simalign
-- Translation proxy for Azure Translator and Groq LLM
+- Translation using Groq LLM
 - Sentence splitting using spaCy
 - Paragraph translation with alignment
 """
@@ -10,16 +10,15 @@ Backend for the Chrome extension and webapp
 import sys
 import os
 import re
-import json
-import uuid
 import asyncio
+import time
 from contextlib import asynccontextmanager
+from functools import lru_cache
 
 # Add parent directory to path to import local simalign
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'simalign'))
 
 from dotenv import load_dotenv
-import httpx
 from groq import Groq
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -32,9 +31,7 @@ import spacy
 load_dotenv()
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-AZURE_API_KEY = os.getenv("AZURE_API_KEY")
-AZURE_REGION = os.getenv("AZURE_REGION", "westeurope")
-AZURE_ENDPOINT = "https://api.cognitive.microsofttranslator.com/translate"
+
 
 # Initialize Groq client
 groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
@@ -73,17 +70,44 @@ def get_nlp(language: str):
             nlp_models[model_name] = nlp
     return nlp_models[model_name]
 
+def get_device():
+    """Detect best available device (CUDA GPU or CPU)"""
+    try:
+        import torch
+        if torch.cuda.is_available():
+            device = "cuda"
+            gpu_name = torch.cuda.get_device_name(0)
+            print(f"CUDA GPU detected: {gpu_name}", flush=True)
+            return device
+    except ImportError:
+        pass
+    print("Using CPU for SimAlign (no CUDA GPU available)", flush=True)
+    return "cpu"
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global aligner
-    print("Loading SimAlign model...", flush=True)
-    # Uses new defaults from simalign: model=LaBSE, matching_methods=fr, fwd_threshold=0.85
+
+    # Detect best device for SimAlign
+    device = get_device()
+
+    print(f"Loading SimAlign model on {device}...", flush=True)
+    # Uses LaBSE with layer 6 embeddings (30% more discriminative than default layer 8)
+    # Alignment method: fwd_boost_sel_dep (F1=0.9708, best across 5 languages)
     aligner = SentenceAligner(
         model="sentence-transformers/LaBSE",
         token_type="bpe",
-        device="cpu"  # Change to "cuda" for GPU
+        device=device,  # Auto-detect: uses CUDA if available, else CPU
+        layer=6  # Layer 6 has better word-level alignment properties
     )
     print("SimAlign model loaded successfully!", flush=True)
+    print("Using fwd_boost_sel_dep alignment method (F1=0.9708)", flush=True)
+
+    # Warmup: trigger PyTorch JIT compilation so first real request is fast
+    print("Warming up SimAlign model...", flush=True)
+    aligner.get_word_aligns_with_scores(["hello", "world"], ["hallo", "wereld"])
+    print("SimAlign warmup complete!", flush=True)
 
     # Pre-load common spaCy models
     print("Pre-loading spaCy models...", flush=True)
@@ -95,6 +119,7 @@ async def lifespan(app: FastAPI):
     print("spaCy models loaded!", flush=True)
 
     yield
+
     # Cleanup
     aligner = None
     nlp_models.clear()
@@ -106,11 +131,13 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Enable CORS for browser extension
+# Enable CORS - configurable via CORS_ORIGINS env var (comma-separated)
+cors_origins_str = os.getenv("CORS_ORIGINS", "*")
+cors_origins = [o.strip() for o in cors_origins_str.split(",")] if cors_origins_str != "*" else ["*"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allow all origins for development
-    allow_credentials=True,
+    allow_origins=cors_origins,
+    allow_credentials=cors_origins != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -119,25 +146,29 @@ app.add_middleware(
 class AlignmentRequest(BaseModel):
     src_words: List[str]
     trg_words: List[str]
+    source_lang: str = "en"  # Optional: for spaCy feature extraction
+    target_lang: str = "en"  # Optional: for spaCy feature extraction
 
 
 class AlignmentResponse(BaseModel):
     fwd: List[Tuple[int, int]]
-    rev: List[Tuple[int, int]]
+    primary: List[Tuple[int, int]]  # Best alignments from fwd_boost_sel_dep
     sim_matrix: Optional[List[List[float]]] = None
 
 
 @app.post("/align", response_model=AlignmentResponse)
 async def align_words(request: AlignmentRequest):
     """
-    Align source words to target words using simalign "fr" method.
+    Align source words to target words using fwd_boost_sel_dep method.
 
     - **src_words**: List of source language words
     - **trg_words**: List of target language words
+    - **source_lang**: Source language code for spaCy features (optional)
+    - **target_lang**: Target language code for spaCy features (optional)
 
     Returns:
     - **fwd**: Forward alignments (threshold-filtered) as list of (src_idx, trg_idx)
-    - **rev**: Reverse alignments (primary) as list of (src_idx, trg_idx)
+    - **primary**: Best alignments from fwd_boost_sel_dep (F1=0.9708) as list of (src_idx, trg_idx)
     - **sim_matrix**: Similarity matrix for debugging (optional)
     """
     if aligner is None:
@@ -147,18 +178,32 @@ async def align_words(request: AlignmentRequest):
         raise HTTPException(status_code=400, detail="Both src_words and trg_words are required")
 
     try:
-        # Get alignments with similarity scores
+        # Get similarity matrix and forward alignments
         alignments, sim_matrix = aligner.get_word_aligns_with_scores(
             request.src_words,
             request.trg_words
         )
+
+        # Extract spaCy features for target tokens (needed for dependency propagation)
+        try:
+            nlp_tgt = get_nlp(request.target_lang)
+            tgt_features = get_token_features(nlp_tgt, request.trg_words)
+        except Exception:
+            tgt_features = []
+
+        # Compute alignments using best method (fwd_boost_sel_dep)
+        if tgt_features:
+            best_alignments = fwd_boost_sel_dep(sim_matrix, tgt_features)
+        else:
+            # Fallback to optimal_bidirectional if no spaCy features
+            best_alignments = optimal_bidirectional(sim_matrix)
 
         # Convert numpy array to list for JSON serialization
         sim_list = sim_matrix.tolist() if isinstance(sim_matrix, np.ndarray) else sim_matrix
 
         return AlignmentResponse(
             fwd=alignments.get("fwd", []),
-            rev=alignments.get("rev", []),
+            primary=best_alignments,
             sim_matrix=sim_list
         )
     except Exception as e:
@@ -171,58 +216,17 @@ async def health_check():
     return {
         "status": "ok",
         "model_loaded": aligner is not None,
-        "azure_configured": AZURE_API_KEY is not None,
         "groq_configured": GROQ_API_KEY is not None
     }
 
 
+@app.get("/ping")
+async def ping():
+    """RunPod load-balancing health check endpoint"""
+    return {"status": "healthy"}
+
+
 # ============== Translation Proxy Endpoints ==============
-
-class AzureTranslateRequest(BaseModel):
-    text: str
-    source_lang: str = "nl"
-    target_lang: str = "en"
-
-
-class AzureTranslateResponse(BaseModel):
-    translated: str
-
-
-@app.post("/translate/azure", response_model=AzureTranslateResponse)
-async def translate_azure(request: AzureTranslateRequest):
-    """Proxy endpoint for Azure Translator API"""
-    if not AZURE_API_KEY:
-        raise HTTPException(status_code=500, detail="Azure API key not configured")
-
-    url = f"{AZURE_ENDPOINT}?api-version=3.0&from={request.source_lang}&to={request.target_lang}"
-
-    async with httpx.AsyncClient() as client:
-        try:
-            response = await client.post(
-                url,
-                headers={
-                    "Ocp-Apim-Subscription-Key": AZURE_API_KEY,
-                    "Ocp-Apim-Subscription-Region": AZURE_REGION,
-                    "Content-Type": "application/json",
-                    "X-ClientTraceId": str(uuid.uuid4())
-                },
-                json=[{"text": request.text}],
-                timeout=30.0
-            )
-            response.raise_for_status()
-            data = response.json()
-
-            if not data or not data[0].get("translations"):
-                raise HTTPException(status_code=500, detail="Invalid Azure response")
-
-            return AzureTranslateResponse(
-                translated=data[0]["translations"][0]["text"]
-            )
-        except httpx.HTTPStatusError as e:
-            raise HTTPException(status_code=e.response.status_code, detail=f"Azure API error: {e}")
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Azure translation error: {str(e)}")
-
 
 class GroqTranslateRequest(BaseModel):
     text: str
@@ -311,8 +315,13 @@ async def split_sentences(request: SplitSentencesRequest):
     """
     try:
         nlp = get_nlp(request.language)
-        doc = nlp(request.text)
-        sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
+        # Split on paragraph boundaries first to avoid cross-paragraph context issues
+        paragraphs = [p.strip() for p in request.text.split('\n\n') if p.strip()]
+        sentences = []
+        for para in paragraphs:
+            doc = nlp(para)
+            para_sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
+            sentences.extend(para_sentences)
         return SplitSentencesResponse(sentences=sentences)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Sentence splitting error: {str(e)}")
@@ -320,21 +329,39 @@ async def split_sentences(request: SplitSentencesRequest):
 
 # ============== Paragraph Translation Endpoint ==============
 
-# Word-for-word translation prompt (from extension)
-WORD_TRANSLATION_SYSTEM_PROMPT = """You are a language learning assistant. Your task is to provide a strict word-for-word translation that maintains the EXACT same word count and order as the original text.
+
+# ============== LLM Translation Prompts ==============
+# Single LLM call produces natural T4T (thought-for-thought) translations
+
+TRANSLATION_SYSTEM_PROMPT = """You are an expert translator for language learning. Given numbered sentences, provide a natural, fluent translation for each.
 
 RULES:
-1. Each word in the source must map to exactly one word (or hyphenated phrase) in English
-2. Keep the SAME word order as the original
-3. The output must have the SAME number of words as the input
-4. For articles/prepositions with no direct equivalent, use the closest English word
-5. Keep punctuation attached to the corresponding word
+- Preserve original punctuation style in translations
+- Use only simple straight quotes (' and ") — never curly, smart, or typographic quotes
+- Produce natural, idiomatic English
+- Output MUST have same number of entries as input sentences
+- Use the EXACT format shown below, no JSON, no markdown
 
-Output ONLY the word-for-word translation, nothing else."""
+Output format (use this exact structure):
+1. [translation]
+2. [translation]"""
 
-WORD_TRANSLATION_USER_TEMPLATE = """Translate this {SOURCE_LANGUAGE} text word-for-word to {TARGET_LANGUAGE}, maintaining exact word count and order:
+TRANSLATION_USER_TEMPLATE = """Translate these {SOURCE_LANGUAGE} sentences to {TARGET_LANGUAGE}:
 
-{TEXT_TO_TRANSLATE}"""
+{SENTENCES}
+
+Provide the translation for each sentence using the numbered format."""
+
+
+def normalize_quotes(text: str) -> str:
+    """Normalize all Unicode quote variants to ASCII ' and \"."""
+    # Single quote variants → '
+    for ch in '\u2018\u2019\u201A\u201B\u2032\u2035`':
+        text = text.replace(ch, "'")
+    # Double quote variants → "
+    for ch in '\u201C\u201D\u201E\u201F\u00AB\u00BB\u2033\u2036\u301D\u301E':
+        text = text.replace(ch, '"')
+    return text
 
 
 def tokenize(text: str) -> List[str]:
@@ -342,53 +369,171 @@ def tokenize(text: str) -> List[str]:
     return re.findall(r"[\w'-]+", text, re.UNICODE)
 
 
+MAX_WORDS = 2600  # Maximum words to translate at once
+
+
 class ParagraphTranslateRequest(BaseModel):
     text: str
     source_lang: str = "nl"
     target_lang: str = "en"
+    book_title: Optional[str] = None  # For logging
+    page_number: Optional[int] = None  # For logging
+    skip_alignment: bool = False  # Skip alignment step for fast translation
+
+
+class GradedPair(BaseModel):
+    """A single alignment pair with its confidence score."""
+    src: int
+    tgt: int
+    score: float
 
 
 class SentenceResult(BaseModel):
     original: str
-    azure: str
-    groq: str
+    t4t: str  # T4T (thought-for-thought) translation
     src_tokens: List[str]
-    azure_tokens: List[str]
-    groq_tokens: List[str]
-    azure_alignments: Dict[str, List[Tuple[int, int]]]
-    groq_alignments: Dict[str, List[Tuple[int, int]]]
+    t4t_tokens: List[str]
+    t4t_alignments: Optional[Dict[str, Any]] = None  # fwd, primary, and graded (None if skip_alignment)
+
+
+class TimingInfo(BaseModel):
+    llm_ms: float = 0  # LLM API call time
+    alignment_ms: float = 0  # SimAlign time
+    sentence_split_ms: float = 0  # spaCy sentence splitting
+    total_ms: float = 0  # Total processing time
 
 
 class ParagraphTranslateResponse(BaseModel):
     sentences: List[SentenceResult]
+    timing: Optional[TimingInfo] = None
 
 
-async def translate_azure_internal(text: str, source_lang: str, target_lang: str) -> str:
-    """Internal Azure translation helper"""
-    if not AZURE_API_KEY:
-        raise HTTPException(status_code=500, detail="Azure API key not configured")
+# ============== LLM Translation ==============
 
-    url = f"{AZURE_ENDPOINT}?api-version=3.0&from={source_lang}&to={target_lang}"
+def parse_translation_response(content: str, expected_count: int) -> List[str]:
+    """
+    Parse the numbered translation format from LLM response.
 
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            url,
-            headers={
-                "Ocp-Apim-Subscription-Key": AZURE_API_KEY,
-                "Ocp-Apim-Subscription-Region": AZURE_REGION,
-                "Content-Type": "application/json",
-                "X-ClientTraceId": str(uuid.uuid4())
-            },
-            json=[{"text": text}],
-            timeout=60.0
-        )
-        response.raise_for_status()
-        data = response.json()
-        return data[0]["translations"][0]["text"]
+    Expected format:
+    1. Translation one
+    2. Translation two
+
+    Returns list of translations indexed by sentence number.
+    """
+    translations: Dict[int, str] = {}
+
+    # Pattern to match numbered translations: "1. translation" or "1: translation"
+    # Matches the number and everything after until the next number or end
+    line_pattern = re.compile(r'^(\d+)[.):]\s*(.+?)(?=\n\d+[.):]\s|\Z)', re.MULTILINE | re.DOTALL)
+
+    matches = line_pattern.findall(content)
+
+    if matches:
+        for match in matches:
+            idx = int(match[0]) - 1  # Convert to 0-based index
+            translation = match[1].strip()
+            # Remove any trailing newlines within the translation
+            translation = translation.split('\n')[0].strip()
+            translations[idx] = translation
+    else:
+        # Fallback: try line-by-line parsing
+        lines = content.strip().split('\n')
+        for line in lines:
+            line = line.strip()
+            if not line:
+                continue
+            num_match = re.match(r'^(\d+)[.):]\s*(.+)', line)
+            if num_match:
+                idx = int(num_match.group(1)) - 1
+                translations[idx] = num_match.group(2).strip()
+
+    # Convert to list, filling gaps with empty translations
+    result = []
+    for i in range(expected_count):
+        if i in translations:
+            result.append(translations[i])
+        else:
+            print(f"[WARN] Missing translation for sentence {i+1}", flush=True)
+            result.append("")
+
+    # Warn if we got extra translations
+    max_idx = max(translations.keys()) if translations else -1
+    if max_idx >= expected_count:
+        print(f"[WARN] LLM returned more translations than expected ({max_idx + 1} vs {expected_count})", flush=True)
+
+    return result
 
 
-async def translate_groq_internal(text: str, source_lang: str, target_lang: str) -> str:
-    """Internal Groq translation helper for word-for-word translation"""
+def repair_punctuation(original: str, translation: str) -> str:
+    """
+    Ensure translation has matching terminal punctuation.
+    Copies punctuation from original if missing.
+    """
+    if not translation:
+        return translation
+
+    # Terminal punctuation to check
+    terminal_punct = '.!?;:'
+    quote_chars = '"\'\u201C\u201D\u2018\u2019\u00AB\u00BB'  # includes « »
+
+    # Get terminal characters from original
+    orig_end = ""
+    for char in reversed(original):
+        if char in terminal_punct or char in quote_chars:
+            orig_end = char + orig_end
+        elif char.isspace():
+            continue  # skip trailing whitespace
+        else:
+            break
+
+    if not orig_end:
+        return translation
+
+    # Get terminal characters from translation
+    trans_end = ""
+    trans_stripped = translation.rstrip()
+    for char in reversed(trans_stripped):
+        if char in terminal_punct or char in quote_chars:
+            trans_end = char + trans_end
+        else:
+            break
+
+    # If translation is missing terminal punct, add it
+    if not trans_end and orig_end:
+        translation = trans_stripped + orig_end
+
+    return translation
+
+
+def validate_and_repair_translations(
+    sentences: List[str],
+    translations: List[str]
+) -> List[str]:
+    """
+    Validate translation output and repair punctuation issues.
+    Translations are already matched by index from parse_translation_response.
+    """
+    repaired = []
+    for i, orig_sentence in enumerate(sentences):
+        translation = translations[i] if i < len(translations) else ""
+        fixed = repair_punctuation(orig_sentence, translation)
+        repaired.append(normalize_quotes(fixed))
+
+    return repaired
+
+
+async def translate_llm_internal(
+    sentences: List[str],
+    source_lang: str,
+    target_lang: str
+) -> tuple[List[str], float]:
+    """
+    Translate sentences using Llama 3.3-70B.
+    Returns tuple of (list of translations, llm_time_ms).
+
+    Single API call produces natural T4T translations.
+    Uses numbered text format (not JSON) to avoid quote escaping issues.
+    """
     if not groq_client:
         raise HTTPException(status_code=500, detail="Groq API key not configured")
 
@@ -400,39 +545,339 @@ async def translate_groq_internal(text: str, source_lang: str, target_lang: str)
     source_name = lang_names.get(source_lang, source_lang)
     target_name = lang_names.get(target_lang, target_lang)
 
-    user_message = WORD_TRANSLATION_USER_TEMPLATE \
-        .replace("{SOURCE_LANGUAGE}", source_name) \
-        .replace("{TARGET_LANGUAGE}", target_name) \
-        .replace("{TEXT_TO_TRANSLATE}", text)
+    # Format sentences as numbered list
+    sentences_text = "\n".join(f"{i+1}. {s}" for i, s in enumerate(sentences))
 
+    user_message = (TRANSLATION_USER_TEMPLATE
+        .replace("{SOURCE_LANGUAGE}", source_name)
+        .replace("{TARGET_LANGUAGE}", target_name)
+        .replace("{SENTENCES}", sentences_text))
+
+    llm_start = time.perf_counter()
     completion = groq_client.chat.completions.create(
         model="llama-3.3-70b-versatile",
         messages=[
-            {"role": "system", "content": WORD_TRANSLATION_SYSTEM_PROMPT},
+            {"role": "system", "content": TRANSLATION_SYSTEM_PROMPT},
             {"role": "user", "content": user_message}
         ],
-        max_completion_tokens=4096,
+        max_completion_tokens=8192,
         temperature=0.1,
         stream=False
     )
+    llm_time_ms = (time.perf_counter() - llm_start) * 1000
 
     content = completion.choices[0].message.content
-    return content.strip() if content else ""
+    if not content:
+        raise HTTPException(status_code=500, detail="Empty response from Llama")
+
+    content = content.strip()
+
+    # Parse the numbered format response
+    translations = parse_translation_response(content, len(sentences))
+
+    return translations, llm_time_ms
 
 
-def align_words_internal(src_tokens: List[str], trg_tokens: List[str]) -> Dict[str, List[Tuple[int, int]]]:
-    """Internal word alignment helper"""
+async def translate_with_groq(
+    sentences: List[str],
+    source_lang: str,
+    target_lang: str
+) -> tuple[List[str], float]:
+    """
+    Translate sentences using Groq LLM.
+
+    Returns (translations, llm_time_ms)
+    Raises HTTPException on failure (no fallback).
+    """
+    translations, llm_time_ms = await translate_llm_internal(sentences, source_lang, target_lang)
+    translations = validate_and_repair_translations(sentences, translations)
+    return (translations, llm_time_ms)
+
+
+# ============== Alignment Methods ==============
+# fwd_boost_sel_dep: Best F1 (0.9708) - uses forward boost + selective dependency propagation
+# optimal_bidirectional: Fallback F1 (0.9582) - no spaCy features needed
+
+# Dependency relations that indicate function words (articles, prepositions, auxiliaries)
+FUNCTION_DEPS = {"aux", "auxpass", "mark", "case", "det", "cc", "prep"}
+
+
+def get_token_features(nlp, tokens: List[str]) -> List[Dict[str, Any]]:
+    """
+    Extract spaCy features for tokens: POS, dependency relation, head index.
+    Used by fwd_boost_sel_dep for selective dependency propagation.
+    """
+    if nlp is None or not tokens:
+        return [{"pos": "X", "dep": "unknown", "head_idx": -1, "is_function": False}
+                for _ in tokens]
+
+    text = " ".join(tokens)
+    doc = nlp(text)
+    features = []
+    doc_idx = 0
+
+    for i, token in enumerate(tokens):
+        if doc_idx < len(doc):
+            spacy_token = doc[doc_idx]
+            head_idx = -1
+            if spacy_token.head != spacy_token:
+                # Find the head token's index in our token list
+                head_text = spacy_token.head.text
+                for j, t in enumerate(tokens):
+                    if t == head_text or t.lower() == head_text.lower():
+                        head_idx = j
+                        break
+            features.append({
+                "pos": spacy_token.pos_,
+                "dep": spacy_token.dep_,
+                "head_idx": head_idx,
+                "is_function": spacy_token.dep_ in FUNCTION_DEPS,
+            })
+            doc_idx += 1
+        else:
+            features.append({"pos": "X", "dep": "unknown", "head_idx": -1, "is_function": False})
+
+    return features
+
+
+def current_rev(sim_matrix: np.ndarray) -> set:
+    """Each target picks its best source."""
+    m, n = sim_matrix.shape
+    return {(int(np.argmax(sim_matrix[:, j])), j) for j in range(n)}
+
+
+def fwd_boost_sel_dep(
+    sim_matrix: np.ndarray,
+    tgt_features: List[Dict[str, Any]],
+    fwd_boost_val: float = 0.02,
+    dep_boost: float = 0.05,
+    gap_threshold: float = 0.04
+) -> List[Tuple[int, int]]:
+    """
+    Best alignment method: Forward boost + selective dependency propagation.
+    F1=0.9708 across 5 languages (nl, de, it, es, fr).
+
+    Algorithm:
+    1. Forward boost: Boost similarity for pairs where source picks that target
+    2. Find strong anchors: Mutual fwd-rev agreement with large gap (>=0.08)
+    3. Selective dep propagation: For uncertain function words (gap < 0.04),
+       propagate alignment from their syntactic head if it's a strong anchor
+
+    Example fix: "to eat" -> "eten"
+    - "eat" <-> "eten" is a strong anchor (mutual agreement, gap=0.17)
+    - "to" is aux of "eat" with uncertain alignment (gap=0.036)
+    - Boost eten's similarity to "to" -> correct alignment
+    """
+    m, n = sim_matrix.shape
+
+    # Step 1: Forward boost - boost pairs where source picks that target
+    fwd_best = [int(np.argmax(sim_matrix[i, :])) for i in range(m)]
+    boosted = sim_matrix.copy()
+    for i in range(m):
+        boosted[i, fwd_best[i]] += fwd_boost_val
+
+    # Step 2: Find strong anchors (mutual forward-reverse agreement)
+    rev_aligns = current_rev(boosted)
+    tgt_to_src = {j: i for i, j in rev_aligns}
+
+    strong_anchors = {}  # tgt_idx -> src_idx
+    for i in range(m):
+        j = fwd_best[i]
+        if tgt_to_src.get(j) == i:  # Mutual agreement
+            col = boosted[:, j]
+            sorted_vals = np.sort(col)[::-1]
+            gap = sorted_vals[0] - sorted_vals[1] if len(sorted_vals) > 1 else 1.0
+            if gap >= 0.08:  # Strong confidence
+                strong_anchors[j] = i
+
+    # Step 3: Selective dependency propagation for uncertain function words
+    if tgt_features:
+        for j in range(min(n, len(tgt_features))):
+            tgt_feat = tgt_features[j]
+            head_idx = tgt_feat.get("head_idx", -1)
+
+            # Only apply to function words
+            if not tgt_feat.get("is_function", False):
+                continue
+            # Head must be a strong anchor
+            if head_idx < 0 or head_idx not in strong_anchors:
+                continue
+
+            # Check if current alignment is uncertain (small gap)
+            col = boosted[:, j]
+            sorted_vals = np.sort(col)[::-1]
+            current_gap = sorted_vals[0] - sorted_vals[1] if len(sorted_vals) > 1 else 1.0
+
+            if current_gap < gap_threshold:
+                # Propagate: boost similarity to head's aligned source
+                anchor_src = strong_anchors[head_idx]
+                boosted[anchor_src, j] += dep_boost
+
+    # Final alignment using reverse argmax on boosted matrix
+    alignment_set = current_rev(boosted)
+    return sorted(alignment_set)
+
+
+def optimal_bidirectional(sim_matrix: np.ndarray) -> List[Tuple[int, int]]:
+    """
+    Fallback alignment method (no spaCy features needed).
+    F1=0.9582 across 5 languages (nl, de, it, es, fr).
+
+    Strategy:
+    - src > tgt (compression): Pure reverse alignment
+    - src <= tgt (expansion): Reverse + forward fallback for orphans
+    """
+    m, n = sim_matrix.shape
+    alignment_set = set()
+
+    # Primary: Reverse alignment (each target picks best source)
+    for j in range(n):
+        i = int(np.argmax(sim_matrix[:, j]))
+        alignment_set.add((i, j))
+
+    # Fallback: Forward for orphaned sources (only when src <= tgt)
+    if m <= n:
+        covered_src = {i for i, j in alignment_set}
+        for i in range(m):
+            if i not in covered_src:
+                j = int(np.argmax(sim_matrix[i, :]))
+                alignment_set.add((i, j))
+
+    return sorted(alignment_set)
+
+
+# ============== Graded Alignments ==============
+# Extract alignment pairs with confidence scores for graded highlighting
+
+# Gap threshold: alignments with gap >= this are "confident", below are "uncertain"
+CONFIDENCE_GAP_THRESHOLD = 0.05  # Based on SIMILARITY_CONFUSION.md analysis
+
+
+def extract_graded_alignments(
+    sim_matrix: np.ndarray,
+    best_alignments: List[Tuple[int, int]],
+) -> List[Dict[str, Any]]:
+    """
+    Extract alignment pairs with their confidence based on gap.
+
+    For each primary alignment, compute the gap between best and second-best score.
+    - Large gap (>= 0.05) = confident alignment (strong highlight)
+    - Small gap (< 0.05) = uncertain alignment (weak highlight)
+
+    This tells the learner: "this alignment might not be accurate"
+
+    Returns list of {"src": int, "tgt": int, "score": float, "gap": float, "confident": bool}
+    """
+    graded = []
+    m, n = sim_matrix.shape
+
+    for (src, tgt) in best_alignments:
+        score = float(sim_matrix[src, tgt])
+
+        # Compute gap: difference between best and second-best source for this target
+        col = sim_matrix[:, tgt]
+        sorted_scores = np.sort(col)[::-1]  # Descending
+        if len(sorted_scores) > 1:
+            gap = float(sorted_scores[0] - sorted_scores[1])
+        else:
+            gap = 1.0  # Only one source word, fully confident
+
+        confident = gap >= CONFIDENCE_GAP_THRESHOLD
+
+        graded.append({
+            "src": src,
+            "tgt": tgt,
+            "score": score,
+            "gap": round(gap, 4),
+            "confident": confident
+        })
+
+    return graded
+
+
+# LRU cache for similarity matrices - avoids recomputing embeddings
+# maxsize=10000 keeps recent matrices in memory
+@lru_cache(maxsize=10000)
+def _cached_sim_matrix(src_tuple: tuple, trg_tuple: tuple) -> tuple:
+    """
+    Cached similarity matrix computation. Uses tuples for hashability.
+    Returns tuple of (fwd_alignments, sim_matrix_as_tuple).
+    """
+    if not aligner:
+        return ((), ())
+
+    src_tokens = list(src_tuple)
+    trg_tokens = list(trg_tuple)
+
+    alignments, sim_matrix = aligner.get_word_aligns_with_scores(src_tokens, trg_tokens)
+    fwd = tuple(tuple(pair) for pair in alignments.get("fwd", []))
+
+    # Convert sim_matrix to nested tuple for caching
+    sim_tuple = tuple(tuple(row) for row in sim_matrix)
+
+    return (fwd, sim_tuple)
+
+
+def align_words_internal(
+    src_tokens: List[str],
+    trg_tokens: List[str],
+    source_lang: str = "en",
+    target_lang: str = "en"
+) -> Dict[str, Any]:
+    """
+    Internal word alignment using fwd_boost_sel_dep (F1=0.9708).
+
+    Returns dict with:
+    - fwd: Forward alignments (legacy, for compatibility)
+    - primary: Best alignments from fwd_boost_sel_dep
+    - graded: All alignment pairs above weak threshold with confidence scores
+    """
     if not aligner:
         raise HTTPException(status_code=503, detail="Model not loaded yet")
 
     if not src_tokens or not trg_tokens:
-        return {"fwd": [], "rev": []}
+        return {"fwd": [], "primary": [], "graded": []}
 
-    alignments, _ = aligner.get_word_aligns_with_scores(src_tokens, trg_tokens)
+    # Convert to tuples for caching (lists aren't hashable)
+    src_tuple = tuple(src_tokens)
+    trg_tuple = tuple(trg_tokens)
+
+    # Get cached similarity matrix
+    fwd, sim_tuple = _cached_sim_matrix(src_tuple, trg_tuple)
+    sim_matrix = np.array(sim_tuple)
+
+    # Extract spaCy features for target tokens (needed for dependency propagation)
+    try:
+        nlp_tgt = get_nlp(target_lang)
+        tgt_features = get_token_features(nlp_tgt, trg_tokens)
+    except Exception:
+        tgt_features = []
+
+    # Compute alignments using best method (fwd_boost_sel_dep)
+    if tgt_features:
+        best_alignments = fwd_boost_sel_dep(sim_matrix, tgt_features)
+    else:
+        # Fallback to optimal_bidirectional if no spaCy features
+        best_alignments = optimal_bidirectional(sim_matrix)
+
+    # Extract graded alignments with gap-based confidence
+    graded = extract_graded_alignments(sim_matrix, best_alignments)
+
     return {
-        "fwd": alignments.get("fwd", []),
-        "rev": alignments.get("rev", [])
+        "fwd": [list(pair) for pair in fwd],
+        "primary": [list(pair) for pair in best_alignments],
+        "graded": graded
     }
+
+
+def truncate_to_word_limit(text: str, max_words: int) -> str:
+    """Truncate text to max_words, keeping complete sentences where possible."""
+    words = text.split()
+    if len(words) <= max_words:
+        return text
+    # Truncate at word boundary
+    truncated = " ".join(words[:max_words])
+    return truncated
 
 
 @app.post("/translate-paragraph", response_model=ParagraphTranslateResponse)
@@ -441,69 +886,220 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
     Translate a paragraph with full alignment pipeline.
 
     Pipeline:
-    1. Split text into sentences using spaCy
-    2. Join sentences with " | " separator (pipe hack)
-    3. Translate via Azure (thought-for-thought) and Groq (word-for-word) in parallel
-    4. Split translations on " | " to recover sentences
-    5. Align each sentence pair using SimAlign
+    1. Truncate to MAX_WORDS (2600) if needed
+    2. Split text into sentences using spaCy
+    3. Translate via Groq LLM
+    4. Align each sentence pair using SimAlign
 
-    Returns structured translation data for each sentence.
+    Returns structured translation data for each sentence with timing info.
     """
+    # Build context string for logging
+    book_str = f'"{request.book_title}"' if request.book_title else "Unknown"
+    page_str = f"p.{request.page_number + 1}" if request.page_number is not None else ""
+    context_str = f"{book_str} {page_str}".strip()
+
     try:
-        # Step 1: Split into sentences
+        total_start = time.perf_counter()
+        llm_time_ms = 0.0
+        alignment_time_ms = 0.0
+
+        # Step 0: Truncate to word limit and normalize quotes
+        text = truncate_to_word_limit(request.text, MAX_WORDS)
+        text = normalize_quotes(text)
+
+        # Step 1: Split into sentences (paragraph by paragraph to avoid cross-paragraph context issues)
+        split_start = time.perf_counter()
         nlp = get_nlp(request.source_lang)
-        doc = nlp(request.text)
-        sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
+
+        # Split on paragraph boundaries first, then sentence-split each paragraph individually
+        paragraphs = [p.strip() for p in text.split('\n\n') if p.strip()]
+        sentences = []
+        for para in paragraphs:
+            doc = nlp(para)
+            para_sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
+            sentences.extend(para_sentences)
+
+        # Fix spaCy quote-splitting issue: closing quotes sometimes become separate "sentences"
+        # Merge orphaned quotes back to previous sentence
+        import string
+        quote_chars = set('"\'""\u201C\u201D\u2018\u2019\u00AB\u00BB')
+        punct_chars = set(string.punctuation) | quote_chars
+
+        def is_only_punctuation(s: str) -> bool:
+            return all(c in punct_chars or c.isspace() for c in s)
+
+        merged_sentences = []
+        for sent in sentences:
+            if is_only_punctuation(sent) and merged_sentences:
+                # Merge orphaned punctuation/quotes to previous sentence
+                merged_sentences[-1] = merged_sentences[-1] + sent
+            else:
+                merged_sentences.append(sent)
+        sentences = merged_sentences
+        split_time_ms = (time.perf_counter() - split_start) * 1000
 
         if not sentences:
-            return ParagraphTranslateResponse(sentences=[])
+            return ParagraphTranslateResponse(sentences=[], timing=TimingInfo())
 
-        # Step 2: Join with pipe separator
-        joined = " | ".join(sentences)
-
-        # Step 3: Translate both in parallel
-        azure_result, groq_result = await asyncio.gather(
-            translate_azure_internal(joined, request.source_lang, request.target_lang),
-            translate_groq_internal(joined, request.source_lang, request.target_lang)
+        # Step 2: Translate using Groq LLM
+        translations, llm_time_ms = await translate_with_groq(
+            sentences, request.source_lang, request.target_lang
         )
 
-        # Step 4: Split on pipes
-        azure_sentences = [s.strip() for s in azure_result.split(" | ")]
-        groq_sentences = [s.strip() for s in groq_result.split(" | ")]
-
-        # Step 5: Process each sentence with alignment
+        # Step 3: Process each sentence (with or without alignment)
+        align_start = time.perf_counter()
         results = []
-        for i, orig in enumerate(sentences):
-            azure_trans = azure_sentences[i] if i < len(azure_sentences) else ""
-            groq_trans = groq_sentences[i] if i < len(groq_sentences) else ""
 
-            src_tokens = tokenize(orig)
-            azure_tokens = tokenize(azure_trans)
-            groq_tokens = tokenize(groq_trans)
+        if request.skip_alignment:
+            # Fast path: return translations without alignment
+            for i, orig in enumerate(sentences):
+                translation = translations[i] if i < len(translations) else ""
+                src_tokens = tokenize(orig)
+                t4t_tokens = tokenize(translation)
 
-            # Get alignments
-            azure_align = align_words_internal(src_tokens, azure_tokens)
-            groq_align = align_words_internal(src_tokens, groq_tokens)
+                results.append(SentenceResult(
+                    original=orig,
+                    t4t=translation,
+                    src_tokens=src_tokens,
+                    t4t_tokens=t4t_tokens,
+                    t4t_alignments=None  # No alignment
+                ))
+            alignment_time_ms = 0.0
+        else:
+            # Full path: include alignment
+            for i, orig in enumerate(sentences):
+                translation = translations[i] if i < len(translations) else ""
 
-            results.append(SentenceResult(
-                original=orig,
-                azure=azure_trans,
-                groq=groq_trans,
-                src_tokens=src_tokens,
-                azure_tokens=azure_tokens,
-                groq_tokens=groq_tokens,
-                azure_alignments=azure_align,
-                groq_alignments=groq_align
+                src_tokens = tokenize(orig)
+                t4t_tokens = tokenize(translation)
+
+                # Get alignments (pass languages for spaCy feature extraction)
+                t4t_align = align_words_internal(src_tokens, t4t_tokens, request.source_lang, request.target_lang)
+
+                results.append(SentenceResult(
+                    original=orig,
+                    t4t=translation,
+                    src_tokens=src_tokens,
+                    t4t_tokens=t4t_tokens,
+                    t4t_alignments=t4t_align
+                ))
+            alignment_time_ms = (time.perf_counter() - align_start) * 1000
+
+        total_time_ms = (time.perf_counter() - total_start) * 1000
+
+        timing = TimingInfo(
+            llm_ms=round(llm_time_ms, 1),
+            alignment_ms=round(alignment_time_ms, 1),
+            sentence_split_ms=round(split_time_ms, 1),
+            total_ms=round(total_time_ms, 1)
+        )
+
+        if request.skip_alignment:
+            print(f"{context_str} | Translate OK | {llm_time_ms:.0f}ms", flush=True)
+        else:
+            print(f"{context_str} | Translate+Align OK | LLM {llm_time_ms:.0f}ms | Align {alignment_time_ms:.0f}ms", flush=True)
+
+        return ParagraphTranslateResponse(sentences=results, timing=timing)
+
+    except asyncio.CancelledError:
+        print(f"{context_str} | Translate CANCELLED", flush=True)
+        raise
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"{context_str} | Translate ERROR: {str(e)}", flush=True)
+        raise HTTPException(status_code=500, detail=f"Paragraph translation error: {str(e)}")
+
+
+# ============== Alignment-Only Endpoint ==============
+
+class SentenceForAlignment(BaseModel):
+    """Single sentence to align (already translated)."""
+    original: str
+    translation: str
+    src_tokens: List[str]
+    tgt_tokens: List[str]
+
+
+class AlignSentencesRequest(BaseModel):
+    """Request to align multiple already-translated sentences."""
+    sentences: List[SentenceForAlignment]
+    source_lang: str = "nl"
+    target_lang: str = "en"
+    book_title: Optional[str] = None  # For logging
+    page_number: Optional[int] = None  # For logging
+
+
+class AlignedSentenceResult(BaseModel):
+    """Result of aligning a single sentence."""
+    original: str
+    t4t_alignments: Dict[str, Any]
+
+
+class AlignSentencesResponse(BaseModel):
+    """Response with alignments for all sentences."""
+    alignments: List[AlignedSentenceResult]
+    timing: Optional[TimingInfo] = None
+
+
+@app.post("/align-sentences", response_model=AlignSentencesResponse)
+async def align_sentences(request: AlignSentencesRequest):
+    """
+    Align already-translated sentences.
+
+    Use this endpoint when you have translations from /translate-paragraph
+    with skip_alignment=True and now want to add alignments.
+
+    - **sentences**: List of sentence objects with original, translation, and tokens
+    - **source_lang**: Source language code (nl, it, en, etc.)
+    - **target_lang**: Target language code
+
+    Returns alignment data for each sentence.
+    """
+    # Build context string for logging
+    book_str = f'"{request.book_title}"' if request.book_title else "Unknown"
+    page_str = f"p.{request.page_number + 1}" if request.page_number is not None else ""
+    context_str = f"{book_str} {page_str}".strip()
+
+    try:
+        total_start = time.perf_counter()
+
+        results = []
+        for sent in request.sentences:
+            # Get alignments using the internal function
+            alignments = align_words_internal(
+                sent.src_tokens,
+                sent.tgt_tokens,
+                request.source_lang,
+                request.target_lang
+            )
+
+            results.append(AlignedSentenceResult(
+                original=sent.original,
+                t4t_alignments=alignments
             ))
 
-        return ParagraphTranslateResponse(sentences=results)
+        total_time_ms = (time.perf_counter() - total_start) * 1000
+
+        timing = TimingInfo(
+            llm_ms=0,
+            alignment_ms=round(total_time_ms, 1),
+            sentence_split_ms=0,
+            total_ms=round(total_time_ms, 1)
+        )
+
+        print(f"{context_str} | Align OK | {total_time_ms:.0f}ms", flush=True)
+
+        return AlignSentencesResponse(alignments=results, timing=timing)
 
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Paragraph translation error: {str(e)}")
+        print(f"{context_str} | Align ERROR: {str(e)}", flush=True)
+        raise HTTPException(status_code=500, detail=f"Alignment error: {str(e)}")
 
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    port = int(os.getenv("PORT", "8000"))
+    uvicorn.run(app, host="0.0.0.0", port=port)

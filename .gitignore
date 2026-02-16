@@ -2,7 +2,9 @@ brainstorm/*
 key.txt
 .claude/*
 .env
+.env.local
 server/.env
+webapp/.env.local
 
 # Python
 .venv/
@@ -10,3 +12,14 @@ __pycache__/
 *.pyc
 *.pyo
 *.egg-info/
+nul
+tmpclaude*
+alignment-method/data/*
+alignment-method/results/*
+translation_method/middle_translations/*.json
+data/*
+.playwright-mcp/*
+*.jpg
+*.png
+server/loadtest*.txt
+notes/*

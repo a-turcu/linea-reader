@@ -131,7 +131,6 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
 /* Group wrapper - no underline, spacing only */
 .simalign-group-words-wrapper {
   display: inline !important;
-  /* border-bottom: 2px solid rgba(139, 107, 183, 0.4) !important; */
   padding-bottom: 0px !important;
   text-align: center !important;
   line-height: 1.2 !important; /* Override inherited line-height to reduce background height */
@@ -154,62 +153,6 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
 /* Dash alignment - needs extra negative margin to align with text */
 .simalign-subtitle.simalign-dash {
   margin-top: -10px !important;
-}
-
-/* Parenthesized subtitles (for non-consecutive or individual words) */
-.simalign-subtitle.parenthesized {
-  /* Unified styling - no longer different from regular subtitles */
-}
-
-/* Background colors for all groups */
-.simalign-group-color-0 {
-  background-color: rgba(196, 181, 253, 0.7) !important; /* Brighter purple */
-  border-radius: 3px !important;
-  padding: 0 3px !important;
-  display: inline !important;
-  box-decoration-break: clone !important;
-  -webkit-box-decoration-break: clone !important;
-  border: 1px solid rgba(139, 107, 183, 0.3) !important;
-}
-
-.simalign-group-color-1 {
-  background-color: rgba(147, 197, 253, 0.7) !important; /* Brighter blue */
-  border-radius: 3px !important;
-  padding: 0 3px !important;
-  display: inline !important;
-  box-decoration-break: clone !important;
-  -webkit-box-decoration-break: clone !important;
-  border: 1px solid rgba(59, 130, 246, 0.3) !important;
-}
-
-.simalign-group-color-2 {
-  background-color: rgba(252, 165, 165, 0.7) !important; /* Brighter red */
-  border-radius: 3px !important;
-  padding: 0 3px !important;
-  display: inline !important;
-  box-decoration-break: clone !important;
-  -webkit-box-decoration-break: clone !important;
-  border: 1px solid rgba(239, 68, 68, 0.3) !important;
-}
-
-.simalign-group-color-3 {
-  background-color: rgba(134, 239, 172, 0.7) !important; /* Brighter green */
-  border-radius: 3px !important;
-  padding: 0 3px !important;
-  display: inline !important;
-  box-decoration-break: clone !important;
-  -webkit-box-decoration-break: clone !important;
-  border: 1px solid rgba(34, 197, 94, 0.3) !important;
-}
-
-.simalign-group-color-4 {
-  background-color: rgba(253, 224, 71, 0.7) !important; /* Brighter yellow */
-  border-radius: 3px !important;
-  padding: 0 3px !important;
-  display: inline !important;
-  box-decoration-break: clone !important;
-  -webkit-box-decoration-break: clone !important;
-  border: 1px solid rgba(234, 179, 8, 0.3) !important;
 }
 
 /* Error message */
@@ -345,10 +288,6 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
     color: #93c5fd !important;
   }
 
-  /* .simalign-group-words-wrapper {
-    border-bottom-color: rgba(167, 139, 250, 0.5) !important;
-  } */
-
   .simalign-subtitle {
     color: #aaa !important;
   }
@@ -387,36 +326,6 @@ body.simalign-extension-active .simalign-sentence:not(.simalign-translated):hove
     color: #93c5fd !important;
   }
 
-  /* Dark mode background colors for all groups */
-  .simalign-group-color-0 {
-    background-color: rgba(139, 92, 246, 0.5) !important; /* Brighter dark purple */
-    display: inline !important;
-    border: 1px solid rgba(167, 139, 250, 0.4) !important;
-  }
-
-  .simalign-group-color-1 {
-    background-color: rgba(59, 130, 246, 0.5) !important; /* Brighter dark blue */
-    display: inline !important;
-    border: 1px solid rgba(96, 165, 250, 0.4) !important;
-  }
-
-  .simalign-group-color-2 {
-    background-color: rgba(239, 68, 68, 0.5) !important; /* Brighter dark red */
-    display: inline !important;
-    border: 1px solid rgba(248, 113, 113, 0.4) !important;
-  }
-
-  .simalign-group-color-3 {
-    background-color: rgba(34, 197, 94, 0.5) !important; /* Brighter dark green */
-    display: inline !important;
-    border: 1px solid rgba(74, 222, 128, 0.4) !important;
-  }
-
-  .simalign-group-color-4 {
-    background-color: rgba(234, 179, 8, 0.5) !important; /* Brighter dark yellow */
-    display: inline !important;
-    border: 1px solid rgba(250, 204, 21, 0.4) !important;
-  }
 }
 
 /* On-page overlay */

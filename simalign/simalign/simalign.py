@@ -3,7 +3,6 @@
 import os
 import logging
 from typing import Dict, List, Tuple, Union
-
 import numpy as np
 from scipy.stats import entropy
 from scipy.sparse import csr_matrix

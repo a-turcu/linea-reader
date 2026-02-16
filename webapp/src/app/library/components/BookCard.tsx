@@ -13,11 +13,11 @@ export default function BookCard({ book, onOpen, onDelete }: BookCardProps) {
   const progressPercent = Math.round(book.progress * 100);
 
   return (
-    <div className="card bg-base-200 shadow-md hover:shadow-lg transition-shadow">
-      <div className="card-body p-4">
+    <div className="card bg-base-200 shadow-md hover:shadow-lg transition-shadow h-full">
+      <div className="card-body p-4 flex flex-col">
         {/* Book icon placeholder */}
         <div
-          className="w-full h-32 bg-base-300 rounded-lg flex items-center justify-center cursor-pointer hover:bg-base-100 transition-colors"
+          className="w-full h-32 bg-base-300 rounded-lg flex items-center justify-center cursor-pointer hover:bg-base-100 transition-colors shrink-0"
           onClick={() => onOpen(book)}
         >
           <FiBook className="w-12 h-12 text-base-content/30" />
@@ -30,9 +30,12 @@ export default function BookCard({ book, onOpen, onDelete }: BookCardProps) {
         >
           {book.title}
         </h3>
-        {book.author && (
-          <p className="text-xs text-base-content/60">{book.author}</p>
-        )}
+        <p className="text-xs text-base-content/60">
+          {book.author || (book.format === 'txt' ? 'Uploaded text' : 'Unknown author')}
+        </p>
+
+        {/* Spacer to push bottom content down */}
+        <div className="flex-1" />
 
         {/* Language badge */}
         <div className="flex gap-1 mt-1">

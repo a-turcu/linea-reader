@@ -1,7 +1,7 @@
 /**
  * SimAlign Translation Content Script
- * Uses Azure for thought-for-thought, Groq for word-for-word
- * Uses SimAlign API for word alignments on both translations
+ * Uses Groq LLM for T4T (thought-for-thought) translations
+ * Uses SimAlign API for word alignments
  */
 
 // Global state
@@ -384,27 +384,26 @@ function untranslateSentence(sentenceSpan) {
 
 /**
  * Render simple two-line translation view
- * Shows original sentence with alignment formatting (no subtitles) + Azure translation below
+ * Shows original sentence with alignment formatting (no subtitles) + T4T translation below
  * @param {HTMLElement} sentenceSpan - The sentence span element
  * @param {string} originalText - Original sentence text
- * @param {string} translatedText - Azure translation text (unused, kept for compatibility)
  * @param {string[]} sourceTokens - Source language tokens
- * @param {Object} azureData - Azure translation data with targetTokens and alignmentGroups
+ * @param {Object} t4tData - T4T translation data with targetTokens and alignmentGroups
  */
-function renderSimpleTranslation(sentenceSpan, originalText, translatedText, sourceTokens, azureData) {
+function renderSimpleTranslation(sentenceSpan, originalText, sourceTokens, t4tData) {
   const container = document.createElement('div');
   container.className = 'simalign-simple-translation-container';
 
   // Render original text with alignment formatting but hidden subtitles
   const tempSpan = document.createElement('span');
   tempSpan.translationData = sentenceSpan.translationData;
-  const translationData = sentenceSpan.translationData.translations.azure;
+  const translationData = sentenceSpan.translationData.translations.t4t;
 
   renderSubtitleTranslation(
     tempSpan,
     sentenceSpan.translationData.sourceTokens,
     translationData,
-    'azure'
+    't4t'
   );
 
   // Wrap in a container that hides subtitles but keeps alignment formatting
@@ -414,8 +413,8 @@ function renderSimpleTranslation(sentenceSpan, originalText, translatedText, sou
     alignedOriginalWrapper.appendChild(tempSpan.firstChild);
   }
 
-  // Translation line - thought-for-thought (Azure) with alignment highlighting
-  const translationLine = renderThoughtTranslationWithAlignment(sourceTokens, azureData);
+  // Translation line - thought-for-thought (T4T) with alignment highlighting
+  const translationLine = renderThoughtTranslationWithAlignment(sourceTokens, t4tData);
   translationLine.classList.remove('simalign-thought-translation');
   translationLine.classList.add('simalign-simple-translated');
 
@@ -458,13 +457,12 @@ async function handleFirstClick(sentenceSpan) {
     sentenceSpan.viewMode = 'simple';
     sentenceSpan.setAttribute('data-view-mode', 'simple');
 
-    // Render simple view (original + Azure translation with alignment highlighting)
+    // Render simple view (original + T4T translation with alignment highlighting)
     renderSimpleTranslation(
       sentenceSpan,
       result.original,
-      result.translations.azure.translated,
       result.sourceTokens,
-      result.translations.azure
+      result.translations.t4t
     );
 
     sentenceSpan.classList.add('simalign-translated');
@@ -493,14 +491,14 @@ async function handleFirstClick(sentenceSpan) {
 /**
  * Render thought translation with alignment highlighting on hover
  * @param {string[]} sourceTokens - Source language tokens
- * @param {Object} azureData - Azure translation data with targetTokens and alignmentGroups
+ * @param {Object} t4tData - T4T translation data with targetTokens and alignmentGroups
  * @returns {HTMLElement} - Thought translation div with hoverable words
  */
-function renderThoughtTranslationWithAlignment(sourceTokens, azureData) {
+function renderThoughtTranslationWithAlignment(sourceTokens, t4tData) {
   const container = document.createElement('div');
   container.className = 'simalign-thought-translation';
 
-  const { targetTokens, alignmentGroups } = azureData;
+  const { targetTokens, alignmentGroups } = t4tData;
 
   // Create spans for each target word
   targetTokens.forEach((word, targetIdx) => {
@@ -619,8 +617,8 @@ function addSourceWordHoverHandlers(wordSpan, sourceIdx) {
     const sentenceSpan = wordSpan.closest('.simalign-sentence');
     if (sentenceSpan && sentenceSpan.translationData) {
       const sourceTokens = sentenceSpan.translationData.sourceTokens;
-      const azureData = sentenceSpan.translationData.translations.azure;
-      highlightAlignedWords(sourceTokens, azureData.alignmentGroups, sourceIdx, 'source', sentenceSpan);
+      const t4tData = sentenceSpan.translationData.translations.t4t;
+      highlightAlignedWords(sourceTokens, t4tData.alignmentGroups, sourceIdx, 'source', sentenceSpan);
     }
   });
 
@@ -667,10 +665,10 @@ function handleSecondClick(sentenceSpan) {
     combinedContainer.appendChild(tempSpan.firstChild);
   }
 
-  // Add thought-for-thought translation (Azure) at the bottom
+  // Add thought-for-thought translation (T4T) at the bottom
   const thoughtTranslation = renderThoughtTranslationWithAlignment(
     sentenceSpan.translationData.sourceTokens,
-    sentenceSpan.translationData.translations.azure
+    sentenceSpan.translationData.translations.t4t
   );
   combinedContainer.appendChild(thoughtTranslation);
 
@@ -695,13 +693,12 @@ function toggleToSimpleView(sentenceSpan) {
   sentenceSpan.viewMode = 'simple';
   sentenceSpan.setAttribute('data-view-mode', 'simple');
 
-  // Re-render simple view (thought-for-thought translation with Azure)
+  // Re-render simple view (thought-for-thought translation with T4T)
   renderSimpleTranslation(
     sentenceSpan,
     sentenceSpan.translationData.original,
-    sentenceSpan.translationData.translations.azure.translated,
     sentenceSpan.translationData.sourceTokens,
-    sentenceSpan.translationData.translations.azure
+    sentenceSpan.translationData.translations.t4t
   );
 
   console.log('SimAlign Translator: Toggled back to simple view (thought-for-thought)');
@@ -713,7 +710,7 @@ function toggleToSimpleView(sentenceSpan) {
  * @param {HTMLElement} sentenceSpan - The sentence span element
  * @param {string[]} sourceTokens - Source language tokens
  * @param {Object} translationData - Translation data with targetTokens and alignmentGroups
- * @param {string} translationType - Type of translation ('azure' or 'groq')
+ * @param {string} translationType - Type of translation ('t4t')
  */
 function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, translationType) {
   const { targetTokens, alignmentGroups } = translationData;
@@ -724,21 +721,6 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
   // Reconstruct original text from source tokens for punctuation extraction
   const originalText = sentenceSpan.translationData ? sentenceSpan.translationData.original : sourceTokens.join(' ');
   const punctMap = extractPunctuation(originalText, sourceTokens);
-
-  // DISABLED: Identify all groups and assign colors
-  // const groupColors = new Map();
-  // let colorIndex = 0;
-  // const seenGroupIds = new Set();
-
-  // alignmentGroups.forEach(group => {
-  //   if (group && group.sourceWords && group.sourceWords.length > 1) {
-  //     if (!seenGroupIds.has(group.groupId)) {
-  //       groupColors.set(group.groupId, colorIndex % 5);
-  //       colorIndex++;
-  //       seenGroupIds.add(group.groupId);
-  //     }
-  //   }
-  // });
 
   if (punctMap.beforeFirst) {
     container.appendChild(document.createTextNode(punctMap.beforeFirst));
@@ -767,14 +749,6 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
         const wordsWrapper = document.createElement('span');
         wordsWrapper.className = 'simalign-group-words-wrapper';
 
-        // DISABLED: Apply color to consecutive groups
-        // if (group.sourceWords.length > 1) {
-        //     const colorIdx = groupColors.get(group.groupId);
-        //     if (colorIdx !== undefined) {
-        //         wordsWrapper.classList.add(`simalign-group-color-${colorIdx}`);
-        //     }
-        // }
-        
         // Add words and punctuation
         indices.forEach((idx, groupIdx) => {
            const wordSpan = document.createElement('span');
@@ -828,14 +802,6 @@ function renderSubtitleTranslation(sentenceSpan, sourceTokens, translationData, 
             // Word has alignment - wrap in underline wrapper for visual clarity
             const wordWrapper = document.createElement('span');
             wordWrapper.className = 'simalign-group-words-wrapper';
-
-            // DISABLED: Check if this is a group and apply color
-            // if (group.sourceWords.length > 1) {
-            //     const colorIdx = groupColors.get(group.groupId);
-            //     if (colorIdx !== undefined) {
-            //         wordWrapper.classList.add(`simalign-group-color-${colorIdx}`);
-            //     }
-            // }
 
             wordWrapper.appendChild(wordSpan);
             wordContainer.appendChild(wordWrapper);

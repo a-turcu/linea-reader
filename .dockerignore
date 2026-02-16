@@ -1,0 +1,37 @@
+# Webapp and frontend
+webapp/
+extension/
+
+# External reference code
+readest/
+
+# Documentation and planning
+brainstorm/
+*.md
+
+# Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+.uv/
+
+# Node
+node_modules/
+
+# Environment files (secrets injected at runtime)
+.env
+.env.*
+server/.env
+
+# Git
+.git/
+.gitignore
+
+# IDE
+.vscode/
+.idea/
+
+# Claude
+.claude/

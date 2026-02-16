@@ -1,30 +1,20 @@
 /**
  * SimAlign Translation Service
- * Uses Azure for translation
+ * Uses Groq LLM for translation
  * Uses SimAlign API for alignments
  */
 
 // API calls are proxied through the background service worker -> server
 // API keys are stored in server/.env (not in extension)
 
-// Language code mapping
-const SIMALIGN_LANGUAGE_CODES = {
-  'Dutch': 'nl',
-  'English': 'en',
-  'Italian': 'it',
-  'German': 'de',
-  'French': 'fr',
-  'Spanish': 'es'
-};
-
 /**
  * Main entry point: Get translations and alignments using simalign
- * Now fetches both Azure and Groq translations
+ * Uses Groq LLM for T4T (thought-for-thought) translations
  *
  * @param {string} text - The text to translate
  * @param {string} sourceLang - Source language (e.g., 'Dutch')
  * @param {string} targetLang - Target language (e.g., 'English')
- * @returns {Promise<Object>} - Result with both translations and alignments
+ * @returns {Promise<Object>} - Result with translations and alignments
  */
 async function translateWithSimAlign(text, sourceLang = 'Dutch', targetLang = 'English') {
   if (!text || text.trim().length === 0) {
@@ -32,31 +22,19 @@ async function translateWithSimAlign(text, sourceLang = 'Dutch', targetLang = 'E
   }
 
   try {
-    // Step 1: Get both Azure and Groq translations in parallel
-    const [azureResult, groqResult] = await Promise.all([
-      translateAzureNoAlignment(text, sourceLang, targetLang),
-      translateGroqNoAlignment(text, sourceLang, targetLang)
-    ]);
+    // Step 1: Get T4T translation from Groq
+    const t4tResult = await translateGroqNoAlignment(text, sourceLang, targetLang);
+    const t4tTranslation = t4tResult.translated;
 
-    const azureTranslation = azureResult.translated;
-    const groqTranslation = groqResult.translated;
-
-    // Step 2: Get alignments for both translations
+    // Step 2: Get alignments for translation
     const sourceTokens = tokenize(text);
-    const azureTokens = tokenize(azureTranslation);
-    const groqTokens = tokenize(groqTranslation);
+    const t4tTokens = tokenize(t4tTranslation);
 
-    let azureAlignmentGroups = [];
-    let groqAlignmentGroups = [];
+    let t4tAlignmentGroups = [];
 
     try {
-      const [azureAlignResult, groqAlignResult] = await Promise.all([
-        getSimAlignments(sourceTokens, azureTokens),
-        getSimAlignments(sourceTokens, groqTokens)
-      ]);
-
-      azureAlignmentGroups = convertSimAlignToGroups(azureAlignResult, sourceTokens, azureTokens);
-      groqAlignmentGroups = convertSimAlignToGroups(groqAlignResult, sourceTokens, groqTokens);
+      const alignResult = await getSimAlignments(sourceTokens, t4tTokens);
+      t4tAlignmentGroups = convertSimAlignToGroups(alignResult, sourceTokens, t4tTokens);
     } catch (alignError) {
       console.error('SimAlign alignment failed:', alignError);
       // Continue with empty alignments
@@ -65,15 +43,10 @@ async function translateWithSimAlign(text, sourceLang = 'Dutch', targetLang = 'E
     return {
       original: text,
       translations: {
-        azure: {
-          translated: azureTranslation,
-          alignmentGroups: azureAlignmentGroups,
-          targetTokens: azureTokens
-        },
-        groq: {
-          translated: groqTranslation,
-          alignmentGroups: groqAlignmentGroups,
-          targetTokens: groqTokens
+        t4t: {
+          translated: t4tTranslation,
+          alignmentGroups: t4tAlignmentGroups,
+          targetTokens: t4tTokens
         }
       },
       sourceTokens: sourceTokens
@@ -85,45 +58,7 @@ async function translateWithSimAlign(text, sourceLang = 'Dutch', targetLang = 'E
 }
 
 /**
- * Translate using Azure API via local proxy (translation only, no alignment)
- * Routes through background service worker
- *
- * @param {string} text - Text to translate
- * @param {string} sourceLang - Source language
- * @param {string} targetLang - Target language
- * @returns {Promise<Object>} - { translated: string }
- */
-async function translateAzureNoAlignment(text, sourceLang, targetLang) {
-  const sourceCode = SIMALIGN_LANGUAGE_CODES[sourceLang] || 'nl';
-  const targetCode = SIMALIGN_LANGUAGE_CODES[targetLang] || 'en';
-
-  return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage(
-      {
-        action: 'translateAzure',
-        data: {
-          text: text,
-          source_lang: sourceCode,
-          target_lang: targetCode
-        }
-      },
-      (response) => {
-        if (chrome.runtime.lastError) {
-          reject(new Error(chrome.runtime.lastError.message));
-          return;
-        }
-        if (response && response.success) {
-          resolve({ translated: response.data.translated });
-        } else {
-          reject(new Error(response?.error || 'Azure translation failed'));
-        }
-      }
-    );
-  });
-}
-
-/**
- * Translate using Groq LLM API via local proxy (word-for-word translation)
+ * Translate using Groq LLM API via local proxy (thought-for-thought translation)
  * Routes through background service worker
  *
  * @param {string} text - Text to translate

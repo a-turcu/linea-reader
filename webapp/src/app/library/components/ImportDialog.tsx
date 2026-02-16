@@ -54,7 +54,7 @@ export default function ImportDialog({ isOpen, onClose, onImport }: ImportDialog
           <FiX className="w-4 h-4" />
         </button>
 
-        <h3 className="font-bold text-lg mb-4">Import Text</h3>
+        <h3 className="font-bold text-lg mb-4">Import Book</h3>
 
         {/* File upload area */}
         <div
@@ -64,7 +64,7 @@ export default function ImportDialog({ isOpen, onClose, onImport }: ImportDialog
           <input
             ref={fileInputRef}
             type="file"
-            accept=".txt"
+            accept=".txt,.epub"
             onChange={handleFileSelect}
             className="hidden"
           />
@@ -73,7 +73,7 @@ export default function ImportDialog({ isOpen, onClose, onImport }: ImportDialog
             <p className="text-sm">{selectedFile.name}</p>
           ) : (
             <p className="text-sm text-base-content/60">
-              Click to select a TXT file
+              Click to select a TXT or EPUB file
             </p>
           )}
         </div>

@@ -2,18 +2,27 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { FiPlus, FiSettings } from 'react-icons/fi';
+import { FiPlus } from 'react-icons/fi';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
+import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
+import { translatePage } from '@/services/translationService';
+import { partialMD5 } from '@/lib/fileHash';
+import { parseEpub } from '@/lib/epubParser';
+import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
+import DeleteConfirmDialog from './components/DeleteConfirmDialog';
+import DuplicateBookDialog from './components/DuplicateBookDialog';
 
 export default function LibraryPage() {
   const router = useRouter();
   const { books, setBooks, addBook, removeBook } = useLibraryStore();
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
+  const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
 
   // Load books from IndexedDB on mount
   useEffect(() => {
@@ -34,15 +43,65 @@ export default function LibraryPage() {
     router.push(`/reader?bookId=${book.id}`);
   };
 
-  const handleDeleteBook = async (book: Book) => {
-    if (confirm(`Delete "${book.title}"? This cannot be undone.`)) {
+  const handleDeleteBook = (book: Book) => {
+    setBookToDelete(book);
+  };
+
+  const handleConfirmDelete = async (book: Book) => {
+    try {
+      await storageService.deleteBook(book.id);
+      removeBook(book.id);
+    } catch (error) {
+      console.error('Failed to delete book:', error);
+    }
+  };
+
+  // Number of pages to translate on initial import
+  const INITIAL_PAGES_TO_TRANSLATE = 5;
+
+  // Start translation in background after import (first 5 pages only)
+  const startBackgroundTranslation = async (
+    book: Book,
+    paragraphs: Paragraph[]
+  ) => {
+    console.log(`[Background] Starting translation for "${book.title}"...`);
+
+    const pages = calculatePages(paragraphs);
+    const pagesToTranslate = Math.min(INITIAL_PAGES_TO_TRANSLATE, pages.length);
+    console.log(`[Background] Book has ${pages.length} pages, translating first ${pagesToTranslate}`);
+
+    for (let pageIndex = 0; pageIndex < pagesToTranslate; pageIndex++) {
       try {
-        await storageService.deleteBook(book.id);
-        removeBook(book.id);
+        const range = getParagraphsForPage(pages, pageIndex);
+        if (!range) continue;
+
+        // Get paragraphs for this page
+        const pageParagraphs = paragraphs
+          .slice(range.start, range.end)
+          .map(p => ({ index: p.index, text: p.originalText }));
+
+        console.log(`[Background] Translating page ${pageIndex + 1}/${pagesToTranslate} (${pageParagraphs.length} paragraphs)...`);
+
+        // Translate
+        const results = await translatePage(
+          pageParagraphs,
+          book.sourceLanguage,
+          book.targetLanguage
+        );
+
+        // Cache results to IndexedDB
+        for (const [index, translation] of results) {
+          await storageService.saveTranslation(book.id, index, translation);
+        }
+
+        console.log(`[Background] Page ${pageIndex + 1}/${pagesToTranslate} complete`);
       } catch (error) {
-        console.error('Failed to delete book:', error);
+        console.error(`[Background] Failed to translate page ${pageIndex + 1}:`, error);
+        // Continue with next page even if one fails
       }
     }
+
+    console.log(`[Background] Initial translation complete for "${book.title}" (${pagesToTranslate} pages)`);
   };
 
   const handleImport = async (
@@ -52,50 +111,117 @@ export default function LibraryPage() {
     targetLanguage: string
   ) => {
     try {
-      // Read file content
-      const text = await file.text();
+      // Validate file
+      if (!file || file.size === 0) {
+        throw new ImportError('File is empty', 'EMPTY_FILE');
+      }
 
-      // Parse into paragraphs (split on double newlines or single newlines for TXT)
-      const rawParagraphs = text
-        .split(/\n\s*\n/)
-        .map(p => p.trim())
-        .filter(p => p.length > 0);
+      const isEpub = file.name.toLowerCase().endsWith('.epub');
+      const isTxt = file.name.toLowerCase().endsWith('.txt');
 
-      // Create paragraphs array
-      const paragraphs: Paragraph[] = rawParagraphs.map((text, index) => ({
-        index,
-        originalText: text,
-        status: 'pending' as const
-      }));
+      if (!isEpub && !isTxt) {
+        throw new ImportError('Unsupported file format', 'INVALID_FORMAT');
+      }
+
+      // Compute file hash for deduplication
+      const hash = await partialMD5(file);
+      console.log('[Import] File hash:', hash);
+
+      // Check for duplicate
+      const existingBook = await storageService.getBookByHash(hash);
+      if (existingBook) {
+        console.log('[Import] Duplicate detected:', existingBook.title);
+        setDuplicateBook(existingBook);
+        return;
+      }
+
+      let paragraphs: Paragraph[];
+      let coverImageUrl: string | undefined;
+      let author: string | undefined;
+      let publisher: string | undefined;
+      let description: string | undefined;
+      let series: string | undefined;
+      let seriesIndex: number | undefined;
+      let toc: BookContent['toc'];
+
+      if (isEpub) {
+        // Parse EPUB file
+        const parsed = await parseEpub(file);
+        paragraphs = parsed.paragraphs;
+        coverImageUrl = parsed.coverImageUrl;
+        author = parsed.author;
+        publisher = parsed.publisher;
+        description = parsed.description;
+        series = parsed.series;
+        seriesIndex = parsed.seriesIndex;
+        toc = parsed.toc;
+      } else {
+        // Parse TXT file
+        const text = await file.text();
+        const rawParagraphs = text
+          .split(/\n\s*\n/)
+          .map(p => p.trim())
+          .filter(p => p.length > 0);
+
+        paragraphs = rawParagraphs.map((text, index) => ({
+          index,
+          originalText: text,
+          status: 'pending' as const
+        }));
+      }
 
       // Create book metadata
       const book: Book = {
         id: crypto.randomUUID(),
         title,
+        author,
         sourceLanguage,
         targetLanguage,
         createdAt: Date.now(),
         updatedAt: Date.now(),
         progress: 0,
-        paragraphCount: paragraphs.length
+        paragraphCount: paragraphs.length,
+        translationHidden: true, // Start with translation hidden for self-testing
+        format: isEpub ? 'epub' : 'txt',
+        coverImageUrl,
+        hash,
+        publisher,
+        description,
+        series,
+        seriesIndex,
       };
 
       // Create book content
       const content: BookContent = {
         bookId: book.id,
-        paragraphs
+        paragraphs,
+        toc,
       };
 
       // Save to IndexedDB
-      await storageService.saveBook(book);
-      await storageService.saveBookContent(content);
+      try {
+        await storageService.saveBook(book);
+        await storageService.saveBookContent(content);
+      } catch (error) {
+        console.error('Failed to save book:', error);
+        throw new ImportError('Failed to save book to storage', 'STORAGE_ERROR');
+      }
 
       // Update store
       addBook(book);
+
+      // Start background translation (don't await - runs async)
+      startBackgroundTranslation(book, paragraphs);
     } catch (error) {
       console.error('Failed to import file:', error);
-      alert('Failed to import file. Please try again.');
+      const message = getErrorMessage(error);
+      alert(message);
     }
+  };
+
+  const handleOpenDuplicate = (book: Book) => {
+    setDuplicateBook(null);
+    router.push(`/reader?bookId=${book.id}`);
   };
 
   if (isLoading) {
@@ -121,9 +247,6 @@ export default function LibraryPage() {
             <FiPlus className="w-4 h-4" />
             Import
           </button>
-          <button className="btn btn-ghost btn-sm btn-circle">
-            <FiSettings className="w-5 h-5" />
-          </button>
         </div>
       </header>
 
@@ -141,6 +264,22 @@ export default function LibraryPage() {
         isOpen={isImportOpen}
         onClose={() => setIsImportOpen(false)}
         onImport={handleImport}
+      />
+
+      {/* Delete confirmation dialog */}
+      <DeleteConfirmDialog
+        book={bookToDelete}
+        isOpen={bookToDelete !== null}
+        onClose={() => setBookToDelete(null)}
+        onConfirm={handleConfirmDelete}
+      />
+
+      {/* Duplicate book dialog */}
+      <DuplicateBookDialog
+        book={duplicateBook}
+        isOpen={duplicateBook !== null}
+        onClose={() => setDuplicateBook(null)}
+        onOpenBook={handleOpenDuplicate}
       />
     </div>
   );

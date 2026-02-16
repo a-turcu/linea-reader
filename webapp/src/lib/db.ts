@@ -3,7 +3,7 @@
  */
 
 import Dexie, { type Table } from 'dexie';
-import type { Book, BookContent } from '@/types/book';
+import type { Book, BookContent, Paragraph } from '@/types/book';
 import type { ParagraphTranslation } from '@/types/translation';
 
 interface TranslationRecord {
@@ -11,15 +11,32 @@ interface TranslationRecord {
   data: ParagraphTranslation;
 }
 
+// Database-specific type to avoid Dexie's recursive type issue with TOCItem
+interface BookContentRecord {
+  bookId: string;
+  paragraphs: Paragraph[];
+  // TOC stored as JSON blob to avoid recursive type issues
+  toc?: unknown;
+}
+
 class ReaderDatabase extends Dexie {
   books!: Table<Book>;
-  bookContents!: Table<BookContent>;
+  bookContents!: Table<BookContentRecord>;
   translations!: Table<TranslationRecord>;
 
   constructor() {
     super('ReaderDB');
+
+    // Version 1: Initial schema
     this.version(1).stores({
       books: 'id, title, createdAt, updatedAt',
+      bookContents: 'bookId',
+      translations: 'key'
+    });
+
+    // Version 2: Add hash index for deduplication
+    this.version(2).stores({
+      books: 'id, title, createdAt, updatedAt, hash',
       bookContents: 'bookId',
       translations: 'key'
     });
@@ -37,6 +54,10 @@ export const storageService = {
 
   async getBook(id: string): Promise<Book | undefined> {
     return db.books.get(id);
+  },
+
+  async getBookByHash(hash: string): Promise<Book | undefined> {
+    return db.books.where('hash').equals(hash).first();
   },
 
   async getAllBooks(): Promise<Book[]> {
@@ -58,11 +79,12 @@ export const storageService = {
 
   // Book Content
   async saveBookContent(content: BookContent): Promise<void> {
-    await db.bookContents.put(content);
+    await db.bookContents.put(content as BookContentRecord);
   },
 
   async getBookContent(bookId: string): Promise<BookContent | undefined> {
-    return db.bookContents.get(bookId);
+    const record = await db.bookContents.get(bookId);
+    return record as BookContent | undefined;
   },
 
   // Translations
@@ -100,5 +122,99 @@ export const storageService = {
     });
 
     return results;
+  },
+
+  async deleteTranslation(bookId: string, paragraphIndex: number): Promise<void> {
+    const key = `${bookId}-${paragraphIndex}`;
+    await db.translations.delete(key);
+  },
+
+  async clearAllTranslations(bookId: string): Promise<void> {
+    const translationKeys = await db.translations
+      .where('key')
+      .startsWith(`${bookId}-`)
+      .primaryKeys();
+    await db.translations.bulkDelete(translationKeys);
+  },
+
+  /**
+   * Get all translations for a book - useful when we don't know paragraph count yet
+   * This enables parallel loading with book content
+   */
+  async getAllTranslationsForBook(bookId: string): Promise<Map<number, ParagraphTranslation>> {
+    const results = new Map<number, ParagraphTranslation>();
+    const prefix = `${bookId}-`;
+
+    // Use prefix query to get all translations for this book
+    const records = await db.translations
+      .where('key')
+      .startsWith(prefix)
+      .toArray();
+
+    records.forEach(record => {
+      // Extract paragraph index from key (format: "bookId-paragraphIndex")
+      const indexStr = record.key.slice(prefix.length);
+      const index = parseInt(indexStr, 10);
+      if (!isNaN(index)) {
+        results.set(index, record.data);
+      }
+    });
+
+    return results;
+  },
+
+  /**
+   * Get book content with pagination - for lazy loading large books
+   * Returns a subset of paragraphs without loading entire book into memory
+   */
+  async getBookContentPage(
+    bookId: string,
+    startIndex: number,
+    count: number
+  ): Promise<{ paragraphs: BookContent['paragraphs']; totalCount: number } | undefined> {
+    const content = await db.bookContents.get(bookId);
+    if (!content) return undefined;
+
+    const totalCount = content.paragraphs.length;
+    const endIndex = Math.min(startIndex + count, totalCount);
+    const paragraphs = content.paragraphs.slice(startIndex, endIndex);
+
+    return { paragraphs, totalCount };
+  },
+
+  /**
+   * Get book paragraph count without loading full content
+   */
+  async getBookParagraphCount(bookId: string): Promise<number> {
+    const content = await db.bookContents.get(bookId);
+    return content?.paragraphs.length ?? 0;
+  },
+
+  /**
+   * Update last viewed page for a book (for restoring reading position)
+   */
+  async updateLastPage(bookId: string, pageIndex: number): Promise<void> {
+    await db.books.update(bookId, {
+      lastPage: pageIndex,
+      updatedAt: Date.now()
+    });
+  },
+
+  /**
+   * Get last viewed page for a book
+   */
+  async getLastPage(bookId: string): Promise<number> {
+    const book = await db.books.get(bookId);
+    return book?.lastPage ?? 0;
+  },
+
+  /**
+   * Update translation hidden state for a book (for self-testing mode)
+   */
+  async updateTranslationHidden(bookId: string, hidden: boolean): Promise<void> {
+    await db.books.update(bookId, {
+      translationHidden: hidden,
+      updatedAt: Date.now()
+    });
   }
 };
