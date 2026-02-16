@@ -1,6 +1,6 @@
 #!/bin/bash
 # Start the FastAPI Python server
 
-cd /home/alex/projects/reader/server
+cd server
 source .venv/bin/activate
 python server.py
