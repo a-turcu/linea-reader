@@ -6,20 +6,15 @@ import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
 import AlignedSentence from './AlignedSentence';
 import InterlinearSentence from './InterlinearSentence';
-import TranslationPrompt from './TranslationPrompt';
 
 interface InterlinearViewProps {
   sentences: FlattenedSentence[];
   isLoading?: boolean;
-  showTranslatePrompt?: boolean;
-  onTranslate?: () => void;
 }
 
 export default function InterlinearView({
   sentences,
   isLoading = false,
-  showTranslatePrompt = false,
-  onTranslate,
 }: InterlinearViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
   const { translationHidden } = useReaderStore();
@@ -29,15 +24,6 @@ export default function InterlinearView({
     lineHeight,
     fontFamily: FONT_FAMILIES[fontFamily],
   };
-
-  // Show translate prompt if page needs translation
-  if (showTranslatePrompt && !isLoading && onTranslate) {
-    return (
-      <div className="h-full" style={baseStyle}>
-        <TranslationPrompt onTranslate={onTranslate} />
-      </div>
-    );
-  }
 
   if (sentences.length === 0) {
     return (

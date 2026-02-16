@@ -717,6 +717,19 @@ export default function Reader({ bookId }: ReaderProps) {
         translationActivity={translationActivity}
       />
 
+      {/* Translate prompt banner - shown when page needs translation */}
+      {currentPageNeedsTranslation && !isCurrentPageLoading && (
+        <div className="px-6 py-2.5 bg-primary/10 border-b border-primary/20 flex items-center justify-between shrink-0">
+          <span className="text-sm text-base-content/70">This page hasn&apos;t been translated yet.</span>
+          <button
+            className="btn btn-sm btn-primary"
+            onClick={() => handleTranslateNext(PAGES_PER_BATCH)}
+          >
+            Translate this + next 5 pages
+          </button>
+        </div>
+      )}
+
       {/* Main content area */}
       <main className="flex-1 min-h-0 px-8 py-6 overflow-hidden">
         <div className={`${renderedViewMode === 'interlinear' ? 'max-w-3xl' : 'max-w-6xl'} mx-auto h-full transition-[max-width] duration-300 ease-in-out`}>
@@ -732,16 +745,12 @@ export default function Reader({ bookId }: ReaderProps) {
                 key={currentPage}
                 sentences={currentPageSentences}
                 isLoading={isCurrentPageLoading}
-                showTranslatePrompt={currentPageNeedsTranslation}
-                onTranslate={() => handleTranslateNext(PAGES_PER_BATCH)}
               />
             ) : (
               <PageView
                 key={currentPage}
                 sentences={currentPageSentences}
                 isLoading={isCurrentPageLoading}
-                showTranslatePrompt={currentPageNeedsTranslation}
-                onTranslate={() => handleTranslateNext(PAGES_PER_BATCH)}
               />
             )}
           </div>

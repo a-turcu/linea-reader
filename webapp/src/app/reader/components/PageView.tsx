@@ -6,20 +6,15 @@ import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
 import AlignedSentence from './AlignedSentence';
 import TranslationCover from './TranslationCover';
-import TranslationPrompt from './TranslationPrompt';
 
 interface PageViewProps {
   sentences: FlattenedSentence[];
   isLoading?: boolean;
-  showTranslatePrompt?: boolean;
-  onTranslate?: () => void;
 }
 
 export default function PageView({
   sentences,
   isLoading = false,
-  showTranslatePrompt = false,
-  onTranslate,
 }: PageViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
   const { translationHidden, toggleTranslationHidden } = useReaderStore();
@@ -29,15 +24,6 @@ export default function PageView({
     fontSize: `${fontSize}px`,
     fontFamily: FONT_FAMILIES[fontFamily],
   };
-
-  // Show translate prompt if page needs translation
-  if (showTranslatePrompt && !isLoading && onTranslate) {
-    return (
-      <div className="h-full" style={baseStyle}>
-        <TranslationPrompt onTranslate={onTranslate} />
-      </div>
-    );
-  }
 
   // Empty state
   if (sentences.length === 0) {
