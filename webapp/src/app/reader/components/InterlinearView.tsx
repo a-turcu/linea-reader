@@ -107,7 +107,7 @@ const SentenceContent = React.memo(function SentenceContent({
   if (!sentence) {
     return (
       <div className="mb-1" data-sentence-idx={globalIdx}>
-        <span className="text-base-content/70">{originalText || ''} </span>
+        <span>{originalText || ''} </span>
       </div>
     );
   }

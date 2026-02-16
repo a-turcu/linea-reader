@@ -136,7 +136,7 @@ const OriginalContent = React.memo(function OriginalContent({
 
   if (!sentence) {
     return (
-      <span className="text-base-content/70" data-sentence-idx={globalIdx}>
+      <span data-sentence-idx={globalIdx}>
         {originalText || ''}{' '}
       </span>
     );
