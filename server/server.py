@@ -336,7 +336,8 @@ async def split_sentences(request: SplitSentencesRequest):
 TRANSLATION_SYSTEM_PROMPT = """You are an expert translator for language learning. Given numbered sentences, provide a natural, fluent translation for each.
 
 RULES:
-- Preserve original punctuation in translations
+- Preserve original punctuation style in translations
+- Use only simple straight quotes (' and ") — never curly, smart, or typographic quotes
 - Produce natural, idiomatic English
 - Output MUST have same number of entries as input sentences
 - Use the EXACT format shown below, no JSON, no markdown
@@ -350,6 +351,17 @@ TRANSLATION_USER_TEMPLATE = """Translate these {SOURCE_LANGUAGE} sentences to {T
 {SENTENCES}
 
 Provide the translation for each sentence using the numbered format."""
+
+
+def normalize_quotes(text: str) -> str:
+    """Normalize all Unicode quote variants to ASCII ' and \"."""
+    # Single quote variants → '
+    for ch in '\u2018\u2019\u201A\u201B\u2032\u2035`':
+        text = text.replace(ch, "'")
+    # Double quote variants → "
+    for ch in '\u201C\u201D\u201E\u201F\u00AB\u00BB\u2033\u2036\u301D\u301E':
+        text = text.replace(ch, '"')
+    return text
 
 
 def tokenize(text: str) -> List[str]:
@@ -504,7 +516,8 @@ def validate_and_repair_translations(
     repaired = []
     for i, orig_sentence in enumerate(sentences):
         translation = translations[i] if i < len(translations) else ""
-        repaired.append(repair_punctuation(orig_sentence, translation))
+        fixed = repair_punctuation(orig_sentence, translation)
+        repaired.append(normalize_quotes(fixed))
 
     return repaired
 
@@ -890,8 +903,9 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
         llm_time_ms = 0.0
         alignment_time_ms = 0.0
 
-        # Step 0: Truncate to word limit
+        # Step 0: Truncate to word limit and normalize quotes
         text = truncate_to_word_limit(request.text, MAX_WORDS)
+        text = normalize_quotes(text)
 
         # Step 1: Split into sentences (paragraph by paragraph to avoid cross-paragraph context issues)
         split_start = time.perf_counter()

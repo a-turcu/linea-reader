@@ -129,11 +129,13 @@ export function checkConsecutive(indices: number[]): boolean {
 const OPENING_PUNCT = new Set(['(', '[', '{', '¿', '¡', '«', '‹', '„', '‚']);
 
 // Normalize quotes to ASCII for matching (handles curly vs straight quote mismatches)
-function normalizeForMatching(str: string): string {
+export function normalizeQuotes(str: string): string {
   return str
     .replace(/[\u2018\u2019\u201A\u201B\u2032\u2035`]/g, "'")
     .replace(/[\u201C\u201D\u201E\u201F\u00AB\u00BB]/g, '"');
 }
+
+const normalizeForMatching = normalizeQuotes;
 
 /**
  * Extract punctuation positions from original text

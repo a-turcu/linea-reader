@@ -16,7 +16,7 @@ import type {
   AlignSentencesResponse,
   SentenceForAlignment
 } from '@/types/translation';
-import { convertSimAlignToGroups } from '@/lib/alignmentUtils';
+import { convertSimAlignToGroups, normalizeQuotes } from '@/lib/alignmentUtils';
 
 // In production: set NEXT_PUBLIC_API_URL=/api (proxied through Next.js API route to RunPod)
 // In development: defaults to http://localhost:8000 (direct to local server)
@@ -508,7 +508,7 @@ export async function translatePage(
     const sentences = paragraphSentences.get(para.index);
     if (!sentences || sentences.length === 0) continue;
 
-    const paraText = para.text;
+    const paraText = normalizeQuotes(para.text);
     let paraSearchPos = 0;
 
     for (let i = 0; i < sentences.length; i++) {
