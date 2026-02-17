@@ -2,32 +2,46 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Mission
+
+Interlinear Reader helps language learners assimilate vocabulary through extensive reading. Think of it as **subtitles for reading** — translations and word alignments let users start reading real texts earlier in their learning journey, building vocabulary naturally through context.
+
+**Our goals:**
+- Get learners reading real texts faster and more confidently after starting a new language
+- Provide translations and word-level alignments that support comprehension without interrupting flow
+- Deliver a smooth, polished reading experience above all else
+
+**Smooth user experience is paramount.** Every feature, interaction, and design decision should serve the reader. If something feels clunky, slow, or distracting, it's a bug. Claude should prioritize UX quality in all development work — fast interactions, clean transitions, minimal friction, and a UI that stays out of the reader's way.
+
 ## Project Overview
 
-Interlinear Reader is a language learning application that provides word-by-word translations while preserving the original word order. It exists as both a **Next.js webapp** (primary) and a **Chrome extension**. Currently supports Dutch and Italian to English translation.
+Interlinear Reader exists as both a **Next.js webapp** (primary) and a **Chrome extension** (secondary). Currently supports Dutch and Italian to English translation.
 
 The application uses:
-- **Groq LLM (Llama 3.3-70B)**: Produces T4T (thought-for-thought) translations
+- **Groq LLM (Llama 3.3-70B)**: Produces sentence translations
 - **SimAlign (LaBSE model)**: Word alignment between source and translated text
 
 ## Architecture
 
 ```
 reader/
-├── webapp/                # Next.js Web Application (PRIMARY - our main app)
+├── webapp/                # Next.js Web Application (PRIMARY)
 │   ├── src/
 │   │   ├── app/           # Next.js app router pages
 │   │   │   ├── reader/    # Reader page and components
 │   │   │   │   ├── page.tsx
 │   │   │   │   └── components/
-│   │   │   └── library/   # Book library page
+│   │   │   ├── library/   # Book library page and components
+│   │   │   └── api/       # API proxy route (for RunPod deployment)
+│   │   ├── components/    # Shared components (FontSettingsPanel, Slider)
 │   │   ├── services/      # Translation service client
 │   │   ├── store/         # Zustand stores (reader, settings, hover, library)
-│   │   ├── lib/           # Utilities (IndexedDB, alignment, pagination)
+│   │   ├── lib/           # Utilities (IndexedDB, alignment, EPUB parsing, pagination)
 │   │   └── types/         # TypeScript types
 │   └── package.json
 ├── server/                # FastAPI backend (translation + alignment)
-│   ├── server.py          # Main server with triplet translation
+│   ├── server.py          # Main server with translation + alignment
+│   ├── Dockerfile         # Docker containerization for deployment
 │   ├── pyproject.toml
 │   └── .env               # API keys (gitignored)
 ├── extension/             # Chrome Extension (Manifest V3) - secondary
@@ -40,25 +54,23 @@ reader/
 │   └── popup/             # Extension popup UI
 ├── simalign/              # SimAlign Python library (local)
 │   └── simalign/          # Core alignment algorithm
-├── readest/               # REFERENCE ONLY - external ebook reader (NOT our code)
-└── brainstorm/            # Planning & documentation
+├── alignment-method/      # Alignment research & benchmarks
+├── notes/                 # Development notes and planning
+└── data/                  # Sample EPUB files for testing
 ```
-
-**IMPORTANT**: The `readest/` directory is an external reference codebase, NOT our webapp. Our webapp code lives in `webapp/`. Do not modify files in `readest/`.
 
 ## Terminology
 
-The app uses T4T (thought-for-thought) translations:
+| Term | Description |
+|------|-------------|
+| **Source text** | The original, untranslated text in the target language (e.g. Dutch). Also called "original". |
+| **Translation** | The natural, fluent sentence-level translation into the reader's language (e.g. English) |
 
-| Term | Aliases | Description |
-|------|---------|-------------|
-| **Thought-for-thought (T4T)** | t4t, thought translation, `t4t` field | Natural, fluent sentence translation |
-
-The `t4t` field name is used throughout the codebase for translation data.
+**Legacy field name**: The codebase uses `t4t` as the field name for translations (from an older "thought-for-thought" naming convention). When reading code, `t4t` = translation.
 
 ## Translation Pipeline
 
-The server uses Groq LLM (Llama 3.3-70B) for T4T translations. The prompt asks the model to output a numbered format:
+The server uses Groq LLM (Llama 3.3-70B) for translations. The prompt asks the model to output a numbered format:
 
 ```
 1. [translation]
@@ -71,8 +83,10 @@ The server uses Groq LLM (Llama 3.3-70B) for T4T translations. The prompt asks t
 3. Sentences formatted as numbered list
 4. Single Groq API call produces translations
 5. Response parsed and validated (punctuation repair)
-6. SimAlign generates word alignments
+6. SimAlign generates word alignments (with graded confidence scores)
 7. Results returned with tokens and alignment data
+
+**Two-phase translation**: Translation and alignment can run as separate steps — fast LLM translation first (`skip_alignment=true`), then alignment added later via `/align-sentences`. This gives users faster initial results.
 
 **Smart Translation Skipping**: When translating a range of pages, the system skips:
 - Pages that are already fully translated ('complete' state)
@@ -87,14 +101,34 @@ This prevents redundant API calls when re-translating partially completed conten
 | File | Purpose |
 |------|---------|
 | `Reader.tsx` | Main reader component - pagination, translation management, keyboard nav |
-| `PageView.tsx` | Two-column layout: original text (left) | translations (right) |
+| `PageView.tsx` | Side-by-side layout: source text (left) / translations (right) |
+| `InterlinearView.tsx` | Interlinear layout: translations inline beneath source text |
+| `InterlinearSentence.tsx` | Word-by-word interlinear display with smart line-aware translation distribution |
 | `AlignedSentence.tsx` | Renders word-level alignments with hover interactions |
-| `WordOverlay.tsx` | Shows literal W4W translations above/below words |
+| `T4TOverlay.tsx` | Shows translations above source words (Shift hold or W key) |
 | `TranslationCover.tsx` | Self-testing feature - hides translations to test comprehension |
+| `TranslationModal.tsx` | Batch translation UI (translate 5, 10, 25, 50, or custom page ranges) |
+| `TranslationProgress.tsx` | Real-time translation progress indicator |
+| `TranslationPrompt.tsx` | Prompts user to translate when viewing untranslated pages |
 | `PageNavigation.tsx` | Bottom navigation bar with page controls |
 | `ReaderHeader.tsx` | Top header with retranslate button |
-| `SentenceGridView.tsx` | Alternative grid layout for sentences |
+
+### Library Components (app/library/components/)
+
+| File | Purpose |
+|------|---------|
+| `BookGrid.tsx` | Grid display of imported books |
+| `BookCard.tsx` | Individual book card with cover and metadata |
+| `ImportDialog.tsx` | Book import UI (EPUB, TXT) |
+| `DeleteConfirmDialog.tsx` | Confirmation dialog for book deletion |
+| `DuplicateBookDialog.tsx` | Warning dialog when importing duplicate books |
+
+### Shared Components (components/)
+
+| File | Purpose |
+|------|---------|
 | `FontSettingsPanel.tsx` | Font size, line height, font family controls |
+| `Slider.tsx` | Reusable slider component |
 
 ### Services (services/)
 
@@ -116,10 +150,14 @@ This prevents redundant API calls when re-translating partially completed conten
 | File | Purpose |
 |------|---------|
 | `db.ts` | IndexedDB storage using Dexie (books, content, translations) |
-| `alignmentUtils.ts` | Converts SimAlign output to visual alignment groups (Union-Find) |
+| `alignmentUtils.ts` | Converts SimAlign output to visual alignment groups (Union-Find), graded confidence |
 | `pagination.ts` | Page boundary calculations |
-| `columnSync.ts` | Settings for word overlay overlap handling |
-| `wordOverlay.ts` | Vertical offset and sizing for literal translations |
+| `epubParser.ts` | Full EPUB parsing with metadata, TOC, and cover extraction |
+| `elementTypeDetector.ts` | Detects heading vs paragraph elements from HTML/EPUB structure |
+| `tokenizer.ts` | Unicode-aware tokenization for alignment |
+| `fileHash.ts` | Partial MD5 hashing for duplicate book detection |
+| `svgToPng.ts` | SVG to PNG conversion for EPUB covers |
+| `importErrors.ts` | Import error handling utilities |
 
 ### Types (types/)
 
@@ -142,11 +180,7 @@ npm install
 npm run dev
 ```
 
-The webapp auto-translates documents on open:
-1. Collects paragraphs for current page (pagination-based)
-2. Batch API call to server (`/translate-paragraph`)
-3. Server: spaCy split → Groq triplet translation → SimAlign
-4. Results cached in IndexedDB and in-memory LRU cache
+Or from the root: `./start-webapp.sh`
 
 ### Server
 
@@ -159,6 +193,8 @@ uv sync
 # Start server (runs on http://localhost:8000)
 uv run python server.py
 ```
+
+Or from the root: `./start-server.sh`
 
 The server must be running for translations and alignments to work.
 
@@ -194,7 +230,8 @@ Required keys in `.env`:
 {
   "text": "Ik eet brood. Het is lekker.",
   "source_lang": "nl",
-  "target_lang": "en"
+  "target_lang": "en",
+  "skip_alignment": false
 }
 
 // Response
@@ -202,9 +239,9 @@ Required keys in `.env`:
   "sentences": [
     {
       "original": "Ik eet brood.",
-      "t4t": "I eat bread.",          // T4T (thought-for-thought)
-      "src_tokens": ["Ik", "eet", "brood"],
-      "t4t_tokens": ["I", "eat", "bread"],
+      "t4t": "I eat bread.",                    // translation (legacy field name)
+      "src_tokens": ["Ik", "eet", "brood"],       // source tokens
+      "t4t_tokens": ["I", "eat", "bread"],         // translation tokens
       "t4t_alignments": { "fwd": [...], "primary": [...], "graded": [...] }
     }
   ],
@@ -246,12 +283,20 @@ Returns server status and configuration info.
 
 ## Key Features
 
-- **Pagination**: Documents displayed page-by-page with keyboard navigation (arrow keys, home/end)
-- **Word Overlay**: Press W or hold Shift to show literal translations above words
+- **View Modes**: Side-by-side, interlinear, overlay, and original-only views
+- **Interlinear Mode**: Translations inline beneath source text, with smart line-aware layout
+- **Batch Translation**: Translate ahead — 5, 10, 25, 50, or custom page ranges at once
+- **EPUB Import**: Full EPUB support with metadata, TOC, covers, and duplicate detection
+- **Pagination**: Page-by-page display with keyboard navigation (arrow keys, home/end)
+- **Translation Overlay**: Press W or hold Shift to show translations above source words
 - **Self-Testing Cover**: Hide translations to test comprehension, reveal on hover
-- **Alignment Highlighting**: Hover over words to see source-target alignment
-- **Font Settings**: Adjustable font size, line height, font family
+- **Graded Alignment**: Two-level highlighting — purple for confident alignments, yellow for uncertain
+- **Font Settings**: Adjustable font size, line height, font family (serif, sans-serif, monospace)
 - **Caching**: IndexedDB for persistence, LRU cache (500 items) for performance
+
+## Deployment
+
+The server is containerized with Docker and deployed on **RunPod** (serverless GPU). The webapp uses an API proxy route (`/api/[...path]`) to route requests to the RunPod endpoint.
 
 ## Language Support
 
