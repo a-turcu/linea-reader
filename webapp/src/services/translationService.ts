@@ -7,8 +7,6 @@
 import type {
   TranslateParagraphRequest,
   TranslateParagraphResponse,
-  SplitSentencesRequest,
-  SplitSentencesResponse,
   ParagraphTranslation,
   SentenceTranslation,
   TimingInfo,
@@ -98,35 +96,6 @@ export async function translateParagraph(
   }
 
   return result;
-}
-
-/**
- * Split text into sentences using the server's /split-sentences endpoint
- */
-export async function splitSentences(
-  text: string,
-  language: string
-): Promise<string[]> {
-  const request: SplitSentencesRequest = {
-    text,
-    language
-  };
-
-  const response = await fetch(`${API_BASE}/split-sentences`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(request)
-  });
-
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Sentence splitting failed: ${error}`);
-  }
-
-  const data: SplitSentencesResponse = await response.json();
-  return data.sentences;
 }
 
 /**

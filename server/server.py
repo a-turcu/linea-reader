@@ -292,40 +292,6 @@ async def translate_groq(request: GroqTranslateRequest):
         raise HTTPException(status_code=500, detail=f"Groq translation error: {str(e)}")
 
 
-# ============== Sentence Splitting Endpoint ==============
-
-class SplitSentencesRequest(BaseModel):
-    text: str
-    language: str = "nl"
-
-
-class SplitSentencesResponse(BaseModel):
-    sentences: List[str]
-
-
-@app.post("/split-sentences", response_model=SplitSentencesResponse)
-async def split_sentences(request: SplitSentencesRequest):
-    """
-    Split text into sentences using spaCy DependencyParser.
-
-    - **text**: Text to split into sentences
-    - **language**: Language code (nl, it, en, de, fr, es)
-
-    Returns list of sentences.
-    """
-    try:
-        nlp = get_nlp(request.language)
-        # Split on paragraph boundaries first to avoid cross-paragraph context issues
-        paragraphs = [p.strip() for p in request.text.split('\n\n') if p.strip()]
-        sentences = []
-        for para in paragraphs:
-            doc = nlp(para)
-            para_sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
-            sentences.extend(para_sentences)
-        return SplitSentencesResponse(sentences=sentences)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Sentence splitting error: {str(e)}")
-
 
 # ============== Paragraph Translation Endpoint ==============
 

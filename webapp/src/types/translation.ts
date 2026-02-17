@@ -105,15 +105,6 @@ export interface AlignSentencesResponse {
   timing?: TimingInfo;
 }
 
-export interface SplitSentencesRequest {
-  text: string;
-  language: string;
-}
-
-export interface SplitSentencesResponse {
-  sentences: string[];
-}
-
 import type { ElementType } from './book';
 
 // Flattened sentence for grid layout (one row per sentence pair)

@@ -352,14 +352,11 @@ async function handleSentenceClick(event) {
 
   // State machine for view transitions
   if (currentViewMode === null || currentViewMode === undefined) {
-    // First click: null → simple
+    // First click: null → simple (translate)
     await handleFirstClick(sentenceSpan);
   } else if (currentViewMode === 'simple') {
-    // Second click: simple → aligned
-    handleSecondClick(sentenceSpan);
-  } else if (currentViewMode === 'aligned') {
-    // Third+ click: aligned → simple (toggle back to hide word-for-word)
-    toggleToSimpleView(sentenceSpan);
+    // Second click: simple → null (untranslate)
+    untranslateSentence(sentenceSpan);
   }
 }
 
@@ -627,83 +624,6 @@ function addSourceWordHoverHandlers(wordSpan, sourceIdx) {
     clearAlignmentHighlights(sentenceSpan);
   });
 }
-
-/**
- * Handle second click - add aligned view (word-for-word with Groq) + keep thought-for-thought visible
- * @param {HTMLElement} sentenceSpan - The sentence span element
- */
-function handleSecondClick(sentenceSpan) {
-  // Transition from simple to aligned view
-  if (!sentenceSpan.translationData) {
-    console.error('No translation data available');
-    return;
-  }
-
-  // Update view mode
-  sentenceSpan.viewMode = 'aligned';
-  sentenceSpan.setAttribute('data-view-mode', 'aligned');
-
-  // Create container for combined view
-  const combinedContainer = document.createElement('div');
-  combinedContainer.className = 'simalign-combined-translation-container';
-
-  // Create a temporary container for the aligned view (word-for-word with Groq)
-  const tempSpan = document.createElement('span');
-  // Copy translation data so renderSubtitleTranslation can access it
-  tempSpan.translationData = sentenceSpan.translationData;
-  const translationData = sentenceSpan.translationData.translations.groq;
-
-  renderSubtitleTranslation(
-    tempSpan,
-    sentenceSpan.translationData.sourceTokens,
-    translationData,
-    'groq'
-  );
-
-  // Extract all children from tempSpan and add to combined container
-  while (tempSpan.firstChild) {
-    combinedContainer.appendChild(tempSpan.firstChild);
-  }
-
-  // Add thought-for-thought translation (T4T) at the bottom
-  const thoughtTranslation = renderThoughtTranslationWithAlignment(
-    sentenceSpan.translationData.sourceTokens,
-    sentenceSpan.translationData.translations.t4t
-  );
-  combinedContainer.appendChild(thoughtTranslation);
-
-  // Replace sentence content with combined view
-  sentenceSpan.innerHTML = '';
-  sentenceSpan.appendChild(combinedContainer);
-
-  console.log('SimAlign Translator: Switched to aligned view (word-for-word + thought-for-thought)');
-}
-
-/**
- * Toggle from aligned view back to simple view (hide word-for-word)
- * @param {HTMLElement} sentenceSpan - The sentence span element
- */
-function toggleToSimpleView(sentenceSpan) {
-  if (!sentenceSpan.translationData) {
-    console.error('No translation data available');
-    return;
-  }
-
-  // Update view mode back to simple
-  sentenceSpan.viewMode = 'simple';
-  sentenceSpan.setAttribute('data-view-mode', 'simple');
-
-  // Re-render simple view (thought-for-thought translation with T4T)
-  renderSimpleTranslation(
-    sentenceSpan,
-    sentenceSpan.translationData.original,
-    sentenceSpan.translationData.sourceTokens,
-    sentenceSpan.translationData.translations.t4t
-  );
-
-  console.log('SimAlign Translator: Toggled back to simple view (thought-for-thought)');
-}
-
 
 /**
  * Render subtitle style translation
