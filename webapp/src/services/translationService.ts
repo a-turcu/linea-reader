@@ -7,8 +7,6 @@
 import type {
   TranslateParagraphRequest,
   TranslateParagraphResponse,
-  SplitSentencesRequest,
-  SplitSentencesResponse,
   ParagraphTranslation,
   SentenceTranslation,
   TimingInfo,
@@ -98,35 +96,6 @@ export async function translateParagraph(
   }
 
   return result;
-}
-
-/**
- * Split text into sentences using the server's /split-sentences endpoint
- */
-export async function splitSentences(
-  text: string,
-  language: string
-): Promise<string[]> {
-  const request: SplitSentencesRequest = {
-    text,
-    language
-  };
-
-  const response = await fetch(`${API_BASE}/split-sentences`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(request)
-  });
-
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Sentence splitting failed: ${error}`);
-  }
-
-  const data: SplitSentencesResponse = await response.json();
-  return data.sentences;
 }
 
 /**
@@ -286,6 +255,59 @@ function createPassthroughTranslation(text: string): ParagraphTranslation {
 }
 
 /**
+ * Separate paragraphs into translatable content vs metadata passthrough.
+ */
+function filterTranslatableParagraphs(
+  paragraphs: { index: number; text: string }[]
+): {
+  translatable: { index: number; text: string }[];
+  passthrough: { index: number; text: string }[];
+} {
+  const translatable: { index: number; text: string }[] = [];
+  const passthrough: { index: number; text: string }[] = [];
+
+  for (const para of paragraphs) {
+    if (shouldTranslate(para.text)) {
+      translatable.push(para);
+    } else {
+      passthrough.push(para);
+    }
+  }
+
+  return { translatable, passthrough };
+}
+
+/**
+ * Collect paragraphs up to MAX_WORDS limit for a single API call.
+ */
+function collectParagraphsUpToLimit(
+  paragraphs: { index: number; text: string }[]
+): { index: number; text: string }[] {
+  let totalWords = 0;
+  const included: { index: number; text: string }[] = [];
+
+  for (const para of paragraphs) {
+    const wordCount = countWords(para.text);
+    if (totalWords + wordCount > MAX_WORDS && included.length > 0) {
+      break;
+    }
+    included.push(para);
+    totalWords += wordCount;
+  }
+
+  return included;
+}
+
+/**
+ * Join paragraphs into a single text block separated by double newlines.
+ */
+function buildCombinedText(
+  paragraphs: { index: number; text: string }[]
+): string {
+  return paragraphs.map(p => p.text).join('\n\n');
+}
+
+/**
  * Helper to match sentences back to paragraphs
  */
 function matchSentencesToParagraphs(
@@ -383,53 +405,27 @@ export async function translatePage(
 
   if (paragraphs.length === 0) return results;
 
-  // Separate paragraphs into translatable and passthrough
-  const translatableParagraphs: { index: number; text: string }[] = [];
-  const passthroughParagraphs: { index: number; text: string }[] = [];
+  // Separate metadata from content; add passthrough translations immediately
+  const { translatable: translatableParagraphs, passthrough: passthroughParagraphs } =
+    filterTranslatableParagraphs(paragraphs);
 
-  for (const para of paragraphs) {
-    if (shouldTranslate(para.text)) {
-      translatableParagraphs.push(para);
-    } else {
-      passthroughParagraphs.push(para);
-    }
-  }
-
-  // Add passthrough translations immediately (no API call needed)
   for (const para of passthroughParagraphs) {
     results.set(para.index, createPassthroughTranslation(para.text));
   }
 
-  // If nothing to translate, return early
   if (translatableParagraphs.length === 0) return results;
 
-  // Collect paragraphs up to word limit
-  let totalWords = 0;
-  const includedParagraphs: { index: number; text: string }[] = [];
+  const includedParagraphs = collectParagraphsUpToLimit(translatableParagraphs);
+  const combinedText = buildCombinedText(includedParagraphs);
 
-  for (const para of translatableParagraphs) {
-    const wordCount = countWords(para.text);
-    if (totalWords + wordCount > MAX_WORDS && includedParagraphs.length > 0) {
-      break; // Stop adding paragraphs if we'd exceed limit
-    }
-    includedParagraphs.push(para);
-    totalWords += wordCount;
-  }
-
-  // Build combined text and track paragraph boundaries
+  // Track paragraph byte ranges for sentence matching
   const paragraphRanges: { index: number; start: number; end: number }[] = [];
-  let combinedText = '';
-
+  let pos = 0;
   for (let i = 0; i < includedParagraphs.length; i++) {
-    const para = includedParagraphs[i];
-    const start = combinedText.length;
-    combinedText += para.text;
-    const end = combinedText.length;
-    paragraphRanges.push({ index: para.index, start, end });
-    // Add separator between paragraphs (not after last one)
-    if (i < includedParagraphs.length - 1) {
-      combinedText += '\n\n';
-    }
+    const start = pos;
+    pos += includedParagraphs[i].text.length;
+    paragraphRanges.push({ index: includedParagraphs[i].index, start, end: pos });
+    if (i < includedParagraphs.length - 1) pos += 2; // "\n\n" separator
   }
 
   // Call the server's translate-paragraph endpoint
@@ -484,8 +480,10 @@ export async function translatePage(
     }
   }
 
-  // Fix up trailing punctuation that spaCy may have dropped (like closing quotes)
-  // Only closing-type quote characters (not opening quotes which start new quoted sections)
+  // Trailing quote repair: spaCy sometimes splits closing quotes (e.g. the " at the end of
+  // «Dat is goed.») into separate single-char "sentences". After sentence-to-paragraph matching,
+  // closing quotes that immediately follow a sentence in the source paragraph are re-attached to
+  // both the original and the translation so the displayed text matches the book.
   const closingQuoteChars = new Set([
     '"',      // straight double quote (ambiguous, but usually closing after period)
     '\u201D', // right double quote "
@@ -577,46 +575,18 @@ export async function translatePageFast(
 
   if (paragraphs.length === 0) return results;
 
-  // Separate paragraphs into translatable and passthrough
-  const translatableParagraphs: { index: number; text: string }[] = [];
-  const passthroughParagraphs: { index: number; text: string }[] = [];
+  // Separate metadata from content; add passthrough translations immediately
+  const { translatable: translatableParagraphs, passthrough: passthroughParagraphs } =
+    filterTranslatableParagraphs(paragraphs);
 
-  for (const para of paragraphs) {
-    if (shouldTranslate(para.text)) {
-      translatableParagraphs.push(para);
-    } else {
-      passthroughParagraphs.push(para);
-    }
-  }
-
-  // Add passthrough translations immediately
   for (const para of passthroughParagraphs) {
     results.set(para.index, createPassthroughTranslation(para.text));
   }
 
   if (translatableParagraphs.length === 0) return results;
 
-  // Collect paragraphs up to word limit
-  let totalWords = 0;
-  const includedParagraphs: { index: number; text: string }[] = [];
-
-  for (const para of translatableParagraphs) {
-    const wordCount = countWords(para.text);
-    if (totalWords + wordCount > MAX_WORDS && includedParagraphs.length > 0) {
-      break;
-    }
-    includedParagraphs.push(para);
-    totalWords += wordCount;
-  }
-
-  // Build combined text
-  let combinedText = '';
-  for (let i = 0; i < includedParagraphs.length; i++) {
-    combinedText += includedParagraphs[i].text;
-    if (i < includedParagraphs.length - 1) {
-      combinedText += '\n\n';
-    }
-  }
+  const includedParagraphs = collectParagraphsUpToLimit(translatableParagraphs);
+  const combinedText = buildCombinedText(includedParagraphs);
 
   // Translate WITHOUT alignment (skip_alignment=true)
   const translation = await translateParagraph(
