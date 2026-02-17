@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
-import { useReaderStore } from '@/store/readerStore';
-import { storageService } from '@/lib/db';
-import { translatePage, translatePageFast, alignTranslations } from '@/services/translationService';
-import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
+
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import type { ParagraphTranslation, FlattenedSentence } from '@/types/translation';
+import { useReaderStore } from '@/store/readerStore';
+import { translatePage, translatePageFast, alignTranslations } from '@/services/translationService';
+import { storageService } from '@/lib/db';
+import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
+
 import ReaderHeader from './ReaderHeader';
 import PageView from './PageView';
 import InterlinearView from './InterlinearView';
@@ -31,6 +33,9 @@ const SAVE_PAGE_DEBOUNCE = 1000;
 
 // Number of pages to translate at once when user requests translation
 const PAGES_PER_BATCH = 5;
+
+// Duration of the view-mode merge transition (close → switch → open)
+const VIEW_TRANSITION_MS = 300;
 
 /**
  * Check if a paragraph translation has gaps (empty or missing sentences).
@@ -97,7 +102,7 @@ export default function Reader({ bookId }: ReaderProps) {
             setViewClipPath('inset(0 0)');
           });
         });
-      }, 300);
+      }, VIEW_TRANSITION_MS);
       return () => clearTimeout(timer);
     }
   }, [viewMode]);

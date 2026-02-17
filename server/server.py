@@ -10,6 +10,7 @@ Backend for the Chrome extension and webapp
 import sys
 import os
 import re
+import string
 import asyncio
 import time
 from contextlib import asynccontextmanager
@@ -322,9 +323,14 @@ Provide the translation for each sentence using the numbered format."""
 def normalize_quotes(text: str) -> str:
     """Normalize all Unicode quote variants to ASCII ' and \"."""
     # Single quote variants → '
+    # \u2018 left single, \u2019 right single, \u201A low-9, \u201B high-reversed-9
+    # \u2032 prime, \u2035 reversed prime, ` backtick
     for ch in '\u2018\u2019\u201A\u201B\u2032\u2035`':
         text = text.replace(ch, "'")
     # Double quote variants → "
+    # \u201C left double, \u201D right double, \u201E low-9 double, \u201F high-reversed-9 double
+    # \u00AB left guillemet «, \u00BB right guillemet »
+    # \u2033 double prime, \u2036 reversed double prime, \u301D/\u301E CJK quotes
     for ch in '\u201C\u201D\u201E\u201F\u00AB\u00BB\u2033\u2036\u301D\u301E':
         text = text.replace(ch, '"')
     return text
@@ -336,6 +342,10 @@ def tokenize(text: str) -> List[str]:
 
 
 MAX_WORDS = 2600  # Maximum words to translate at once
+MAX_COMPLETION_TOKENS = 8192  # Max tokens for Groq LLM responses
+STRONG_ANCHOR_GAP = 0.08  # Min gap for mutual fwd-rev agreement to qualify as strong anchor
+ALIGNMENT_CACHE_SIZE = 10000  # LRU cache entries for similarity matrices
+QUOTE_CHARS = set('"\'\u201C\u201D\u2018\u2019\u00AB\u00BB')  # " ' \u201c \u201d \u2018 \u2019 \u00ab \u00bb
 
 
 class ParagraphTranslateRequest(BaseModel):
@@ -388,8 +398,10 @@ def parse_translation_response(content: str, expected_count: int) -> List[str]:
     """
     translations: Dict[int, str] = {}
 
-    # Pattern to match numbered translations: "1. translation" or "1: translation"
-    # Matches the number and everything after until the next number or end
+    # Pattern: ^(\d+)       - capture group 1: line number at start of line
+    #          [.):]\s*     - separator (period, paren, or colon) + optional whitespace
+    #          (.+?)        - capture group 2: translation text (non-greedy)
+    #          (?=\n\d+...  - lookahead: stop before next numbered line or end of string
     line_pattern = re.compile(r'^(\d+)[.):]\s*(.+?)(?=\n\d+[.):]\s|\Z)', re.MULTILINE | re.DOTALL)
 
     matches = line_pattern.findall(content)
@@ -440,12 +452,11 @@ def repair_punctuation(original: str, translation: str) -> str:
 
     # Terminal punctuation to check
     terminal_punct = '.!?;:'
-    quote_chars = '"\'\u201C\u201D\u2018\u2019\u00AB\u00BB'  # includes « »
 
     # Get terminal characters from original
     orig_end = ""
     for char in reversed(original):
-        if char in terminal_punct or char in quote_chars:
+        if char in terminal_punct or char in QUOTE_CHARS:
             orig_end = char + orig_end
         elif char.isspace():
             continue  # skip trailing whitespace
@@ -459,7 +470,7 @@ def repair_punctuation(original: str, translation: str) -> str:
     trans_end = ""
     trans_stripped = translation.rstrip()
     for char in reversed(trans_stripped):
-        if char in terminal_punct or char in quote_chars:
+        if char in terminal_punct or char in QUOTE_CHARS:
             trans_end = char + trans_end
         else:
             break
@@ -526,7 +537,7 @@ async def translate_llm_internal(
             {"role": "system", "content": TRANSLATION_SYSTEM_PROMPT},
             {"role": "user", "content": user_message}
         ],
-        max_completion_tokens=8192,
+        max_completion_tokens=MAX_COMPLETION_TOKENS,
         temperature=0.1,
         stream=False
     )
@@ -615,9 +626,10 @@ def current_rev(sim_matrix: np.ndarray) -> set:
 def fwd_boost_sel_dep(
     sim_matrix: np.ndarray,
     tgt_features: List[Dict[str, Any]],
-    fwd_boost_val: float = 0.02,
-    dep_boost: float = 0.05,
-    gap_threshold: float = 0.04
+    # Tuned on 5-language benchmark (nl/de/it/es/fr) — see benchmarks/alignment_methods.md
+    fwd_boost_val: float = 0.02,   # Small boost to forward-selected pairs
+    dep_boost: float = 0.05,       # Boost for propagating head alignment to function words
+    gap_threshold: float = 0.04    # Below this gap, alignment is considered uncertain
 ) -> List[Tuple[int, int]]:
     """
     Best alignment method: Forward boost + selective dependency propagation.
@@ -653,7 +665,7 @@ def fwd_boost_sel_dep(
             col = boosted[:, j]
             sorted_vals = np.sort(col)[::-1]
             gap = sorted_vals[0] - sorted_vals[1] if len(sorted_vals) > 1 else 1.0
-            if gap >= 0.08:  # Strong confidence
+            if gap >= STRONG_ANCHOR_GAP:
                 strong_anchors[j] = i
 
     # Step 3: Selective dependency propagation for uncertain function words
@@ -762,8 +774,7 @@ def extract_graded_alignments(
 
 
 # LRU cache for similarity matrices - avoids recomputing embeddings
-# maxsize=10000 keeps recent matrices in memory
-@lru_cache(maxsize=10000)
+@lru_cache(maxsize=ALIGNMENT_CACHE_SIZE)
 def _cached_sim_matrix(src_tuple: tuple, trg_tuple: tuple) -> tuple:
     """
     Cached similarity matrix computation. Uses tuples for hashability.
@@ -887,9 +898,7 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
 
         # Fix spaCy quote-splitting issue: closing quotes sometimes become separate "sentences"
         # Merge orphaned quotes back to previous sentence
-        import string
-        quote_chars = set('"\'""\u201C\u201D\u2018\u2019\u00AB\u00BB')
-        punct_chars = set(string.punctuation) | quote_chars
+        punct_chars = set(string.punctuation) | QUOTE_CHARS
 
         def is_only_punctuation(s: str) -> bool:
             return all(c in punct_chars or c.isspace() for c in s)
