@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { FiPlus } from 'react-icons/fi';
+import { FiPlus, FiLogOut } from 'react-icons/fi';
+import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
 import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
@@ -246,6 +247,17 @@ export default function LibraryPage() {
           >
             <FiPlus className="w-4 h-4" />
             Import
+          </button>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={async () => {
+              const supabase = createClient()
+              await supabase.auth.signOut()
+              router.push('/login')
+            }}
+            title="Sign out"
+          >
+            <FiLogOut className="w-4 h-4" />
           </button>
         </div>
       </header>
