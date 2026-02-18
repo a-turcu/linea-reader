@@ -51,6 +51,9 @@ export async function updateReadingProgress(bookId: string, lastPage: number) {
     .where(and(eq(userBooks.userId, user.id), eq(userBooks.bookId, bookId)))
 }
 
+// TODO: Use for cross-device sync — merge server-side book list with local IndexedDB
+// when user logs in on a new device. Book content stays in IndexedDB; this provides
+// the metadata to know which books the user has on the server.
 export async function getUserBooks() {
   const user = await getAuthenticatedUser()
 

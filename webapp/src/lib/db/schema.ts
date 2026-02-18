@@ -26,7 +26,9 @@ export const userBooks = pgTable('user_books', {
   primaryKey({ columns: [table.userId, table.bookId] }),
 ])
 
-// Track what paragraphs have been translated for a book
+// TODO: Track what paragraphs have been translated for a book.
+// Will be used for cross-user translation caching (if user B translates
+// a paragraph that user A already translated, serve from cache).
 export const translationRecords = pgTable('translation_records', {
   id: uuid('id').primaryKey().defaultRandom(),
   bookId: text('book_id').notNull().references(() => books.id, { onDelete: 'cascade' }),
