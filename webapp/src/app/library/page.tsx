@@ -11,6 +11,7 @@ import { translatePage } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
+import { syncBookToServer, removeUserBook } from '@/lib/db/actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
@@ -52,6 +53,10 @@ export default function LibraryPage() {
     try {
       await storageService.deleteBook(book.id);
       removeBook(book.id);
+      // Sync deletion to server (fire-and-forget)
+      removeUserBook(book.id).catch(err =>
+        console.error('Failed to sync deletion to server:', err)
+      );
     } catch (error) {
       console.error('Failed to delete book:', error);
     }
@@ -210,6 +215,18 @@ export default function LibraryPage() {
 
       // Update store
       addBook(book);
+
+      // Sync to server (fire-and-forget, don't block import)
+      syncBookToServer({
+        id: book.id,
+        title: book.title,
+        author: book.author,
+        language: book.sourceLanguage,
+        targetLanguage: book.targetLanguage,
+        hash: book.hash,
+        format: book.format ?? 'txt',
+        paragraphCount: book.paragraphCount,
+      }).catch(err => console.error('Failed to sync book to server:', err));
 
       // Start background translation (don't await - runs async)
       startBackgroundTranslation(book, paragraphs);

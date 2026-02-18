@@ -7,6 +7,7 @@ import type { ParagraphTranslation, FlattenedSentence } from '@/types/translatio
 import { useReaderStore } from '@/store/readerStore';
 import { translatePage, translatePageFast, alignTranslations } from '@/services/translationService';
 import { storageService } from '@/lib/db';
+import { updateReadingProgress } from '@/lib/db/actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
 
 import ReaderHeader from './ReaderHeader';
@@ -413,6 +414,10 @@ export default function Reader({ bookId }: ReaderProps) {
     }
     savePageTimerRef.current = setTimeout(() => {
       storageService.updateLastPage(bookId, newPage);
+      // Sync to server (fire-and-forget)
+      updateReadingProgress(bookId, newPage).catch(err =>
+        console.error('Failed to sync reading progress:', err)
+      );
     }, SAVE_PAGE_DEBOUNCE);
   }, [pages.length, bookId, cancelOutOfRangeRequests]);
 
