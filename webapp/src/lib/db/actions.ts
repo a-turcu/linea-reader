@@ -1,0 +1,79 @@
+'use server'
+
+import { db } from './drizzle'
+import { books, userBooks } from './schema'
+import { eq, and } from 'drizzle-orm'
+import { createClient } from '@/lib/supabase/server'
+
+async function getAuthenticatedUser() {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+  return user
+}
+
+export async function syncBookToServer(bookData: {
+  id: string
+  title: string
+  author?: string
+  language: string
+  targetLanguage: string
+  hash?: string
+  format: string
+  paragraphCount?: number
+}) {
+  const user = await getAuthenticatedUser()
+
+  // Upsert book metadata
+  await db.insert(books).values({
+    id: bookData.id,
+    title: bookData.title,
+    author: bookData.author,
+    language: bookData.language,
+    targetLanguage: bookData.targetLanguage,
+    hash: bookData.hash,
+    format: bookData.format,
+    paragraphCount: bookData.paragraphCount,
+  }).onConflictDoNothing()
+
+  // Create user-book association
+  await db.insert(userBooks).values({
+    userId: user.id,
+    bookId: bookData.id,
+  }).onConflictDoNothing()
+}
+
+export async function updateReadingProgress(bookId: string, lastPage: number) {
+  const user = await getAuthenticatedUser()
+
+  await db.update(userBooks)
+    .set({ lastPage, updatedAt: new Date() })
+    .where(and(eq(userBooks.userId, user.id), eq(userBooks.bookId, bookId)))
+}
+
+export async function getUserBooks() {
+  const user = await getAuthenticatedUser()
+
+  return db.select({
+    bookId: userBooks.bookId,
+    lastPage: userBooks.lastPage,
+    translationHidden: userBooks.translationHidden,
+    title: books.title,
+    author: books.author,
+    language: books.language,
+    targetLanguage: books.targetLanguage,
+    format: books.format,
+    paragraphCount: books.paragraphCount,
+    addedAt: userBooks.createdAt,
+  })
+  .from(userBooks)
+  .innerJoin(books, eq(userBooks.bookId, books.id))
+  .where(eq(userBooks.userId, user.id))
+}
+
+export async function removeUserBook(bookId: string) {
+  const user = await getAuthenticatedUser()
+
+  await db.delete(userBooks)
+    .where(and(eq(userBooks.userId, user.id), eq(userBooks.bookId, bookId)))
+}
