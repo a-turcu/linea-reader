@@ -8,6 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { translationRateLimit } from '@/lib/rateLimit';
 
 const RUNPOD_API_URL = process.env.RUNPOD_API_URL;
 const RUNPOD_API_KEY = process.env.RUNPOD_API_KEY;
@@ -18,6 +19,21 @@ async function proxyRequest(request: NextRequest, { params }: { params: Promise<
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  // Rate limit by user ID
+  const { success, remaining, reset } = await translationRateLimit.limit(user.id)
+  if (!success) {
+    return NextResponse.json(
+      { error: 'Rate limit exceeded. Try again later.' },
+      {
+        status: 429,
+        headers: {
+          'X-RateLimit-Remaining': remaining.toString(),
+          'X-RateLimit-Reset': reset.toString(),
+        },
+      }
+    )
   }
 
   const { path } = await params;
