@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { FiPlus, FiLogOut } from 'react-icons/fi';
+import { FiPlus, FiLogOut, FiSettings } from 'react-icons/fi';
 import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
@@ -271,6 +271,13 @@ export default function LibraryPage() {
           >
             <FiPlus className="w-4 h-4" />
             Import
+          </button>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => router.push('/settings')}
+            title="Account settings"
+          >
+            <FiSettings className="w-4 h-4" />
           </button>
           <button
             className="btn btn-ghost btn-sm"

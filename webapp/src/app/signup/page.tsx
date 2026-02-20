@@ -118,6 +118,12 @@ export default function SignupPage() {
               Sign in
             </Link>
           </p>
+
+          <div className="text-center text-xs mt-4 text-base-content/40">
+            <Link href="/privacy" className="link link-hover">Privacy Policy</Link>
+            <span className="mx-2">&middot;</span>
+            <Link href="/terms" className="link link-hover">Terms of Service</Link>
+          </div>
         </div>
       </div>
     </div>
