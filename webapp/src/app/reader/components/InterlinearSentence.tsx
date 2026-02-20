@@ -283,7 +283,7 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
               className={`text-base-content/50${blurred ? ' select-none' : ''}`}
               style={{ fontSize: '0.7em' }}
             >
-              {lineIdx === 0 && tgtPunctuation.beforeFirst && <span>{tgtPunctuation.beforeFirst}</span>}
+              {lineIdx === 0 && tgtPunctuation.beforeFirst && <span className={blurred ? 'blur-[4px]' : ''}>{tgtPunctuation.beforeFirst}</span>}
               {tgtLineGroups[lineIdx].map((tgtIdx, i) => {
                 const punctBefore = getTgtPunctBefore(tgtIdx);
                 const punctAfter = getTgtPunctAfter(tgtIdx);
@@ -293,13 +293,13 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
                   // When blurred: per-word blur, unblur only aligned words on source hover
                   const isRevealed = hoveredSource?.key === key &&
                     alignmentBySourceIdx.get(hoveredSource.wordIdx)?.targetWords.includes(tgtIdx);
+                  const revealHighlight = isRevealed ? getHighlightClass(getTargetHighlightIntensity(tgtIdx)) : '';
                   return (
                     <span key={tgtIdx}>
-                      {punctBefore}
-                      <span className={`transition-[filter] duration-200 ${isRevealed ? '' : 'blur-[4px]'}`}>
-                        {t4tTokens[tgtIdx]}
+                      <span className={`transition-[filter] duration-200 ${isRevealed ? revealHighlight : 'blur-[4px]'}`}>
+                        {punctBefore}{t4tTokens[tgtIdx]}{punctAfter}
                       </span>
-                      {punctAfter}{!isLastOnLine && ' '}
+                      {!isLastOnLine && ' '}
                     </span>
                   );
                 }

@@ -189,20 +189,20 @@ function AlignedSentence({
     // Blurred mode: per-word blur, unblur aligned words on source hover, no hover events
     return (
       <span className="inline select-none">
-        {tgtPunctuation.beforeFirst && <span>{tgtPunctuation.beforeFirst}</span>}
+        {tgtPunctuation.beforeFirst && <span className="blur-[4px]">{tgtPunctuation.beforeFirst}</span>}
         {t4tTokens.map((token, idx) => {
           const punctBefore = getTgtPunctBefore(idx);
           const punctAfter = getTgtPunctAfter(idx);
           const isLast = idx === t4tTokens.length - 1;
           const isRevealed = hoveredSource?.key === key &&
             alignmentBySourceIdx.get(hoveredSource.wordIdx)?.targetWords.includes(idx);
+          const revealHighlight = isRevealed ? getHighlightClass(getTargetHighlightIntensity(idx)) : '';
           return (
             <span key={idx}>
-              {punctBefore}
-              <span className={`transition-[filter] duration-200 ${isRevealed ? '' : 'blur-[4px]'}`}>
-                {token}
+              <span className={`transition-[filter] duration-200 ${isRevealed ? revealHighlight : 'blur-[4px]'}`}>
+                {punctBefore}{token}{punctAfter}
               </span>
-              {punctAfter}{!isLast && ' '}
+              {!isLast && ' '}
             </span>
           );
         })}
