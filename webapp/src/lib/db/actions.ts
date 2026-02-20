@@ -127,5 +127,8 @@ export async function deleteAccount() {
   // Sign out
   await supabase.auth.signOut()
 
+  // TODO: Delete the Supabase Auth user record with supabase.auth.admin.deleteUser(user.id)
+  // Requires SUPABASE_SERVICE_ROLE_KEY env var and a service-role client
+
   return { success: true }
 }
