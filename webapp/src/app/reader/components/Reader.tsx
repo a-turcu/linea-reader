@@ -679,6 +679,10 @@ export default function Reader({ bookId }: ReaderProps) {
     return -1;
   }, [pages.length, pageTranslationStates]);
 
+  const translateAheadCount = useMemo(() => {
+    return Math.min(PAGES_PER_BATCH, pages.length - currentPage);
+  }, [currentPage, pages.length]);
+
   // Show "translate more" banner when we're at the last translated page
   // and there are more untranslated pages ahead
   const showTranslateMorePrompt = useMemo(() => {
@@ -730,7 +734,9 @@ export default function Reader({ bookId }: ReaderProps) {
             className="btn btn-sm btn-primary"
             onClick={() => handleTranslateNext(PAGES_PER_BATCH)}
           >
-            Translate this + next 5 pages
+            {translateAheadCount <= 1
+              ? 'Translate this page'
+              : `Translate ahead (${translateAheadCount} pages)`}
           </button>
         </div>
       )}
@@ -773,7 +779,7 @@ export default function Reader({ bookId }: ReaderProps) {
               className="btn btn-sm btn-info"
               onClick={handleTranslateMore}
             >
-              Translate next {PAGES_PER_BATCH} pages
+              Translate ahead ({Math.min(PAGES_PER_BATCH, pages.length - 1 - lastTranslatedPage)} pages)
             </button>
           </div>
         </div>
