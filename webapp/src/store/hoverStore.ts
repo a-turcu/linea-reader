@@ -1,12 +1,9 @@
 /**
  * Hover Store - manages alignment hover state across columns
- * Includes debouncing to reduce re-renders during rapid mouse movement
+ * Uses requestAnimationFrame for frame-aligned, responsive highlighting
  */
 
 import { create } from 'zustand';
-
-// Debounce delay in milliseconds - small enough to feel responsive
-const HOVER_DEBOUNCE_MS = 30;
 
 interface HoverState {
   // Key format: "paragraphIdx-sentenceIdx"
@@ -18,19 +15,19 @@ interface HoverState {
   clearHover: () => void;
 }
 
-// Debounce timers (module-level to persist across renders)
-let sourceDebounceTimer: ReturnType<typeof setTimeout> | null = null;
-let targetDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+// rAF handles (module-level to persist across renders)
+let sourceRafHandle: number | null = null;
+let targetRafHandle: number | null = null;
 
 export const useHoverStore = create<HoverState>()((set) => ({
   hoveredSource: null,
   hoveredTarget: null,
 
   setSourceHover: (paragraphIdx, sentenceIdx, wordIdx) => {
-    // Clear any pending debounced update
-    if (sourceDebounceTimer) {
-      clearTimeout(sourceDebounceTimer);
-      sourceDebounceTimer = null;
+    // Cancel any pending rAF
+    if (sourceRafHandle !== null) {
+      cancelAnimationFrame(sourceRafHandle);
+      sourceRafHandle = null;
     }
 
     // Immediate clear on mouse leave (no debounce for clearing)
@@ -39,18 +36,18 @@ export const useHoverStore = create<HoverState>()((set) => ({
       return;
     }
 
-    // Debounce hover updates
-    sourceDebounceTimer = setTimeout(() => {
+    // Schedule highlight update on next animation frame
+    sourceRafHandle = requestAnimationFrame(() => {
       set({ hoveredSource: { key: `${paragraphIdx}-${sentenceIdx}`, wordIdx } });
-      sourceDebounceTimer = null;
-    }, HOVER_DEBOUNCE_MS);
+      sourceRafHandle = null;
+    });
   },
 
   setTargetHover: (paragraphIdx, sentenceIdx, wordIdx) => {
-    // Clear any pending debounced update
-    if (targetDebounceTimer) {
-      clearTimeout(targetDebounceTimer);
-      targetDebounceTimer = null;
+    // Cancel any pending rAF
+    if (targetRafHandle !== null) {
+      cancelAnimationFrame(targetRafHandle);
+      targetRafHandle = null;
     }
 
     // Immediate clear on mouse leave (no debounce for clearing)
@@ -59,22 +56,21 @@ export const useHoverStore = create<HoverState>()((set) => ({
       return;
     }
 
-    // Debounce hover updates
-    targetDebounceTimer = setTimeout(() => {
+    // Schedule highlight update on next animation frame
+    targetRafHandle = requestAnimationFrame(() => {
       set({ hoveredTarget: { key: `${paragraphIdx}-${sentenceIdx}`, wordIdx } });
-      targetDebounceTimer = null;
-    }, HOVER_DEBOUNCE_MS);
+      targetRafHandle = null;
+    });
   },
 
   clearHover: () => {
-    // Clear any pending debounced updates
-    if (sourceDebounceTimer) {
-      clearTimeout(sourceDebounceTimer);
-      sourceDebounceTimer = null;
+    if (sourceRafHandle !== null) {
+      cancelAnimationFrame(sourceRafHandle);
+      sourceRafHandle = null;
     }
-    if (targetDebounceTimer) {
-      clearTimeout(targetDebounceTimer);
-      targetDebounceTimer = null;
+    if (targetRafHandle !== null) {
+      cancelAnimationFrame(targetRafHandle);
+      targetRafHandle = null;
     }
     set({ hoveredSource: null, hoveredTarget: null });
   }
