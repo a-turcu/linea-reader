@@ -9,6 +9,7 @@ import { translatePage, translatePageFast, alignTranslations } from '@/services/
 import { storageService } from '@/lib/db';
 import { updateReadingProgress } from '@/lib/db/actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
+import { trackEvent } from '@/lib/analytics';
 
 import ReaderHeader from './ReaderHeader';
 import PageView from './PageView';
@@ -92,6 +93,7 @@ export default function Reader({ bookId }: ReaderProps) {
   useEffect(() => {
     if (viewMode !== prevViewModeRef.current) {
       prevViewModeRef.current = viewMode;
+      trackEvent('view_mode_changed', { mode: viewMode });
       // Close toward center
       setViewClipPath('inset(0 50%)');
       const timer = setTimeout(() => {
@@ -324,6 +326,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
       // Mark as translated (text visible, no alignment yet)
       setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'translated'));
+      trackEvent('page_translated', { language: book.sourceLanguage, pageIndex });
 
       // Yield to browser to allow React to render the translation before starting alignment
       // This ensures the user sees the text immediately, not after alignment completes

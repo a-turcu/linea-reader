@@ -11,6 +11,7 @@ import { translatePage } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
+import { trackEvent } from '@/lib/analytics';
 import { syncBookToServer, removeUserBook, uploadAndSaveBookCover } from '@/lib/db/actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import BookGrid from './components/BookGrid';
@@ -215,6 +216,7 @@ export default function LibraryPage() {
 
       // Update store
       addBook(book);
+      trackEvent('book_imported', { format: book.format, language: book.sourceLanguage });
 
       // Sync to server (fire-and-forget, don't block import)
       syncBookToServer({

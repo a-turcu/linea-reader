@@ -25,6 +25,7 @@
     "js-md5": "^0.8.3",
     "next": "16.1.1",
     "postgres": "^3.4.8",
+    "posthog-js": "^1.352.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-icons": "^5.5.0",
