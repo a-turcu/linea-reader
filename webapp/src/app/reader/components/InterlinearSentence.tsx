@@ -14,9 +14,10 @@ interface InterlinearSentenceProps {
   sentence: SentenceTranslation;
   paragraphIdx: number;
   sentenceIdx: number;
+  blurred?: boolean;
 }
 
-function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: InterlinearSentenceProps) {
+function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = false }: InterlinearSentenceProps) {
   const measureRef = useRef<HTMLDivElement>(null);
   const [sourceLineGroups, setSourceLineGroups] = useState<number[][] | null>(null);
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
@@ -278,7 +279,10 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
 
           {/* T4T line */}
           {tgtLineGroups[lineIdx] && tgtLineGroups[lineIdx].length > 0 && (
-            <div className="text-base-content/50" style={{ fontSize: '0.7em' }}>
+            <div
+              className={`text-base-content/50${blurred ? ' blur-[4px] select-none transition-[filter] duration-200 hover:blur-none' : ''}`}
+              style={{ fontSize: '0.7em' }}
+            >
               {lineIdx === 0 && tgtPunctuation.beforeFirst && <span>{tgtPunctuation.beforeFirst}</span>}
               {tgtLineGroups[lineIdx].map((tgtIdx, i) => {
                 const punctBefore = getTgtPunctBefore(tgtIdx);

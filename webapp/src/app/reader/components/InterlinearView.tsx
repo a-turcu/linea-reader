@@ -4,7 +4,6 @@ import React from 'react';
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
-import AlignedSentence from './AlignedSentence';
 import InterlinearSentence from './InterlinearSentence';
 import ShimmerLines from './ShimmerLines';
 
@@ -98,16 +97,16 @@ const SentenceContent = React.memo(function SentenceContent({
     );
   }
 
-  // When translation hidden, show plain hoverable source text
+  // When translation hidden, show interlinear with blurred T4T
   if (translationHidden) {
     return (
       <div className="mb-1" data-sentence-idx={globalIdx}>
-        <AlignedSentence
+        <InterlinearSentence
           sentence={sentence}
           paragraphIdx={paragraphIdx}
           sentenceIdx={localSentenceIdx}
-          side="original"
-        />{' '}
+          blurred
+        />
       </div>
     );
   }
