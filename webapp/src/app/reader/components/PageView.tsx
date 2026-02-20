@@ -6,6 +6,7 @@ import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
 import AlignedSentence from './AlignedSentence';
 import TranslationCover from './TranslationCover';
+import ShimmerLines from './ShimmerLines';
 
 interface PageViewProps {
   sentences: FlattenedSentence[];
@@ -67,22 +68,7 @@ export default function PageView({
             {/* Right cell - Translation paragraph or skeleton loader */}
             <div ref={paraIdx === 0 ? translationColRef : undefined} className="mb-4 text-base-content/80">
               {isLoading ? (
-                <div className="space-y-2">
-                  {paraIdx === 0 && (
-                    <span className="inline-flex items-center gap-2 text-base-content/50 text-sm mb-2">
-                      <span className="loading loading-spinner loading-xs"></span>
-                      <span>Translating...</span>
-                    </span>
-                  )}
-                  {/* Skeleton lines that mimic paragraph text */}
-                  <div className="space-y-1.5 animate-pulse">
-                    <div className="h-[1em] bg-base-300/60 rounded w-full"></div>
-                    <div className="h-[1em] bg-base-300/60 rounded w-[90%]"></div>
-                    {paraIdx % 2 === 0 && (
-                      <div className="h-[1em] bg-base-300/60 rounded w-[75%]"></div>
-                    )}
-                  </div>
-                </div>
+                <ShimmerLines paragraphCount={1} linesPerParagraph={paraIdx % 2 === 0 ? 3 : 2} />
               ) : (
                 <p>
                   {para.map((flatSentence) => (
