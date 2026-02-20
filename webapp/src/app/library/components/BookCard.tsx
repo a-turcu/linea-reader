@@ -24,7 +24,7 @@ export default function BookCard({ book, onOpen, onDelete }: BookCardProps) {
             <img
               src={book.coverImageUrl}
               alt={book.title}
-              className="w-full h-full object-cover rounded-lg"
+              className="h-full object-contain"
             />
           ) : (
             <FiBook className="w-12 h-12 text-base-content/30" />
