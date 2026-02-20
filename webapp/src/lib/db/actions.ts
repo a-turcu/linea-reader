@@ -24,7 +24,7 @@ export async function syncBookToServer(bookData: {
 }) {
   const user = await getAuthenticatedUser()
 
-  // Upsert book metadata
+  // Upsert book metadata (may skip if hash already exists with different ID)
   await db.insert(books).values({
     id: bookData.id,
     title: bookData.title,
@@ -36,10 +36,22 @@ export async function syncBookToServer(bookData: {
     paragraphCount: bookData.paragraphCount,
   }).onConflictDoNothing()
 
+  // Resolve the actual book ID (may differ if hash matched an existing book)
+  let serverBookId = bookData.id
+  if (bookData.hash) {
+    const existing = await db.select({ id: books.id })
+      .from(books)
+      .where(eq(books.hash, bookData.hash))
+      .limit(1)
+    if (existing.length > 0) {
+      serverBookId = existing[0].id
+    }
+  }
+
   // Create user-book association
   await db.insert(userBooks).values({
     userId: user.id,
-    bookId: bookData.id,
+    bookId: serverBookId,
   }).onConflictDoNothing()
 }
 

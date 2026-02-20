@@ -24,7 +24,7 @@ const nextConfig: NextConfig = {
               "img-src 'self' blob: data: https://*.supabase.co",
               "font-src 'self'",
               "worker-src 'self' blob:",
-              "connect-src 'self' https://*.supabase.co https://*.runpod.ai https://*.sentry.io https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.posthog.com https://us.i.posthog.com",
+              "connect-src 'self' blob: https://*.supabase.co https://*.runpod.ai https://*.sentry.io https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.posthog.com https://us.i.posthog.com",
             ].join('; '),
           },
         ],

@@ -9,3 +9,8 @@ Sentry.init({
     Sentry.replayIntegration(),
   ],
 })
+
+// Expose Sentry on window for manual testing: Sentry.captureException(new Error('test'))
+if (typeof window !== 'undefined') {
+  (window as unknown as Record<string, unknown>).Sentry = Sentry
+}
