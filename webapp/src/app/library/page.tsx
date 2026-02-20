@@ -231,10 +231,21 @@ export default function LibraryPage() {
       }).catch(err => console.error('Failed to sync book to server:', err));
 
       // Upload cover to Supabase Storage (fire-and-forget)
+      // Convert blob URL to base64 data URL first (blob URLs don't work on server)
       if (coverImageUrl) {
-        uploadAndSaveBookCover(book.id, coverImageUrl).catch(err =>
-          console.error('Failed to upload cover:', err)
-        );
+        fetch(coverImageUrl)
+          .then(res => res.blob())
+          .then(blob => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const dataUrl = reader.result as string;
+              uploadAndSaveBookCover(book.id, dataUrl).catch(err =>
+                console.error('Failed to upload cover:', err)
+              );
+            };
+            reader.readAsDataURL(blob);
+          })
+          .catch(err => console.error('Failed to convert cover:', err));
       }
 
       // Start background translation (don't await - runs async)
