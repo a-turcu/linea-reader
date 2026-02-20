@@ -337,8 +337,18 @@ def normalize_quotes(text: str) -> str:
 
 
 def tokenize(text: str) -> List[str]:
-    """Unicode-aware word tokenization"""
-    return re.findall(r"[\w'-]+", text, re.UNICODE)
+    """Unicode-aware word tokenization.
+    Strips leading/trailing quotes that leak in after normalize_quotes(),
+    but preserves short contractions ('s, 't, 'n) and internal apostrophes (don't).
+    """
+    raw = re.findall(r"[\w'-]+", text, re.UNICODE)
+    result = []
+    for token in raw:
+        stripped = token.strip("'\"")
+        # Keep stripped version only if meaningful (>= 2 chars),
+        # otherwise keep original to preserve contractions like 's, 't
+        result.append(stripped if len(stripped) >= 2 else token)
+    return result
 
 
 MAX_WORDS = 2600  # Maximum words to translate at once
