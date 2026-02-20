@@ -6,16 +6,23 @@ export async function uploadBookCover(
   bookId: string,
   dataUrl: string
 ): Promise<string | null> {
-  const response = await fetch(dataUrl)
-  const blob = await response.blob()
+  // Parse data URL on server side (fetch doesn't support data URLs in Node.js)
+  const match = dataUrl.match(/^data:(.+?);base64,(.+)$/)
+  if (!match) {
+    console.error('Failed to upload cover: invalid data URL')
+    return null
+  }
 
-  const ext = blob.type === 'image/png' ? 'png' : 'jpg'
+  const contentType = match[1]
+  const buffer = Buffer.from(match[2], 'base64')
+
+  const ext = contentType === 'image/png' ? 'png' : 'jpg'
   const path = `${bookId}/cover.${ext}`
 
   const supabase = await createClient()
   const { error } = await supabase.storage
     .from(BUCKET)
-    .upload(path, blob, { upsert: true, contentType: blob.type })
+    .upload(path, buffer, { upsert: true, contentType })
 
   if (error) {
     console.error('Failed to upload cover:', error)
