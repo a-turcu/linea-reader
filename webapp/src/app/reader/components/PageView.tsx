@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React from 'react';
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
 import AlignedSentence from './AlignedSentence';
-import TranslationCover from './TranslationCover';
 import ShimmerLines from './ShimmerLines';
 
 interface PageViewProps {
@@ -18,8 +17,7 @@ export default function PageView({
   isLoading = false,
 }: PageViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
-  const { translationHidden, toggleTranslationHidden } = useReaderStore();
-  const translationColRef = useRef<HTMLDivElement>(null);
+  const { translationHidden } = useReaderStore();
 
   const baseStyle = {
     fontSize: `${fontSize}px`,
@@ -44,15 +42,6 @@ export default function PageView({
       className="h-full overflow-auto"
       style={baseStyle}
     >
-      {/* Translation cover for self-testing - rendered above the grid */}
-      <div className="relative">
-        <TranslationCover
-          isVisible={translationHidden && !isLoading}
-          onReveal={toggleTranslationHidden}
-          columnRef={translationColRef}
-        />
-      </div>
-
       <div className="grid gap-x-8" style={{ gridTemplateColumns: '1fr 1fr', lineHeight }}>
         {paragraphs.map((para, paraIdx) => (
           <React.Fragment key={paraIdx}>
@@ -66,7 +55,7 @@ export default function PageView({
               ))}
             </p>
             {/* Right cell - Translation paragraph or skeleton loader */}
-            <div ref={paraIdx === 0 ? translationColRef : undefined} className="mb-4 text-base-content/80">
+            <div className="mb-4 text-base-content/80">
               {isLoading ? (
                 <ShimmerLines paragraphCount={1} linesPerParagraph={paraIdx % 2 === 0 ? 3 : 2} />
               ) : (
@@ -75,6 +64,7 @@ export default function PageView({
                     <TranslationContent
                       key={flatSentence.globalIdx}
                       flatSentence={flatSentence}
+                      blurred={translationHidden}
                     />
                   ))}
                 </p>
@@ -143,8 +133,10 @@ const OriginalContent = React.memo(function OriginalContent({
 // Render translation side content
 const TranslationContent = React.memo(function TranslationContent({
   flatSentence,
+  blurred,
 }: {
   flatSentence: FlattenedSentence;
+  blurred: boolean;
 }) {
   const { globalIdx, paragraphIdx, localSentenceIdx, sentence } = flatSentence;
 
@@ -163,6 +155,7 @@ const TranslationContent = React.memo(function TranslationContent({
         paragraphIdx={paragraphIdx}
         sentenceIdx={localSentenceIdx}
         side="translation"
+        blurred={blurred}
       />{' '}
     </span>
   );
