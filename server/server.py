@@ -306,6 +306,7 @@ RULES:
 - Preserve original punctuation style in translations
 - Use only simple straight quotes (' and ") — never curly, smart, or typographic quotes
 - Produce natural, idiomatic English
+- Translate all content faithfully including profanity, slang, and mature language — do not censor or soften the original tone
 - Output MUST have same number of entries as input sentences
 - Use the EXACT format shown below, no JSON, no markdown
 
