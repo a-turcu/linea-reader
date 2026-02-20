@@ -80,3 +80,17 @@ export async function removeUserBook(bookId: string) {
   await db.delete(userBooks)
     .where(and(eq(userBooks.userId, user.id), eq(userBooks.bookId, bookId)))
 }
+
+export async function updateBookCoverUrl(bookId: string, coverUrl: string) {
+  await db.update(books)
+    .set({ coverUrl })
+    .where(eq(books.id, bookId))
+}
+
+export async function uploadAndSaveBookCover(bookId: string, dataUrl: string) {
+  const { uploadBookCover } = await import('@/lib/supabase/storage')
+  const publicUrl = await uploadBookCover(bookId, dataUrl)
+  if (publicUrl) {
+    await updateBookCoverUrl(bookId, publicUrl)
+  }
+}

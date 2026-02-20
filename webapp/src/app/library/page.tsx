@@ -11,7 +11,7 @@ import { translatePage } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
-import { syncBookToServer, removeUserBook } from '@/lib/db/actions';
+import { syncBookToServer, removeUserBook, uploadAndSaveBookCover } from '@/lib/db/actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
@@ -227,6 +227,13 @@ export default function LibraryPage() {
         format: book.format ?? 'txt',
         paragraphCount: book.paragraphCount,
       }).catch(err => console.error('Failed to sync book to server:', err));
+
+      // Upload cover to Supabase Storage (fire-and-forget)
+      if (coverImageUrl) {
+        uploadAndSaveBookCover(book.id, coverImageUrl).catch(err =>
+          console.error('Failed to upload cover:', err)
+        );
+      }
 
       // Start background translation (don't await - runs async)
       startBackgroundTranslation(book, paragraphs);
