@@ -2,6 +2,9 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getUsage, FREE_MONTHLY_LIMIT } from '@/lib/quota'
+import { db } from './drizzle'
+import { subscriptions } from './schema'
+import { eq } from 'drizzle-orm'
 
 async function getAuthenticatedUser() {
   const supabase = await createClient()
@@ -12,10 +15,11 @@ async function getAuthenticatedUser() {
 
 /** Check if user has an active Pro subscription */
 export async function hasActiveSubscription(userId: string): Promise<boolean> {
-  // TODO: Query subscriptions table once Task 2 adds it to schema
-  // For now, no one has a subscription
-  void userId
-  return false
+  const result = await db.select({ status: subscriptions.status })
+    .from(subscriptions)
+    .where(eq(subscriptions.userId, userId))
+    .limit(1)
+  return result.length > 0 && result[0].status === 'active'
 }
 
 /** Get current quota status for the authenticated user */

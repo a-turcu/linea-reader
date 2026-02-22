@@ -36,3 +36,15 @@ export const translationRecords = pgTable('translation_records', {
   translatedAt: timestamp('translated_at', { withTimezone: true }).defaultNow().notNull(),
   alignedAt: timestamp('aligned_at', { withTimezone: true }),
 })
+
+// Subscription state — linked to Lemon Squeezy
+export const subscriptions = pgTable('subscriptions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().unique(),
+  lemonSqueezyCustomerId: text('lemonsqueezy_customer_id'),
+  lemonSqueezySubscriptionId: text('lemonsqueezy_subscription_id').unique(),
+  status: text('status').notNull().default('inactive'), // 'active', 'cancelled', 'expired', 'past_due', 'paused', 'inactive'
+  currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
