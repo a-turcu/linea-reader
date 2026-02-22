@@ -23,4 +23,5 @@ data/*
 *.png
 server/loadtest*.txt
 notes/*
+docs/*
 .worktrees/
