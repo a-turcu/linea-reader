@@ -308,6 +308,77 @@ function buildCombinedText(
 }
 
 /**
+ * Strip N trailing characters from a sentence's original and srcTokens.
+ * Used to remove extra quotes the server's cross-paragraph orphan merger erroneously added.
+ * normalizeQuotes does 1:1 char replacement so stripping the same count from the original works.
+ */
+function stripTrailingChars(sentence: SentenceTranslation, count: number): void {
+  sentence.original = sentence.original.slice(0, -count);
+
+  // Also strip from srcTokens (the last token has the extra chars appended)
+  if (sentence.srcTokens.length > 0) {
+    const lastIdx = sentence.srcTokens.length - 1;
+    const lastToken = sentence.srcTokens[lastIdx];
+    const trimmed = lastToken.slice(0, -count);
+    if (trimmed.length > 0) {
+      sentence.srcTokens[lastIdx] = trimmed;
+    } else {
+      // Entire last token was just quote chars — remove it
+      sentence.srcTokens.pop();
+    }
+  }
+}
+
+/**
+ * Try to find a sentence in a text using multiple strategies:
+ * 1. Exact match, 2. Case-insensitive, 3. From beginning, 4. Strip trailing quotes
+ * Returns the position and the actual matched length (may differ from original.length
+ * when trailing quotes were stripped).
+ */
+const QUOTE_CHARS_SET = new Set([`'`, `"`]);
+function findSentenceInText(
+  original: string,
+  text: string,
+  fromPos: number
+): { pos: number; matchedLen: number; strippedTrailingChars: number } {
+  // Normalize quotes in sentence.original so curly quotes from the server
+  // (e.g. U+2018/U+2019) match the already-normalized combinedText.
+  const normalized = normalizeQuotes(original);
+
+  // 1. Exact match from current position
+  let pos = text.indexOf(normalized, fromPos);
+  if (pos !== -1) return { pos, matchedLen: normalized.length, strippedTrailingChars: 0 };
+
+  // 2. Case-insensitive from current position
+  const lowerText = text.toLowerCase();
+  pos = lowerText.indexOf(normalized.toLowerCase(), fromPos);
+  if (pos !== -1) return { pos, matchedLen: normalized.length, strippedTrailingChars: 0 };
+
+  // 3. Exact match from beginning (in case order shifted)
+  pos = text.indexOf(normalized);
+  if (pos !== -1) return { pos, matchedLen: normalized.length, strippedTrailingChars: 0 };
+
+  // 4. Case-insensitive from beginning
+  pos = lowerText.indexOf(normalized.toLowerCase());
+  if (pos !== -1) return { pos, matchedLen: normalized.length, strippedTrailingChars: 0 };
+
+  // 5. Strip trailing quotes (server's orphan merger may add extra quotes across paragraphs)
+  let stripped = normalized;
+  while (stripped.length > 0 && QUOTE_CHARS_SET.has(stripped[stripped.length - 1])) {
+    stripped = stripped.slice(0, -1);
+  }
+  const numStripped = normalized.length - stripped.length;
+  if (stripped.length > 0 && numStripped > 0) {
+    pos = text.indexOf(stripped, fromPos);
+    if (pos !== -1) return { pos, matchedLen: stripped.length, strippedTrailingChars: numStripped };
+    pos = text.indexOf(stripped);
+    if (pos !== -1) return { pos, matchedLen: stripped.length, strippedTrailingChars: numStripped };
+  }
+
+  return { pos: -1, matchedLen: 0, strippedTrailingChars: 0 };
+}
+
+/**
  * Helper to match sentences back to paragraphs
  */
 function matchSentencesToParagraphs(
@@ -316,6 +387,11 @@ function matchSentencesToParagraphs(
   combinedText: string
 ): Map<number, ParagraphTranslation> {
   const results = new Map<number, ParagraphTranslation>();
+
+  // Normalize quotes for matching: the server normalizes quotes in sentence.original,
+  // but combinedText may have curly/smart quotes from the EPUB source.
+  // normalizeQuotes does 1:1 char replacement, so string positions are preserved.
+  const normalizedCombined = normalizeQuotes(combinedText);
 
   // Build paragraph ranges
   const paragraphRanges: { index: number; start: number; end: number }[] = [];
@@ -334,32 +410,59 @@ function matchSentencesToParagraphs(
     paragraphSentences.set(para.index, []);
   }
 
-  // Match sentences to paragraphs
+  // Match sentences to paragraphs using normalized text
   let searchPos = 0;
   for (const sentence of translation.sentences) {
-    let sentencePos = combinedText.indexOf(sentence.original, searchPos);
-
-    if (sentencePos === -1) {
-      const lowerCombined = combinedText.toLowerCase();
-      const lowerSentence = sentence.original.toLowerCase();
-      sentencePos = lowerCombined.indexOf(lowerSentence, searchPos);
-
-      if (sentencePos === -1) {
-        sentencePos = combinedText.indexOf(sentence.original);
-        if (sentencePos === -1) {
-          sentencePos = lowerCombined.indexOf(lowerSentence);
-        }
-      }
-    }
+    const { pos: sentencePos, matchedLen, strippedTrailingChars } = findSentenceInText(
+      sentence.original, normalizedCombined, searchPos
+    );
 
     if (sentencePos === -1) continue;
 
-    searchPos = sentencePos + sentence.original.length;
+    // Strip extra trailing quotes the server's orphan merger erroneously added
+    if (strippedTrailingChars > 0) {
+      stripTrailingChars(sentence, strippedTrailingChars);
+    }
+
+    searchPos = sentencePos + matchedLen;
 
     for (const range of paragraphRanges) {
       if (sentencePos >= range.start && sentencePos < range.end) {
         paragraphSentences.get(range.index)!.push(sentence);
         break;
+      }
+    }
+  }
+
+  // Trailing quote repair: spaCy sometimes splits closing quotes into separate "sentences".
+  // Re-attach closing quotes that immediately follow a sentence in the source paragraph.
+  const closingQuoteChars = new Set(['"', "'", '\u201D', '\u2019', '\u00BB']);
+
+  for (const para of paragraphs) {
+    const sentences = paragraphSentences.get(para.index);
+    if (!sentences || sentences.length === 0) continue;
+
+    const paraText = normalizeQuotes(para.text);
+    let paraSearchPos = 0;
+
+    for (const sentence of sentences) {
+      const normalizedOriginal = normalizeQuotes(sentence.original);
+      const sentencePos = paraText.indexOf(normalizedOriginal, paraSearchPos);
+      if (sentencePos === -1) continue;
+
+      const sentenceEnd = sentencePos + normalizedOriginal.length;
+      paraSearchPos = sentenceEnd;
+
+      // Grab trailing quotes that IMMEDIATELY follow (no whitespace)
+      if (sentenceEnd < paraText.length) {
+        const nextChar = paraText[sentenceEnd];
+        if (closingQuoteChars.has(nextChar)) {
+          sentence.original = sentence.original + nextChar;
+          // Add the quote to translation if it doesn't already end with one
+          if (sentence.t4t && !closingQuoteChars.has(sentence.t4t[sentence.t4t.length - 1])) {
+            sentence.t4t = sentence.t4t + nextChar;
+          }
+        }
       }
     }
   }
@@ -432,7 +535,11 @@ export async function translatePage(
   const translation = await translateParagraph(combinedText, sourceLang, targetLang, signal, context);
 
   // Match sentences to paragraphs using positional matching
-  // Find where each sentence.original appears in combinedText and assign to correct paragraph
+  // Normalize quotes for matching: server normalizes quotes in sentence.original,
+  // but combinedText may have curly/smart quotes from the EPUB source.
+  // normalizeQuotes does 1:1 char replacement, so paragraph range positions are preserved.
+  const normalizedCombined = normalizeQuotes(combinedText);
+
   const paragraphSentences = new Map<number, SentenceTranslation[]>();
 
   // Initialize empty arrays for each paragraph
@@ -445,31 +552,22 @@ export async function translatePage(
   let searchPos = 0;
 
   for (const sentence of translation.sentences) {
-    // Find position of this sentence starting from where we left off
-    let sentencePos = combinedText.indexOf(sentence.original, searchPos);
-
-    if (sentencePos === -1) {
-      // Sentence not found exactly - try case-insensitive search from searchPos
-      const lowerCombined = combinedText.toLowerCase();
-      const lowerSentence = sentence.original.toLowerCase();
-      sentencePos = lowerCombined.indexOf(lowerSentence, searchPos);
-
-      if (sentencePos === -1) {
-        // Still not found - try from beginning as fallback
-        sentencePos = combinedText.indexOf(sentence.original);
-        if (sentencePos === -1) {
-          sentencePos = lowerCombined.indexOf(lowerSentence);
-        }
-      }
-    }
+    const { pos: sentencePos, matchedLen, strippedTrailingChars } = findSentenceInText(
+      sentence.original, normalizedCombined, searchPos
+    );
 
     if (sentencePos === -1) {
       // Sentence truly not found anywhere, skip it
       continue;
     }
 
+    // Strip extra trailing quotes the server's orphan merger erroneously added
+    if (strippedTrailingChars > 0) {
+      stripTrailingChars(sentence, strippedTrailingChars);
+    }
+
     // Advance search position past this sentence for next iteration
-    searchPos = sentencePos + sentence.original.length;
+    searchPos = sentencePos + matchedLen;
 
     // Find which paragraph contains this position
     for (const range of paragraphRanges) {
@@ -511,10 +609,11 @@ export async function translatePage(
 
     for (let i = 0; i < sentences.length; i++) {
       const sentence = sentences[i];
-      const sentencePos = paraText.indexOf(sentence.original, paraSearchPos);
+      const normalizedOriginal = normalizeQuotes(sentence.original);
+      const sentencePos = paraText.indexOf(normalizedOriginal, paraSearchPos);
       if (sentencePos === -1) continue;
 
-      const sentenceEnd = sentencePos + sentence.original.length;
+      const sentenceEnd = sentencePos + normalizedOriginal.length;
       paraSearchPos = sentenceEnd;
 
       // Only grab trailing quotes that IMMEDIATELY follow (no whitespace)
