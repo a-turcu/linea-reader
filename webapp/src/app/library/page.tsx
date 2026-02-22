@@ -13,11 +13,13 @@ import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent } from '@/lib/analytics';
 import { syncBookToServer, removeUserBook, uploadAndSaveBookCover } from '@/lib/db/actions';
+import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
 import DeleteConfirmDialog from './components/DeleteConfirmDialog';
 import DuplicateBookDialog from './components/DuplicateBookDialog';
+import QuotaBadge from './components/QuotaBadge';
 
 export default function LibraryPage() {
   const router = useRouter();
@@ -26,6 +28,7 @@ export default function LibraryPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
+  const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean } | null>(null);
 
   // Load books from IndexedDB on mount
   useEffect(() => {
@@ -41,6 +44,12 @@ export default function LibraryPage() {
     }
     loadBooks();
   }, [setBooks]);
+
+  useEffect(() => {
+    getTranslationQuota().then(setQuota).catch(err =>
+      console.error('Failed to fetch quota:', err)
+    )
+  }, [])
 
   const handleOpenBook = (book: Book) => {
     router.push(`/reader?bookId=${book.id}`);
@@ -274,8 +283,9 @@ export default function LibraryPage() {
     <div className="min-h-screen bg-base-100">
       {/* Header */}
       <header className="navbar bg-base-200 px-4">
-        <div className="flex-1">
+        <div className="flex-1 gap-3">
           <h1 className="text-xl font-bold">Interlinear Reader</h1>
+          {quota && <QuotaBadge used={quota.used} limit={quota.limit} isPro={quota.isPro} />}
         </div>
         <div className="flex-none gap-2">
           <button
