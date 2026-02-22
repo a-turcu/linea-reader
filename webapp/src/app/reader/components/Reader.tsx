@@ -64,6 +64,9 @@ export default function Reader({ bookId }: ReaderProps) {
   // Translation modal state
   const [isTranslationModalOpen, setIsTranslationModalOpen] = useState(false);
 
+  // Quota exceeded state
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
+
   // Translation activity for header progress indicator
   const [translationActivity, setTranslationActivity] = useState<{
     pageIndex: number;
@@ -380,6 +383,12 @@ export default function Reader({ bookId }: ReaderProps) {
       // Check if this was an abort
       if (error instanceof Error && error.name === 'AbortError') {
         console.log(`Translation for page ${pageIndex + 1} was cancelled`);
+        return;
+      }
+      // Check for quota exceeded (403 from proxy)
+      if (error instanceof Error && error.message.includes('Monthly translation limit reached')) {
+        setQuotaExceeded(true);
+        setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'untranslated'));
         return;
       }
       console.error(`Failed to translate page ${pageIndex + 1}:`, error);
@@ -729,6 +738,16 @@ export default function Reader({ bookId }: ReaderProps) {
         onOpenTranslateModal={() => setIsTranslationModalOpen(true)}
         translationActivity={translationActivity}
       />
+
+      {/* Quota exceeded banner */}
+      {quotaExceeded && (
+        <div className="px-6 py-3 bg-warning/10 border-b border-warning/20 shrink-0">
+          <span className="text-sm font-medium text-warning-content">Monthly translation limit reached</span>
+          <p className="text-xs text-base-content/60 mt-0.5">
+            You&apos;ve used your 50 free page translations for this month. Your quota resets at the start of next month.
+          </p>
+        </div>
+      )}
 
       {/* Translate prompt banner - shown when page needs translation */}
       {currentPageNeedsTranslation && !isCurrentPageLoading && (
