@@ -794,7 +794,7 @@ export default function Reader({ bookId }: ReaderProps) {
         <div className="px-8 py-2 bg-info/10 border-t border-info/20">
           <div className="max-w-6xl mx-auto flex items-center justify-between">
             <span className="text-sm text-info-content">
-              You've reached the end of translated content.
+              You&apos;ve reached the end of translated content.
             </span>
             <button
               className="btn btn-sm btn-info"

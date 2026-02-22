@@ -25,6 +25,7 @@ export default function DeleteConfirmDialog({
       // Trigger entrance animation
       requestAnimationFrame(() => setIsAnimating(true));
     } else {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resetting animation state on close
       setIsAnimating(false);
       setIsDeleting(false);
     }
