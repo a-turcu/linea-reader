@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { FiPlus } from 'react-icons/fi';
+import { FiPlus, FiLogOut, FiSettings } from 'react-icons/fi';
+import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
 import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
@@ -10,11 +11,15 @@ import { translatePage } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
+import { trackEvent } from '@/lib/analytics';
+import { syncBookToServer, removeUserBook, uploadAndSaveBookCover } from '@/lib/db/actions';
+import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
 import DeleteConfirmDialog from './components/DeleteConfirmDialog';
 import DuplicateBookDialog from './components/DuplicateBookDialog';
+import QuotaBadge from './components/QuotaBadge';
 
 export default function LibraryPage() {
   const router = useRouter();
@@ -23,6 +28,7 @@ export default function LibraryPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
+  const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean } | null>(null);
 
   // Load books from IndexedDB on mount
   useEffect(() => {
@@ -39,6 +45,12 @@ export default function LibraryPage() {
     loadBooks();
   }, [setBooks]);
 
+  useEffect(() => {
+    getTranslationQuota().then(setQuota).catch(err =>
+      console.error('Failed to fetch quota:', err)
+    )
+  }, [])
+
   const handleOpenBook = (book: Book) => {
     router.push(`/reader?bookId=${book.id}`);
   };
@@ -51,6 +63,10 @@ export default function LibraryPage() {
     try {
       await storageService.deleteBook(book.id);
       removeBook(book.id);
+      // Sync deletion to server (fire-and-forget)
+      removeUserBook(book.id).catch(err =>
+        console.error('Failed to sync deletion to server:', err)
+      );
     } catch (error) {
       console.error('Failed to delete book:', error);
     }
@@ -209,6 +225,37 @@ export default function LibraryPage() {
 
       // Update store
       addBook(book);
+      trackEvent('book_imported', { format: book.format, language: book.sourceLanguage });
+
+      // Sync to server (fire-and-forget, don't block import)
+      syncBookToServer({
+        id: book.id,
+        title: book.title,
+        author: book.author,
+        language: book.sourceLanguage,
+        targetLanguage: book.targetLanguage,
+        hash: book.hash,
+        format: book.format ?? 'txt',
+        paragraphCount: book.paragraphCount,
+      }).catch(err => console.error('Failed to sync book to server:', err));
+
+      // Upload cover to Supabase Storage (fire-and-forget)
+      // Convert blob URL to base64 data URL first (blob URLs don't work on server)
+      if (coverImageUrl) {
+        fetch(coverImageUrl)
+          .then(res => res.blob())
+          .then(blob => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const dataUrl = reader.result as string;
+              uploadAndSaveBookCover(book.id, dataUrl).catch(err =>
+                console.error('Failed to upload cover:', err)
+              );
+            };
+            reader.readAsDataURL(blob);
+          })
+          .catch(err => console.error('Failed to convert cover:', err));
+      }
 
       // Start background translation (don't await - runs async)
       startBackgroundTranslation(book, paragraphs);
@@ -236,8 +283,9 @@ export default function LibraryPage() {
     <div className="min-h-screen bg-base-100">
       {/* Header */}
       <header className="navbar bg-base-200 px-4">
-        <div className="flex-1">
+        <div className="flex-1 gap-3">
           <h1 className="text-xl font-bold">Interlinear Reader</h1>
+          {quota && <QuotaBadge used={quota.used} limit={quota.limit} isPro={quota.isPro} />}
         </div>
         <div className="flex-none gap-2">
           <button
@@ -246,6 +294,24 @@ export default function LibraryPage() {
           >
             <FiPlus className="w-4 h-4" />
             Import
+          </button>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => router.push('/settings')}
+            title="Account settings"
+          >
+            <FiSettings className="w-4 h-4" />
+          </button>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={async () => {
+              const supabase = createClient()
+              await supabase.auth.signOut()
+              router.push('/login')
+            }}
+            title="Sign out"
+          >
+            <FiLogOut className="w-4 h-4" />
           </button>
         </div>
       </header>

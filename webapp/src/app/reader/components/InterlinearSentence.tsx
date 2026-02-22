@@ -145,7 +145,7 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
 
   // Initial measurement (before paint)
   useLayoutEffect(() => {
-    measure();
+    measure(); // eslint-disable-line react-hooks/set-state-in-effect -- useLayoutEffect measurement must set state synchronously before paint
   }, [measure, srcTokens]);
 
   // Re-measure on container resize

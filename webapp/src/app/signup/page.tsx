@@ -1,0 +1,131 @@
+'use client'
+
+import { useState } from 'react'
+import Link from 'next/link'
+import { createClient } from '@/lib/supabase/client'
+
+export default function SignupPage() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [success, setSuccess] = useState(false)
+
+  const handleSignup = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setLoading(true)
+
+    const supabase = createClient()
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+      },
+    })
+
+    if (error) {
+      setError(error.message)
+      setLoading(false)
+      return
+    }
+
+    setSuccess(true)
+    setLoading(false)
+  }
+
+  if (success) {
+    return (
+      <div className="min-h-screen bg-base-100 flex items-center justify-center p-4">
+        <div className="card bg-base-200 w-full max-w-sm shadow-xl">
+          <div className="card-body text-center">
+            <h1 className="card-title text-2xl justify-center mb-2">Check Your Email</h1>
+            <p className="text-base-content/60">
+              We sent a confirmation link to <strong>{email}</strong>.
+              Click the link to activate your account.
+            </p>
+            <Link href="/login" className="btn btn-ghost mt-4">
+              Back to Login
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-base-100 flex items-center justify-center p-4">
+      <div className="card bg-base-200 w-full max-w-sm shadow-xl">
+        <div className="card-body">
+          <h1 className="card-title text-2xl justify-center mb-2">Interlinear Reader</h1>
+          <p className="text-center text-base-content/60 text-sm mb-4">
+            Create a new account
+          </p>
+
+          <form onSubmit={handleSignup} className="space-y-4">
+            <div className="form-control">
+              <label className="label">
+                <span className="label-text">Email</span>
+              </label>
+              <input
+                type="email"
+                className="input input-bordered w-full"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoFocus
+              />
+            </div>
+
+            <div className="form-control">
+              <label className="label">
+                <span className="label-text">Password</span>
+              </label>
+              <input
+                type="password"
+                className="input input-bordered w-full"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={6}
+              />
+              <label className="label">
+                <span className="label-text-alt text-base-content/50">
+                  Minimum 6 characters
+                </span>
+              </label>
+            </div>
+
+            {error && (
+              <div className="alert alert-error text-sm">
+                <span>{error}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="btn btn-primary w-full"
+              disabled={loading}
+            >
+              {loading ? <span className="loading loading-spinner loading-sm" /> : 'Sign Up'}
+            </button>
+          </form>
+
+          <p className="text-center text-sm mt-4">
+            Already have an account?{' '}
+            <Link href="/login" className="link link-primary">
+              Sign in
+            </Link>
+          </p>
+
+          <div className="text-center text-xs mt-4 text-base-content/40">
+            <Link href="/privacy" className="link link-hover">Privacy Policy</Link>
+            <span className="mx-2">&middot;</span>
+            <Link href="/terms" className="link link-hover">Terms of Service</Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -27,7 +27,7 @@ export default function TranslationCover({ isVisible, onReveal, columnRef }: Tra
 
   useEffect(() => {
     if (isVisible) {
-      setShouldRender(true);
+      setShouldRender(true); // eslint-disable-line react-hooks/set-state-in-effect -- animation state machine requires synchronous setState
       // Skip animation delay on initial mount to prevent flash
       if (isInitialMount.current) {
         setIsAnimating(true);

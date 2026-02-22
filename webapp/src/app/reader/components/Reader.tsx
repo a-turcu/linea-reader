@@ -7,7 +7,9 @@ import type { ParagraphTranslation, FlattenedSentence } from '@/types/translatio
 import { useReaderStore } from '@/store/readerStore';
 import { translatePage, translatePageFast, alignTranslations } from '@/services/translationService';
 import { storageService } from '@/lib/db';
+import { updateReadingProgress } from '@/lib/db/actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
+import { trackEvent } from '@/lib/analytics';
 
 import ReaderHeader from './ReaderHeader';
 import PageView from './PageView';
@@ -62,6 +64,9 @@ export default function Reader({ bookId }: ReaderProps) {
   // Translation modal state
   const [isTranslationModalOpen, setIsTranslationModalOpen] = useState(false);
 
+  // Quota exceeded state
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
+
   // Translation activity for header progress indicator
   const [translationActivity, setTranslationActivity] = useState<{
     pageIndex: number;
@@ -91,6 +96,7 @@ export default function Reader({ bookId }: ReaderProps) {
   useEffect(() => {
     if (viewMode !== prevViewModeRef.current) {
       prevViewModeRef.current = viewMode;
+      trackEvent('view_mode_changed', { mode: viewMode });
       // Close toward center
       setViewClipPath('inset(0 50%)');
       const timer = setTimeout(() => {
@@ -323,6 +329,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
       // Mark as translated (text visible, no alignment yet)
       setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'translated'));
+      trackEvent('page_translated', { language: book.sourceLanguage, pageIndex });
 
       // Yield to browser to allow React to render the translation before starting alignment
       // This ensures the user sees the text immediately, not after alignment completes
@@ -378,6 +385,12 @@ export default function Reader({ bookId }: ReaderProps) {
         console.log(`Translation for page ${pageIndex + 1} was cancelled`);
         return;
       }
+      // Check for quota exceeded (403 from proxy)
+      if (error instanceof Error && error.message.includes('Monthly translation limit reached')) {
+        setQuotaExceeded(true);
+        setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'untranslated'));
+        return;
+      }
       console.error(`Failed to translate page ${pageIndex + 1}:`, error);
       // Revert to previous stable state
       const prevState = pageTranslationStates.get(pageIndex);
@@ -413,6 +426,10 @@ export default function Reader({ bookId }: ReaderProps) {
     }
     savePageTimerRef.current = setTimeout(() => {
       storageService.updateLastPage(bookId, newPage);
+      // Sync to server (fire-and-forget)
+      updateReadingProgress(bookId, newPage).catch(err =>
+        console.error('Failed to sync reading progress:', err)
+      );
     }, SAVE_PAGE_DEBOUNCE);
   }, [pages.length, bookId, cancelOutOfRangeRequests]);
 
@@ -726,6 +743,16 @@ export default function Reader({ bookId }: ReaderProps) {
         translationActivity={translationActivity}
       />
 
+      {/* Quota exceeded banner */}
+      {quotaExceeded && (
+        <div className="px-6 py-3 bg-warning/10 border-b border-warning/20 shrink-0">
+          <span className="text-sm font-medium text-warning-content">Monthly translation limit reached</span>
+          <p className="text-xs text-base-content/60 mt-0.5">
+            You&apos;ve used your 50 free page translations for this month. Your quota resets at the start of next month.
+          </p>
+        </div>
+      )}
+
       {/* Translate prompt banner - shown when page needs translation */}
       {currentPageNeedsTranslation && !isCurrentPageLoading && (
         <div className="px-6 py-2.5 bg-primary/10 border-b border-primary/20 flex items-center justify-between shrink-0">
@@ -773,7 +800,7 @@ export default function Reader({ bookId }: ReaderProps) {
         <div className="px-8 py-2 bg-info/10 border-t border-info/20">
           <div className="max-w-6xl mx-auto flex items-center justify-between">
             <span className="text-sm text-info-content">
-              You've reached the end of translated content.
+              You&apos;ve reached the end of translated content.
             </span>
             <button
               className="btn btn-sm btn-info"

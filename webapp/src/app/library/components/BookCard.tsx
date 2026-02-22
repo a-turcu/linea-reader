@@ -15,12 +15,20 @@ export default function BookCard({ book, onOpen, onDelete }: BookCardProps) {
   return (
     <div className="card bg-base-200 shadow-md hover:shadow-lg transition-shadow h-full">
       <div className="card-body p-4 flex flex-col">
-        {/* Book icon placeholder */}
+        {/* Book cover or icon placeholder */}
         <div
-          className="w-full h-32 bg-base-300 rounded-lg flex items-center justify-center cursor-pointer hover:bg-base-100 transition-colors shrink-0"
+          className="w-full h-40 bg-base-300 rounded-lg flex items-center justify-center cursor-pointer hover:bg-base-100 transition-colors shrink-0 overflow-hidden"
           onClick={() => onOpen(book)}
         >
-          <FiBook className="w-12 h-12 text-base-content/30" />
+          {book.coverImageUrl ? (
+            <img
+              src={book.coverImageUrl}
+              alt={book.title}
+              className="h-full object-contain"
+            />
+          ) : (
+            <FiBook className="w-12 h-12 text-base-content/30" />
+          )}
         </div>
 
         {/* Title and author */}

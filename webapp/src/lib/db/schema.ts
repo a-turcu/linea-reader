@@ -1,0 +1,50 @@
+import { pgTable, uuid, text, integer, timestamp, boolean, primaryKey } from 'drizzle-orm/pg-core'
+
+// Book metadata — shared/deduped across users by hash
+export const books = pgTable('books', {
+  id: text('id').primaryKey(), // matches client-generated crypto.randomUUID()
+  title: text('title').notNull(),
+  author: text('author'),
+  language: text('language').notNull(), // sourceLanguage
+  targetLanguage: text('target_language').notNull().default('en'),
+  hash: text('hash').unique(),
+  format: text('format').notNull(), // 'epub' | 'txt'
+  paragraphCount: integer('paragraph_count'),
+  coverUrl: text('cover_url'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+// Per-user reading state for a book
+export const userBooks = pgTable('user_books', {
+  userId: uuid('user_id').notNull(),
+  bookId: text('book_id').notNull().references(() => books.id, { onDelete: 'cascade' }),
+  lastPage: integer('last_page').default(0),
+  translationHidden: boolean('translation_hidden').default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.userId, table.bookId] }),
+])
+
+// TODO: Track what paragraphs have been translated for a book.
+// Will be used for cross-user translation caching (if user B translates
+// a paragraph that user A already translated, serve from cache).
+export const translationRecords = pgTable('translation_records', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  bookId: text('book_id').notNull().references(() => books.id, { onDelete: 'cascade' }),
+  paragraphIndex: integer('paragraph_index').notNull(),
+  translatedAt: timestamp('translated_at', { withTimezone: true }).defaultNow().notNull(),
+  alignedAt: timestamp('aligned_at', { withTimezone: true }),
+})
+
+// Subscription state — linked to Lemon Squeezy
+export const subscriptions = pgTable('subscriptions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().unique(),
+  lemonSqueezyCustomerId: text('lemonsqueezy_customer_id'),
+  lemonSqueezySubscriptionId: text('lemonsqueezy_subscription_id').unique(),
+  status: text('status').notNull().default('inactive'), // 'active', 'cancelled', 'expired', 'past_due', 'paused', 'inactive'
+  currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
