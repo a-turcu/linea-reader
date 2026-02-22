@@ -304,6 +304,10 @@ The server is containerized with Docker and deployed on **RunPod** (serverless G
 - Italian → English
 - Infrastructure for: German, French, Spanish
 
+## Git Worktrees
+
+Worktree directory: `.worktrees/` (project-local, hidden). Already in `.gitignore`.
+
 ## Troubleshooting
 
 **Translations not working**

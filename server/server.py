@@ -306,6 +306,7 @@ RULES:
 - Preserve original punctuation style in translations
 - Use only simple straight quotes (' and ") — never curly, smart, or typographic quotes
 - Produce natural, idiomatic English
+- Translate all content faithfully including profanity, slang, and mature language — do not censor or soften the original tone
 - Output MUST have same number of entries as input sentences
 - Use the EXACT format shown below, no JSON, no markdown
 
@@ -337,8 +338,18 @@ def normalize_quotes(text: str) -> str:
 
 
 def tokenize(text: str) -> List[str]:
-    """Unicode-aware word tokenization"""
-    return re.findall(r"[\w'-]+", text, re.UNICODE)
+    """Unicode-aware word tokenization.
+    Strips leading/trailing quotes that leak in after normalize_quotes(),
+    but preserves short contractions ('s, 't, 'n) and internal apostrophes (don't).
+    """
+    raw = re.findall(r"[\w'-]+", text, re.UNICODE)
+    result = []
+    for token in raw:
+        stripped = token.strip("'\"")
+        # Keep stripped version only if meaningful (>= 2 chars),
+        # otherwise keep original to preserve contractions like 's, 't
+        result.append(stripped if len(stripped) >= 2 else token)
+    return result
 
 
 MAX_WORDS = 2600  # Maximum words to translate at once
@@ -890,27 +901,29 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
 
         # Split on paragraph boundaries first, then sentence-split each paragraph individually
         paragraphs = [p.strip() for p in text.split('\n\n') if p.strip()]
-        sentences = []
-        for para in paragraphs:
-            doc = nlp(para)
-            para_sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
-            sentences.extend(para_sentences)
 
         # Fix spaCy quote-splitting issue: closing quotes sometimes become separate "sentences"
-        # Merge orphaned quotes back to previous sentence
+        # IMPORTANT: Merge orphaned quotes PER PARAGRAPH to avoid cross-paragraph contamination.
+        # Running the merger on a flat list across all paragraphs would incorrectly attach
+        # opening quotes from paragraph N+1 to the last sentence of paragraph N.
         punct_chars = set(string.punctuation) | QUOTE_CHARS
 
         def is_only_punctuation(s: str) -> bool:
             return all(c in punct_chars or c.isspace() for c in s)
 
-        merged_sentences = []
-        for sent in sentences:
-            if is_only_punctuation(sent) and merged_sentences:
-                # Merge orphaned punctuation/quotes to previous sentence
-                merged_sentences[-1] = merged_sentences[-1] + sent
-            else:
-                merged_sentences.append(sent)
-        sentences = merged_sentences
+        sentences = []
+        for para in paragraphs:
+            doc = nlp(para)
+            para_sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
+
+            # Merge orphaned quotes within this paragraph only
+            merged_para = []
+            for sent in para_sentences:
+                if is_only_punctuation(sent) and merged_para:
+                    merged_para[-1] = merged_para[-1] + sent
+                else:
+                    merged_para.append(sent)
+            sentences.extend(merged_para)
         split_time_ms = (time.perf_counter() - split_start) * 1000
 
         if not sentences:

@@ -14,9 +14,10 @@ interface InterlinearSentenceProps {
   sentence: SentenceTranslation;
   paragraphIdx: number;
   sentenceIdx: number;
+  blurred?: boolean;
 }
 
-function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: InterlinearSentenceProps) {
+function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = false }: InterlinearSentenceProps) {
   const measureRef = useRef<HTMLDivElement>(null);
   const [sourceLineGroups, setSourceLineGroups] = useState<number[][] | null>(null);
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
@@ -278,12 +279,31 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx }: Interlinea
 
           {/* T4T line */}
           {tgtLineGroups[lineIdx] && tgtLineGroups[lineIdx].length > 0 && (
-            <div className="text-base-content/50" style={{ fontSize: '0.7em' }}>
-              {lineIdx === 0 && tgtPunctuation.beforeFirst && <span>{tgtPunctuation.beforeFirst}</span>}
+            <div
+              className={`text-base-content/50${blurred ? ' select-none' : ''}`}
+              style={{ fontSize: '0.7em' }}
+            >
+              {lineIdx === 0 && tgtPunctuation.beforeFirst && <span className={blurred ? 'blur-[4px]' : ''}>{tgtPunctuation.beforeFirst}</span>}
               {tgtLineGroups[lineIdx].map((tgtIdx, i) => {
                 const punctBefore = getTgtPunctBefore(tgtIdx);
                 const punctAfter = getTgtPunctAfter(tgtIdx);
                 const isLastOnLine = i === tgtLineGroups[lineIdx].length - 1;
+
+                if (blurred) {
+                  // When blurred: per-word blur, unblur only aligned words on source hover
+                  const isRevealed = hoveredSource?.key === key &&
+                    alignmentBySourceIdx.get(hoveredSource.wordIdx)?.targetWords.includes(tgtIdx);
+                  const revealHighlight = isRevealed ? getHighlightClass(getTargetHighlightIntensity(tgtIdx)) : '';
+                  return (
+                    <span key={tgtIdx}>
+                      <span className={`transition-[filter] duration-200 ${isRevealed ? revealHighlight : 'blur-[4px]'}`}>
+                        {punctBefore}{t4tTokens[tgtIdx]}{punctAfter}
+                      </span>
+                      {!isLastOnLine && ' '}
+                    </span>
+                  );
+                }
+
                 const intensity = getTargetHighlightIntensity(tgtIdx);
                 const highlightClass = getHighlightClass(intensity);
                 return (

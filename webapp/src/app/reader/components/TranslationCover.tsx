@@ -78,7 +78,7 @@ export default function TranslationCover({ isVisible, onReveal, columnRef }: Tra
       {/* Backdrop - fixed position, semi-transparent, covers only the text area */}
       {/* pointer-events: none allows scrolling through the cover */}
       <div
-        className={`fixed z-[100] select-none bg-base-100/80 backdrop-blur-[2px] transition-opacity duration-100 pointer-events-none ${
+        className={`fixed z-[100] select-none bg-base-100/90 backdrop-blur-[6px] transition-opacity duration-100 pointer-events-none ${
           isAnimating ? 'opacity-100' : 'opacity-0'
         }`}
         style={{

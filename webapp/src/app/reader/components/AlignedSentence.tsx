@@ -15,13 +15,15 @@ interface AlignedSentenceProps {
   paragraphIdx: number;
   sentenceIdx: number;
   side: 'original' | 'translation';
+  blurred?: boolean;
 }
 
 function AlignedSentence({
   sentence,
   paragraphIdx,
   sentenceIdx,
-  side
+  side,
+  blurred = false
 }: AlignedSentenceProps) {
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
   const { original, t4t, srcTokens, t4tTokens, t4tAlignments } = sentence;
@@ -183,6 +185,31 @@ function AlignedSentence({
   }
 
   // Translation side
+  if (blurred) {
+    // Blurred mode: per-word blur, unblur aligned words on source hover, no hover events
+    return (
+      <span className="inline select-none">
+        {tgtPunctuation.beforeFirst && <span className="blur-[4px]">{tgtPunctuation.beforeFirst}</span>}
+        {t4tTokens.map((token, idx) => {
+          const punctBefore = getTgtPunctBefore(idx);
+          const punctAfter = getTgtPunctAfter(idx);
+          const isLast = idx === t4tTokens.length - 1;
+          const isRevealed = hoveredSource?.key === key &&
+            alignmentBySourceIdx.get(hoveredSource.wordIdx)?.targetWords.includes(idx);
+          const revealHighlight = isRevealed ? getHighlightClass(getTargetHighlightIntensity(idx)) : '';
+          return (
+            <span key={idx}>
+              <span className={`transition-[filter] duration-200 ${isRevealed ? revealHighlight : 'blur-[4px]'}`}>
+                {punctBefore}{token}{punctAfter}
+              </span>
+              {!isLast && ' '}
+            </span>
+          );
+        })}
+      </span>
+    );
+  }
+
   return (
     <span className="inline">
       {tgtPunctuation.beforeFirst && <span>{tgtPunctuation.beforeFirst}</span>}
