@@ -62,8 +62,9 @@ export default function PageNavigation({
     }
   }, [isDragging, onPageChange]);
 
-  const handleSliderPointerDown = useCallback(() => {
+  const handleSliderPointerDown = useCallback((e: React.PointerEvent<HTMLInputElement>) => {
     setIsDragging(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
   }, []);
 
   const handleSliderPointerUp = useCallback(() => {

@@ -50,7 +50,7 @@ export default function ReaderHeader({
       className={`fixed top-0 left-0 right-0 z-40 h-11 flex items-center px-4 gap-1
         bg-base-200/80 backdrop-blur-sm shadow-sm
         transition-all duration-300 ease-in-out
-        ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none'}`}
+        ${visible || fontPanelOpen ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none'}`}
     >
       {/* Left tools */}
       <div className="flex items-center gap-1">
