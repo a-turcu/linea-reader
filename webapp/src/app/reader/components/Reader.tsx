@@ -16,6 +16,9 @@ import PageView from './PageView';
 import InterlinearView from './InterlinearView';
 import PageNavigation from './PageNavigation';
 import TranslationModal from './TranslationModal';
+import TranslationProgress from './TranslationProgress';
+import { useAutoHide } from '../hooks/useAutoHide';
+import { useFullscreen } from '../hooks/useFullscreen';
 
 interface ReaderProps {
   bookId: string;
@@ -86,6 +89,8 @@ export default function Reader({ bookId }: ReaderProps) {
   const savePageTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
+  const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
 
   // View transition merge state
   const [viewClipPath, setViewClipPath] = useState('inset(0 0)');
@@ -471,6 +476,11 @@ export default function Reader({ bookId }: ReaderProps) {
       if (e.key === 'v' || e.key === 'V') {
         setViewMode(viewMode === 'side-by-side' ? 'interlinear' : 'side-by-side');
       }
+
+      // Fullscreen toggle
+      if (e.key === 'f' || e.key === 'F') {
+        toggleFullscreen();
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -478,7 +488,7 @@ export default function Reader({ bookId }: ReaderProps) {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [currentPage, pages.length, handlePageChange, toggleTranslationHidden, viewMode, setViewMode]);
+  }, [currentPage, pages.length, handlePageChange, toggleTranslationHidden, viewMode, setViewMode, toggleFullscreen]);
 
   // Cleanup save timer and abort controllers on unmount
   useEffect(() => {
@@ -734,18 +744,22 @@ export default function Reader({ bookId }: ReaderProps) {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-base-100">
+    <div className="h-screen relative bg-base-100">
+      {/* Auto-hiding top toolbar */}
       <ReaderHeader
         title={book.title}
         onRetranslate={handleRetranslate}
         isTranslating={isCurrentPageLoading}
         onOpenTranslateModal={() => setIsTranslationModalOpen(true)}
-        translationActivity={translationActivity}
+        visible={topVisible}
+        barProps={topBarProps}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={toggleFullscreen}
       />
 
       {/* Quota exceeded banner */}
       {quotaExceeded && (
-        <div className="px-6 py-3 bg-warning/10 border-b border-warning/20 shrink-0">
+        <div className="fixed top-11 left-0 right-0 z-30 px-6 py-3 bg-warning/10 border-b border-warning/20">
           <span className="text-sm font-medium text-warning-content">Monthly translation limit reached</span>
           <p className="text-xs text-base-content/60 mt-0.5">
             You&apos;ve used your 50 free page translations for this month. Your quota resets at the start of next month.
@@ -753,9 +767,9 @@ export default function Reader({ bookId }: ReaderProps) {
         </div>
       )}
 
-      {/* Translate prompt banner - shown when page needs translation */}
+      {/* Translate prompt banner */}
       {currentPageNeedsTranslation && !isCurrentPageLoading && (
-        <div className="px-6 py-2.5 bg-primary/10 border-b border-primary/20 flex items-center justify-between shrink-0">
+        <div className="fixed top-11 left-0 right-0 z-30 px-6 py-2.5 bg-primary/10 border-b border-primary/20 flex items-center justify-between">
           <span className="text-sm text-base-content/70">This page hasn&apos;t been translated yet.</span>
           <button
             className="btn btn-sm btn-primary"
@@ -768,8 +782,8 @@ export default function Reader({ bookId }: ReaderProps) {
         </div>
       )}
 
-      {/* Main content area */}
-      <main className="flex-1 min-h-0 px-8 py-6 overflow-hidden">
+      {/* Main content area - fills entire screen */}
+      <main className="absolute inset-0 px-8 py-6 overflow-hidden">
         <div className={`${renderedViewMode === 'interlinear' ? 'max-w-3xl' : 'max-w-6xl'} mx-auto h-full transition-[max-width] duration-300 ease-in-out`}>
           <div
             className="h-full"
@@ -797,7 +811,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
       {/* End-of-content translation prompt */}
       {showTranslateMorePrompt && !currentPageNeedsTranslation && (
-        <div className="px-8 py-2 bg-info/10 border-t border-info/20">
+        <div className="fixed bottom-12 left-0 right-0 z-30 px-8 py-2 bg-info/10 border-t border-info/20">
           <div className="max-w-6xl mx-auto flex items-center justify-between">
             <span className="text-sm text-info-content">
               You&apos;ve reached the end of translated content.
@@ -812,12 +826,17 @@ export default function Reader({ bookId }: ReaderProps) {
         </div>
       )}
 
-      {/* Page navigation */}
+      {/* Floating translation progress badge */}
+      <TranslationProgress activity={translationActivity} />
+
+      {/* Auto-hiding bottom navigation */}
       <PageNavigation
         currentPage={currentPage}
         pageCount={pages.length}
         onPageChange={handlePageChange}
         disabled={false}
+        visible={bottomVisible}
+        barProps={bottomBarProps}
       />
 
       {/* Translation modal */}
