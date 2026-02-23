@@ -24,6 +24,7 @@
     "drizzle-orm": "^0.45.1",
     "epubjs": "^0.3.93",
     "js-md5": "^0.8.3",
+    "lucide-react": "^0.575.0",
     "next": "16.1.1",
     "postgres": "^3.4.8",
     "posthog-js": "^1.352.0",
