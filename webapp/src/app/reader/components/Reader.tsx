@@ -757,28 +757,36 @@ export default function Reader({ bookId }: ReaderProps) {
         onToggleFullscreen={toggleFullscreen}
       />
 
-      {/* Quota exceeded banner */}
-      {quotaExceeded && (
-        <div className="fixed top-11 left-0 right-0 z-30 px-6 py-3 bg-warning/10 border-b border-warning/20">
-          <span className="text-sm font-medium text-warning-content">Monthly translation limit reached</span>
-          <p className="text-xs text-base-content/60 mt-0.5">
-            You&apos;ve used your 50 free page translations for this month. Your quota resets at the start of next month.
-          </p>
-        </div>
-      )}
+      {/* Top banners - stack in a fixed column, slide down with toolbar */}
+      {(quotaExceeded || (currentPageNeedsTranslation && !isCurrentPageLoading)) && (
+        <div
+          className={`fixed left-0 right-0 z-30 flex flex-col transition-all duration-300 ease-in-out
+            ${topVisible ? 'top-11' : 'top-0'}`}
+        >
+          {/* Quota exceeded banner */}
+          {quotaExceeded && (
+            <div className="px-6 py-3 bg-warning/10 border-b border-warning/20 backdrop-blur-sm">
+              <span className="text-sm font-medium text-warning-content">Monthly translation limit reached</span>
+              <p className="text-xs text-base-content/60 mt-0.5">
+                You&apos;ve used your 50 free page translations for this month. Your quota resets at the start of next month.
+              </p>
+            </div>
+          )}
 
-      {/* Translate prompt banner */}
-      {currentPageNeedsTranslation && !isCurrentPageLoading && (
-        <div className="fixed top-11 left-0 right-0 z-30 px-6 py-2.5 bg-primary/10 border-b border-primary/20 flex items-center justify-between">
-          <span className="text-sm text-base-content/70">This page hasn&apos;t been translated yet.</span>
-          <button
-            className="btn btn-sm btn-primary"
-            onClick={() => handleTranslateNext(PAGES_PER_BATCH)}
-          >
-            {translateAheadCount <= 1
-              ? 'Translate this page'
-              : `Translate ahead (${translateAheadCount} pages)`}
-          </button>
+          {/* Translate prompt banner */}
+          {currentPageNeedsTranslation && !isCurrentPageLoading && (
+            <div className="px-6 py-2.5 bg-primary/10 border-b border-primary/20 backdrop-blur-sm flex items-center justify-between">
+              <span className="text-sm text-base-content/70">This page hasn&apos;t been translated yet.</span>
+              <button
+                className="btn btn-sm btn-primary"
+                onClick={() => handleTranslateNext(PAGES_PER_BATCH)}
+              >
+                {translateAheadCount <= 1
+                  ? 'Translate this page'
+                  : `Translate ahead (${translateAheadCount} pages)`}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -809,9 +817,12 @@ export default function Reader({ bookId }: ReaderProps) {
         </div>
       </main>
 
-      {/* End-of-content translation prompt */}
+      {/* End-of-content translation prompt - slides up with bottom bar */}
       {showTranslateMorePrompt && !currentPageNeedsTranslation && (
-        <div className="fixed bottom-12 left-0 right-0 z-30 px-8 py-2 bg-info/10 border-t border-info/20">
+        <div className={`fixed left-0 right-0 z-30 px-8 py-2 bg-info/10 border-t border-info/20 backdrop-blur-sm
+          transition-all duration-300 ease-in-out
+          ${bottomVisible ? 'bottom-11' : 'bottom-0'}`}
+        >
           <div className="max-w-6xl mx-auto flex items-center justify-between">
             <span className="text-sm text-info-content">
               You&apos;ve reached the end of translated content.
