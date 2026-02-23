@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { FiX, FiDownload } from 'react-icons/fi';
+import { X, Languages } from 'lucide-react';
 import type { PageBoundary } from '@/lib/pagination';
 
 // Translation states for a page (must match Reader.tsx)
@@ -137,7 +137,7 @@ export default function TranslationModal({
             onClick={handleCancel}
             disabled={isTranslating}
           >
-            <FiX className="w-5 h-5" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
@@ -267,7 +267,7 @@ export default function TranslationModal({
             onClick={handleTranslate}
             disabled={isTranslating || stats.untranslatedPages === 0}
           >
-            {!isTranslating && <FiDownload className="w-4 h-4" />}
+            {!isTranslating && <Languages className="w-4 h-4" />}
             {isTranslating
               ? 'Translating...'
               : stats.untranslatedPages === 0
