@@ -2,95 +2,144 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { FiArrowLeft, FiSliders, FiRefreshCw, FiDownload } from 'react-icons/fi';
+import {
+  ArrowLeft,
+  Columns2,
+  AlignLeft,
+  Eye,
+  EyeOff,
+  Languages,
+  RotateCw,
+  ALargeSmall,
+  Maximize,
+  Minimize,
+} from 'lucide-react';
 import { useReaderStore } from '@/store/readerStore';
 import FontSettingsPanel from '@/components/FontSettingsPanel';
-import TranslationProgress from './TranslationProgress';
 
 interface ReaderHeaderProps {
   title: string;
   onRetranslate?: () => void;
   isTranslating?: boolean;
   onOpenTranslateModal?: () => void;
-  translationActivity?: {
-    pageIndex: number;
-    phase: 'translating' | 'aligning';
-  } | null;
+  visible: boolean;
+  barProps: {
+    onMouseEnter: () => void;
+    onMouseLeave: () => void;
+  };
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
 }
 
-export default function ReaderHeader({ title, onRetranslate, isTranslating, onOpenTranslateModal, translationActivity }: ReaderHeaderProps) {
+export default function ReaderHeader({
+  title,
+  onRetranslate,
+  isTranslating,
+  onOpenTranslateModal,
+  visible,
+  barProps,
+  isFullscreen,
+  onToggleFullscreen,
+}: ReaderHeaderProps) {
   const { translationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
 
   return (
-    <header className="navbar bg-base-200 px-4 shrink-0">
-      <div className="flex-none">
-        <Link href="/library" className="btn btn-ghost btn-sm btn-circle">
-          <FiArrowLeft className="w-5 h-5" />
-        </Link>
-      </div>
-
-      <div className="flex-1 px-4 flex items-center gap-4">
-        <h1 className="text-lg font-semibold truncate">{title}</h1>
-        <TranslationProgress activity={translationActivity ?? null} />
-      </div>
-
-      <div className="flex-none flex items-center gap-1">
-        {/* Translation toggle */}
-        <button
-          className={`btn btn-sm btn-square ${translationHidden ? 'btn-primary' : 'btn-ghost'}`}
-          onClick={toggleTranslationHidden}
-          title="Toggle translation column (T)"
+    <header
+      {...barProps}
+      className={`fixed top-0 left-0 right-0 z-40 h-11 flex items-center px-4 gap-1
+        bg-base-200/80 backdrop-blur-sm shadow-sm
+        transition-all duration-300 ease-in-out
+        ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none'}`}
+    >
+      {/* Left tools */}
+      <div className="flex items-center gap-1">
+        <Link
+          href="/library"
+          className="btn btn-ghost btn-sm btn-square"
+          title="Back to library"
         >
-          <span className="text-sm font-bold">T</span>
-        </button>
+          <ArrowLeft className="w-[18px] h-[18px]" />
+        </Link>
 
-        {/* View mode toggle */}
         <button
           className={`btn btn-sm btn-square ${viewMode === 'interlinear' ? 'btn-primary' : 'btn-ghost'}`}
           onClick={() => setViewMode(viewMode === 'side-by-side' ? 'interlinear' : 'side-by-side')}
-          title="Toggle interlinear view (V)"
+          title={viewMode === 'side-by-side' ? 'Switch to interlinear view' : 'Switch to side-by-side view'}
         >
-          <span className="text-xs font-bold">V</span>
+          {viewMode === 'interlinear' ? (
+            <AlignLeft className="w-[18px] h-[18px]" />
+          ) : (
+            <Columns2 className="w-[18px] h-[18px]" />
+          )}
         </button>
 
-        {/* Translate ahead button */}
+        <button
+          className={`btn btn-sm btn-square ${translationHidden ? 'btn-ghost' : 'btn-primary'}`}
+          onClick={toggleTranslationHidden}
+          title={translationHidden ? 'Show translations' : 'Hide translations'}
+        >
+          {translationHidden ? (
+            <EyeOff className="w-[18px] h-[18px]" />
+          ) : (
+            <Eye className="w-[18px] h-[18px]" />
+          )}
+        </button>
+      </div>
+
+      {/* Center title */}
+      <div className="flex-1 text-center">
+        <h1 className="text-sm font-medium truncate text-base-content/70">{title}</h1>
+      </div>
+
+      {/* Right tools */}
+      <div className="flex items-center gap-1">
         {onOpenTranslateModal && (
           <button
             className="btn btn-sm btn-square btn-ghost"
             onClick={onOpenTranslateModal}
             title="Translate pages ahead"
           >
-            <FiDownload className="w-4 h-4" />
+            <Languages className="w-[18px] h-[18px]" />
           </button>
         )}
 
-        {/* Retranslate button */}
         {onRetranslate && (
           <button
             className="btn btn-sm btn-square btn-ghost"
             onClick={onRetranslate}
             disabled={isTranslating}
-            title="Clear cache and retranslate"
+            title="Retranslate current page"
           >
-            <FiRefreshCw className={`w-4 h-4 ${isTranslating ? 'animate-spin' : ''}`} />
+            <RotateCw className={`w-[18px] h-[18px] ${isTranslating ? 'animate-spin' : ''}`} />
           </button>
         )}
 
-        {/* Font settings button */}
         <div className="relative">
           <button
             className={`btn btn-sm btn-square ${fontPanelOpen ? 'btn-primary' : 'btn-ghost'}`}
             onClick={() => setFontPanelOpen(!fontPanelOpen)}
             title="Text settings"
           >
-            <FiSliders className="w-4 h-4" />
+            <ALargeSmall className="w-[18px] h-[18px]" />
           </button>
           <FontSettingsPanel
             isOpen={fontPanelOpen}
             onClose={() => setFontPanelOpen(false)}
           />
         </div>
+
+        <button
+          className="btn btn-sm btn-square btn-ghost"
+          onClick={onToggleFullscreen}
+          title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+        >
+          {isFullscreen ? (
+            <Minimize className="w-[18px] h-[18px]" />
+          ) : (
+            <Maximize className="w-[18px] h-[18px]" />
+          )}
+        </button>
       </div>
     </header>
   );
