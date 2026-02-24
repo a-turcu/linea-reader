@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
+  Menu,
   Columns2,
   AlignLeft,
   Eye,
@@ -29,6 +30,7 @@ interface ReaderHeaderProps {
   };
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
+  onToggleSidebar: () => void;
 }
 
 export default function ReaderHeader({
@@ -40,6 +42,7 @@ export default function ReaderHeader({
   barProps,
   isFullscreen,
   onToggleFullscreen,
+  onToggleSidebar,
 }: ReaderHeaderProps) {
   const { translationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
@@ -54,6 +57,14 @@ export default function ReaderHeader({
     >
       {/* Left tools */}
       <div className="flex items-center gap-1">
+        <button
+          className="btn btn-ghost btn-sm btn-square"
+          onClick={onToggleSidebar}
+          title="Table of contents"
+        >
+          <Menu className="w-[18px] h-[18px]" />
+        </button>
+
         <Link
           href="/library"
           className="btn btn-ghost btn-sm btn-square"
