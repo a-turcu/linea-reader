@@ -10,9 +10,8 @@ interface BookCardProps {
   onDelete: (book: Book) => void;
 }
 
-function langLabel(code: string): string {
-  const lang = SUPPORTED_LANGUAGES.find(l => l.code === code);
-  return lang ? `${lang.flag} ${lang.name}` : code.toUpperCase();
+function getLang(code: string) {
+  return SUPPORTED_LANGUAGES.find(l => l.code === code);
 }
 
 export default function BookCard({ book, onOpen, onDelete }: BookCardProps) {
@@ -53,8 +52,12 @@ export default function BookCard({ book, onOpen, onDelete }: BookCardProps) {
 
         {/* Language badge */}
         <div className="flex gap-1 mt-1">
-          <span className="badge badge-sm badge-outline">
-            {langLabel(book.sourceLanguage)}
+          <span className="badge badge-sm badge-outline gap-1.5">
+            {(() => {
+              const lang = getLang(book.sourceLanguage);
+              if (!lang) return book.sourceLanguage.toUpperCase();
+              return <><span className={`fi fi-${lang.flagCode}`} /> {lang.name}</>;
+            })()}
           </span>
         </div>
 

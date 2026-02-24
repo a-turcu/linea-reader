@@ -95,17 +95,31 @@ export default function ImportDialog({ isOpen, onClose, onImport }: ImportDialog
           <label className="label">
             <span className="label-text">Language</span>
           </label>
-          <select
-            className="select select-bordered w-full"
-            value={sourceLanguage}
-            onChange={(e) => setSourceLanguage(e.target.value)}
-          >
-            {SUPPORTED_LANGUAGES.filter(l => l.code !== 'en').map((lang) => (
-              <option key={lang.code} value={lang.code}>
-                {lang.flag} {lang.name}
-              </option>
-            ))}
-          </select>
+          <div className="dropdown w-full">
+            <div tabIndex={0} role="button" className="btn btn-outline w-full justify-start gap-2 font-normal">
+              {(() => {
+                const lang = SUPPORTED_LANGUAGES.find(l => l.code === sourceLanguage);
+                return lang ? <><span className={`fi fi-${lang.flagCode}`} /> {lang.name}</> : sourceLanguage;
+              })()}
+            </div>
+            <ul tabIndex={0} className="dropdown-content menu bg-base-200 rounded-box z-10 w-full p-2 shadow">
+              {SUPPORTED_LANGUAGES.filter(l => l.code !== 'en').map((lang) => (
+                <li key={lang.code}>
+                  <button
+                    type="button"
+                    className={sourceLanguage === lang.code ? 'active' : ''}
+                    onClick={() => {
+                      setSourceLanguage(lang.code);
+                      // Close dropdown by blurring
+                      (document.activeElement as HTMLElement)?.blur();
+                    }}
+                  >
+                    <span className={`fi fi-${lang.flagCode}`} /> {lang.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
         {/* Actions */}
