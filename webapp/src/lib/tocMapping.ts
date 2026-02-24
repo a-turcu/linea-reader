@@ -8,12 +8,15 @@ export interface TOCMapping {
 }
 
 /**
- * Normalize text for comparison: lowercase, strip punctuation, collapse whitespace.
+ * Normalize text for comparison: lowercase, strip diacritics, remove punctuation, collapse whitespace.
+ * Unicode-aware to handle Dutch/Italian accented characters correctly.
  */
 function normalize(text: string): string {
   return text
     .toLowerCase()
-    .replace(/[^\w\s]/g, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '') // strip diacritics
+    .replace(/[^\p{L}\p{N}\s]/gu, '') // keep letters + numbers + whitespace
     .replace(/\s+/g, ' ')
     .trim();
 }

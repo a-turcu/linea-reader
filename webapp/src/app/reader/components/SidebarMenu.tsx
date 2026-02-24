@@ -135,7 +135,7 @@ export default function SidebarMenu({
       {/* Backdrop — only on narrow screens */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-20 bg-black/40 xl:hidden"
+          className="fixed inset-0 z-50 bg-black/40 xl:hidden"
           onClick={onClose}
         />
       )}
@@ -143,7 +143,7 @@ export default function SidebarMenu({
       {/* Sidebar panel */}
       <div
         ref={sidebarRef}
-        className={`fixed top-0 left-0 h-full w-72 z-20 bg-base-200 border-r border-base-300
+        className={`fixed top-0 left-0 h-full w-72 z-50 bg-base-200 border-r border-base-300
           flex flex-col shadow-xl
           transition-transform duration-200 ease-in-out
           ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}

@@ -458,9 +458,7 @@ export default function Reader({ bookId }: ReaderProps) {
     setIsSidebarOpen(prev => !prev);
   }, []);
 
-  const handleTocNavigate = useCallback((pageIndex: number) => {
-    handlePageChange(pageIndex);
-  }, [handlePageChange]);
+  const closeSidebar = useCallback(() => setIsSidebarOpen(false), []);
 
   // Keyboard navigation
   useEffect(() => {
@@ -781,8 +779,8 @@ export default function Reader({ bookId }: ReaderProps) {
         tocMapping={tocMapping}
         currentPage={currentPage}
         isOpen={isSidebarOpen}
-        onClose={() => setIsSidebarOpen(false)}
-        onNavigate={handleTocNavigate}
+        onClose={closeSidebar}
+        onNavigate={handlePageChange}
       />
 
       {/* Auto-hiding top toolbar */}
