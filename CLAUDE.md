@@ -304,6 +304,10 @@ The server is containerized with Docker and deployed on **RunPod** (serverless G
 - Italian → English
 - Infrastructure for: German, French, Spanish
 
+## Git Conventions
+
+- Do NOT add `Co-Authored-By` lines to commit messages
+
 ## Git Worktrees
 
 Worktree directory: `.worktrees/` (project-local, hidden). Already in `.gitignore`.

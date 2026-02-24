@@ -775,10 +775,10 @@ export default function Reader({ bookId }: ReaderProps) {
 
           {/* Translate prompt banner */}
           {currentPageNeedsTranslation && !isCurrentPageLoading && (
-            <div className="px-6 py-2.5 bg-primary/10 border-b border-primary/20 backdrop-blur-sm flex items-center justify-between">
-              <span className="text-sm text-base-content/70">This page hasn&apos;t been translated yet.</span>
+            <div className="px-6 py-2.5 bg-primary/15 border-b border-primary/25 backdrop-blur-sm flex items-center justify-between">
+              <span className="text-sm font-medium text-base-content/80">This page hasn&apos;t been translated yet.</span>
               <button
-                className="btn btn-sm btn-primary"
+                className="btn btn-sm btn-primary text-white"
                 onClick={() => handleTranslateNext(PAGES_PER_BATCH)}
               >
                 {translateAheadCount <= 1
@@ -790,8 +790,8 @@ export default function Reader({ bookId }: ReaderProps) {
         </div>
       )}
 
-      {/* Main content area - fills entire screen */}
-      <main className="absolute inset-0 px-8 py-6 overflow-hidden">
+      {/* Main content area - fills entire screen, padded to clear auto-hide toolbars */}
+      <main className="absolute inset-0 px-8 pt-14 pb-14 overflow-hidden">
         <div className={`${renderedViewMode === 'interlinear' ? 'max-w-3xl' : 'max-w-6xl'} mx-auto h-full transition-[max-width] duration-300 ease-in-out`}>
           <div
             className="h-full"
@@ -819,16 +819,16 @@ export default function Reader({ bookId }: ReaderProps) {
 
       {/* End-of-content translation prompt - slides up with bottom bar */}
       {showTranslateMorePrompt && !currentPageNeedsTranslation && (
-        <div className={`fixed left-0 right-0 z-30 px-8 py-2 bg-info/10 border-t border-info/20 backdrop-blur-sm
+        <div className={`fixed left-0 right-0 z-30 px-8 py-2 bg-info/15 border-t border-info/25 backdrop-blur-sm
           transition-all duration-300 ease-in-out
           ${bottomVisible ? 'bottom-11' : 'bottom-0'}`}
         >
           <div className="max-w-6xl mx-auto flex items-center justify-between">
-            <span className="text-sm text-info-content">
+            <span className="text-sm font-medium text-base-content/60">
               You&apos;ve reached the end of translated content.
             </span>
             <button
-              className="btn btn-sm btn-info"
+              className="btn btn-sm btn-info text-white"
               onClick={handleTranslateMore}
             >
               Translate ahead ({Math.min(PAGES_PER_BATCH, pages.length - 1 - lastTranslatedPage)} pages)
