@@ -82,12 +82,12 @@ export const useSettingsStore = create<SettingsState>()(
   )
 );
 
-// Language options
+// Language options — names in their own language
 export const SUPPORTED_LANGUAGES = [
-  { code: 'nl', name: 'Dutch' },
-  { code: 'it', name: 'Italian' },
-  { code: 'de', name: 'German' },
-  { code: 'fr', name: 'French' },
-  { code: 'es', name: 'Spanish' },
+  { code: 'nl', name: 'Nederlands' },
+  { code: 'it', name: 'Italiano' },
+  { code: 'de', name: 'Deutsch' },
+  { code: 'fr', name: 'Français' },
+  { code: 'es', name: 'Español' },
   { code: 'en', name: 'English' }
 ] as const;

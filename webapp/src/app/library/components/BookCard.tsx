@@ -2,11 +2,16 @@
 
 import { FiTrash2, FiBook } from 'react-icons/fi';
 import type { Book } from '@/types/book';
+import { SUPPORTED_LANGUAGES } from '@/store/settingsStore';
 
 interface BookCardProps {
   book: Book;
   onOpen: (book: Book) => void;
   onDelete: (book: Book) => void;
+}
+
+function langName(code: string): string {
+  return SUPPORTED_LANGUAGES.find(l => l.code === code)?.name ?? code.toUpperCase();
 }
 
 export default function BookCard({ book, onOpen, onDelete }: BookCardProps) {
@@ -48,7 +53,7 @@ export default function BookCard({ book, onOpen, onDelete }: BookCardProps) {
         {/* Language badge */}
         <div className="flex gap-1 mt-1">
           <span className="badge badge-sm badge-outline">
-            {book.sourceLanguage.toUpperCase()} → {book.targetLanguage.toUpperCase()}
+            {langName(book.sourceLanguage)} → {langName(book.targetLanguage)}
           </span>
         </div>
 
