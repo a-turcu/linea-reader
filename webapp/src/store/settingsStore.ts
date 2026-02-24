@@ -82,12 +82,13 @@ export const useSettingsStore = create<SettingsState>()(
   )
 );
 
-// Language options
+// Language options — names in their own language
+// flagCode is the ISO 3166-1 alpha-2 country code for flag-icons CSS
 export const SUPPORTED_LANGUAGES = [
-  { code: 'nl', name: 'Dutch' },
-  { code: 'it', name: 'Italian' },
-  { code: 'de', name: 'German' },
-  { code: 'fr', name: 'French' },
-  { code: 'es', name: 'Spanish' },
-  { code: 'en', name: 'English' }
+  { code: 'nl', name: 'Nederlands', flagCode: 'nl' },
+  { code: 'it', name: 'Italiano', flagCode: 'it' },
+  { code: 'de', name: 'Deutsch', flagCode: 'de' },
+  { code: 'fr', name: 'Français', flagCode: 'fr' },
+  { code: 'es', name: 'Español', flagCode: 'es' },
+  { code: 'en', name: 'English', flagCode: 'gb' }
 ] as const;

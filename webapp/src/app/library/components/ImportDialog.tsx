@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { FiUpload, FiX } from 'react-icons/fi';
+import { FiUpload, FiX, FiChevronDown } from 'react-icons/fi';
 import { SUPPORTED_LANGUAGES } from '@/store/settingsStore';
 
 interface ImportDialogProps {
@@ -14,7 +14,6 @@ export default function ImportDialog({ isOpen, onClose, onImport }: ImportDialog
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
   const [sourceLanguage, setSourceLanguage] = useState('nl');
-  const [targetLanguage, setTargetLanguage] = useState('en');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -29,7 +28,7 @@ export default function ImportDialog({ isOpen, onClose, onImport }: ImportDialog
 
   const handleImport = () => {
     if (selectedFile && title) {
-      onImport(selectedFile, title, sourceLanguage, targetLanguage);
+      onImport(selectedFile, title, sourceLanguage, 'en');
       handleClose();
     }
   };
@@ -38,7 +37,6 @@ export default function ImportDialog({ isOpen, onClose, onImport }: ImportDialog
     setSelectedFile(null);
     setTitle('');
     setSourceLanguage('nl');
-    setTargetLanguage('en');
     onClose();
   };
 
@@ -46,7 +44,7 @@ export default function ImportDialog({ isOpen, onClose, onImport }: ImportDialog
 
   return (
     <dialog className="modal modal-open">
-      <div className="modal-box">
+      <div className="modal-box overflow-visible">
         <button
           className="btn btn-sm btn-circle btn-ghost absolute right-2 top-2"
           onClick={handleClose}
@@ -93,39 +91,37 @@ export default function ImportDialog({ isOpen, onClose, onImport }: ImportDialog
         </div>
 
         {/* Language selection */}
-        <div className="grid grid-cols-2 gap-4 mb-4">
-          <div className="form-control">
-            <label className="label">
-              <span className="label-text">Source Language</span>
-            </label>
-            <select
-              className="select select-bordered w-full"
-              value={sourceLanguage}
-              onChange={(e) => setSourceLanguage(e.target.value)}
-            >
+        <div className="form-control mb-4">
+          <label className="label">
+            <span className="label-text">Language</span>
+          </label>
+          <div className="dropdown w-full">
+            <div tabIndex={0} role="button" className="btn btn-outline w-full justify-between font-normal">
+              <span className="flex items-center gap-2">
+                {(() => {
+                  const lang = SUPPORTED_LANGUAGES.find(l => l.code === sourceLanguage);
+                  return lang ? <><span className={`fi fi-${lang.flagCode}`} /> {lang.name}</> : sourceLanguage;
+                })()}
+              </span>
+              <FiChevronDown className="w-4 h-4 opacity-60" />
+            </div>
+            <ul tabIndex={0} className="dropdown-content menu bg-base-200 rounded-box z-10 w-full p-2 shadow max-h-48 overflow-y-auto">
               {SUPPORTED_LANGUAGES.filter(l => l.code !== 'en').map((lang) => (
-                <option key={lang.code} value={lang.code}>
-                  {lang.name}
-                </option>
+                <li key={lang.code}>
+                  <button
+                    type="button"
+                    className={sourceLanguage === lang.code ? 'active' : ''}
+                    onClick={() => {
+                      setSourceLanguage(lang.code);
+                      // Close dropdown by blurring
+                      (document.activeElement as HTMLElement)?.blur();
+                    }}
+                  >
+                    <span className={`fi fi-${lang.flagCode}`} /> {lang.name}
+                  </button>
+                </li>
               ))}
-            </select>
-          </div>
-
-          <div className="form-control">
-            <label className="label">
-              <span className="label-text">Target Language</span>
-            </label>
-            <select
-              className="select select-bordered w-full"
-              value={targetLanguage}
-              onChange={(e) => setTargetLanguage(e.target.value)}
-            >
-              {SUPPORTED_LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code}>
-                  {lang.name}
-                </option>
-              ))}
-            </select>
+            </ul>
           </div>
         </div>
 
