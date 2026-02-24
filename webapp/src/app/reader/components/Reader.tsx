@@ -5,7 +5,7 @@ import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import type { ParagraphTranslation, FlattenedSentence } from '@/types/translation';
 import { useReaderStore } from '@/store/readerStore';
-import { translatePage, translatePageFast, alignTranslations } from '@/services/translationService';
+import { translatePage, translatePageFast, alignTranslations, warmupServer } from '@/services/translationService';
 import { storageService } from '@/lib/db';
 import { updateReadingProgress } from '@/lib/db/actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
@@ -120,6 +120,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Load book data
   useEffect(() => {
+    warmupServer();
     async function loadBook() {
       setIsLoading(true);
       try {
