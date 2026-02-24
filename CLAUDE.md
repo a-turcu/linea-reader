@@ -208,6 +208,13 @@ The server must be running for translations and alignments to work.
 # 4. After changes: click refresh icon on extension card
 ```
 
+## Test Data
+
+Sample EPUB files for testing are in `data/`:
+- `Oorlogswinter (Terlouw Jan) (Z-Library).epub` — Dutch novel (17 TOC items, 1619 paragraphs)
+- `Koch, Herman - Het Diner (2010) - libgen.li.epub` — Dutch novel
+- `input_no_titles.txt` — Plain text test file
+
 ## API Keys
 
 API keys are stored server-side in `server/.env` (gitignored).
