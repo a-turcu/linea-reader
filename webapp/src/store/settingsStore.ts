@@ -82,12 +82,12 @@ export const useSettingsStore = create<SettingsState>()(
   )
 );
 
-// Language options — names in their own language
+// Language options — names in their own language, with flag emoji
 export const SUPPORTED_LANGUAGES = [
-  { code: 'nl', name: 'Nederlands' },
-  { code: 'it', name: 'Italiano' },
-  { code: 'de', name: 'Deutsch' },
-  { code: 'fr', name: 'Français' },
-  { code: 'es', name: 'Español' },
-  { code: 'en', name: 'English' }
+  { code: 'nl', name: 'Nederlands', flag: '\u{1F1F3}\u{1F1F1}' },
+  { code: 'it', name: 'Italiano', flag: '\u{1F1EE}\u{1F1F9}' },
+  { code: 'de', name: 'Deutsch', flag: '\u{1F1E9}\u{1F1EA}' },
+  { code: 'fr', name: 'Français', flag: '\u{1F1EB}\u{1F1F7}' },
+  { code: 'es', name: 'Español', flag: '\u{1F1EA}\u{1F1F8}' },
+  { code: 'en', name: 'English', flag: '\u{1F1EC}\u{1F1E7}' }
 ] as const;
