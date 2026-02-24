@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { FiUpload, FiX } from 'react-icons/fi';
+import { FiUpload, FiX, FiChevronDown } from 'react-icons/fi';
 import { SUPPORTED_LANGUAGES } from '@/store/settingsStore';
 
 interface ImportDialogProps {
@@ -96,13 +96,16 @@ export default function ImportDialog({ isOpen, onClose, onImport }: ImportDialog
             <span className="label-text">Language</span>
           </label>
           <div className="dropdown w-full">
-            <div tabIndex={0} role="button" className="btn btn-outline w-full justify-start gap-2 font-normal">
-              {(() => {
-                const lang = SUPPORTED_LANGUAGES.find(l => l.code === sourceLanguage);
-                return lang ? <><span className={`fi fi-${lang.flagCode}`} /> {lang.name}</> : sourceLanguage;
-              })()}
+            <div tabIndex={0} role="button" className="btn btn-outline w-full justify-between font-normal">
+              <span className="flex items-center gap-2">
+                {(() => {
+                  const lang = SUPPORTED_LANGUAGES.find(l => l.code === sourceLanguage);
+                  return lang ? <><span className={`fi fi-${lang.flagCode}`} /> {lang.name}</> : sourceLanguage;
+                })()}
+              </span>
+              <FiChevronDown className="w-4 h-4 opacity-60" />
             </div>
-            <ul tabIndex={0} className="dropdown-content menu bg-base-200 rounded-box z-10 w-full p-2 shadow">
+            <ul tabIndex={0} className="dropdown-content menu bg-base-200 rounded-box z-10 w-full p-2 shadow max-h-48 overflow-y-auto">
               {SUPPORTED_LANGUAGES.filter(l => l.code !== 'en').map((lang) => (
                 <li key={lang.code}>
                   <button
