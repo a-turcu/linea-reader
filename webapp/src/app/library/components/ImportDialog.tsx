@@ -44,7 +44,7 @@ export default function ImportDialog({ isOpen, onClose, onImport }: ImportDialog
 
   return (
     <dialog className="modal modal-open">
-      <div className="modal-box">
+      <div className="modal-box overflow-visible">
         <button
           className="btn btn-sm btn-circle btn-ghost absolute right-2 top-2"
           onClick={handleClose}
