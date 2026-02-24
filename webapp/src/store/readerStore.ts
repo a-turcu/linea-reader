@@ -88,6 +88,11 @@ interface ReaderState {
   translationCache: Map<string, ParagraphTranslation>;
   pendingTranslations: Set<string>;
 
+  // Sidebar state
+  isSidebarOpen: boolean;
+  toggleSidebar: () => void;
+  setSidebarOpen: (open: boolean) => void;
+
   // Actions
   setBookId: (id: string | null) => void;
   setParagraphs: (paragraphs: Paragraph[]) => void;
@@ -121,6 +126,8 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
   pageCount: 0,
   translationCache: new Map(),
   pendingTranslations: new Set(),
+
+  isSidebarOpen: false,
 
   setBookId: (id) => set({ bookId: id }),
 
@@ -206,5 +213,8 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
       translationCache: new Map(),
       pendingTranslations: new Set()
     });
-  }
+  },
+
+  toggleSidebar: () => set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
+  setSidebarOpen: (open) => set({ isSidebarOpen: open }),
 }));
