@@ -113,6 +113,22 @@ export async function checkServerHealth(): Promise<{
   return response.json();
 }
 
+/**
+ * Fire-and-forget ping to start RunPod cold boot early.
+ * Deduplicated: only pings once per 60s window.
+ */
+let lastWarmupTime = 0;
+const WARMUP_COOLDOWN_MS = 60_000;
+
+export function warmupServer(): void {
+  const now = Date.now();
+  if (now - lastWarmupTime < WARMUP_COOLDOWN_MS) return;
+  lastWarmupTime = now;
+
+  fetch(`${API_BASE}/health`).catch(() => {
+    // Silently ignore - this is best-effort
+  });
+}
 
 const MAX_WORDS = 2600;
 

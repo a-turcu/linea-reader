@@ -58,6 +58,11 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
 
   // Get highlight intensity for a source word (graded highlighting)
   const getSourceHighlightIntensity = (srcIdx: number): HighlightIntensity => {
+    // No highlight for words without alignment
+    if (!alignmentBySourceIdx.has(srcIdx)) {
+      return 'none';
+    }
+
     // Direct hover on this word = always strong
     if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) {
       return 'strong';
@@ -80,6 +85,11 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
 
   // Get highlight intensity for a target word (graded highlighting)
   const getTargetHighlightIntensity = (tgtIdx: number): HighlightIntensity => {
+    // No highlight for words without alignment
+    if (!alignmentByTargetIdx.has(tgtIdx)) {
+      return 'none';
+    }
+
     // Direct hover on this word = always strong
     if (hoveredTarget?.key === key && hoveredTarget.wordIdx === tgtIdx) {
       return 'strong';
@@ -261,11 +271,13 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
               const isLastOnLine = i === srcIndices.length - 1;
               const intensity = getSourceHighlightIntensity(srcIdx);
               const highlightClass = getHighlightClass(intensity);
+              const hasAlignment = alignmentBySourceIdx.has(srcIdx);
+              const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-gray-400/50 dark:hover:bg-gray-500/50 rounded-sm';
               return (
                 <span key={srcIdx}>
                   {punctBefore}
                   <span
-                    className={`cursor-pointer ${highlightClass || 'hover:bg-base-300/30'}`}
+                    className={`cursor-pointer ${highlightClass || hoverClass}`}
                     onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, srcIdx)}
                     onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
                   >
@@ -306,11 +318,13 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
 
                 const intensity = getTargetHighlightIntensity(tgtIdx);
                 const highlightClass = getHighlightClass(intensity);
+                const hasAlignment = alignmentByTargetIdx.has(tgtIdx);
+                const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-gray-400/50 dark:hover:bg-gray-500/50 rounded-sm';
                 return (
                   <span key={tgtIdx}>
                     {punctBefore}
                     <span
-                      className={`cursor-pointer ${highlightClass || 'hover:bg-base-300/30'}`}
+                      className={`cursor-pointer ${highlightClass || hoverClass}`}
                       onMouseEnter={() => setTargetHover(paragraphIdx, sentenceIdx, tgtIdx)}
                       onMouseLeave={() => setTargetHover(paragraphIdx, sentenceIdx, null)}
                     >

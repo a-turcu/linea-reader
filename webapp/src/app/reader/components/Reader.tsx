@@ -2,20 +2,25 @@
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
 
-import type { Book, BookContent, Paragraph } from '@/types/book';
+import type { Book, BookContent, Paragraph, TOCItem } from '@/types/book';
 import type { ParagraphTranslation, FlattenedSentence } from '@/types/translation';
 import { useReaderStore } from '@/store/readerStore';
-import { translatePage, translatePageFast, alignTranslations } from '@/services/translationService';
+import { translatePage, translatePageFast, alignTranslations, warmupServer } from '@/services/translationService';
 import { storageService } from '@/lib/db';
 import { updateReadingProgress } from '@/lib/db/actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
+import { buildTocMapping, type TOCMapping } from '@/lib/tocMapping';
 import { trackEvent } from '@/lib/analytics';
 
 import ReaderHeader from './ReaderHeader';
+import SidebarMenu from './SidebarMenu';
 import PageView from './PageView';
 import InterlinearView from './InterlinearView';
 import PageNavigation from './PageNavigation';
 import TranslationModal from './TranslationModal';
+import TranslationProgress from './TranslationProgress';
+import { useAutoHide } from '../hooks/useAutoHide';
+import { useFullscreen } from '../hooks/useFullscreen';
 
 interface ReaderProps {
   bookId: string;
@@ -67,6 +72,11 @@ export default function Reader({ bookId }: ReaderProps) {
   // Quota exceeded state
   const [quotaExceeded, setQuotaExceeded] = useState(false);
 
+  // Sidebar state
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [toc, setToc] = useState<TOCItem[]>([]);
+  const [tocMapping, setTocMapping] = useState<Map<number, TOCMapping>>(new Map());
+
   // Translation activity for header progress indicator
   const [translationActivity, setTranslationActivity] = useState<{
     pageIndex: number;
@@ -86,6 +96,8 @@ export default function Reader({ bookId }: ReaderProps) {
   const savePageTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
+  const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
 
   // View transition merge state
   const [viewClipPath, setViewClipPath] = useState('inset(0 0)');
@@ -115,6 +127,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Load book data
   useEffect(() => {
+    warmupServer();
     async function loadBook() {
       setIsLoading(true);
       try {
@@ -184,6 +197,14 @@ export default function Reader({ bookId }: ReaderProps) {
             }
           }
           setPageTranslationStates(states);
+
+          // Load TOC and build mapping for sidebar navigation
+          const bookToc = (contentData.toc as TOCItem[]) || [];
+          setToc(bookToc);
+          if (bookToc.length > 0) {
+            const mapping = buildTocMapping(bookToc, contentData.paragraphs, calculatedPages);
+            setTocMapping(mapping);
+          }
         }
       } catch (error) {
         console.error('Failed to load book:', error);
@@ -433,6 +454,12 @@ export default function Reader({ bookId }: ReaderProps) {
     }, SAVE_PAGE_DEBOUNCE);
   }, [pages.length, bookId, cancelOutOfRangeRequests]);
 
+  const toggleSidebar = useCallback(() => {
+    setIsSidebarOpen(prev => !prev);
+  }, []);
+
+  const closeSidebar = useCallback(() => setIsSidebarOpen(false), []);
+
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -471,6 +498,16 @@ export default function Reader({ bookId }: ReaderProps) {
       if (e.key === 'v' || e.key === 'V') {
         setViewMode(viewMode === 'side-by-side' ? 'interlinear' : 'side-by-side');
       }
+
+      // Fullscreen toggle
+      if (e.key === 'f' || e.key === 'F') {
+        toggleFullscreen();
+      }
+
+      // Sidebar toggle
+      if (e.key === 'm' || e.key === 'M') {
+        setIsSidebarOpen(prev => !prev);
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -478,7 +515,7 @@ export default function Reader({ bookId }: ReaderProps) {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [currentPage, pages.length, handlePageChange, toggleTranslationHidden, viewMode, setViewMode]);
+  }, [currentPage, pages.length, handlePageChange, toggleTranslationHidden, viewMode, setViewMode, toggleFullscreen]);
 
   // Cleanup save timer and abort controllers on unmount
   useEffect(() => {
@@ -734,42 +771,66 @@ export default function Reader({ bookId }: ReaderProps) {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-base-100">
+    <div className="h-screen relative bg-base-100">
+      {/* TOC Sidebar */}
+      <SidebarMenu
+        book={book}
+        toc={toc}
+        tocMapping={tocMapping}
+        currentPage={currentPage}
+        isOpen={isSidebarOpen}
+        onClose={closeSidebar}
+        onNavigate={handlePageChange}
+      />
+
+      {/* Auto-hiding top toolbar */}
       <ReaderHeader
         title={book.title}
         onRetranslate={handleRetranslate}
         isTranslating={isCurrentPageLoading}
         onOpenTranslateModal={() => setIsTranslationModalOpen(true)}
-        translationActivity={translationActivity}
+        visible={topVisible}
+        barProps={topBarProps}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={toggleFullscreen}
+        onToggleSidebar={toggleSidebar}
       />
 
-      {/* Quota exceeded banner */}
-      {quotaExceeded && (
-        <div className="px-6 py-3 bg-warning/10 border-b border-warning/20 shrink-0">
-          <span className="text-sm font-medium text-warning-content">Monthly translation limit reached</span>
-          <p className="text-xs text-base-content/60 mt-0.5">
-            You&apos;ve used your 50 free page translations for this month. Your quota resets at the start of next month.
-          </p>
+      {/* Top banners - stack in a fixed column, slide down with toolbar */}
+      {(quotaExceeded || (currentPageNeedsTranslation && !isCurrentPageLoading)) && (
+        <div
+          className={`fixed left-0 right-0 z-30 flex flex-col transition-all duration-300 ease-in-out
+            ${topVisible ? 'top-11' : 'top-0'}`}
+        >
+          {/* Quota exceeded banner */}
+          {quotaExceeded && (
+            <div className="px-6 py-3 bg-warning/10 border-b border-warning/20 backdrop-blur-sm">
+              <span className="text-sm font-medium text-warning-content">Monthly translation limit reached</span>
+              <p className="text-xs text-base-content/60 mt-0.5">
+                You&apos;ve used your 50 free page translations for this month. Your quota resets at the start of next month.
+              </p>
+            </div>
+          )}
+
+          {/* Translate prompt banner */}
+          {currentPageNeedsTranslation && !isCurrentPageLoading && (
+            <div className="px-6 py-2.5 bg-primary/15 border-b border-primary/25 backdrop-blur-sm flex items-center justify-between">
+              <span className="text-sm font-medium text-base-content/80">This page hasn&apos;t been translated yet.</span>
+              <button
+                className="btn btn-sm btn-primary text-white"
+                onClick={() => handleTranslateNext(PAGES_PER_BATCH)}
+              >
+                {translateAheadCount <= 1
+                  ? 'Translate this page'
+                  : `Translate ahead (${translateAheadCount} pages)`}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Translate prompt banner - shown when page needs translation */}
-      {currentPageNeedsTranslation && !isCurrentPageLoading && (
-        <div className="px-6 py-2.5 bg-primary/10 border-b border-primary/20 flex items-center justify-between shrink-0">
-          <span className="text-sm text-base-content/70">This page hasn&apos;t been translated yet.</span>
-          <button
-            className="btn btn-sm btn-primary"
-            onClick={() => handleTranslateNext(PAGES_PER_BATCH)}
-          >
-            {translateAheadCount <= 1
-              ? 'Translate this page'
-              : `Translate ahead (${translateAheadCount} pages)`}
-          </button>
-        </div>
-      )}
-
-      {/* Main content area */}
-      <main className="flex-1 min-h-0 px-8 py-6 overflow-hidden">
+      {/* Main content area - fills entire screen, padded to clear auto-hide toolbars */}
+      <main className="absolute inset-0 px-8 pt-14 pb-14 overflow-hidden">
         <div className={`${renderedViewMode === 'interlinear' ? 'max-w-3xl' : 'max-w-6xl'} mx-auto h-full transition-[max-width] duration-300 ease-in-out`}>
           <div
             className="h-full"
@@ -795,15 +856,18 @@ export default function Reader({ bookId }: ReaderProps) {
         </div>
       </main>
 
-      {/* End-of-content translation prompt */}
+      {/* End-of-content translation prompt - slides up with bottom bar */}
       {showTranslateMorePrompt && !currentPageNeedsTranslation && (
-        <div className="px-8 py-2 bg-info/10 border-t border-info/20">
+        <div className={`fixed left-0 right-0 z-30 px-8 py-2 bg-info/15 border-t border-info/25 backdrop-blur-sm
+          transition-all duration-300 ease-in-out
+          ${bottomVisible ? 'bottom-11' : 'bottom-0'}`}
+        >
           <div className="max-w-6xl mx-auto flex items-center justify-between">
-            <span className="text-sm text-info-content">
+            <span className="text-sm font-medium text-base-content/60">
               You&apos;ve reached the end of translated content.
             </span>
             <button
-              className="btn btn-sm btn-info"
+              className="btn btn-sm btn-info text-white"
               onClick={handleTranslateMore}
             >
               Translate ahead ({Math.min(PAGES_PER_BATCH, pages.length - 1 - lastTranslatedPage)} pages)
@@ -812,12 +876,17 @@ export default function Reader({ bookId }: ReaderProps) {
         </div>
       )}
 
-      {/* Page navigation */}
+      {/* Floating translation progress badge */}
+      <TranslationProgress activity={translationActivity} />
+
+      {/* Auto-hiding bottom navigation */}
       <PageNavigation
         currentPage={currentPage}
         pageCount={pages.length}
         onPageChange={handlePageChange}
         disabled={false}
+        visible={bottomVisible}
+        barProps={bottomBarProps}
       />
 
       {/* Translation modal */}

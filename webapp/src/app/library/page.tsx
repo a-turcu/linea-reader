@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
 import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
-import { translatePage } from '@/services/translationService';
+import { translatePage, warmupServer } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
@@ -32,6 +32,7 @@ export default function LibraryPage() {
 
   // Load books from IndexedDB on mount
   useEffect(() => {
+    warmupServer();
     async function loadBooks() {
       try {
         const storedBooks = await storageService.getAllBooks();

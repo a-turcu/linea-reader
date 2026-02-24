@@ -122,6 +122,8 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
   translationCache: new Map(),
   pendingTranslations: new Set(),
 
+
+
   setBookId: (id) => set({ bookId: id }),
 
   setParagraphs: (paragraphs) => set({ paragraphs }),
@@ -206,5 +208,5 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
       translationCache: new Map(),
       pendingTranslations: new Set()
     });
-  }
+  },
 }));
