@@ -2,16 +2,18 @@
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
 
-import type { Book, BookContent, Paragraph } from '@/types/book';
+import type { Book, BookContent, Paragraph, TOCItem } from '@/types/book';
 import type { ParagraphTranslation, FlattenedSentence } from '@/types/translation';
 import { useReaderStore } from '@/store/readerStore';
 import { translatePage, translatePageFast, alignTranslations, warmupServer } from '@/services/translationService';
 import { storageService } from '@/lib/db';
 import { updateReadingProgress } from '@/lib/db/actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
+import { buildTocMapping, type TOCMapping } from '@/lib/tocMapping';
 import { trackEvent } from '@/lib/analytics';
 
 import ReaderHeader from './ReaderHeader';
+import SidebarMenu from './SidebarMenu';
 import PageView from './PageView';
 import InterlinearView from './InterlinearView';
 import PageNavigation from './PageNavigation';
@@ -69,6 +71,11 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Quota exceeded state
   const [quotaExceeded, setQuotaExceeded] = useState(false);
+
+  // Sidebar state
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [toc, setToc] = useState<TOCItem[]>([]);
+  const [tocMapping, setTocMapping] = useState<Map<number, TOCMapping>>(new Map());
 
   // Translation activity for header progress indicator
   const [translationActivity, setTranslationActivity] = useState<{
@@ -190,6 +197,14 @@ export default function Reader({ bookId }: ReaderProps) {
             }
           }
           setPageTranslationStates(states);
+
+          // Load TOC and build mapping for sidebar navigation
+          const bookToc = (contentData.toc as TOCItem[]) || [];
+          setToc(bookToc);
+          if (bookToc.length > 0) {
+            const mapping = buildTocMapping(bookToc, contentData.paragraphs, calculatedPages);
+            setTocMapping(mapping);
+          }
         }
       } catch (error) {
         console.error('Failed to load book:', error);
@@ -439,6 +454,14 @@ export default function Reader({ bookId }: ReaderProps) {
     }, SAVE_PAGE_DEBOUNCE);
   }, [pages.length, bookId, cancelOutOfRangeRequests]);
 
+  const toggleSidebar = useCallback(() => {
+    setIsSidebarOpen(prev => !prev);
+  }, []);
+
+  const handleTocNavigate = useCallback((pageIndex: number) => {
+    handlePageChange(pageIndex);
+  }, [handlePageChange]);
+
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -481,6 +504,11 @@ export default function Reader({ bookId }: ReaderProps) {
       // Fullscreen toggle
       if (e.key === 'f' || e.key === 'F') {
         toggleFullscreen();
+      }
+
+      // Sidebar toggle
+      if (e.key === 'm' || e.key === 'M') {
+        setIsSidebarOpen(prev => !prev);
       }
     };
 
@@ -746,6 +774,17 @@ export default function Reader({ bookId }: ReaderProps) {
 
   return (
     <div className="h-screen relative bg-base-100">
+      {/* TOC Sidebar */}
+      <SidebarMenu
+        book={book}
+        toc={toc}
+        tocMapping={tocMapping}
+        currentPage={currentPage}
+        isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)}
+        onNavigate={handleTocNavigate}
+      />
+
       {/* Auto-hiding top toolbar */}
       <ReaderHeader
         title={book.title}
@@ -756,6 +795,7 @@ export default function Reader({ bookId }: ReaderProps) {
         barProps={topBarProps}
         isFullscreen={isFullscreen}
         onToggleFullscreen={toggleFullscreen}
+        onToggleSidebar={toggleSidebar}
       />
 
       {/* Top banners - stack in a fixed column, slide down with toolbar */}
