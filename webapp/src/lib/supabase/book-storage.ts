@@ -153,13 +153,11 @@ export async function downloadAllTranslations(
   const supabase = await createClient()
   const result = new Map<number, unknown>()
 
-  // Try user-specific translations
-  await downloadTranslationsFromPath(supabase, `${userId}/${bookId}`, result)
+  // Download default translations first (base layer)
+  await downloadTranslationsFromPath(supabase, `default/${bookId}`, result)
 
-  // Fall back to default translations for any missing paragraphs
-  if (result.size === 0) {
-    await downloadTranslationsFromPath(supabase, `default/${bookId}`, result)
-  }
+  // Then overlay user-specific translations (user's take priority)
+  await downloadTranslationsFromPath(supabase, `${userId}/${bookId}`, result)
 
   return result
 }
