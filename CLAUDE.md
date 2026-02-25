@@ -314,6 +314,7 @@ The server is containerized with Docker and deployed on **RunPod** (serverless G
 ## Git Conventions
 
 - Do NOT add `Co-Authored-By` lines to commit messages
+- Do NOT add "Generated with Claude Code" lines to pull request descriptions
 
 ## Git Worktrees
 
