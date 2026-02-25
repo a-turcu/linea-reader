@@ -2,6 +2,8 @@ import { createClient } from './server'
 
 const BOOKS_BUCKET = 'books'
 const TRANSLATIONS_BUCKET = 'translations'
+const LIST_LIMIT = 10000
+const CONCURRENT_BATCH_SIZE = 20
 
 /**
  * Upload book content JSON to Supabase Storage.
@@ -113,25 +115,27 @@ export async function uploadTranslationsBatch(
   let uploaded = 0
   let failed = 0
 
-  const uploads = Array.from(translations.entries()).map(
-    async ([paragraphIndex, translation]) => {
-      const path = `${userId}/${bookId}/${paragraphIndex}.json`
-      const buffer = Buffer.from(JSON.stringify(translation), 'utf-8')
+  const entries = Array.from(translations.entries())
 
-      const { error } = await supabase.storage
-        .from(TRANSLATIONS_BUCKET)
-        .upload(path, buffer, { upsert: true, contentType: 'application/json' })
+  // Process in batches to avoid overwhelming the connection pool
+  for (let i = 0; i < entries.length; i += CONCURRENT_BATCH_SIZE) {
+    const batch = entries.slice(i, i + CONCURRENT_BATCH_SIZE)
+    const results = await Promise.allSettled(
+      batch.map(async ([paragraphIndex, translation]) => {
+        const path = `${userId}/${bookId}/${paragraphIndex}.json`
+        const buffer = Buffer.from(JSON.stringify(translation), 'utf-8')
 
-      if (error) {
-        console.error(`Failed to upload translation ${paragraphIndex}:`, error)
-        failed++
-      } else {
-        uploaded++
-      }
-    }
-  )
+        const { error } = await supabase.storage
+          .from(TRANSLATIONS_BUCKET)
+          .upload(path, buffer, { upsert: true, contentType: 'application/json' })
 
-  await Promise.all(uploads)
+        if (error) throw error
+      })
+    )
+
+    uploaded += results.filter(r => r.status === 'fulfilled').length
+    failed += results.filter(r => r.status === 'rejected').length
+  }
 
   return { uploaded, failed }
 }
@@ -170,36 +174,40 @@ async function downloadTranslationsFromPath(
 ): Promise<void> {
   const { data: files, error } = await supabase.storage
     .from(TRANSLATIONS_BUCKET)
-    .list(folderPath)
+    .list(folderPath, { limit: LIST_LIMIT })
 
   if (error || !files || files.length === 0) {
     return
   }
 
-  const downloads = files
-    .filter((file) => file.name.endsWith('.json'))
-    .map(async (file) => {
-      const paragraphIndex = parseInt(file.name.replace('.json', ''), 10)
-      if (isNaN(paragraphIndex)) return
+  const jsonFiles = files.filter((file) => file.name.endsWith('.json'))
 
-      const { data, error: dlError } = await supabase.storage
-        .from(TRANSLATIONS_BUCKET)
-        .download(`${folderPath}/${file.name}`)
+  // Download in batches to avoid overwhelming the connection pool
+  for (let i = 0; i < jsonFiles.length; i += CONCURRENT_BATCH_SIZE) {
+    const batch = jsonFiles.slice(i, i + CONCURRENT_BATCH_SIZE)
+    await Promise.all(
+      batch.map(async (file) => {
+        const paragraphIndex = parseInt(file.name.replace('.json', ''), 10)
+        if (isNaN(paragraphIndex)) return
 
-      if (dlError || !data) {
-        console.error(`Failed to download translation ${file.name}:`, dlError)
-        return
-      }
+        const { data, error: dlError } = await supabase.storage
+          .from(TRANSLATIONS_BUCKET)
+          .download(`${folderPath}/${file.name}`)
 
-      try {
-        const text = await data.text()
-        result.set(paragraphIndex, JSON.parse(text))
-      } catch (e) {
-        console.error(`Failed to parse translation ${file.name}:`, e)
-      }
-    })
+        if (dlError || !data) {
+          console.error(`Failed to download translation ${file.name}:`, dlError)
+          return
+        }
 
-  await Promise.all(downloads)
+        try {
+          const text = await data.text()
+          result.set(paragraphIndex, JSON.parse(text))
+        } catch (e) {
+          console.error(`Failed to parse translation ${file.name}:`, e)
+        }
+      })
+    )
+  }
 }
 
 /**
@@ -215,7 +223,7 @@ export async function deleteBookTranslations(
 
   const { data: files, error: listError } = await supabase.storage
     .from(TRANSLATIONS_BUCKET)
-    .list(folderPath)
+    .list(folderPath, { limit: LIST_LIMIT })
 
   if (listError) {
     console.error('Failed to list translations for deletion:', listError)
@@ -252,7 +260,7 @@ export async function deleteBookContent(
 
   const { data: files, error: listError } = await supabase.storage
     .from(BOOKS_BUCKET)
-    .list(folderPath)
+    .list(folderPath, { limit: LIST_LIMIT })
 
   if (listError) {
     console.error('Failed to list book content for deletion:', listError)

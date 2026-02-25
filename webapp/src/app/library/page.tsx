@@ -42,7 +42,7 @@ export default function LibraryPage() {
         setIsLoading(false);
 
         // Sync from server in background
-        const [serverBooks, defaults] = await Promise.all([
+        const [serverBooks] = await Promise.all([
           getUserBooks(),
           seedDefaultBooksForUser(),
         ]);
