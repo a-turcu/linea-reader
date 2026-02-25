@@ -29,6 +29,7 @@ export default function LibraryPage() {
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
   const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean } | null>(null);
+  const [syncStatus, setSyncStatus] = useState<string | null>(null);
 
   // Load books: merge local IndexedDB with server-side book list
   useEffect(() => {
@@ -51,6 +52,8 @@ export default function LibraryPage() {
         const missingBooks = serverBooks.filter(sb => !localIds.has(sb.bookId));
 
         if (missingBooks.length === 0) return;
+
+        setSyncStatus(`Syncing ${missingBooks.length} book${missingBooks.length > 1 ? 's' : ''}...`);
 
         // Download missing books from Storage
         for (const sb of missingBooks) {
@@ -83,6 +86,7 @@ export default function LibraryPage() {
             console.error(`Failed to sync book ${sb.bookId}:`, err);
           }
         }
+        setSyncStatus(null);
       } catch (error) {
         console.error('Failed to load books:', error);
       } finally {
@@ -388,6 +392,14 @@ export default function LibraryPage() {
           onDeleteBook={handleDeleteBook}
         />
       </main>
+
+      {/* Sync progress indicator */}
+      {syncStatus && (
+        <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-300/90 backdrop-blur-sm shadow-md text-xs text-base-content/70">
+          <span className="loading loading-spinner loading-xs"></span>
+          <span>{syncStatus}</span>
+        </div>
+      )}
 
       {/* Import dialog */}
       <ImportDialog
