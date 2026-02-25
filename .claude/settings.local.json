@@ -73,7 +73,7 @@
       "mcp__plugin_playwright_playwright__browser_type",
       "Bash(python3:*)",
       "Bash(find:*)",
-      "WebFetch(domain:www.gutenberg.org)"
+      "Bash(head:*)"
     ],
     "deny": [],
     "ask": []
