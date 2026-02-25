@@ -467,7 +467,70 @@ function findSentenceInText(
     if (pos !== -1) return { pos, matchedLen: stripped.length, strippedTrailingChars: numStripped };
   }
 
+  // 6. NFC normalization: EPUB text may use NFD (decomposed accents like e + ̀)
+  // while the server returns NFC (precomposed like è). Normalize both to NFC.
+  const nfcNormalized = normalized.normalize('NFC');
+  const nfcText = text.normalize('NFC');
+  if (nfcNormalized !== normalized || nfcText !== text) {
+    pos = nfcText.indexOf(nfcNormalized, fromPos);
+    if (pos !== -1) {
+      // Map NFC position back to original text position.
+      // Since NFC can change string length (merging code points), we need to find
+      // the corresponding position in the original text.
+      const mappedPos = mapNfcPosToOriginal(text, nfcText, pos);
+      const mappedEnd = mapNfcPosToOriginal(text, nfcText, pos + nfcNormalized.length);
+      return { pos: mappedPos, matchedLen: mappedEnd - mappedPos, strippedTrailingChars: 0 };
+    }
+  }
+
   return { pos: -1, matchedLen: 0, strippedTrailingChars: 0 };
+}
+
+/**
+ * Map a position in NFC-normalized text back to the original text.
+ * Walks both strings in parallel counting characters.
+ */
+function mapNfcPosToOriginal(original: string, nfc: string, nfcPos: number): number {
+  // If strings are same length, positions map 1:1
+  if (original.length === nfc.length) return nfcPos;
+
+  let origIdx = 0;
+  let nfcIdx = 0;
+  while (nfcIdx < nfcPos && origIdx < original.length) {
+    // Get the code point at each position
+    const origCp = original.codePointAt(origIdx)!;
+    const nfcCp = nfc.codePointAt(nfcIdx)!;
+
+    // Advance by the character's UTF-16 length
+    origIdx += origCp > 0xFFFF ? 2 : 1;
+    nfcIdx += nfcCp > 0xFFFF ? 2 : 1;
+
+    // If original has combining characters that NFC merged, skip them
+    while (origIdx < original.length) {
+      const cat = charCategory(original.codePointAt(origIdx)!);
+      if (cat === 'M') { // Mark (combining character)
+        origIdx++;
+      } else {
+        break;
+      }
+    }
+  }
+  return origIdx;
+}
+
+/** Get Unicode general category single-letter prefix */
+function charCategory(cp: number): string {
+  // Combining marks are in range U+0300-U+036F (common), U+0483-U+0489, etc.
+  // This is a simplified check for the most common combining marks
+  if ((cp >= 0x0300 && cp <= 0x036F) ||  // Combining Diacritical Marks
+      (cp >= 0x0483 && cp <= 0x0489) ||  // Cyrillic combining marks
+      (cp >= 0x0591 && cp <= 0x05BD) ||  // Hebrew combining marks
+      (cp >= 0x0610 && cp <= 0x061A) ||  // Arabic combining marks
+      (cp >= 0x064B && cp <= 0x065F) ||  // Arabic combining marks
+      (cp >= 0x0300 && cp <= 0x036F)) {  // Most common range
+    return 'M';
+  }
+  return 'L'; // Not a combining mark
 }
 
 /**
