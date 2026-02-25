@@ -48,3 +48,21 @@ export const subscriptions = pgTable('subscriptions', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
+
+// Default sample books — one per language, available to all users
+export const defaultBooks = pgTable('default_books', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  bookId: text('book_id').notNull().references(() => books.id, { onDelete: 'cascade' }),
+  sourceLanguage: text('source_language').notNull(),
+  targetLanguage: text('target_language').notNull().default('en'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+// Track which default books a user has dismissed (so they don't reappear)
+export const dismissedDefaultBooks = pgTable('dismissed_default_books', {
+  userId: uuid('user_id').notNull(),
+  defaultBookId: uuid('default_book_id').notNull().references(() => defaultBooks.id, { onDelete: 'cascade' }),
+  dismissedAt: timestamp('dismissed_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.userId, table.defaultBookId] }),
+])
