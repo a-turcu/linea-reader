@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import PostHogProvider from "@/components/PostHogProvider";
+import ThemeProvider from "@/components/ThemeProvider";
 import "flag-icons/css/flag-icons.min.css";
 import "./globals.css";
 
@@ -25,12 +26,28 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `
+          (function() {
+            try {
+              var stored = JSON.parse(localStorage.getItem('settings-storage') || '{}');
+              var theme = (stored.state && stored.state.theme) || 'system';
+              if (theme === 'system') {
+                theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+              }
+              document.documentElement.setAttribute('data-theme', theme);
+            } catch(e) {}
+          })();
+        `}} />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <PostHogProvider>
-          {children}
+          <ThemeProvider>
+            {children}
+          </ThemeProvider>
         </PostHogProvider>
       </body>
     </html>

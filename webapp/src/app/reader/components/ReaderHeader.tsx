@@ -11,7 +11,7 @@ import {
   EyeOff,
   Languages,
   RotateCw,
-  ALargeSmall,
+  Settings2,
   Maximize,
   Minimize,
 } from 'lucide-react';
@@ -51,7 +51,7 @@ export default function ReaderHeader({
     <header
       {...barProps}
       className={`fixed top-0 left-0 right-0 z-40 h-11 flex items-center px-4 gap-1
-        bg-base-200/80 backdrop-blur-sm shadow-sm
+        bg-base-200/95 backdrop-blur-sm shadow-sm
         transition-all duration-300 ease-in-out
         ${visible || fontPanelOpen ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none'}`}
     >
@@ -60,7 +60,7 @@ export default function ReaderHeader({
         <button
           className="btn btn-ghost btn-sm btn-square"
           onClick={onToggleSidebar}
-          title="Table of contents"
+          title="Table of contents (M)"
         >
           <Menu className="w-[18px] h-[18px]" />
         </button>
@@ -76,7 +76,7 @@ export default function ReaderHeader({
         <button
           className={`btn btn-sm btn-square ${viewMode === 'interlinear' ? 'btn-primary' : 'btn-ghost'}`}
           onClick={() => setViewMode(viewMode === 'side-by-side' ? 'interlinear' : 'side-by-side')}
-          title={viewMode === 'side-by-side' ? 'Switch to interlinear view' : 'Switch to side-by-side view'}
+          title={viewMode === 'side-by-side' ? 'Switch to interlinear view (V)' : 'Switch to side-by-side view (V)'}
         >
           {viewMode === 'interlinear' ? (
             <AlignLeft className="w-[18px] h-[18px]" />
@@ -88,7 +88,7 @@ export default function ReaderHeader({
         <button
           className={`btn btn-sm btn-square ${translationHidden ? 'btn-ghost' : 'btn-primary'}`}
           onClick={toggleTranslationHidden}
-          title={translationHidden ? 'Show translations' : 'Hide translations'}
+          title={translationHidden ? 'Show translations (T)' : 'Hide translations (T)'}
         >
           {translationHidden ? (
             <EyeOff className="w-[18px] h-[18px]" />
@@ -130,9 +130,9 @@ export default function ReaderHeader({
           <button
             className={`btn btn-sm btn-square ${fontPanelOpen ? 'btn-primary' : 'btn-ghost'}`}
             onClick={() => setFontPanelOpen(!fontPanelOpen)}
-            title="Text settings"
+            title="Display settings"
           >
-            <ALargeSmall className="w-[18px] h-[18px]" />
+            <Settings2 className="w-[18px] h-[18px]" />
           </button>
           <FontSettingsPanel
             isOpen={fontPanelOpen}
@@ -143,7 +143,7 @@ export default function ReaderHeader({
         <button
           className="btn btn-sm btn-square btn-ghost"
           onClick={onToggleFullscreen}
-          title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+          title={isFullscreen ? 'Exit fullscreen (F)' : 'Enter fullscreen (F)'}
         >
           {isFullscreen ? (
             <Minimize className="w-[18px] h-[18px]" />

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { Moon, Sun, Monitor } from 'lucide-react';
 import { useSettingsStore, FONT_SIZE_LIMITS, FONT_FAMILIES, FontFamily } from '@/store/settingsStore';
 import Slider from './Slider';
 
@@ -10,7 +11,7 @@ interface FontSettingsPanelProps {
 }
 
 export default function FontSettingsPanel({ isOpen, onClose }: FontSettingsPanelProps) {
-  const { fontSize, fontFamily, setFontSize, setFontFamily } = useSettingsStore();
+  const { fontSize, fontFamily, theme, setFontSize, setFontFamily, setTheme } = useSettingsStore();
   const panelRef = useRef<HTMLDivElement>(null);
 
   // Close on click outside
@@ -45,7 +46,32 @@ export default function FontSettingsPanel({ isOpen, onClose }: FontSettingsPanel
 
   return (
     <div ref={panelRef} className="absolute right-0 top-full mt-2 z-50 bg-base-100 rounded-lg shadow-xl border border-base-300 p-4 w-80">
-      <h3 className="text-sm font-semibold mb-4">Text Settings</h3>
+      <h3 className="text-sm font-semibold mb-4">Display Settings</h3>
+
+      {/* Theme Selection */}
+      <div className="mb-4">
+        <label className="text-xs text-base-content/70 mb-2 block">Theme</label>
+        <div className="flex gap-1">
+          {([
+            { value: 'light' as const, label: 'Light', Icon: Sun },
+            { value: 'dark' as const, label: 'Dark', Icon: Moon },
+            { value: 'system' as const, label: 'System', Icon: Monitor },
+          ]).map(({ value, label, Icon }) => (
+            <button
+              key={value}
+              onClick={() => setTheme(value)}
+              className={`flex-1 px-2 py-2 text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
+                theme === value
+                  ? 'bg-primary text-primary-content'
+                  : 'bg-base-200 hover:bg-base-300'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* Font Family Selection */}
       <div className="mb-4">

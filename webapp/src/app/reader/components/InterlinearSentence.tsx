@@ -272,7 +272,7 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
               const intensity = getSourceHighlightIntensity(srcIdx);
               const highlightClass = getHighlightClass(intensity);
               const hasAlignment = alignmentBySourceIdx.has(srcIdx);
-              const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-gray-400/50 dark:hover:bg-gray-500/50 rounded-sm';
+              const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-base-content/10 rounded-sm';
               return (
                 <span key={srcIdx}>
                   {punctBefore}
@@ -319,7 +319,7 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
                 const intensity = getTargetHighlightIntensity(tgtIdx);
                 const highlightClass = getHighlightClass(intensity);
                 const hasAlignment = alignmentByTargetIdx.has(tgtIdx);
-                const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-gray-400/50 dark:hover:bg-gray-500/50 rounded-sm';
+                const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-base-content/10 rounded-sm';
                 return (
                   <span key={tgtIdx}>
                     {punctBefore}

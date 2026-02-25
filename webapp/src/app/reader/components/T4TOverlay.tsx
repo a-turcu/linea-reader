@@ -118,7 +118,7 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
                 >
                   <span className={`font-medium ${
                     wordHighlighted
-                      ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
+                      ? 'underline decoration-2 decoration-purple-400/80'
                       : ''
                   }`}>{srcTokens[idx]}</span>
                   {punctMap.afterTokens.find(p => p.afterTokenIndex === idx)?.punct || ''}
@@ -128,7 +128,7 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
             })}
           </span>
           <span
-            className="absolute left-0 right-0 text-base-content/50 dark:text-base-content/40 whitespace-nowrap"
+            className="absolute left-0 right-0 text-base-content/45 whitespace-nowrap"
             style={{ top: overlayConfig.translationTop, fontSize: overlayConfig.translationFontSize }}
           >{translationText}</span>
         </span>
@@ -152,13 +152,13 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
         >
           <span className={`font-medium ${
             highlighted
-              ? 'underline decoration-2 decoration-purple-400/80 dark:decoration-purple-500/90'
+              ? 'underline decoration-2 decoration-purple-400/80'
               : ''
           }`}>
             {srcTokens[i]}{punct}
           </span>
           <span
-            className="absolute left-0 right-0 text-base-content/50 dark:text-base-content/40 whitespace-nowrap"
+            className="absolute left-0 right-0 text-base-content/45 whitespace-nowrap"
             style={{ top: overlayConfig.translationTop, fontSize: overlayConfig.translationFontSize }}
           >
             {translationText}

@@ -170,7 +170,7 @@ export default function SidebarMenu({
           <button
             className="btn btn-ghost btn-xs btn-square shrink-0 mt-0.5"
             onClick={onClose}
-            title="Close menu"
+            title="Close menu (Esc)"
           >
             <X className="w-4 h-4" />
           </button>

@@ -22,9 +22,9 @@ export function getHighlightIntensity(isConfident: boolean): HighlightIntensity 
 export function getHighlightClass(intensity: HighlightIntensity): string {
   switch (intensity) {
     case 'strong':
-      return 'bg-purple-300/60 dark:bg-purple-500/50 rounded-sm';
+      return 'bg-purple-400/40 rounded-sm';
     case 'weak':
-      return 'bg-yellow-200/60 dark:bg-yellow-500/40 rounded-sm';  // Yellow for uncertain
+      return 'bg-yellow-300/40 rounded-sm';
     default:
       return '';
   }
