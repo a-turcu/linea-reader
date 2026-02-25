@@ -1,8 +1,8 @@
 'use server'
 
 import { db } from './drizzle'
-import { books, userBooks } from './schema'
-import { eq, and } from 'drizzle-orm'
+import { books, userBooks, defaultBooks, dismissedDefaultBooks } from './schema'
+import { eq, and, sql } from 'drizzle-orm'
 import { createClient } from '@/lib/supabase/server'
 
 async function getAuthenticatedUser() {
@@ -79,6 +79,8 @@ export async function getUserBooks() {
     targetLanguage: books.targetLanguage,
     format: books.format,
     paragraphCount: books.paragraphCount,
+    hash: books.hash,
+    coverUrl: books.coverUrl,
     addedAt: userBooks.createdAt,
   })
   .from(userBooks)
@@ -143,4 +145,152 @@ export async function deleteAccount() {
   // Requires SUPABASE_SERVICE_ROLE_KEY env var and a service-role client
 
   return { success: true }
+}
+
+/**
+ * Get default books that the user hasn't dismissed.
+ */
+export async function getDefaultBooks() {
+  const user = await getAuthenticatedUser()
+
+  const dismissed = db.select({ defaultBookId: dismissedDefaultBooks.defaultBookId })
+    .from(dismissedDefaultBooks)
+    .where(eq(dismissedDefaultBooks.userId, user.id))
+
+  return db.select({
+    defaultBookId: defaultBooks.id,
+    bookId: defaultBooks.bookId,
+    sourceLanguage: defaultBooks.sourceLanguage,
+    targetLanguage: defaultBooks.targetLanguage,
+    title: books.title,
+    author: books.author,
+    format: books.format,
+    paragraphCount: books.paragraphCount,
+    coverUrl: books.coverUrl,
+    hash: books.hash,
+  })
+  .from(defaultBooks)
+  .innerJoin(books, eq(defaultBooks.bookId, books.id))
+  .where(sql`${defaultBooks.id} NOT IN (${dismissed})`)
+}
+
+/**
+ * Dismiss a default book so it doesn't reappear.
+ */
+export async function dismissDefaultBook(defaultBookId: string) {
+  const user = await getAuthenticatedUser()
+
+  await db.insert(dismissedDefaultBooks).values({
+    userId: user.id,
+    defaultBookId,
+  }).onConflictDoNothing()
+}
+
+/**
+ * Dismiss a default book by its book ID (convenience for deletion flow).
+ */
+export async function dismissDefaultBookByBookId(bookId: string) {
+  const user = await getAuthenticatedUser()
+
+  const defaults = await db.select({ id: defaultBooks.id })
+    .from(defaultBooks)
+    .where(eq(defaultBooks.bookId, bookId))
+
+  for (const def of defaults) {
+    await db.insert(dismissedDefaultBooks).values({
+      userId: user.id,
+      defaultBookId: def.id,
+    }).onConflictDoNothing()
+  }
+}
+
+/**
+ * Seed default books into user's library.
+ * Called on library load — adds userBooks entries for default books the user doesn't have.
+ */
+export async function seedDefaultBooksForUser() {
+  const user = await getAuthenticatedUser()
+
+  // Get default books not dismissed by this user
+  const defaults = await getDefaultBooks()
+
+  // Get user's existing books
+  const existing = await db.select({ bookId: userBooks.bookId })
+    .from(userBooks)
+    .where(eq(userBooks.userId, user.id))
+
+  const existingIds = new Set(existing.map(e => e.bookId))
+
+  // Add missing default books
+  for (const def of defaults) {
+    if (!existingIds.has(def.bookId)) {
+      await db.insert(userBooks).values({
+        userId: user.id,
+        bookId: def.bookId,
+      }).onConflictDoNothing()
+    }
+  }
+
+  return defaults
+}
+
+/**
+ * Upload book content to Supabase Storage (server action wrapper).
+ */
+export async function uploadBookContentToStorage(
+  bookHash: string,
+  content: { bookId: string; paragraphs: unknown[]; toc?: unknown }
+) {
+  const user = await getAuthenticatedUser()
+  const { uploadBookContent } = await import('@/lib/supabase/book-storage')
+  await uploadBookContent(user.id, bookHash, content)
+}
+
+/**
+ * Download book content from Supabase Storage.
+ */
+export async function downloadBookContentFromStorage(bookHash: string) {
+  const user = await getAuthenticatedUser()
+  const { downloadBookContent } = await import('@/lib/supabase/book-storage')
+  return downloadBookContent(user.id, bookHash)
+}
+
+/**
+ * Batch upload translations to Supabase Storage.
+ */
+export async function syncTranslationsToStorage(
+  bookId: string,
+  translations: Record<number, unknown>
+) {
+  const user = await getAuthenticatedUser()
+  const { uploadTranslationsBatch } = await import('@/lib/supabase/book-storage')
+  const map = new Map(Object.entries(translations).map(([k, v]) => [parseInt(k), v]))
+  return uploadTranslationsBatch(user.id, bookId, map)
+}
+
+/**
+ * Download all translations for a book from Supabase Storage.
+ */
+export async function downloadTranslationsFromStorage(bookId: string) {
+  const user = await getAuthenticatedUser()
+  const { downloadAllTranslations } = await import('@/lib/supabase/book-storage')
+  const map = await downloadAllTranslations(user.id, bookId)
+  // Convert Map to plain object for serialization across server/client boundary
+  const result: Record<number, unknown> = {}
+  for (const [k, v] of map) {
+    result[k] = v
+  }
+  return result
+}
+
+/**
+ * Delete book storage data (content + translations) on book delete.
+ */
+export async function deleteBookStorageData(bookId: string, bookHash: string) {
+  const user = await getAuthenticatedUser()
+  const { deleteBookContent, deleteBookTranslations } = await import('@/lib/supabase/book-storage')
+  await Promise.all([
+    deleteBookContent(user.id, bookHash),
+    deleteBookTranslations(user.id, bookId),
+  ])
 }
