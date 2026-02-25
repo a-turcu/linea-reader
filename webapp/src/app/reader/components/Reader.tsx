@@ -151,8 +151,8 @@ export default function Reader({ bookId }: ReaderProps) {
           const validPage = Math.min(lastPage, calculatedPages.length - 1);
           setCurrentPage(Math.max(0, validPage));
 
-          // Restore translation hidden state (default to true for new books)
-          setTranslationHidden(bookData.translationHidden ?? true);
+          // Restore translation hidden state
+          setTranslationHidden(bookData.translationHidden ?? false);
 
           // Initialize translation states based on cached translations
           const states = new Map<number, PageTranslationState>();

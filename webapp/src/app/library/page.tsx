@@ -198,7 +198,7 @@ export default function LibraryPage() {
         updatedAt: Date.now(),
         progress: 0,
         paragraphCount: paragraphs.length,
-        translationHidden: true, // Start with translation hidden for self-testing
+        translationHidden: false,
         format: isEpub ? 'epub' : 'txt',
         coverImageUrl,
         hash,
