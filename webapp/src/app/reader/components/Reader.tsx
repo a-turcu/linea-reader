@@ -7,7 +7,7 @@ import type { ParagraphTranslation, FlattenedSentence } from '@/types/translatio
 import { useReaderStore } from '@/store/readerStore';
 import { translatePage, translatePageFast, alignTranslations, warmupServer } from '@/services/translationService';
 import { storageService } from '@/lib/db';
-import { updateReadingProgress } from '@/lib/db/actions';
+import { updateReadingProgress, downloadTranslationsFromStorage, syncTranslationsToStorage } from '@/lib/db/actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
 import { buildTocMapping, type TOCMapping } from '@/lib/tocMapping';
 import { trackEvent } from '@/lib/analytics';
@@ -94,6 +94,9 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Debounce timer for saving last page
   const savePageTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Track paragraph indices translated in this session but not yet synced to Storage
+  const unsyncedTranslationsRef = useRef<Set<number>>(new Set());
 
   const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
   const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
@@ -205,6 +208,35 @@ export default function Reader({ bookId }: ReaderProps) {
             const mapping = buildTocMapping(bookToc, contentData.paragraphs, calculatedPages);
             setTocMapping(mapping);
           }
+
+          // Download translations from Storage for cross-device sync (background)
+          downloadTranslationsFromStorage(bookId).then(serverTranslations => {
+            if (!serverTranslations || Object.keys(serverTranslations).length === 0) return;
+
+            let hasNew = false;
+            const updates = new Map<number, ParagraphTranslation>();
+
+            for (const [key, value] of Object.entries(serverTranslations)) {
+              const idx = parseInt(key, 10);
+              if (!cachedTranslations.has(idx)) {
+                hasNew = true;
+                const translation = value as ParagraphTranslation;
+                updates.set(idx, translation);
+                // Save to IndexedDB for future local access
+                storageService.saveTranslation(bookId, idx, translation);
+              }
+            }
+
+            if (hasNew) {
+              setTranslations(prev => {
+                const next = new Map(prev);
+                for (const [idx, trans] of updates) {
+                  next.set(idx, trans);
+                }
+                return next;
+              });
+            }
+          }).catch(err => console.error('Failed to download translations from storage:', err));
         }
       } catch (error) {
         console.error('Failed to load book:', error);
@@ -346,6 +378,7 @@ export default function Reader({ bookId }: ReaderProps) {
       // Cache fast results (without alignment)
       for (const [index, translation] of fastResults) {
         await storageService.saveTranslation(bookId, index, translation);
+        unsyncedTranslationsRef.current.add(index);
       }
 
       // Mark as translated (text visible, no alignment yet)
@@ -383,6 +416,7 @@ export default function Reader({ bookId }: ReaderProps) {
       // Cache aligned results
       for (const [index, translation] of alignedResults) {
         await storageService.saveTranslation(bookId, index, translation);
+        unsyncedTranslationsRef.current.add(index);
       }
 
       // Check if ALL paragraphs on the page are now complete (including previously translated ones)
@@ -517,7 +551,7 @@ export default function Reader({ bookId }: ReaderProps) {
     };
   }, [currentPage, pages.length, handlePageChange, toggleTranslationHidden, viewMode, setViewMode, toggleFullscreen]);
 
-  // Cleanup save timer and abort controllers on unmount
+  // Cleanup save timer, abort controllers, and sync translations on unmount
   useEffect(() => {
     return () => {
       if (savePageTimerRef.current) {
@@ -528,8 +562,27 @@ export default function Reader({ bookId }: ReaderProps) {
         controller.abort();
       }
       abortControllersRef.current.clear();
+
+      // Sync unsynced translations to Storage on close
+      const unsynced = unsyncedTranslationsRef.current;
+      if (unsynced.size > 0 && bookId) {
+        const syncTranslations = async () => {
+          const toSync: Record<number, unknown> = {};
+          for (const idx of unsynced) {
+            const trans = await storageService.getTranslation(bookId, idx);
+            if (trans) toSync[idx] = trans;
+          }
+          if (Object.keys(toSync).length > 0) {
+            await syncTranslationsToStorage(bookId, toSync);
+          }
+        };
+        // Fire-and-forget (component is unmounting)
+        syncTranslations().catch(err =>
+          console.error('Failed to sync translations on close:', err)
+        );
+      }
     };
-  }, []);
+  }, [bookId]);
 
   // Save translation hidden state when it changes
   useEffect(() => {
