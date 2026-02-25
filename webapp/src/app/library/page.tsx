@@ -12,7 +12,7 @@ import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent } from '@/lib/analytics';
-import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, downloadBookContentFromStorage } from '@/lib/db/actions';
+import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, downloadBookContentFromStorage, deleteBookStorageData, dismissDefaultBookByBookId } from '@/lib/db/actions';
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import BookGrid from './components/BookGrid';
@@ -113,6 +113,16 @@ export default function LibraryPage() {
       // Sync deletion to server (fire-and-forget)
       removeUserBook(book.id).catch(err =>
         console.error('Failed to sync deletion to server:', err)
+      );
+      // Clean up Storage data (fire-and-forget)
+      if (book.hash) {
+        deleteBookStorageData(book.id, book.hash).catch(err =>
+          console.error('Failed to delete storage data:', err)
+        );
+      }
+      // Dismiss default book so it doesn't reappear (fire-and-forget)
+      dismissDefaultBookByBookId(book.id).catch(err =>
+        console.error('Failed to dismiss default book:', err)
       );
     } catch (error) {
       console.error('Failed to delete book:', error);
