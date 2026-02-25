@@ -229,7 +229,6 @@ export default function Reader({ bookId }: ReaderProps) {
                 hasNew = true;
                 const translation = value as ParagraphTranslation;
                 updates.set(idx, translation);
-                // Save to IndexedDB for future local access
                 storageService.saveTranslation(bookId, idx, translation);
               }
             }
@@ -477,11 +476,8 @@ export default function Reader({ bookId }: ReaderProps) {
     if (newPage < 0 || newPage >= pages.length) return;
     setCurrentPage(newPage);
 
-    // Cancel any in-progress batch translation
-    currentBatchIdRef.current++;
-
-    // Cancel out-of-range translation requests (keep nothing extra)
-    cancelOutOfRangeRequests(newPage, 0);
+    // Don't cancel batch translations — the user explicitly requested them
+    // They should continue running in the background even when navigating
 
     // Debounced save to IndexedDB
     if (savePageTimerRef.current) {
@@ -494,7 +490,7 @@ export default function Reader({ bookId }: ReaderProps) {
         console.error('Failed to sync reading progress:', err)
       );
     }, SAVE_PAGE_DEBOUNCE);
-  }, [pages.length, bookId, cancelOutOfRangeRequests]);
+  }, [pages.length, bookId]);
 
   const toggleSidebar = useCallback(() => {
     setIsSidebarOpen(prev => !prev);
@@ -584,7 +580,6 @@ export default function Reader({ bookId }: ReaderProps) {
             await syncTranslationsToStorage(bookId, toSync);
           }
         };
-        // Fire-and-forget (component is unmounting)
         syncTranslations().catch(err =>
           console.error('Failed to sync translations on close:', err)
         );

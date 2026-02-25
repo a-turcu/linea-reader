@@ -53,9 +53,14 @@ export default function LibraryPage() {
 
         // Find books on server that aren't in local IndexedDB
         // Re-read from IndexedDB to get the freshest state
+        // Compare by both ID and hash — server may deduplicate by hash, giving
+        // a different bookId than the local one for the same content
         const freshLocalBooks = await storageService.getAllBooks();
         const localIds = new Set(freshLocalBooks.map(b => b.id));
-        const missingBooks = serverBooks.filter(sb => !localIds.has(sb.bookId));
+        const localHashes = new Set(freshLocalBooks.map(b => b.hash).filter(Boolean));
+        const missingBooks = serverBooks.filter(sb =>
+          !localIds.has(sb.bookId) && (!sb.hash || !localHashes.has(sb.hash))
+        );
 
         if (missingBooks.length === 0) return;
 
