@@ -5,19 +5,29 @@ interface TranslationProgressProps {
     pageIndex: number;
     phase: 'translating' | 'aligning';
   } | null;
+  syncActivity?: {
+    phase: 'downloading' | 'uploading';
+    detail?: string;
+  } | null;
 }
 
-export default function TranslationProgress({ activity }: TranslationProgressProps) {
-  if (!activity) return null;
+export default function TranslationProgress({ activity, syncActivity }: TranslationProgressProps) {
+  const text = activity
+    ? (activity.phase === 'translating'
+        ? `Translating page ${activity.pageIndex + 1}`
+        : `Aligning page ${activity.pageIndex + 1}`)
+    : syncActivity
+      ? (syncActivity.phase === 'downloading'
+          ? `Syncing translations${syncActivity.detail ? ` — ${syncActivity.detail}` : ''}...`
+          : `Uploading translations${syncActivity.detail ? ` — ${syncActivity.detail}` : ''}...`)
+      : null;
 
-  const phaseText = activity.phase === 'translating'
-    ? `Translating page ${activity.pageIndex + 1}`
-    : `Aligning page ${activity.pageIndex + 1}`;
+  if (!text) return null;
 
   return (
     <div className="fixed bottom-14 right-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-300/90 backdrop-blur-sm shadow-md text-xs text-base-content/70">
       <span className="loading loading-spinner loading-xs"></span>
-      <span>{phaseText}</span>
+      <span>{text}</span>
     </div>
   );
 }

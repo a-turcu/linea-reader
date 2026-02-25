@@ -83,6 +83,12 @@ export default function Reader({ bookId }: ReaderProps) {
     phase: 'translating' | 'aligning';
   } | null>(null);
 
+  // Sync activity for download/upload progress indicator
+  const [syncActivity, setSyncActivity] = useState<{
+    phase: 'downloading' | 'uploading';
+    detail?: string;
+  } | null>(null);
+
   // Track which pages are currently being translated (to prevent duplicate requests)
   const translatingPagesRef = useRef<Set<number>>(new Set());
 
@@ -210,6 +216,7 @@ export default function Reader({ bookId }: ReaderProps) {
           }
 
           // Download translations from Storage for cross-device sync (background)
+          setSyncActivity({ phase: 'downloading' });
           downloadTranslationsFromStorage(bookId).then(serverTranslations => {
             if (!serverTranslations || Object.keys(serverTranslations).length === 0) return;
 
@@ -236,7 +243,8 @@ export default function Reader({ bookId }: ReaderProps) {
                 return next;
               });
             }
-          }).catch(err => console.error('Failed to download translations from storage:', err));
+          }).catch(err => console.error('Failed to download translations from storage:', err))
+            .finally(() => setSyncActivity(null));
         }
       } catch (error) {
         console.error('Failed to load book:', error);
@@ -930,7 +938,7 @@ export default function Reader({ bookId }: ReaderProps) {
       )}
 
       {/* Floating translation progress badge */}
-      <TranslationProgress activity={translationActivity} />
+      <TranslationProgress activity={translationActivity} syncActivity={syncActivity} />
 
       {/* Auto-hiding bottom navigation */}
       <PageNavigation
