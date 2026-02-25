@@ -12,7 +12,7 @@ import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent } from '@/lib/analytics';
-import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, getUserBooks, seedDefaultBooksForUser, downloadBookContentFromStorage } from '@/lib/db/actions';
+import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, downloadBookContentFromStorage } from '@/lib/db/actions';
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import BookGrid from './components/BookGrid';
@@ -285,6 +285,13 @@ export default function LibraryPage() {
         format: book.format ?? 'txt',
         paragraphCount: book.paragraphCount,
       }).catch(err => console.error('Failed to sync book to server:', err));
+
+      // Upload book content to Supabase Storage (fire-and-forget)
+      if (book.hash) {
+        uploadBookContentToStorage(book.hash, content).catch(err =>
+          console.error('Failed to upload book content to storage:', err)
+        );
+      }
 
       // Upload cover to Supabase Storage (fire-and-forget)
       // Convert blob URL to base64 data URL first (blob URLs don't work on server)
