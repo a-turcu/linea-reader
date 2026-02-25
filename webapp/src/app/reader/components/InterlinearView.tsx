@@ -35,10 +35,14 @@ export default function InterlinearView({
 
   const paragraphs = groupByParagraph(sentences);
 
+  const allUntranslated = sentences.every((s) => !s.sentence);
+
   return (
     <div className="h-full overflow-auto" style={baseStyle}>
       {isLoading ? (
-        <ShimmerLines paragraphCount={4} linesPerParagraph={3} />
+        <ShimmerLines paragraphCount={8} linesPerParagraph={3} />
+      ) : allUntranslated ? (
+        <ShimmerLines paragraphCount={16} linesPerParagraph={3} animated={false} />
       ) : (
         paragraphs.map((para, paraIdx) => (
           <div key={paraIdx} className="mb-6">

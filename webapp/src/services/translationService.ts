@@ -20,6 +20,77 @@ import { convertSimAlignToGroups, normalizeQuotes } from '@/lib/alignmentUtils';
 // In development: defaults to http://localhost:8000 (direct to local server)
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
+type RawSentence = TranslateParagraphResponse['sentences'][number];
+
+/**
+ * Check if text is only punctuation/quotes/whitespace (orphaned quote fragment).
+ */
+function isOnlyPunctuation(text: string): boolean {
+  return /^[\s\p{P}]*$/u.test(text) && text.trim().length > 0;
+}
+
+/**
+ * Merge orphaned punctuation-only sentences into their neighbors.
+ * spaCy sometimes splits quotes into separate "sentences", which shifts
+ * the LLM's numbered translation format and causes misaligned results.
+ *
+ * Leading orphans prepend to the next sentence (with translation recovery).
+ * Trailing orphans append to the previous sentence.
+ */
+function mergeOrphanedPunctuationSentences(sentences: RawSentence[]): RawSentence[] {
+  if (sentences.length <= 1) return sentences;
+
+  const result: RawSentence[] = [];
+  let pendingOrphan: RawSentence | null = null;
+
+  for (const sent of sentences) {
+    if (isOnlyPunctuation(sent.original)) {
+      if (result.length > 0) {
+        // Trailing orphan: merge into previous
+        const prev = result[result.length - 1];
+        prev.original = prev.original + sent.original;
+        prev.src_tokens = [...prev.src_tokens, ...sent.src_tokens];
+      } else {
+        // Leading orphan: save to prepend to next
+        pendingOrphan = sent;
+      }
+    } else {
+      if (pendingOrphan) {
+        // Prepend orphan's original/tokens into this sentence
+        const offset = pendingOrphan.src_tokens.length;
+        sent.original = pendingOrphan.original + sent.original;
+        sent.src_tokens = [...pendingOrphan.src_tokens, ...sent.src_tokens];
+
+        // If this sentence lost its translation (orphan stole it), recover
+        // from the orphan and strip any leaked number prefix
+        if (!sent.t4t && pendingOrphan.t4t) {
+          sent.t4t = pendingOrphan.t4t.replace(/^\d+[.)]?\s+/, '');
+          sent.t4t_tokens = pendingOrphan.t4t_tokens.filter(t => !/^\d+[.)]?$/.test(t));
+          sent.t4t_alignments = pendingOrphan.t4t_alignments;
+        }
+
+        // Shift source alignment indices to account for prepended tokens
+        if (sent.t4t_alignments && offset > 0) {
+          sent.t4t_alignments = {
+            ...sent.t4t_alignments,
+            fwd: sent.t4t_alignments.fwd.map(([s, t]) => [s + offset, t] as [number, number]),
+            primary: sent.t4t_alignments.primary.map(([s, t]) => [s + offset, t] as [number, number]),
+            graded: sent.t4t_alignments.graded?.map(p => ({ ...p, src: p.src + offset })),
+          };
+        }
+        pendingOrphan = null;
+      }
+      result.push(sent);
+    }
+  }
+
+  if (result.length === 0 && pendingOrphan) {
+    return [pendingOrphan];
+  }
+
+  return result;
+}
+
 /**
  * Context for logging - passed to server for better log messages
  */
@@ -69,8 +140,13 @@ export async function translateParagraph(
 
   const data: TranslateParagraphResponse = await response.json();
 
+  // Fix orphaned punctuation sentences from server's spaCy splitting.
+  // spaCy sometimes splits leading quotes (e.g. ') as separate "sentences",
+  // causing translation numbering to shift. Merge them into the next sentence.
+  const fixedSentences = mergeOrphanedPunctuationSentences(data.sentences);
+
   // Convert raw response to our internal format with alignment groups (or null)
-  const sentences: SentenceTranslation[] = data.sentences.map(s => ({
+  const sentences: SentenceTranslation[] = fixedSentences.map(s => ({
     original: s.original,
     t4t: s.t4t,
     srcTokens: s.src_tokens,

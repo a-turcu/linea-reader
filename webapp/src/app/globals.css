@@ -1,27 +1,42 @@
 @import "tailwindcss";
-@plugin "daisyui";
+@plugin "daisyui" {
+  themes: light --default, dark --prefersdark;
+}
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Custom soft-dark theme — overrides DaisyUI dark defaults */
+@plugin "daisyui/theme" {
+  name: "dark";
+  color-scheme: dark;
+
+  --color-base-100: oklch(20% 0.02 260);
+  --color-base-200: oklch(17% 0.02 260);
+  --color-base-300: oklch(24% 0.02 260);
+  --color-base-content: oklch(90% 0.01 260);
+  --color-primary: oklch(65% 0.22 270);
+  --color-primary-content: oklch(98% 0.01 270);
+  --color-secondary: oklch(60% 0.18 300);
+  --color-secondary-content: oklch(98% 0.01 300);
+  --color-accent: oklch(65% 0.2 180);
+  --color-accent-content: oklch(98% 0.01 180);
+  --color-neutral: oklch(35% 0.02 260);
+  --color-neutral-content: oklch(90% 0.01 260);
+  --color-info: oklch(70% 0.18 230);
+  --color-info-content: oklch(98% 0.01 230);
+  --color-success: oklch(65% 0.2 150);
+  --color-success-content: oklch(98% 0.01 150);
+  --color-warning: oklch(80% 0.18 85);
+  --color-warning-content: oklch(20% 0.05 85);
+  --color-error: oklch(65% 0.25 25);
+  --color-error-content: oklch(98% 0.01 25);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
-  background: var(--background);
-  color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-base-100);
+  color: var(--color-base-content);
 }

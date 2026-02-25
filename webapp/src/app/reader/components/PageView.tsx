@@ -36,6 +36,37 @@ export default function PageView({
   // Group sentences by paragraph for rendering
   const paragraphs = groupByParagraph(sentences);
 
+  // Check if the entire page is untranslated (all sentences have null translations)
+  const allUntranslated = sentences.every((s) => !s.sentence);
+
+  // When all untranslated, use a two-column flex layout so the right side
+  // can show a single continuous shimmer block instead of per-paragraph cells
+  if (allUntranslated) {
+    return (
+      <div className="h-full overflow-auto" style={baseStyle}>
+        <div className="flex gap-8" style={{ lineHeight }}>
+          <div className="flex-1">
+            {paragraphs.map((para, paraIdx) => (
+              <p key={paraIdx} className="mb-4">
+                {para.map((flatSentence) => (
+                  <OriginalContent
+                    key={flatSentence.globalIdx}
+                    flatSentence={flatSentence}
+                  />
+                ))}
+              </p>
+            ))}
+          </div>
+          <div className="flex-1 relative">
+            <div className="absolute inset-0 overflow-hidden">
+              <ShimmerLines paragraphCount={16} linesPerParagraph={4} animated={false} />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Side-by-side mode: grid with aligned paragraph rows
   return (
     <div
@@ -57,7 +88,7 @@ export default function PageView({
             {/* Right cell - Translation paragraph or skeleton loader */}
             <div className="mb-4 text-base-content/80">
               {isLoading ? (
-                <ShimmerLines paragraphCount={1} linesPerParagraph={paraIdx % 2 === 0 ? 3 : 2} />
+                <ShimmerLines paragraphCount={1} linesPerParagraph={paraIdx % 2 === 0 ? 5 : 4} />
               ) : (
                 <p>
                   {para.map((flatSentence) => (

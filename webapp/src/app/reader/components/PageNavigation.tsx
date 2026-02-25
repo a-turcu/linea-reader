@@ -82,7 +82,7 @@ export default function PageNavigation({
     <nav
       {...barProps}
       className={`fixed bottom-0 left-0 right-0 z-40 h-11 flex items-center px-4 gap-3
-        bg-base-200/80 backdrop-blur-sm shadow-[0_-1px_3px_rgba(0,0,0,0.1)]
+        bg-base-200/95 backdrop-blur-sm shadow-[0_-1px_3px_rgba(0,0,0,0.1)]
         transition-all duration-300 ease-in-out
         ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'}`}
     >
@@ -91,7 +91,7 @@ export default function PageNavigation({
         onClick={handlePrev}
         disabled={disabled || currentPage === 0}
         className="btn btn-ghost btn-sm btn-square"
-        title="Previous page"
+        title="Previous page (←)"
       >
         <ChevronLeft className="w-5 h-5" />
       </button>
@@ -144,7 +144,7 @@ export default function PageNavigation({
         onClick={handleNext}
         disabled={disabled || currentPage >= pageCount - 1}
         className="btn btn-ghost btn-sm btn-square"
-        title="Next page"
+        title="Next page (→)"
       >
         <ChevronRight className="w-5 h-5" />
       </button>

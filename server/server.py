@@ -341,11 +341,15 @@ def tokenize(text: str) -> List[str]:
     """Unicode-aware word tokenization.
     Strips leading/trailing quotes that leak in after normalize_quotes(),
     but preserves short contractions ('s, 't, 'n) and internal apostrophes (don't).
+    Drops tokens that are only quotes/punctuation (no word content).
     """
     raw = re.findall(r"[\w'-]+", text, re.UNICODE)
     result = []
     for token in raw:
         stripped = token.strip("'\"")
+        if not stripped:
+            # Pure quote token (e.g. standalone ' or ") — skip it
+            continue
         # Keep stripped version only if meaningful (>= 2 chars),
         # otherwise keep original to preserve contractions like 's, 't
         result.append(stripped if len(stripped) >= 2 else token)
@@ -409,32 +413,19 @@ def parse_translation_response(content: str, expected_count: int) -> List[str]:
     """
     translations: Dict[int, str] = {}
 
-    # Pattern: ^(\d+)       - capture group 1: line number at start of line
-    #          [.):]\s*     - separator (period, paren, or colon) + optional whitespace
-    #          (.+?)        - capture group 2: translation text (non-greedy)
-    #          (?=\n\d+...  - lookahead: stop before next numbered line or end of string
-    line_pattern = re.compile(r'^(\d+)[.):]\s*(.+?)(?=\n\d+[.):]\s|\Z)', re.MULTILINE | re.DOTALL)
-
-    matches = line_pattern.findall(content)
-
-    if matches:
-        for match in matches:
-            idx = int(match[0]) - 1  # Convert to 0-based index
-            translation = match[1].strip()
-            # Remove any trailing newlines within the translation
-            translation = translation.split('\n')[0].strip()
-            translations[idx] = translation
-    else:
-        # Fallback: try line-by-line parsing
-        lines = content.strip().split('\n')
-        for line in lines:
-            line = line.strip()
-            if not line:
-                continue
-            num_match = re.match(r'^(\d+)[.):]\s*(.+)', line)
-            if num_match:
-                idx = int(num_match.group(1)) - 1
-                translations[idx] = num_match.group(2).strip()
+    # Simple line-by-line parsing: each translation must be on its own line.
+    # No DOTALL/multi-line regex — prevents empty translations from capturing
+    # across line boundaries (the root cause of "2." prefix leaks).
+    for line in content.strip().split('\n'):
+        line = line.strip()
+        if not line:
+            continue
+        num_match = re.match(r'^(\d+)[.):]?\s+(.*)', line)
+        if num_match:
+            idx = int(num_match.group(1)) - 1
+            translation = num_match.group(2).strip()
+            if translation:
+                translations[idx] = translation
 
     # Convert to list, filling gaps with empty translations
     result = []
@@ -493,6 +484,15 @@ def repair_punctuation(original: str, translation: str) -> str:
     return translation
 
 
+def strip_leading_number(translation: str) -> str:
+    """
+    Strip leading number prefixes (e.g. '2. ') from translations.
+    The LLM returns translations in numbered format and sometimes
+    the number leaks through the parser into the translation text.
+    """
+    return re.sub(r'^\d+[.)]\s+', '', translation)
+
+
 def validate_and_repair_translations(
     sentences: List[str],
     translations: List[str]
@@ -504,7 +504,8 @@ def validate_and_repair_translations(
     repaired = []
     for i, orig_sentence in enumerate(sentences):
         translation = translations[i] if i < len(translations) else ""
-        fixed = repair_punctuation(orig_sentence, translation)
+        fixed = strip_leading_number(translation)
+        fixed = repair_punctuation(orig_sentence, fixed)
         repaired.append(normalize_quotes(fixed))
 
     return repaired
@@ -891,9 +892,10 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
         llm_time_ms = 0.0
         alignment_time_ms = 0.0
 
-        # Step 0: Truncate to word limit and normalize quotes
+        # Step 0: Truncate to word limit (quote normalization deferred to after
+        # sentence splitting — normalizing before spaCy converts curly quotes to
+        # straight quotes, which spaCy then splits as separate "sentences")
         text = truncate_to_word_limit(request.text, MAX_WORDS)
-        text = normalize_quotes(text)
 
         # Step 1: Split into sentences (paragraph by paragraph to avoid cross-paragraph context issues)
         split_start = time.perf_counter()
@@ -917,13 +919,23 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
             para_sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
 
             # Merge orphaned quotes within this paragraph only
+            # Handles both trailing quotes (append to previous) and
+            # leading quotes (prepend to next)
             merged_para = []
             for sent in para_sentences:
                 if is_only_punctuation(sent) and merged_para:
+                    # Trailing orphan: attach to previous sentence
                     merged_para[-1] = merged_para[-1] + sent
                 else:
                     merged_para.append(sent)
+            # Leading orphan: if first element is punctuation-only, prepend to next
+            while len(merged_para) > 1 and is_only_punctuation(merged_para[0]):
+                merged_para[1] = merged_para[0] + merged_para[1]
+                merged_para.pop(0)
             sentences.extend(merged_para)
+
+        # Normalize quotes AFTER splitting so spaCy sees original Unicode quotes
+        sentences = [normalize_quotes(s) for s in sentences]
         split_time_ms = (time.perf_counter() - split_start) * 1000
 
         if not sentences:

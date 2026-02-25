@@ -165,7 +165,7 @@ function AlignedSentence({
           const highlightClass = getHighlightClass(intensity);
           const hasAlignment = alignmentBySourceIdx.has(idx);
           // Grey hover for words with no alignment, normal hover for aligned words
-          const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-gray-400/50 dark:hover:bg-gray-500/50 rounded-sm';
+          const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-base-content/10 rounded-sm';
           return (
             <span key={idx}>
               {punctBefore}
@@ -221,7 +221,7 @@ function AlignedSentence({
         const highlightClass = getHighlightClass(intensity);
         const hasAlignment = alignmentByTargetIdx.has(idx);
         // Grey hover for words with no alignment, normal hover for aligned words
-        const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-gray-400/50 dark:hover:bg-gray-500/50 rounded-sm';
+        const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-base-content/10 rounded-sm';
         return (
           <span key={idx}>
             {punctBefore}
