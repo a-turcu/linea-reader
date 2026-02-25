@@ -13,6 +13,7 @@ import re
 import string
 import asyncio
 import time
+import unicodedata
 from contextlib import asynccontextmanager
 from functools import lru_cache
 
@@ -911,28 +912,44 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
         punct_chars = set(string.punctuation) | QUOTE_CHARS
 
         def is_only_punctuation(s: str) -> bool:
-            return all(c in punct_chars or c.isspace() for c in s)
+            """Check if text is only punctuation/quotes/whitespace.
+            Uses unicodedata to handle Unicode punctuation (em dash, etc.)."""
+            return all(
+                c in punct_chars or c.isspace() or unicodedata.category(c).startswith('P')
+                for c in s
+            )
 
         sentences = []
         for para in paragraphs:
             doc = nlp(para)
-            para_sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
+            # Use span positions to preserve original whitespace when merging
+            spans = [(sent.start_char, sent.end_char) for sent in doc.sents
+                     if sent.text.strip()]
 
-            # Merge orphaned quotes within this paragraph only
-            # Handles both trailing quotes (append to previous) and
-            # leading quotes (prepend to next)
-            merged_para = []
-            for sent in para_sentences:
-                if is_only_punctuation(sent) and merged_para:
-                    # Trailing orphan: attach to previous sentence
-                    merged_para[-1] = merged_para[-1] + sent
+            # Merge orphaned punctuation spans within this paragraph only
+            # Uses character offsets so merged text is always a slice of the
+            # original paragraph, preserving all internal whitespace.
+            merged_spans = []
+            for start, end in spans:
+                sent_text = para[start:end].strip()
+                if is_only_punctuation(sent_text) and merged_spans:
+                    # Trailing orphan: extend previous span to include it
+                    merged_spans[-1] = (merged_spans[-1][0], end)
                 else:
-                    merged_para.append(sent)
-            # Leading orphan: if first element is punctuation-only, prepend to next
-            while len(merged_para) > 1 and is_only_punctuation(merged_para[0]):
-                merged_para[1] = merged_para[0] + merged_para[1]
-                merged_para.pop(0)
-            sentences.extend(merged_para)
+                    merged_spans.append((start, end))
+            # Leading orphan: if first span is punctuation-only, merge into next
+            while len(merged_spans) > 1:
+                first_text = para[merged_spans[0][0]:merged_spans[0][1]].strip()
+                if is_only_punctuation(first_text):
+                    merged_spans[1] = (merged_spans[0][0], merged_spans[1][1])
+                    merged_spans.pop(0)
+                else:
+                    break
+
+            for start, end in merged_spans:
+                sent_text = para[start:end].strip()
+                if sent_text:
+                    sentences.append(sent_text)
 
         # Normalize quotes AFTER splitting so spaCy sees original Unicode quotes
         sentences = [normalize_quotes(s) for s in sentences]

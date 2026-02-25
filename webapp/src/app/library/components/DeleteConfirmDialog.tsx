@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { FiBook, FiAlertCircle } from 'react-icons/fi';
 import type { Book } from '@/types/book';
 
@@ -17,55 +16,23 @@ export default function DeleteConfirmDialog({
   onClose,
   onConfirm,
 }: DeleteConfirmDialogProps) {
-  const [isAnimating, setIsAnimating] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+  if (!isOpen || !book) return null;
 
-  useEffect(() => {
-    if (isOpen) {
-      // Trigger entrance animation
-      requestAnimationFrame(() => setIsAnimating(true));
-    } else {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- resetting animation state on close
-      setIsAnimating(false);
-      setIsDeleting(false);
-    }
-  }, [isOpen]);
-
-  const handleConfirm = async () => {
-    if (!book) return;
-    setIsDeleting(true);
-    // Small delay for visual feedback
-    await new Promise(resolve => setTimeout(resolve, 150));
+  const handleConfirm = () => {
     onConfirm(book);
     onClose();
   };
-
-  const handleClose = () => {
-    if (isDeleting) return;
-    setIsAnimating(false);
-    setTimeout(onClose, 150);
-  };
-
-  if (!isOpen || !book) return null;
 
   return (
     <dialog className="modal modal-open">
       {/* Backdrop */}
       <div
-        className={`fixed inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity duration-200 ${
-          isAnimating ? 'opacity-100' : 'opacity-0'
-        }`}
-        onClick={handleClose}
+        className="fixed inset-0 bg-black/40 backdrop-blur-[2px]"
+        onClick={onClose}
       />
 
       {/* Dialog */}
-      <div
-        className={`modal-box relative overflow-hidden bg-base-100 shadow-2xl border border-base-300/50 max-w-sm transform transition-all duration-200 ease-out ${
-          isAnimating
-            ? 'opacity-100 scale-100 translate-y-0'
-            : 'opacity-0 scale-95 translate-y-4'
-        }`}
-      >
+      <div className="modal-box relative overflow-hidden bg-base-100 shadow-2xl border border-base-300/50 max-w-sm">
         {/* Subtle decorative gradient */}
         <div className="absolute inset-0 bg-gradient-to-b from-error/5 to-transparent pointer-events-none" />
 
@@ -109,19 +76,15 @@ export default function DeleteConfirmDialog({
           <div className="flex gap-3">
             <button
               className="btn btn-ghost flex-1 border-base-300/50"
-              onClick={handleClose}
-              disabled={isDeleting}
+              onClick={onClose}
             >
               Keep it
             </button>
             <button
-              className={`btn flex-1 bg-error/90 hover:bg-error text-error-content border-0 ${
-                isDeleting ? 'loading' : ''
-              }`}
+              className="btn flex-1 bg-error/90 hover:bg-error text-error-content border-0"
               onClick={handleConfirm}
-              disabled={isDeleting}
             >
-              {isDeleting ? '' : 'Delete'}
+              Delete
             </button>
           </div>
         </div>
