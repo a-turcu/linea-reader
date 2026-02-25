@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { FiPlus, FiLogOut, FiSettings } from 'react-icons/fi';
 import { createClient } from '@/lib/supabase/client';
@@ -30,6 +30,7 @@ export default function LibraryPage() {
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
   const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean } | null>(null);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const isSyncingRef = useRef(false);
 
   // Load books: merge local IndexedDB with server-side book list
   useEffect(() => {
@@ -41,14 +42,19 @@ export default function LibraryPage() {
         setBooks(localBooks);
         setIsLoading(false);
 
-        // Sync from server in background
+        // Sync from server in background (guard against StrictMode double-fire)
+        if (isSyncingRef.current) return;
+        isSyncingRef.current = true;
+
         const [serverBooks] = await Promise.all([
           getUserBooks(),
           seedDefaultBooksForUser(),
         ]);
 
         // Find books on server that aren't in local IndexedDB
-        const localIds = new Set(localBooks.map(b => b.id));
+        // Re-read from IndexedDB to get the freshest state
+        const freshLocalBooks = await storageService.getAllBooks();
+        const localIds = new Set(freshLocalBooks.map(b => b.id));
         const missingBooks = serverBooks.filter(sb => !localIds.has(sb.bookId));
 
         if (missingBooks.length === 0) return;
