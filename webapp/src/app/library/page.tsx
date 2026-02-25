@@ -12,7 +12,7 @@ import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent } from '@/lib/analytics';
-import { syncBookToServer, removeUserBook, uploadAndSaveBookCover } from '@/lib/db/actions';
+import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, getUserBooks, seedDefaultBooksForUser, downloadBookContentFromStorage } from '@/lib/db/actions';
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import BookGrid from './components/BookGrid';
@@ -30,13 +30,59 @@ export default function LibraryPage() {
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
   const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean } | null>(null);
 
-  // Load books from IndexedDB on mount
+  // Load books: merge local IndexedDB with server-side book list
   useEffect(() => {
     warmupServer();
     async function loadBooks() {
       try {
-        const storedBooks = await storageService.getAllBooks();
-        setBooks(storedBooks);
+        // Load local books first (fast)
+        const localBooks = await storageService.getAllBooks();
+        setBooks(localBooks);
+        setIsLoading(false);
+
+        // Sync from server in background
+        const [serverBooks, defaults] = await Promise.all([
+          getUserBooks(),
+          seedDefaultBooksForUser(),
+        ]);
+
+        // Find books on server that aren't in local IndexedDB
+        const localIds = new Set(localBooks.map(b => b.id));
+        const missingBooks = serverBooks.filter(sb => !localIds.has(sb.bookId));
+
+        if (missingBooks.length === 0) return;
+
+        // Download missing books from Storage
+        for (const sb of missingBooks) {
+          try {
+            if (!sb.hash) continue;
+            const content = await downloadBookContentFromStorage(sb.hash);
+            if (!content) continue;
+
+            // Create local Book metadata
+            const book: Book = {
+              id: sb.bookId,
+              title: sb.title ?? 'Untitled',
+              author: sb.author ?? undefined,
+              sourceLanguage: sb.language ?? 'nl',
+              targetLanguage: sb.targetLanguage ?? 'en',
+              createdAt: Date.now(),
+              updatedAt: Date.now(),
+              progress: 0,
+              paragraphCount: sb.paragraphCount ?? 0,
+              lastPage: sb.lastPage ?? 0,
+              format: (sb.format as 'epub' | 'txt') ?? 'txt',
+              coverImageUrl: sb.coverUrl ?? undefined,
+            };
+
+            // Save to IndexedDB
+            await storageService.saveBook(book);
+            await storageService.saveBookContent(content as BookContent);
+            addBook(book);
+          } catch (err) {
+            console.error(`Failed to sync book ${sb.bookId}:`, err);
+          }
+        }
       } catch (error) {
         console.error('Failed to load books:', error);
       } finally {
@@ -44,7 +90,7 @@ export default function LibraryPage() {
       }
     }
     loadBooks();
-  }, [setBooks]);
+  }, [setBooks, addBook]);
 
   useEffect(() => {
     getTranslationQuota().then(setQuota).catch(err =>
