@@ -13,7 +13,7 @@ import type { ParagraphTranslation, AlignmentPairInfo } from '@/types/translatio
  */
 function reconstituteMaps(data: ParagraphTranslation): ParagraphTranslation {
   for (const sentence of data.sentences) {
-    if (sentence.t4tAlignments) {
+    if (sentence?.t4tAlignments) {
       for (const group of sentence.t4tAlignments) {
         if (group.pairInfo && !(group.pairInfo instanceof Map)) {
           const entries = Object.entries(group.pairInfo as unknown as Record<string, AlignmentPairInfo>);
