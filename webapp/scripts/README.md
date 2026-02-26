@@ -16,9 +16,9 @@ Default books appear in every user's library automatically. Here's how to add an
 
 Open the app at `http://localhost:3000/library` and import the EPUB file through the UI. Select the correct source language.
 
-### 2. Translate the first 5 pages
+### 2. Translate pages
 
-Open the book in the reader. Click "Translate ahead" to translate the first 5 pages. Wait for both translation and alignment to complete.
+Open the book in the reader. Click "Translate ahead" to translate at least the first 5 pages (all translated pages will be included as defaults). Wait for both translation and alignment to complete.
 
 ### 3. Close the book
 
