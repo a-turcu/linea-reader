@@ -309,23 +309,29 @@ export default function LibraryPage() {
       addBook(book);
       trackEvent('book_imported', { format: book.format, language: book.sourceLanguage });
 
-      // Sync to server (fire-and-forget, don't block import)
-      syncBookToServer({
-        id: book.id,
-        title: book.title,
-        author: book.author,
-        language: book.sourceLanguage,
-        targetLanguage: book.targetLanguage,
-        hash: book.hash,
-        format: book.format ?? 'txt',
-        paragraphCount: book.paragraphCount,
-      }).catch(err => console.error('Failed to sync book to server:', err));
+      // Sync to server (await to ensure book is in DB)
+      try {
+        await syncBookToServer({
+          id: book.id,
+          title: book.title,
+          author: book.author,
+          language: book.sourceLanguage,
+          targetLanguage: book.targetLanguage,
+          hash: book.hash,
+          format: book.format ?? 'txt',
+          paragraphCount: book.paragraphCount,
+        });
+      } catch (err) {
+        console.error('Failed to sync book to server:', err);
+      }
 
-      // Upload book content to Supabase Storage (fire-and-forget)
+      // Upload book content to Supabase Storage
       if (book.hash) {
-        uploadBookContentToStorage(book.hash, content).catch(err =>
-          console.error('Failed to upload book content to storage:', err)
-        );
+        try {
+          await uploadBookContentToStorage(book.hash, content);
+        } catch (err) {
+          console.error('Failed to upload book content to storage:', err);
+        }
       }
 
       // Upload cover to Supabase Storage (fire-and-forget)
