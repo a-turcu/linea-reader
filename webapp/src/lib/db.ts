@@ -15,7 +15,7 @@ export function reconstituteMaps(data: ParagraphTranslation): ParagraphTranslati
   for (const sentence of data.sentences) {
     if (sentence?.t4tAlignments) {
       for (const group of sentence.t4tAlignments) {
-        if (group.pairInfo && !(group.pairInfo instanceof Map)) {
+        if (group?.pairInfo && !(group.pairInfo instanceof Map)) {
           const entries = Object.entries(group.pairInfo as unknown as Record<string, AlignmentPairInfo>);
           group.pairInfo = new Map(entries);
         }
