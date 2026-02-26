@@ -142,6 +142,22 @@ export async function removeUserBook(bookId: string) {
 
   await db.delete(userBooks)
     .where(and(eq(userBooks.userId, user.id), eq(userBooks.bookId, bookId)))
+
+  // Clean up orphaned books row if no users reference it
+  // (skip if it's a default book — those are managed by promote/demote scripts)
+  const [isDefault] = await db.select({ id: defaultBooks.id })
+    .from(defaultBooks)
+    .where(eq(defaultBooks.bookId, bookId))
+    .limit(1)
+  if (!isDefault) {
+    const [stillReferenced] = await db.select({ bookId: userBooks.bookId })
+      .from(userBooks)
+      .where(eq(userBooks.bookId, bookId))
+      .limit(1)
+    if (!stillReferenced) {
+      await db.delete(books).where(eq(books.id, bookId))
+    }
+  }
 }
 
 export async function updateBookCoverUrl(bookId: string, coverUrl: string) {
