@@ -1180,10 +1180,14 @@ async def detect_content_start(request: DetectContentStartRequest):
     if not request.paragraphs:
         return DetectContentStartResponse(content_start_index=0, label="")
 
+    # Cap paragraphs to avoid oversized prompts
+    paragraphs = request.paragraphs[:50]
+
+    raw_content = None
     try:
         # Format paragraphs for the prompt
         para_lines = []
-        for p in request.paragraphs:
+        for p in paragraphs:
             para_lines.append(f"[{p.index}] ({p.element_type}) {p.text}")
         paragraphs_text = "\n".join(para_lines)
 
@@ -1195,6 +1199,7 @@ async def detect_content_start(request: DetectContentStartRequest):
 
         import json
 
+        llm_start = time.perf_counter()
         completion = groq_client.chat.completions.create(
             model="llama-3.3-70b-versatile",
             messages=[
@@ -1205,13 +1210,14 @@ async def detect_content_start(request: DetectContentStartRequest):
             temperature=0.0,
             stream=False
         )
+        llm_time_ms = (time.perf_counter() - llm_start) * 1000
 
-        content = completion.choices[0].message.content
-        if not content:
+        raw_content = completion.choices[0].message.content
+        if not raw_content:
             return DetectContentStartResponse(content_start_index=0, label="")
 
         # Parse JSON response
-        content = content.strip()
+        content = raw_content.strip()
         # Handle markdown code blocks
         if content.startswith("```"):
             content = content.split("\n", 1)[1] if "\n" in content else content[3:]
@@ -1223,16 +1229,16 @@ async def detect_content_start(request: DetectContentStartRequest):
         label = str(parsed.get("label", ""))
 
         # Validate index is within range
-        max_index = max(p.index for p in request.paragraphs) if request.paragraphs else 0
+        max_index = max(p.index for p in paragraphs) if paragraphs else 0
         if index < 0 or index > max_index:
             index = 0
             label = ""
 
-        print(f"Content start detected: index={index}, label='{label}'", flush=True)
+        print(f"Content start detected: index={index}, label='{label}' ({llm_time_ms:.0f}ms)", flush=True)
         return DetectContentStartResponse(content_start_index=index, label=label)
 
     except json.JSONDecodeError:
-        print(f"Failed to parse content-start response: {content}", flush=True)
+        print(f"Failed to parse content-start response: {raw_content}", flush=True)
         return DetectContentStartResponse(content_start_index=0, label="")
     except Exception as e:
         print(f"Content start detection error: {str(e)}", flush=True)
