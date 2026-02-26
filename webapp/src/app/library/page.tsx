@@ -135,20 +135,28 @@ export default function LibraryPage() {
     try {
       await storageService.deleteBook(book.id);
       removeBook(book.id);
-      // Sync deletion to server (fire-and-forget)
-      removeUserBook(book.id).catch(err =>
-        console.error('Failed to sync deletion to server:', err)
-      );
-      // Clean up Storage data (fire-and-forget)
-      if (book.hash) {
-        deleteBookStorageData(book.id, book.hash).catch(err =>
-          console.error('Failed to delete storage data:', err)
-        );
+      // Sync deletion to server
+      try {
+        await removeUserBook(book.id);
+      } catch (err) {
+        console.error('Failed to sync deletion to server:', err);
       }
-      // Dismiss default book so it doesn't reappear (fire-and-forget)
-      dismissDefaultBookByBookId(book.id).catch(err =>
-        console.error('Failed to dismiss default book:', err)
-      );
+
+      // Clean up Storage data
+      if (book.hash) {
+        try {
+          await deleteBookStorageData(book.id, book.hash);
+        } catch (err) {
+          console.error('Failed to delete storage data:', err);
+        }
+      }
+
+      // Dismiss default book so it doesn't reappear
+      try {
+        await dismissDefaultBookByBookId(book.id);
+      } catch (err) {
+        console.error('Failed to dismiss default book:', err);
+      }
     } catch (error) {
       console.error('Failed to delete book:', error);
     }
