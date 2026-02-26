@@ -1,6 +1,6 @@
-# Adding Default Books
+# Managing Default Books
 
-Default books appear in every user's library automatically. Here's how to add one.
+Default books appear in every user's library automatically. Here's how to add and remove them.
 
 ## Prerequisites
 
@@ -50,3 +50,21 @@ Log in as a different user (or clear IndexedDB). The default book should appear 
 ## Repeat for each language
 
 Run this process once per language you want to support (e.g., one Dutch book, one Italian book).
+
+---
+
+## Removing a Default Book
+
+To stop a book from appearing in new users' libraries:
+
+```bash
+cd webapp
+npx tsx scripts/demote-default-book.ts <bookId>
+```
+
+The script will:
+- Delete the `default_books` entry in PostgreSQL (cascades to dismissed records)
+- Remove book content from `default/` in Storage
+- Remove translations from `default/` in Storage
+
+Users who already have the book keep their local copy.
