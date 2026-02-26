@@ -7,7 +7,7 @@ import type { ParagraphTranslation, FlattenedSentence } from '@/types/translatio
 import { useReaderStore } from '@/store/readerStore';
 import { translatePage, translatePageFast, alignTranslations, warmupServer } from '@/services/translationService';
 import { storageService } from '@/lib/db';
-import { updateReadingProgress } from '@/lib/db/actions';
+import { updateReadingProgress, downloadTranslationsFromStorage, syncTranslationsToStorage } from '@/lib/db/actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
 import { buildTocMapping, type TOCMapping } from '@/lib/tocMapping';
 import { trackEvent } from '@/lib/analytics';
@@ -83,6 +83,12 @@ export default function Reader({ bookId }: ReaderProps) {
     phase: 'translating' | 'aligning';
   } | null>(null);
 
+  // Sync activity for download/upload progress indicator
+  const [syncActivity, setSyncActivity] = useState<{
+    phase: 'downloading' | 'uploading';
+    detail?: string;
+  } | null>(null);
+
   // Track which pages are currently being translated (to prevent duplicate requests)
   const translatingPagesRef = useRef<Set<number>>(new Set());
 
@@ -94,6 +100,9 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Debounce timer for saving last page
   const savePageTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Track paragraph indices translated in this session but not yet synced to Storage
+  const unsyncedTranslationsRef = useRef<Set<number>>(new Set());
 
   const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
   const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
@@ -205,6 +214,36 @@ export default function Reader({ bookId }: ReaderProps) {
             const mapping = buildTocMapping(bookToc, contentData.paragraphs, calculatedPages);
             setTocMapping(mapping);
           }
+
+          // Download translations from Storage for cross-device sync (background)
+          setSyncActivity({ phase: 'downloading' });
+          downloadTranslationsFromStorage(bookId).then(serverTranslations => {
+            if (!serverTranslations || Object.keys(serverTranslations).length === 0) return;
+
+            let hasNew = false;
+            const updates = new Map<number, ParagraphTranslation>();
+
+            for (const [key, value] of Object.entries(serverTranslations)) {
+              const idx = parseInt(key, 10);
+              if (!cachedTranslations.has(idx)) {
+                hasNew = true;
+                const translation = value as ParagraphTranslation;
+                updates.set(idx, translation);
+                storageService.saveTranslation(bookId, idx, translation);
+              }
+            }
+
+            if (hasNew) {
+              setTranslations(prev => {
+                const next = new Map(prev);
+                for (const [idx, trans] of updates) {
+                  next.set(idx, trans);
+                }
+                return next;
+              });
+            }
+          }).catch(err => console.error('Failed to download translations from storage:', err))
+            .finally(() => setSyncActivity(null));
         }
       } catch (error) {
         console.error('Failed to load book:', error);
@@ -346,6 +385,7 @@ export default function Reader({ bookId }: ReaderProps) {
       // Cache fast results (without alignment)
       for (const [index, translation] of fastResults) {
         await storageService.saveTranslation(bookId, index, translation);
+        unsyncedTranslationsRef.current.add(index);
       }
 
       // Mark as translated (text visible, no alignment yet)
@@ -383,6 +423,7 @@ export default function Reader({ bookId }: ReaderProps) {
       // Cache aligned results
       for (const [index, translation] of alignedResults) {
         await storageService.saveTranslation(bookId, index, translation);
+        unsyncedTranslationsRef.current.add(index);
       }
 
       // Check if ALL paragraphs on the page are now complete (including previously translated ones)
@@ -435,11 +476,8 @@ export default function Reader({ bookId }: ReaderProps) {
     if (newPage < 0 || newPage >= pages.length) return;
     setCurrentPage(newPage);
 
-    // Cancel any in-progress batch translation
-    currentBatchIdRef.current++;
-
-    // Cancel out-of-range translation requests (keep nothing extra)
-    cancelOutOfRangeRequests(newPage, 0);
+    // Don't cancel batch translations — the user explicitly requested them
+    // They should continue running in the background even when navigating
 
     // Debounced save to IndexedDB
     if (savePageTimerRef.current) {
@@ -452,7 +490,7 @@ export default function Reader({ bookId }: ReaderProps) {
         console.error('Failed to sync reading progress:', err)
       );
     }, SAVE_PAGE_DEBOUNCE);
-  }, [pages.length, bookId, cancelOutOfRangeRequests]);
+  }, [pages.length, bookId]);
 
   const toggleSidebar = useCallback(() => {
     setIsSidebarOpen(prev => !prev);
@@ -517,7 +555,7 @@ export default function Reader({ bookId }: ReaderProps) {
     };
   }, [currentPage, pages.length, handlePageChange, toggleTranslationHidden, viewMode, setViewMode, toggleFullscreen]);
 
-  // Cleanup save timer and abort controllers on unmount
+  // Cleanup save timer, abort controllers, and sync translations on unmount
   useEffect(() => {
     return () => {
       if (savePageTimerRef.current) {
@@ -528,8 +566,26 @@ export default function Reader({ bookId }: ReaderProps) {
         controller.abort();
       }
       abortControllersRef.current.clear();
+
+      // Sync unsynced translations to Storage on close
+      const unsynced = unsyncedTranslationsRef.current;
+      if (unsynced.size > 0 && bookId) {
+        const syncTranslations = async () => {
+          const toSync: Record<number, unknown> = {};
+          for (const idx of unsynced) {
+            const trans = await storageService.getTranslation(bookId, idx);
+            if (trans) toSync[idx] = trans;
+          }
+          if (Object.keys(toSync).length > 0) {
+            await syncTranslationsToStorage(bookId, toSync);
+          }
+        };
+        syncTranslations().catch(err =>
+          console.error('Failed to sync translations on close:', err)
+        );
+      }
     };
-  }, []);
+  }, [bookId]);
 
   // Save translation hidden state when it changes
   useEffect(() => {
@@ -877,7 +933,7 @@ export default function Reader({ bookId }: ReaderProps) {
       )}
 
       {/* Floating translation progress badge */}
-      <TranslationProgress activity={translationActivity} />
+      <TranslationProgress activity={translationActivity} syncActivity={syncActivity} />
 
       {/* Auto-hiding bottom navigation */}
       <PageNavigation

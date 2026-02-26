@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { FiPlus, FiLogOut, FiSettings } from 'react-icons/fi';
 import { createClient } from '@/lib/supabase/client';
@@ -12,7 +12,7 @@ import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent } from '@/lib/analytics';
-import { syncBookToServer, removeUserBook, uploadAndSaveBookCover } from '@/lib/db/actions';
+import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, downloadBookContentFromStorage, deleteBookStorageData, dismissDefaultBookByBookId, ensureBooksSynced } from '@/lib/db/actions';
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import BookGrid from './components/BookGrid';
@@ -29,14 +29,85 @@ export default function LibraryPage() {
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
   const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean } | null>(null);
+  const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const isSyncingRef = useRef(false);
 
-  // Load books from IndexedDB on mount
+  // Load books: merge local IndexedDB with server-side book list
   useEffect(() => {
     warmupServer();
     async function loadBooks() {
       try {
-        const storedBooks = await storageService.getAllBooks();
-        setBooks(storedBooks);
+        // Load local books first (fast)
+        const localBooks = await storageService.getAllBooks();
+        setBooks(localBooks);
+        setIsLoading(false);
+
+        // Sync from server in background (guard against StrictMode double-fire)
+        if (isSyncingRef.current) return;
+        isSyncingRef.current = true;
+
+        // Phase 1: Push local books to server (ensure-synced)
+        const freshLocalBooks = await storageService.getAllBooks();
+        const localBooksForSync = freshLocalBooks.map(b => ({
+          id: b.id,
+          title: b.title,
+          author: b.author,
+          language: b.sourceLanguage,
+          targetLanguage: b.targetLanguage,
+          hash: b.hash,
+          format: b.format ?? 'txt',
+          paragraphCount: b.paragraphCount,
+        }));
+
+        const [, serverBooks] = await Promise.all([
+          ensureBooksSynced(localBooksForSync),
+          getUserBooks(),
+          seedDefaultBooksForUser(),
+        ]);
+
+        // Phase 2: Pull server books missing locally
+        const localIds = new Set(freshLocalBooks.map(b => b.id));
+        const localHashes = new Set(freshLocalBooks.map(b => b.hash).filter(Boolean));
+        const missingBooks = serverBooks.filter(sb =>
+          !localIds.has(sb.bookId) && (!sb.hash || !localHashes.has(sb.hash))
+        );
+
+        if (missingBooks.length === 0) return;
+
+        let synced = 0;
+        setSyncStatus(`Syncing books...`);
+
+        for (const sb of missingBooks) {
+          try {
+            if (!sb.hash) continue;
+            const content = await downloadBookContentFromStorage(sb.hash);
+            if (!content) continue;
+
+            const book: Book = {
+              id: sb.bookId,
+              title: sb.title ?? 'Untitled',
+              author: sb.author ?? undefined,
+              sourceLanguage: sb.language ?? 'nl',
+              targetLanguage: sb.targetLanguage ?? 'en',
+              createdAt: Date.now(),
+              updatedAt: Date.now(),
+              progress: 0,
+              paragraphCount: sb.paragraphCount ?? 0,
+              lastPage: sb.lastPage ?? 0,
+              format: (sb.format as 'epub' | 'txt') ?? 'txt',
+              coverImageUrl: sb.coverUrl ?? undefined,
+            };
+
+            await storageService.saveBook(book);
+            await storageService.saveBookContent(content as BookContent);
+            addBook(book);
+            synced++;
+            setSyncStatus(`Synced ${synced} book${synced > 1 ? 's' : ''}...`);
+          } catch (err) {
+            console.error(`Failed to sync book ${sb.bookId}:`, err);
+          }
+        }
+        setSyncStatus(null);
       } catch (error) {
         console.error('Failed to load books:', error);
       } finally {
@@ -44,7 +115,7 @@ export default function LibraryPage() {
       }
     }
     loadBooks();
-  }, [setBooks]);
+  }, [setBooks, addBook]);
 
   useEffect(() => {
     getTranslationQuota().then(setQuota).catch(err =>
@@ -64,10 +135,28 @@ export default function LibraryPage() {
     try {
       await storageService.deleteBook(book.id);
       removeBook(book.id);
-      // Sync deletion to server (fire-and-forget)
-      removeUserBook(book.id).catch(err =>
-        console.error('Failed to sync deletion to server:', err)
-      );
+      // Sync deletion to server
+      try {
+        await removeUserBook(book.id, book.hash);
+      } catch (err) {
+        console.error('Failed to sync deletion to server:', err);
+      }
+
+      // Clean up Storage data
+      if (book.hash) {
+        try {
+          await deleteBookStorageData(book.id, book.hash);
+        } catch (err) {
+          console.error('Failed to delete storage data:', err);
+        }
+      }
+
+      // Dismiss default book so it doesn't reappear
+      try {
+        await dismissDefaultBookByBookId(book.id);
+      } catch (err) {
+        console.error('Failed to dismiss default book:', err);
+      }
     } catch (error) {
       console.error('Failed to delete book:', error);
     }
@@ -228,17 +317,30 @@ export default function LibraryPage() {
       addBook(book);
       trackEvent('book_imported', { format: book.format, language: book.sourceLanguage });
 
-      // Sync to server (fire-and-forget, don't block import)
-      syncBookToServer({
-        id: book.id,
-        title: book.title,
-        author: book.author,
-        language: book.sourceLanguage,
-        targetLanguage: book.targetLanguage,
-        hash: book.hash,
-        format: book.format ?? 'txt',
-        paragraphCount: book.paragraphCount,
-      }).catch(err => console.error('Failed to sync book to server:', err));
+      // Sync to server (await to ensure book is in DB)
+      try {
+        await syncBookToServer({
+          id: book.id,
+          title: book.title,
+          author: book.author,
+          language: book.sourceLanguage,
+          targetLanguage: book.targetLanguage,
+          hash: book.hash,
+          format: book.format ?? 'txt',
+          paragraphCount: book.paragraphCount,
+        });
+      } catch (err) {
+        console.error('Failed to sync book to server:', err);
+      }
+
+      // Upload book content to Supabase Storage
+      if (book.hash) {
+        try {
+          await uploadBookContentToStorage(book.hash, content);
+        } catch (err) {
+          console.error('Failed to upload book content to storage:', err);
+        }
+      }
 
       // Upload cover to Supabase Storage (fire-and-forget)
       // Convert blob URL to base64 data URL first (blob URLs don't work on server)
@@ -325,6 +427,14 @@ export default function LibraryPage() {
           onDeleteBook={handleDeleteBook}
         />
       </main>
+
+      {/* Sync progress indicator */}
+      {syncStatus && (
+        <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-300/90 backdrop-blur-sm shadow-md text-xs text-base-content/70">
+          <span className="loading loading-spinner loading-xs"></span>
+          <span>{syncStatus}</span>
+        </div>
+      )}
 
       {/* Import dialog */}
       <ImportDialog
