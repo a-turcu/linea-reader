@@ -11,7 +11,7 @@ import type { ParagraphTranslation, AlignmentPairInfo } from '@/types/translatio
  * pairInfo is stored as a Map<string, AlignmentPairInfo> but IndexedDB's
  * structured clone may convert it to a plain object in some environments.
  */
-function reconstituteMaps(data: ParagraphTranslation): ParagraphTranslation {
+export function reconstituteMaps(data: ParagraphTranslation): ParagraphTranslation {
   for (const sentence of data.sentences) {
     if (sentence?.t4tAlignments) {
       for (const group of sentence.t4tAlignments) {

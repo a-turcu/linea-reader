@@ -6,7 +6,7 @@ import type { Book, BookContent, Paragraph, TOCItem } from '@/types/book';
 import type { ParagraphTranslation, FlattenedSentence } from '@/types/translation';
 import { useReaderStore } from '@/store/readerStore';
 import { translatePage, translatePageFast, alignTranslations, warmupServer } from '@/services/translationService';
-import { storageService } from '@/lib/db';
+import { storageService, reconstituteMaps } from '@/lib/db';
 import { updateReadingProgress, downloadTranslationsFromStorage, syncTranslationsToStorage } from '@/lib/db/actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
 import { buildTocMapping, type TOCMapping } from '@/lib/tocMapping';
@@ -227,7 +227,7 @@ export default function Reader({ bookId }: ReaderProps) {
               const idx = parseInt(key, 10);
               if (!cachedTranslations.has(idx)) {
                 hasNew = true;
-                const translation = value as ParagraphTranslation;
+                const translation = reconstituteMaps(value as ParagraphTranslation);
                 updates.set(idx, translation);
                 storageService.saveTranslation(bookId, idx, translation);
               }
