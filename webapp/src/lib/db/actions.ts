@@ -55,6 +55,55 @@ export async function syncBookToServer(bookData: {
   }).onConflictDoNothing()
 }
 
+/**
+ * Ensure multiple books exist on the server.
+ * Accepts an array of book metadata from local IndexedDB and upserts any missing ones.
+ */
+export async function ensureBooksSynced(localBooks: Array<{
+  id: string
+  title: string
+  author?: string
+  language: string
+  targetLanguage: string
+  hash?: string
+  format: string
+  paragraphCount?: number
+}>) {
+  const user = await getAuthenticatedUser()
+
+  for (const bookData of localBooks) {
+    // Upsert book metadata
+    await db.insert(books).values({
+      id: bookData.id,
+      title: bookData.title,
+      author: bookData.author,
+      language: bookData.language,
+      targetLanguage: bookData.targetLanguage,
+      hash: bookData.hash,
+      format: bookData.format,
+      paragraphCount: bookData.paragraphCount,
+    }).onConflictDoNothing()
+
+    // Resolve actual book ID (hash dedup may map to different ID)
+    let serverBookId = bookData.id
+    if (bookData.hash) {
+      const existing = await db.select({ id: books.id })
+        .from(books)
+        .where(eq(books.hash, bookData.hash))
+        .limit(1)
+      if (existing.length > 0) {
+        serverBookId = existing[0].id
+      }
+    }
+
+    // Create user-book association
+    await db.insert(userBooks).values({
+      userId: user.id,
+      bookId: serverBookId,
+    }).onConflictDoNothing()
+  }
+}
+
 export async function updateReadingProgress(bookId: string, lastPage: number) {
   const user = await getAuthenticatedUser()
 
