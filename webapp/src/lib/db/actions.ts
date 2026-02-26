@@ -137,25 +137,42 @@ export async function getUserBooks() {
   .where(eq(userBooks.userId, user.id))
 }
 
-export async function removeUserBook(bookId: string) {
+export async function removeUserBook(bookId: string, bookHash?: string) {
   const user = await getAuthenticatedUser()
 
+  // Resolve the server-side book ID (may differ from local ID due to hash dedup)
+  let serverBookId = bookId
+  if (bookHash) {
+    const [existing] = await db.select({ id: books.id })
+      .from(books)
+      .where(eq(books.hash, bookHash))
+      .limit(1)
+    if (existing) {
+      serverBookId = existing.id
+    }
+  }
+
+  // Delete user-book association (try both local and resolved IDs)
   await db.delete(userBooks)
-    .where(and(eq(userBooks.userId, user.id), eq(userBooks.bookId, bookId)))
+    .where(and(eq(userBooks.userId, user.id), eq(userBooks.bookId, serverBookId)))
+  if (serverBookId !== bookId) {
+    await db.delete(userBooks)
+      .where(and(eq(userBooks.userId, user.id), eq(userBooks.bookId, bookId)))
+  }
 
   // Clean up orphaned books row if no users reference it
   // (skip if it's a default book — those are managed by promote/demote scripts)
   const [isDefault] = await db.select({ id: defaultBooks.id })
     .from(defaultBooks)
-    .where(eq(defaultBooks.bookId, bookId))
+    .where(eq(defaultBooks.bookId, serverBookId))
     .limit(1)
   if (!isDefault) {
     const [stillReferenced] = await db.select({ bookId: userBooks.bookId })
       .from(userBooks)
-      .where(eq(userBooks.bookId, bookId))
+      .where(eq(userBooks.bookId, serverBookId))
       .limit(1)
     if (!stillReferenced) {
-      await db.delete(books).where(eq(books.id, bookId))
+      await db.delete(books).where(eq(books.id, serverBookId))
     }
   }
 }

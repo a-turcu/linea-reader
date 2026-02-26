@@ -137,7 +137,7 @@ export default function LibraryPage() {
       removeBook(book.id);
       // Sync deletion to server
       try {
-        await removeUserBook(book.id);
+        await removeUserBook(book.id, book.hash);
       } catch (err) {
         console.error('Failed to sync deletion to server:', err);
       }
