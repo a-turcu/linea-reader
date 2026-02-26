@@ -12,7 +12,7 @@ import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent } from '@/lib/analytics';
-import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, downloadBookContentFromStorage, deleteBookStorageData, dismissDefaultBookByBookId } from '@/lib/db/actions';
+import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, downloadBookContentFromStorage, deleteBookStorageData, dismissDefaultBookByBookId, ensureBooksSynced } from '@/lib/db/actions';
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import BookGrid from './components/BookGrid';
@@ -46,16 +46,26 @@ export default function LibraryPage() {
         if (isSyncingRef.current) return;
         isSyncingRef.current = true;
 
-        const [serverBooks] = await Promise.all([
+        // Phase 1: Push local books to server (ensure-synced)
+        const freshLocalBooks = await storageService.getAllBooks();
+        const localBooksForSync = freshLocalBooks.map(b => ({
+          id: b.id,
+          title: b.title,
+          author: b.author,
+          language: b.sourceLanguage,
+          targetLanguage: b.targetLanguage,
+          hash: b.hash,
+          format: b.format ?? 'txt',
+          paragraphCount: b.paragraphCount,
+        }));
+
+        const [, serverBooks] = await Promise.all([
+          ensureBooksSynced(localBooksForSync),
           getUserBooks(),
           seedDefaultBooksForUser(),
         ]);
 
-        // Find books on server that aren't in local IndexedDB
-        // Re-read from IndexedDB to get the freshest state
-        // Compare by both ID and hash — server may deduplicate by hash, giving
-        // a different bookId than the local one for the same content
-        const freshLocalBooks = await storageService.getAllBooks();
+        // Phase 2: Pull server books missing locally
         const localIds = new Set(freshLocalBooks.map(b => b.id));
         const localHashes = new Set(freshLocalBooks.map(b => b.hash).filter(Boolean));
         const missingBooks = serverBooks.filter(sb =>
@@ -64,16 +74,15 @@ export default function LibraryPage() {
 
         if (missingBooks.length === 0) return;
 
-        setSyncStatus(`Syncing ${missingBooks.length} book${missingBooks.length > 1 ? 's' : ''}...`);
+        let synced = 0;
+        setSyncStatus(`Syncing books...`);
 
-        // Download missing books from Storage
         for (const sb of missingBooks) {
           try {
             if (!sb.hash) continue;
             const content = await downloadBookContentFromStorage(sb.hash);
             if (!content) continue;
 
-            // Create local Book metadata
             const book: Book = {
               id: sb.bookId,
               title: sb.title ?? 'Untitled',
@@ -89,10 +98,11 @@ export default function LibraryPage() {
               coverImageUrl: sb.coverUrl ?? undefined,
             };
 
-            // Save to IndexedDB
             await storageService.saveBook(book);
             await storageService.saveBookContent(content as BookContent);
             addBook(book);
+            synced++;
+            setSyncStatus(`Synced ${synced} book${synced > 1 ? 's' : ''}...`);
           } catch (err) {
             console.error(`Failed to sync book ${sb.bookId}:`, err);
           }
