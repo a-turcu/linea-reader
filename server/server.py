@@ -1059,6 +1059,25 @@ class AlignSentencesResponse(BaseModel):
     timing: Optional[TimingInfo] = None
 
 
+# ============== Content Start Detection ==============
+
+class ContentParagraph(BaseModel):
+    """A paragraph for content-start detection."""
+    index: int
+    text: str
+    element_type: str = "paragraph"
+
+class DetectContentStartRequest(BaseModel):
+    """Request to detect where main content begins."""
+    paragraphs: List[ContentParagraph]
+    toc_labels: List[str] = []
+
+class DetectContentStartResponse(BaseModel):
+    """Response with content start position."""
+    content_start_index: int
+    label: str = ""
+
+
 @app.post("/align-sentences", response_model=AlignSentencesResponse)
 async def align_sentences(request: AlignSentencesRequest):
     """
@@ -1114,6 +1133,111 @@ async def align_sentences(request: AlignSentencesRequest):
     except Exception as e:
         print(f"{context_str} | Align ERROR: {str(e)}", flush=True)
         raise HTTPException(status_code=500, detail=f"Alignment error: {str(e)}")
+
+
+# ============== Content Start Detection Endpoint ==============
+
+CONTENT_START_SYSTEM_PROMPT = """You analyze the beginning of a book to find where the main content starts.
+
+You are given:
+1. The first paragraphs of a book, each with an index, text, and element type
+2. The book's table of contents labels (if available)
+
+Your job: identify the paragraph index where the MAIN CONTENT begins. Skip front matter like:
+- Title pages, half-title pages
+- Copyright notices, ISBN numbers
+- Dedications, epigraphs
+- Tables of contents
+- Editor prefaces, introductions (unless they are part of the main narrative)
+- Project Gutenberg boilerplate/license text
+- "Other books by this author" pages
+
+The main content is typically the first chapter, or the beginning of the actual narrative/text.
+
+Respond with ONLY a JSON object:
+{"index": <paragraph_index>, "label": "<short description>"}
+
+Example: {"index": 15, "label": "Chapter 1"}"""
+
+CONTENT_START_USER_TEMPLATE = """Here are the first paragraphs of a book:
+
+{PARAGRAPHS}
+
+Table of contents: {TOC}
+
+Which paragraph index marks the start of the main content?"""
+
+
+@app.post("/detect-content-start", response_model=DetectContentStartResponse)
+async def detect_content_start(request: DetectContentStartRequest):
+    """
+    Detect where main content begins in a book.
+    Uses LLM to analyze first ~30 paragraphs and TOC structure.
+    """
+    if not groq_client:
+        raise HTTPException(status_code=500, detail="Groq API key not configured")
+
+    if not request.paragraphs:
+        return DetectContentStartResponse(content_start_index=0, label="")
+
+    try:
+        # Format paragraphs for the prompt
+        para_lines = []
+        for p in request.paragraphs:
+            para_lines.append(f"[{p.index}] ({p.element_type}) {p.text}")
+        paragraphs_text = "\n".join(para_lines)
+
+        toc_text = ", ".join(request.toc_labels) if request.toc_labels else "(no table of contents)"
+
+        user_message = (CONTENT_START_USER_TEMPLATE
+            .replace("{PARAGRAPHS}", paragraphs_text)
+            .replace("{TOC}", toc_text))
+
+        import json
+
+        completion = groq_client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[
+                {"role": "system", "content": CONTENT_START_SYSTEM_PROMPT},
+                {"role": "user", "content": user_message}
+            ],
+            max_completion_tokens=100,
+            temperature=0.0,
+            stream=False
+        )
+
+        content = completion.choices[0].message.content
+        if not content:
+            return DetectContentStartResponse(content_start_index=0, label="")
+
+        # Parse JSON response
+        content = content.strip()
+        # Handle markdown code blocks
+        if content.startswith("```"):
+            content = content.split("\n", 1)[1] if "\n" in content else content[3:]
+            content = content.rsplit("```", 1)[0]
+            content = content.strip()
+
+        parsed = json.loads(content)
+        index = int(parsed.get("index", 0))
+        label = str(parsed.get("label", ""))
+
+        # Validate index is within range
+        max_index = max(p.index for p in request.paragraphs) if request.paragraphs else 0
+        if index < 0 or index > max_index:
+            index = 0
+            label = ""
+
+        print(f"Content start detected: index={index}, label='{label}'", flush=True)
+        return DetectContentStartResponse(content_start_index=index, label=label)
+
+    except json.JSONDecodeError:
+        print(f"Failed to parse content-start response: {content}", flush=True)
+        return DetectContentStartResponse(content_start_index=0, label="")
+    except Exception as e:
+        print(f"Content start detection error: {str(e)}", flush=True)
+        # Non-fatal: return default (start from beginning)
+        return DetectContentStartResponse(content_start_index=0, label="")
 
 
 if __name__ == "__main__":
