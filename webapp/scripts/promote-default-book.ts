@@ -110,11 +110,24 @@ async function copyStorageFiles(
 async function main() {
   console.log(`Promoting book ${bookId} to default...\n`)
 
-  // 1. Look up book metadata
-  const [book] = await db.select().from(books).where(eq(books.id, bookId))
+  // 1. Look up book metadata (by ID, then fall back to user_books association)
+  let [book] = await db.select().from(books).where(eq(books.id, bookId))
+  if (!book) {
+    // The local ID may differ from the server ID due to hash deduplication.
+    // Check if this user has a book association that resolved to a different ID.
+    const [ub] = await db.select().from(userBooks).where(eq(userBooks.bookId, bookId))
+    if (ub) {
+      [book] = await db.select().from(books).where(eq(books.id, ub.bookId))
+    }
+  }
   if (!book) {
     console.error(`Book not found in database: ${bookId}`)
+    console.error('Tip: the server may have stored it under a different ID (hash dedup).')
+    console.error('Run: npx tsx scripts/list-books.ts')
     process.exit(1)
+  }
+  if (book.id !== bookId) {
+    console.log(`Note: local ID ${bookId} resolved to server ID ${book.id} (hash dedup)\n`)
   }
 
   console.log(`Book: "${book.title}" by ${book.author || 'unknown'}`)
@@ -128,7 +141,7 @@ async function main() {
   }
 
   // 2. Find the user who owns this book (to locate their storage files)
-  const [userBook] = await db.select().from(userBooks).where(eq(userBooks.bookId, bookId))
+  const [userBook] = await db.select().from(userBooks).where(eq(userBooks.bookId, book.id))
   if (!userBook) {
     console.error('No user-book association found — book may not be synced to server yet')
     process.exit(1)
@@ -150,21 +163,21 @@ async function main() {
   console.log('Copying translations...')
   const translationsCopied = await copyStorageFiles(
     TRANSLATIONS_BUCKET,
-    `${userId}/${bookId}`,
-    `default/${bookId}`
+    `${userId}/${book.id}`,
+    `default/${book.id}`
   )
   console.log(`  Copied ${translationsCopied} translation(s)\n`)
 
   // 5. Create default_books entry (if not already exists)
   const existing = await db.select()
     .from(defaultBooks)
-    .where(eq(defaultBooks.bookId, bookId))
+    .where(eq(defaultBooks.bookId, book.id))
 
   if (existing.length > 0) {
     console.log('Default book entry already exists — skipping insert')
   } else {
     await db.insert(defaultBooks).values({
-      bookId: bookId,
+      bookId: book.id,
       sourceLanguage: book.language,
       targetLanguage: book.targetLanguage,
     })
