@@ -18,6 +18,7 @@ import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
 import DeleteConfirmDialog from './components/DeleteConfirmDialog';
 import DuplicateBookDialog from './components/DuplicateBookDialog';
+import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
 
 export default function LibraryPage() {
@@ -29,6 +30,7 @@ export default function LibraryPage() {
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
   const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean } | null>(null);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const isSyncingRef = useRef(false);
 
   // Load books: merge local IndexedDB with server-side book list
@@ -364,11 +366,7 @@ export default function LibraryPage() {
           </button>
           <button
             className="btn btn-ghost btn-sm"
-            onClick={async () => {
-              const supabase = createClient()
-              await supabase.auth.signOut()
-              router.push('/login')
-            }}
+            onClick={() => setIsSignOutOpen(true)}
             title="Sign out"
           >
             <FiLogOut className="w-4 h-4" />
@@ -414,6 +412,17 @@ export default function LibraryPage() {
         isOpen={duplicateBook !== null}
         onClose={() => setDuplicateBook(null)}
         onOpenBook={handleOpenDuplicate}
+      />
+
+      {/* Sign out confirmation dialog */}
+      <SignOutDialog
+        isOpen={isSignOutOpen}
+        onClose={() => setIsSignOutOpen(false)}
+        onConfirm={async () => {
+          const supabase = createClient()
+          await supabase.auth.signOut()
+          router.push('/login')
+        }}
       />
     </div>
   );
