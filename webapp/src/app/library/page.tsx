@@ -23,7 +23,7 @@ import QuotaBadge from './components/QuotaBadge';
 
 export default function LibraryPage() {
   const router = useRouter();
-  const { books, setBooks, addBook, removeBook } = useLibraryStore();
+  const { books, setBooks, addBook, removeBook, updateBook } = useLibraryStore();
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
@@ -386,6 +386,7 @@ export default function LibraryPage() {
           if (result.contentStartIndex > 0) {
             book.contentStartIndex = result.contentStartIndex;
             await storageService.saveBook(book);
+            updateBook(book.id, { contentStartIndex: result.contentStartIndex });
 
             const allPages = calculatePages(paragraphs);
             contentStartPage = allPages.findIndex(
