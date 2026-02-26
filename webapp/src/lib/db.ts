@@ -4,7 +4,26 @@
 
 import Dexie, { type Table } from 'dexie';
 import type { Book, BookContent, Paragraph } from '@/types/book';
-import type { ParagraphTranslation } from '@/types/translation';
+import type { ParagraphTranslation, AlignmentPairInfo } from '@/types/translation';
+
+/**
+ * Reconstitute Map objects that were serialized to plain objects by IndexedDB.
+ * pairInfo is stored as a Map<string, AlignmentPairInfo> but IndexedDB's
+ * structured clone may convert it to a plain object in some environments.
+ */
+function reconstituteMaps(data: ParagraphTranslation): ParagraphTranslation {
+  for (const sentence of data.sentences) {
+    if (sentence.t4tAlignments) {
+      for (const group of sentence.t4tAlignments) {
+        if (group.pairInfo && !(group.pairInfo instanceof Map)) {
+          const entries = Object.entries(group.pairInfo as unknown as Record<string, AlignmentPairInfo>);
+          group.pairInfo = new Map(entries);
+        }
+      }
+    }
+  }
+  return data;
+}
 
 interface TranslationRecord {
   key: string; // Format: "bookId-paragraphIndex"
@@ -103,7 +122,7 @@ export const storageService = {
   ): Promise<ParagraphTranslation | undefined> {
     const key = `${bookId}-${paragraphIndex}`;
     const result = await db.translations.get(key);
-    return result?.data;
+    return result?.data ? reconstituteMaps(result.data) : undefined;
   },
 
   async getTranslationsBatch(
@@ -117,7 +136,7 @@ export const storageService = {
 
     records.forEach((record, i) => {
       if (record) {
-        results.set(startIndex + i, record.data);
+        results.set(startIndex + i, reconstituteMaps(record.data));
       }
     });
 
@@ -156,7 +175,7 @@ export const storageService = {
       const indexStr = record.key.slice(prefix.length);
       const index = parseInt(indexStr, 10);
       if (!isNaN(index)) {
-        results.set(index, record.data);
+        results.set(index, reconstituteMaps(record.data));
       }
     });
 
