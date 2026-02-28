@@ -28,6 +28,7 @@ from pydantic import BaseModel
 from typing import List, Tuple, Optional, Dict, Any
 import numpy as np
 import spacy
+import threading
 
 # Load environment variables
 load_dotenv()
@@ -38,11 +39,10 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 # Initialize Groq client
 groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 
-# Import simalign after path setup
-from simalign import SentenceAligner
-
-# Initialize aligner on startup (uses new defaults: fr method, 0.85 threshold)
+# Lazy-loaded aligner: imported and initialized on first alignment request
+# to avoid ~5s cold start penalty (torch import + LaBSE model load)
 aligner = None
+_aligner_lock = threading.Lock()
 
 # spaCy models cache
 nlp_models: Dict[str, Any] = {}
@@ -72,7 +72,7 @@ def get_nlp(language: str):
             nlp_models[model_name] = nlp
     return nlp_models[model_name]
 
-def get_device():
+def _get_device():
     """Detect best available device (CUDA GPU or CPU)"""
     try:
         import torch
@@ -87,29 +87,40 @@ def get_device():
     return "cpu"
 
 
+def get_aligner():
+    """Lazy-load the SimAlign model on first use. Thread-safe."""
+    global aligner
+    if aligner is not None:
+        return aligner
+
+    with _aligner_lock:
+        # Double-check after acquiring lock
+        if aligner is not None:
+            return aligner
+
+        from simalign import SentenceAligner
+
+        device = _get_device()
+        print(f"Loading SimAlign model on {device}...", flush=True)
+        # Uses LaBSE with layer 6 embeddings (30% more discriminative than default layer 8)
+        aligner = SentenceAligner(
+            model="sentence-transformers/LaBSE",
+            token_type="bpe",
+            device=device,
+            layer=6
+        )
+        print("SimAlign model loaded successfully!", flush=True)
+        print("Using fwd_boost_sel_dep alignment method (F1=0.9708)", flush=True)
+
+        # Warmup: trigger PyTorch JIT compilation so first real request is fast
+        aligner.get_word_aligns_with_scores(["hello", "world"], ["hallo", "wereld"])
+        print("SimAlign warmup complete!", flush=True)
+        return aligner
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global aligner
-
-    # Detect best device for SimAlign
-    device = get_device()
-
-    print(f"Loading SimAlign model on {device}...", flush=True)
-    # Uses LaBSE with layer 6 embeddings (30% more discriminative than default layer 8)
-    # Alignment method: fwd_boost_sel_dep (F1=0.9708, best across 5 languages)
-    aligner = SentenceAligner(
-        model="sentence-transformers/LaBSE",
-        token_type="bpe",
-        device=device,  # Auto-detect: uses CUDA if available, else CPU
-        layer=6  # Layer 6 has better word-level alignment properties
-    )
-    print("SimAlign model loaded successfully!", flush=True)
-    print("Using fwd_boost_sel_dep alignment method (F1=0.9708)", flush=True)
-
-    # Warmup: trigger PyTorch JIT compilation so first real request is fast
-    print("Warming up SimAlign model...", flush=True)
-    aligner.get_word_aligns_with_scores(["hello", "world"], ["hallo", "wereld"])
-    print("SimAlign warmup complete!", flush=True)
 
     # Pre-load common spaCy models
     print("Pre-loading spaCy models...", flush=True)
@@ -173,15 +184,12 @@ async def align_words(request: AlignmentRequest):
     - **primary**: Best alignments from fwd_boost_sel_dep (F1=0.9708) as list of (src_idx, trg_idx)
     - **sim_matrix**: Similarity matrix for debugging (optional)
     """
-    if aligner is None:
-        raise HTTPException(status_code=503, detail="Model not loaded yet")
-
     if not request.src_words or not request.trg_words:
         raise HTTPException(status_code=400, detail="Both src_words and trg_words are required")
 
     try:
         # Get similarity matrix and forward alignments
-        alignments, sim_matrix = aligner.get_word_aligns_with_scores(
+        alignments, sim_matrix = get_aligner().get_word_aligns_with_scores(
             request.src_words,
             request.trg_words
         )
@@ -217,7 +225,7 @@ async def health_check():
     """Health check endpoint"""
     return {
         "status": "ok",
-        "model_loaded": aligner is not None,
+        "model_loaded": aligner is not None,  # reports current state, doesn't trigger load
         "groq_configured": GROQ_API_KEY is not None
     }
 
@@ -793,13 +801,10 @@ def _cached_sim_matrix(src_tuple: tuple, trg_tuple: tuple) -> tuple:
     Cached similarity matrix computation. Uses tuples for hashability.
     Returns tuple of (fwd_alignments, sim_matrix_as_tuple).
     """
-    if not aligner:
-        return ((), ())
-
     src_tokens = list(src_tuple)
     trg_tokens = list(trg_tuple)
 
-    alignments, sim_matrix = aligner.get_word_aligns_with_scores(src_tokens, trg_tokens)
+    alignments, sim_matrix = get_aligner().get_word_aligns_with_scores(src_tokens, trg_tokens)
     fwd = tuple(tuple(pair) for pair in alignments.get("fwd", []))
 
     # Convert sim_matrix to nested tuple for caching
@@ -822,9 +827,6 @@ def align_words_internal(
     - primary: Best alignments from fwd_boost_sel_dep
     - graded: All alignment pairs above weak threshold with confidence scores
     """
-    if not aligner:
-        raise HTTPException(status_code=503, detail="Model not loaded yet")
-
     if not src_tokens or not trg_tokens:
         return {"fwd": [], "primary": [], "graded": []}
 
