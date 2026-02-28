@@ -164,14 +164,16 @@ export default function Reader({ bookId }: ReaderProps) {
           const validPage = Math.min(lastPage, calculatedPages.length - 1);
           setCurrentPage(Math.max(0, validPage));
 
-          // Show skip-to-content banner on first visit if book has content start info
-          if (bookData.contentStartIndex && bookData.contentStartIndex > 0 && lastPage === 0) {
+          // Show skip-to-content banner when viewing front matter pages
+          if (bookData.contentStartIndex && bookData.contentStartIndex > 0) {
             const contentPage = calculatedPages.findIndex(
               p => p.endParagraphIdx > bookData.contentStartIndex!
             );
             if (contentPage > 0) {
               setContentStartPage(contentPage);
-              setShowSkipBanner(true);
+              if (validPage < contentPage) {
+                setShowSkipBanner(true);
+              }
             }
           }
 
@@ -491,6 +493,11 @@ export default function Reader({ bookId }: ReaderProps) {
     if (newPage < 0 || newPage >= pages.length) return;
     setCurrentPage(newPage);
 
+    // Show/hide skip-to-content banner based on whether we're in front matter
+    if (contentStartPage > 0) {
+      setShowSkipBanner(newPage < contentStartPage);
+    }
+
     // Don't cancel batch translations — the user explicitly requested them
     // They should continue running in the background even when navigating
 
@@ -505,7 +512,7 @@ export default function Reader({ bookId }: ReaderProps) {
         console.error('Failed to sync reading progress:', err)
       );
     }, SAVE_PAGE_DEBOUNCE);
-  }, [pages.length, bookId]);
+  }, [pages.length, bookId, contentStartPage]);
 
   const toggleSidebar = useCallback(() => {
     setIsSidebarOpen(prev => !prev);
@@ -827,12 +834,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
   const handleSkipToContent = useCallback(() => {
     handlePageChange(contentStartPage);
-    setShowSkipBanner(false);
   }, [contentStartPage, handlePageChange]);
-
-  const handleDismissSkip = useCallback(() => {
-    setShowSkipBanner(false);
-  }, []);
 
   if (isLoading) {
     return (
@@ -888,20 +890,12 @@ export default function Reader({ bookId }: ReaderProps) {
               <span className="text-sm font-medium text-base-content/80">
                 Content starts on page {contentStartPage + 1}.
               </span>
-              <div className="flex gap-2">
-                <button
-                  className="btn btn-sm btn-ghost text-base-content/60"
-                  onClick={handleDismissSkip}
-                >
-                  Dismiss
-                </button>
-                <button
-                  className="btn btn-sm btn-info text-white"
-                  onClick={handleSkipToContent}
-                >
-                  Skip to content
-                </button>
-              </div>
+              <button
+                className="btn btn-sm btn-info text-white"
+                onClick={handleSkipToContent}
+              >
+                Skip to content
+              </button>
             </div>
           )}
 
