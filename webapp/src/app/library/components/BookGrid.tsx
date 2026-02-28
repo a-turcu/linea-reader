@@ -15,7 +15,7 @@ export default function BookGrid({ books, onOpenBook, onDeleteBook }: BookGridPr
       <div className="flex flex-col items-center justify-center py-16 text-base-content/60">
         <div className="text-6xl mb-4">📚</div>
         <p className="text-lg">No books in your library</p>
-        <p className="text-sm">Import a text file to get started</p>
+        <p className="text-sm">Import to get started</p>
       </div>
     );
   }

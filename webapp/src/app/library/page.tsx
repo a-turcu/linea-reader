@@ -19,6 +19,7 @@ import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
 import DeleteConfirmDialog from './components/DeleteConfirmDialog';
 import DuplicateBookDialog from './components/DuplicateBookDialog';
+import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
 
 export default function LibraryPage() {
@@ -30,6 +31,7 @@ export default function LibraryPage() {
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
   const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean } | null>(null);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const isSyncingRef = useRef(false);
 
   // Load books: merge local IndexedDB with server-side book list
@@ -256,8 +258,26 @@ export default function LibraryPage() {
         // Parse EPUB file
         const parsed = await parseEpub(file);
         paragraphs = parsed.paragraphs;
-        coverImageUrl = parsed.coverImageUrl;
         author = parsed.author;
+
+        // Convert blob URL to data URL so it persists across page reloads
+        // (blob URLs are session-scoped and die when the page is closed)
+        if (parsed.coverImageUrl?.startsWith('blob:')) {
+          try {
+            const res = await fetch(parsed.coverImageUrl);
+            const blob = await res.blob();
+            coverImageUrl = await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onloadend = () => resolve(reader.result as string);
+              reader.onerror = reject;
+              reader.readAsDataURL(blob);
+            });
+          } catch {
+            coverImageUrl = undefined;
+          }
+        } else {
+          coverImageUrl = parsed.coverImageUrl;
+        }
         publisher = parsed.publisher;
         description = parsed.description;
         series = parsed.series;
@@ -345,21 +365,11 @@ export default function LibraryPage() {
       }
 
       // Upload cover to Supabase Storage (fire-and-forget)
-      // Convert blob URL to base64 data URL first (blob URLs don't work on server)
+      // coverImageUrl is already a data URL at this point
       if (coverImageUrl) {
-        fetch(coverImageUrl)
-          .then(res => res.blob())
-          .then(blob => {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-              const dataUrl = reader.result as string;
-              uploadAndSaveBookCover(book.id, dataUrl).catch(err =>
-                console.error('Failed to upload cover:', err)
-              );
-            };
-            reader.readAsDataURL(blob);
-          })
-          .catch(err => console.error('Failed to convert cover:', err));
+        uploadAndSaveBookCover(book.id, coverImageUrl).catch(err =>
+          console.error('Failed to upload cover:', err)
+        );
       }
 
       // Detect content start for EPUB files
@@ -466,11 +476,7 @@ export default function LibraryPage() {
           </button>
           <button
             className="btn btn-ghost btn-sm"
-            onClick={async () => {
-              const supabase = createClient()
-              await supabase.auth.signOut()
-              router.push('/login')
-            }}
+            onClick={() => setIsSignOutOpen(true)}
             title="Sign out"
           >
             <FiLogOut className="w-4 h-4" />
@@ -516,6 +522,17 @@ export default function LibraryPage() {
         isOpen={duplicateBook !== null}
         onClose={() => setDuplicateBook(null)}
         onOpenBook={handleOpenDuplicate}
+      />
+
+      {/* Sign out confirmation dialog */}
+      <SignOutDialog
+        isOpen={isSignOutOpen}
+        onClose={() => setIsSignOutOpen(false)}
+        onConfirm={async () => {
+          const supabase = createClient()
+          await supabase.auth.signOut()
+          router.push('/login')
+        }}
       />
     </div>
   );
