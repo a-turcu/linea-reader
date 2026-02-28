@@ -1140,24 +1140,30 @@ async def align_sentences(request: AlignSentencesRequest):
 CONTENT_START_SYSTEM_PROMPT = """You analyze the beginning of a book to find where the main content starts.
 
 You are given:
-1. The first paragraphs of a book, each with an index, text, and element type
+1. Paragraphs from the book (headings only, or first ~80 paragraphs), each with an index, text, and element type
 2. The book's table of contents labels (if available)
 
-Your job: identify the paragraph index where the MAIN CONTENT begins. Skip front matter like:
-- Title pages, half-title pages
-- Copyright notices, ISBN numbers
-- Dedications, epigraphs
-- Tables of contents
-- Editor prefaces, introductions (unless they are part of the main narrative)
+NOTE: Paragraph indices may have gaps — this is normal. Look at ALL paragraphs provided.
+
+Your job: identify the paragraph index where the MAIN CONTENT begins.
+
+SKIP front matter like:
+- Title pages, half-title pages, copyright notices, ISBN numbers
+- Dedications, epigraphs, tables of contents
+- Editor prefaces, scholarly essays, critical introductions
 - Project Gutenberg boilerplate/license text
 - "Other books by this author" pages
 
-The main content is typically the first chapter, or the beginning of the actual narrative/text.
+The main content is typically:
+- The first chapter (e.g. "Chapter 1", "Capitolo I", "Hoofdstuk 1", "Chapitre I")
+- Or the author's own introduction/preface to the narrative (e.g. "Introduzione", "Voorwoord")
+
+When a table of contents is provided, use it to distinguish the actual book's chapters from front matter sections. The first TOC entry that is clearly a chapter or the author's introduction marks the start.
+
+Use the ACTUAL text from the paragraphs as the label — do NOT invent text.
 
 Respond with ONLY a JSON object:
-{"index": <paragraph_index>, "label": "<short description>"}
-
-Example: {"index": 15, "label": "Chapter 1"}"""
+{"index": <paragraph_index>, "label": "<exact text from that paragraph>"}"""
 
 CONTENT_START_USER_TEMPLATE = """Here are the first paragraphs of a book:
 

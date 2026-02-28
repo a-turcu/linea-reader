@@ -366,12 +366,7 @@ export default function LibraryPage() {
       let contentStartPage = 0;
       if (isEpub && paragraphs.length >= 10) {
         try {
-          const detectParagraphs = paragraphs.slice(0, 30).map(p => ({
-            index: p.index,
-            text: p.originalText,
-            elementType: p.elementType
-          }));
-
+          // Flatten TOC labels
           const tocLabels: string[] = [];
           function flattenToc(items: TOCItem[]) {
             for (const item of items) {
@@ -380,6 +375,29 @@ export default function LibraryPage() {
             }
           }
           if (toc) flattenToc(toc);
+
+          // Strategy 1 (has TOC): Send heading/title paragraphs only — the LLM
+          // matches them against TOC labels to find the first real chapter.
+          // Strategy 2 (no TOC): Send first 80 paragraphs, truncated to 150 chars.
+          let detectParagraphs: { index: number; text: string; elementType?: string }[];
+
+          if (tocLabels.length > 0) {
+            // Send all heading/title paragraphs from the first 500 paragraphs
+            detectParagraphs = paragraphs.slice(0, 500)
+              .filter(p => p.elementType === 'heading' || p.elementType === 'title')
+              .map(p => ({
+                index: p.index,
+                text: p.originalText,
+                elementType: p.elementType
+              }));
+          } else {
+            // No TOC: send first 80 paragraphs, truncated
+            detectParagraphs = paragraphs.slice(0, 80).map(p => ({
+              index: p.index,
+              text: p.originalText.slice(0, 150),
+              elementType: p.elementType
+            }));
+          }
 
           const result = await detectContentStart(detectParagraphs, tocLabels);
 
