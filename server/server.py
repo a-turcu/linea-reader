@@ -28,6 +28,7 @@ from pydantic import BaseModel
 from typing import List, Tuple, Optional, Dict, Any
 import numpy as np
 import spacy
+import threading
 
 # Load environment variables
 load_dotenv()
@@ -38,11 +39,10 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 # Initialize Groq client
 groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 
-# Import simalign after path setup
-from simalign import SentenceAligner
-
-# Initialize aligner on startup (uses new defaults: fr method, 0.85 threshold)
+# Lazy-loaded aligner: imported and initialized on first alignment request
+# to avoid ~5s cold start penalty (torch import + LaBSE model load)
 aligner = None
+_aligner_lock = threading.Lock()
 
 # spaCy models cache
 nlp_models: Dict[str, Any] = {}
@@ -72,7 +72,7 @@ def get_nlp(language: str):
             nlp_models[model_name] = nlp
     return nlp_models[model_name]
 
-def get_device():
+def _get_device():
     """Detect best available device (CUDA GPU or CPU)"""
     try:
         import torch
@@ -87,29 +87,40 @@ def get_device():
     return "cpu"
 
 
+def get_aligner():
+    """Lazy-load the SimAlign model on first use. Thread-safe."""
+    global aligner
+    if aligner is not None:
+        return aligner
+
+    with _aligner_lock:
+        # Double-check after acquiring lock
+        if aligner is not None:
+            return aligner
+
+        from simalign import SentenceAligner
+
+        device = _get_device()
+        print(f"Loading SimAlign model on {device}...", flush=True)
+        # Uses LaBSE with layer 6 embeddings (30% more discriminative than default layer 8)
+        aligner = SentenceAligner(
+            model="sentence-transformers/LaBSE",
+            token_type="bpe",
+            device=device,
+            layer=6
+        )
+        print("SimAlign model loaded successfully!", flush=True)
+        print("Using fwd_boost_sel_dep alignment method (F1=0.9708)", flush=True)
+
+        # Warmup: trigger PyTorch JIT compilation so first real request is fast
+        aligner.get_word_aligns_with_scores(["hello", "world"], ["hallo", "wereld"])
+        print("SimAlign warmup complete!", flush=True)
+        return aligner
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global aligner
-
-    # Detect best device for SimAlign
-    device = get_device()
-
-    print(f"Loading SimAlign model on {device}...", flush=True)
-    # Uses LaBSE with layer 6 embeddings (30% more discriminative than default layer 8)
-    # Alignment method: fwd_boost_sel_dep (F1=0.9708, best across 5 languages)
-    aligner = SentenceAligner(
-        model="sentence-transformers/LaBSE",
-        token_type="bpe",
-        device=device,  # Auto-detect: uses CUDA if available, else CPU
-        layer=6  # Layer 6 has better word-level alignment properties
-    )
-    print("SimAlign model loaded successfully!", flush=True)
-    print("Using fwd_boost_sel_dep alignment method (F1=0.9708)", flush=True)
-
-    # Warmup: trigger PyTorch JIT compilation so first real request is fast
-    print("Warming up SimAlign model...", flush=True)
-    aligner.get_word_aligns_with_scores(["hello", "world"], ["hallo", "wereld"])
-    print("SimAlign warmup complete!", flush=True)
 
     # Pre-load common spaCy models
     print("Pre-loading spaCy models...", flush=True)
@@ -173,15 +184,12 @@ async def align_words(request: AlignmentRequest):
     - **primary**: Best alignments from fwd_boost_sel_dep (F1=0.9708) as list of (src_idx, trg_idx)
     - **sim_matrix**: Similarity matrix for debugging (optional)
     """
-    if aligner is None:
-        raise HTTPException(status_code=503, detail="Model not loaded yet")
-
     if not request.src_words or not request.trg_words:
         raise HTTPException(status_code=400, detail="Both src_words and trg_words are required")
 
     try:
         # Get similarity matrix and forward alignments
-        alignments, sim_matrix = aligner.get_word_aligns_with_scores(
+        alignments, sim_matrix = get_aligner().get_word_aligns_with_scores(
             request.src_words,
             request.trg_words
         )
@@ -217,7 +225,7 @@ async def health_check():
     """Health check endpoint"""
     return {
         "status": "ok",
-        "model_loaded": aligner is not None,
+        "model_loaded": aligner is not None,  # reports current state, doesn't trigger load
         "groq_configured": GROQ_API_KEY is not None
     }
 
@@ -793,13 +801,10 @@ def _cached_sim_matrix(src_tuple: tuple, trg_tuple: tuple) -> tuple:
     Cached similarity matrix computation. Uses tuples for hashability.
     Returns tuple of (fwd_alignments, sim_matrix_as_tuple).
     """
-    if not aligner:
-        return ((), ())
-
     src_tokens = list(src_tuple)
     trg_tokens = list(trg_tuple)
 
-    alignments, sim_matrix = aligner.get_word_aligns_with_scores(src_tokens, trg_tokens)
+    alignments, sim_matrix = get_aligner().get_word_aligns_with_scores(src_tokens, trg_tokens)
     fwd = tuple(tuple(pair) for pair in alignments.get("fwd", []))
 
     # Convert sim_matrix to nested tuple for caching
@@ -822,9 +827,6 @@ def align_words_internal(
     - primary: Best alignments from fwd_boost_sel_dep
     - graded: All alignment pairs above weak threshold with confidence scores
     """
-    if not aligner:
-        raise HTTPException(status_code=503, detail="Model not loaded yet")
-
     if not src_tokens or not trg_tokens:
         return {"fwd": [], "primary": [], "graded": []}
 
@@ -1059,6 +1061,25 @@ class AlignSentencesResponse(BaseModel):
     timing: Optional[TimingInfo] = None
 
 
+# ============== Content Start Detection ==============
+
+class ContentParagraph(BaseModel):
+    """A paragraph for content-start detection."""
+    index: int
+    text: str
+    element_type: str = "paragraph"
+
+class DetectContentStartRequest(BaseModel):
+    """Request to detect where main content begins."""
+    paragraphs: List[ContentParagraph]
+    toc_labels: List[str] = []
+
+class DetectContentStartResponse(BaseModel):
+    """Response with content start position."""
+    content_start_index: int
+    label: str = ""
+
+
 @app.post("/align-sentences", response_model=AlignSentencesResponse)
 async def align_sentences(request: AlignSentencesRequest):
     """
@@ -1114,6 +1135,123 @@ async def align_sentences(request: AlignSentencesRequest):
     except Exception as e:
         print(f"{context_str} | Align ERROR: {str(e)}", flush=True)
         raise HTTPException(status_code=500, detail=f"Alignment error: {str(e)}")
+
+
+# ============== Content Start Detection Endpoint ==============
+
+CONTENT_START_SYSTEM_PROMPT = """You analyze the beginning of a book to find where the main content starts.
+
+You are given:
+1. Paragraphs from the book (headings only, or first ~80 paragraphs), each with an index, text, and element type
+2. The book's table of contents labels (if available)
+
+NOTE: Paragraph indices may have gaps — this is normal. Look at ALL paragraphs provided.
+
+Your job: identify the paragraph index where the MAIN CONTENT begins.
+
+SKIP front matter like:
+- Title pages, half-title pages, copyright notices, ISBN numbers
+- Dedications, epigraphs, tables of contents
+- Editor prefaces, scholarly essays, critical introductions
+- Project Gutenberg boilerplate/license text
+- "Other books by this author" pages
+
+The main content is typically:
+- The first chapter (e.g. "Chapter 1", "Capitolo I", "Hoofdstuk 1", "Chapitre I")
+- Or the author's own introduction/preface to the narrative (e.g. "Introduzione", "Voorwoord")
+
+When a table of contents is provided, use it to distinguish the actual book's chapters from front matter sections. The first TOC entry that is clearly a chapter or the author's introduction marks the start.
+
+Use the ACTUAL text from the paragraphs as the label — do NOT invent text.
+
+Respond with ONLY a JSON object:
+{"index": <paragraph_index>, "label": "<exact text from that paragraph>"}"""
+
+CONTENT_START_USER_TEMPLATE = """Here are the first paragraphs of a book:
+
+{PARAGRAPHS}
+
+Table of contents: {TOC}
+
+Which paragraph index marks the start of the main content?"""
+
+
+@app.post("/detect-content-start", response_model=DetectContentStartResponse)
+async def detect_content_start(request: DetectContentStartRequest):
+    """
+    Detect where main content begins in a book.
+    Uses LLM to analyze first ~30 paragraphs and TOC structure.
+    """
+    if not groq_client:
+        raise HTTPException(status_code=500, detail="Groq API key not configured")
+
+    if not request.paragraphs:
+        return DetectContentStartResponse(content_start_index=0, label="")
+
+    # Cap paragraphs to avoid oversized prompts
+    paragraphs = request.paragraphs[:50]
+
+    raw_content = None
+    try:
+        # Format paragraphs for the prompt
+        para_lines = []
+        for p in paragraphs:
+            para_lines.append(f"[{p.index}] ({p.element_type}) {p.text}")
+        paragraphs_text = "\n".join(para_lines)
+
+        toc_text = ", ".join(request.toc_labels) if request.toc_labels else "(no table of contents)"
+
+        user_message = (CONTENT_START_USER_TEMPLATE
+            .replace("{PARAGRAPHS}", paragraphs_text)
+            .replace("{TOC}", toc_text))
+
+        import json
+
+        llm_start = time.perf_counter()
+        completion = groq_client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[
+                {"role": "system", "content": CONTENT_START_SYSTEM_PROMPT},
+                {"role": "user", "content": user_message}
+            ],
+            max_completion_tokens=100,
+            temperature=0.0,
+            stream=False
+        )
+        llm_time_ms = (time.perf_counter() - llm_start) * 1000
+
+        raw_content = completion.choices[0].message.content
+        if not raw_content:
+            return DetectContentStartResponse(content_start_index=0, label="")
+
+        # Parse JSON response
+        content = raw_content.strip()
+        # Handle markdown code blocks
+        if content.startswith("```"):
+            content = content.split("\n", 1)[1] if "\n" in content else content[3:]
+            content = content.rsplit("```", 1)[0]
+            content = content.strip()
+
+        parsed = json.loads(content)
+        index = int(parsed.get("index", 0))
+        label = str(parsed.get("label", ""))
+
+        # Validate index is within range
+        max_index = max(p.index for p in paragraphs) if paragraphs else 0
+        if index < 0 or index > max_index:
+            index = 0
+            label = ""
+
+        print(f"Content start detected: index={index}, label='{label}' ({llm_time_ms:.0f}ms)", flush=True)
+        return DetectContentStartResponse(content_start_index=index, label=label)
+
+    except json.JSONDecodeError:
+        print(f"Failed to parse content-start response: {raw_content}", flush=True)
+        return DetectContentStartResponse(content_start_index=0, label="")
+    except Exception as e:
+        print(f"Content start detection error: {str(e)}", flush=True)
+        # Non-fatal: return default (start from beginning)
+        return DetectContentStartResponse(content_start_index=0, label="")
 
 
 if __name__ == "__main__":

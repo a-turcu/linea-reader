@@ -6,14 +6,15 @@ import { FiPlus, FiLogOut, FiSettings } from 'react-icons/fi';
 import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
-import { warmupServer } from '@/services/translationService';
+import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
+import { translatePage, warmupServer, detectContentStart } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent } from '@/lib/analytics';
 import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, downloadBookContentFromStorage, deleteBookStorageData, dismissDefaultBookByBookId, ensureBooksSynced } from '@/lib/db/actions';
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
-import type { Book, BookContent, Paragraph } from '@/types/book';
+import type { Book, BookContent, Paragraph, TOCItem } from '@/types/book';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
 import DeleteConfirmDialog from './components/DeleteConfirmDialog';
@@ -23,7 +24,7 @@ import QuotaBadge from './components/QuotaBadge';
 
 export default function LibraryPage() {
   const router = useRouter();
-  const { books, setBooks, addBook, removeBook } = useLibraryStore();
+  const { books, setBooks, addBook, removeBook, updateBook } = useLibraryStore();
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
@@ -161,6 +162,56 @@ export default function LibraryPage() {
     } catch (error) {
       console.error('Failed to delete book:', error);
     }
+  };
+
+  // Number of pages to translate on initial import
+  const INITIAL_PAGES_TO_TRANSLATE = 5;
+
+  // Start translation in background after import (first 5 pages only)
+  const startBackgroundTranslation = async (
+    book: Book,
+    paragraphs: Paragraph[],
+    startFromPage: number = 0
+  ) => {
+    console.log(`[Background] Starting translation for "${book.title}"...`);
+
+    const pages = calculatePages(paragraphs);
+    const startPage = Math.min(startFromPage, pages.length - 1);
+    const endPage = Math.min(startPage + INITIAL_PAGES_TO_TRANSLATE, pages.length);
+    console.log(`[Background] Book has ${pages.length} pages, translating pages ${startPage + 1}–${endPage}`);
+
+    for (let pageIndex = startPage; pageIndex < endPage; pageIndex++) {
+      try {
+        const range = getParagraphsForPage(pages, pageIndex);
+        if (!range) continue;
+
+        // Get paragraphs for this page
+        const pageParagraphs = paragraphs
+          .slice(range.start, range.end)
+          .map(p => ({ index: p.index, text: p.originalText }));
+
+        console.log(`[Background] Translating page ${pageIndex + 1}/${endPage} (${pageParagraphs.length} paragraphs)...`);
+
+        // Translate
+        const results = await translatePage(
+          pageParagraphs,
+          book.sourceLanguage,
+          book.targetLanguage
+        );
+
+        // Cache results to IndexedDB
+        for (const [index, translation] of results) {
+          await storageService.saveTranslation(book.id, index, translation);
+        }
+
+        console.log(`[Background] Page ${pageIndex + 1}/${endPage} complete`);
+      } catch (error) {
+        console.error(`[Background] Failed to translate page ${pageIndex + 1}:`, error);
+        // Continue with next page even if one fails
+      }
+    }
+
+    console.log(`[Background] Initial translation complete for "${book.title}" (pages ${startPage + 1}–${endPage})`);
   };
 
   const handleImport = async (
@@ -321,6 +372,65 @@ export default function LibraryPage() {
         );
       }
 
+      // Detect content start for EPUB files
+      let contentStartPage = 0;
+      if (isEpub && paragraphs.length >= 10) {
+        try {
+          // Flatten TOC labels
+          const tocLabels: string[] = [];
+          function flattenToc(items: TOCItem[]) {
+            for (const item of items) {
+              tocLabels.push(item.label);
+              if (item.subitems) flattenToc(item.subitems);
+            }
+          }
+          if (toc) flattenToc(toc);
+
+          // Strategy 1 (has TOC): Send heading/title paragraphs only — the LLM
+          // matches them against TOC labels to find the first real chapter.
+          // Strategy 2 (no TOC): Send first 80 paragraphs, truncated to 150 chars.
+          let detectParagraphs: { index: number; text: string; elementType?: string }[];
+
+          if (tocLabels.length > 0) {
+            // Send all heading/title paragraphs from the first 500 paragraphs
+            detectParagraphs = paragraphs.slice(0, 500)
+              .filter(p => p.elementType === 'heading' || p.elementType === 'title')
+              .map(p => ({
+                index: p.index,
+                text: p.originalText,
+                elementType: p.elementType
+              }));
+          } else {
+            // No TOC: send first 80 paragraphs, truncated
+            detectParagraphs = paragraphs.slice(0, 80).map(p => ({
+              index: p.index,
+              text: p.originalText.slice(0, 150),
+              elementType: p.elementType
+            }));
+          }
+
+          const result = await detectContentStart(detectParagraphs, tocLabels);
+
+          if (result.contentStartIndex > 0) {
+            book.contentStartIndex = result.contentStartIndex;
+            await storageService.saveBook(book);
+            updateBook(book.id, { contentStartIndex: result.contentStartIndex });
+
+            const allPages = calculatePages(paragraphs);
+            contentStartPage = allPages.findIndex(
+              p => p.endParagraphIdx > result.contentStartIndex
+            );
+            if (contentStartPage < 0) contentStartPage = 0;
+
+            console.log(`[Import] Content starts at paragraph ${result.contentStartIndex} (page ${contentStartPage + 1}): "${result.label}"`);
+          }
+        } catch (error) {
+          console.warn('[Import] Content start detection failed, using page 1:', error);
+        }
+      }
+
+      // Start background translation (don't await - runs async)
+      startBackgroundTranslation(book, paragraphs, contentStartPage);
     } catch (error) {
       console.error('Failed to import file:', error);
       const message = getErrorMessage(error);

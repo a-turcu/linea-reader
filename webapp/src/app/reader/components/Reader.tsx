@@ -77,6 +77,10 @@ export default function Reader({ bookId }: ReaderProps) {
   const [toc, setToc] = useState<TOCItem[]>([]);
   const [tocMapping, setTocMapping] = useState<Map<number, TOCMapping>>(new Map());
 
+  // Content start skip banner
+  const [showSkipBanner, setShowSkipBanner] = useState(false);
+  const [contentStartPage, setContentStartPage] = useState(0);
+
   // Translation activity for header progress indicator
   const [translationActivity, setTranslationActivity] = useState<{
     pageIndex: number;
@@ -162,6 +166,19 @@ export default function Reader({ bookId }: ReaderProps) {
           const lastPage = bookData.lastPage ?? 0;
           const validPage = Math.min(lastPage, calculatedPages.length - 1);
           setCurrentPage(Math.max(0, validPage));
+
+          // Show skip-to-content banner when viewing front matter pages
+          if (bookData.contentStartIndex && bookData.contentStartIndex > 0) {
+            const contentPage = calculatedPages.findIndex(
+              p => p.endParagraphIdx > bookData.contentStartIndex!
+            );
+            if (contentPage > 0) {
+              setContentStartPage(contentPage);
+              if (validPage < contentPage) {
+                setShowSkipBanner(true);
+              }
+            }
+          }
 
           // Restore translation hidden state
           setTranslationHidden(bookData.translationHidden ?? false);
@@ -479,6 +496,11 @@ export default function Reader({ bookId }: ReaderProps) {
     if (newPage < 0 || newPage >= pages.length) return;
     setCurrentPage(newPage);
 
+    // Show/hide skip-to-content banner based on whether we're in front matter
+    if (contentStartPage > 0) {
+      setShowSkipBanner(newPage < contentStartPage);
+    }
+
     // Don't cancel batch translations — the user explicitly requested them
     // They should continue running in the background even when navigating
 
@@ -493,7 +515,7 @@ export default function Reader({ bookId }: ReaderProps) {
         console.error('Failed to sync reading progress:', err)
       );
     }, SAVE_PAGE_DEBOUNCE);
-  }, [pages.length, bookId]);
+  }, [pages.length, bookId, contentStartPage]);
 
   const toggleSidebar = useCallback(() => {
     setIsSidebarOpen(prev => !prev);
@@ -826,6 +848,10 @@ export default function Reader({ bookId }: ReaderProps) {
     handleTranslateRange(startPage, endPage);
   }, [currentPage, lastTranslatedPage, pages.length, handleTranslateRange]);
 
+  const handleSkipToContent = useCallback(() => {
+    handlePageChange(contentStartPage);
+  }, [contentStartPage, handlePageChange]);
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -869,11 +895,26 @@ export default function Reader({ bookId }: ReaderProps) {
       />
 
       {/* Top banners - stack in a fixed column, slide down with toolbar */}
-      {(quotaExceeded || (currentPageNeedsTranslation && !isCurrentPageLoading)) && (
+      {(quotaExceeded || showSkipBanner || (currentPageNeedsTranslation && !isCurrentPageLoading)) && (
         <div
           className={`fixed left-0 right-0 z-30 flex flex-col transition-all duration-300 ease-in-out
             ${topVisible ? 'top-11' : 'top-0'}`}
         >
+          {/* Skip to content banner */}
+          {showSkipBanner && (
+            <div className="px-6 py-2.5 bg-info/15 border-b border-info/25 backdrop-blur-sm flex items-center justify-between">
+              <span className="text-sm font-medium text-base-content/80">
+                Content starts on page {contentStartPage + 1}.
+              </span>
+              <button
+                className="btn btn-sm btn-info text-white"
+                onClick={handleSkipToContent}
+              >
+                Skip to content
+              </button>
+            </div>
+          )}
+
           {/* Quota exceeded banner */}
           {quotaExceeded && (
             <div className="px-6 py-3 bg-warning/10 border-b border-warning/20 backdrop-blur-sm">

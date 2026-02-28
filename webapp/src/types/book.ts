@@ -26,6 +26,7 @@ export interface Book {
   series?: string;
   seriesIndex?: number;
   subtitle?: string;
+  contentStartIndex?: number; // Paragraph index where main content begins (skipping front matter)
 }
 
 export interface TOCItem {
