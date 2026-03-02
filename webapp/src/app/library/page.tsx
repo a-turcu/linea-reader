@@ -21,6 +21,7 @@ import DeleteConfirmDialog from './components/DeleteConfirmDialog';
 import DuplicateBookDialog from './components/DuplicateBookDialog';
 import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
+import WelcomeModal from './components/WelcomeModal';
 
 export default function LibraryPage() {
   const router = useRouter();
@@ -534,6 +535,9 @@ export default function LibraryPage() {
           router.push('/login')
         }}
       />
+
+      {/* Welcome modal for first-time users */}
+      <WelcomeModal />
     </div>
   );
 }

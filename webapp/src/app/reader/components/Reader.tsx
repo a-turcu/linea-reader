@@ -20,8 +20,10 @@ import InterlinearView from './InterlinearView';
 import PageNavigation from './PageNavigation';
 import TranslationModal from './TranslationModal';
 import TranslationProgress from './TranslationProgress';
+import ReaderTutorial from './ReaderTutorial';
 import { useAutoHide } from '../hooks/useAutoHide';
 import { useFullscreen } from '../hooks/useFullscreen';
+import { useOnboardingStore } from '@/store/onboardingStore';
 
 interface ReaderProps {
   bookId: string;
@@ -115,6 +117,7 @@ export default function Reader({ bookId }: ReaderProps) {
   const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
   const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
   const { isFullscreen, toggleFullscreen } = useFullscreen();
+  const { readerTutorialSeen, startReaderTutorial } = useOnboardingStore();
 
   // View transition merge state
   const [viewClipPath, setViewClipPath] = useState('inset(0 0)');
@@ -141,6 +144,14 @@ export default function Reader({ bookId }: ReaderProps) {
       return () => clearTimeout(timer);
     }
   }, [viewMode]);
+
+  // Auto-start tutorial on first book open
+  useEffect(() => {
+    if (!readerTutorialSeen) {
+      const timer = setTimeout(() => startReaderTutorial(), 500);
+      return () => clearTimeout(timer);
+    }
+  }, [readerTutorialSeen, startReaderTutorial]);
 
   // Load book data
   useEffect(() => {
@@ -877,6 +888,9 @@ export default function Reader({ bookId }: ReaderProps) {
 
   return (
     <div className="h-screen relative bg-base-100">
+      {/* Reader tutorial overlay */}
+      <ReaderTutorial />
+
       {/* TOC Sidebar */}
       <SidebarMenu
         book={book}

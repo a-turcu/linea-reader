@@ -14,8 +14,10 @@ import {
   Settings2,
   Maximize,
   Minimize,
+  HelpCircle,
 } from 'lucide-react';
 import { useReaderStore } from '@/store/readerStore';
+import { useOnboardingStore } from '@/store/onboardingStore';
 import FontSettingsPanel from '@/components/FontSettingsPanel';
 
 interface ReaderHeaderProps {
@@ -45,6 +47,7 @@ export default function ReaderHeader({
   onToggleSidebar,
 }: ReaderHeaderProps) {
   const { translationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
+  const { startReaderTutorial } = useOnboardingStore();
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
 
   return (
@@ -144,6 +147,14 @@ export default function ReaderHeader({
             onClose={() => setFontPanelOpen(false)}
           />
         </div>
+
+        <button
+          className="btn btn-ghost btn-sm btn-square"
+          onClick={startReaderTutorial}
+          title="Show tutorial"
+        >
+          <HelpCircle size={18} />
+        </button>
 
         <button
           className="btn btn-sm btn-square btn-ghost"
