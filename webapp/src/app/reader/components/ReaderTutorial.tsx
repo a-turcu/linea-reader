@@ -51,8 +51,8 @@ export default function ReaderTutorial() {
   const { readerTutorialRunning, stopReaderTutorial } = useOnboardingStore();
 
   const handleCallback = useCallback((data: CallBackProps) => {
-    const { status } = data;
-    if (status === 'finished' || status === 'skipped') {
+    const { status, action } = data;
+    if (status === 'finished' || status === 'skipped' || action === 'close') {
       stopReaderTutorial();
     }
   }, [stopReaderTutorial]);
