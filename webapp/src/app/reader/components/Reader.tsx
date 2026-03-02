@@ -695,6 +695,8 @@ export default function Reader({ bookId }: ReaderProps) {
   // This replaces the old library-page background translation that couldn't update Reader state
   useEffect(() => {
     if (isLoading || !book || !content || pages.length === 0 || hasAutoTranslatedRef.current) return;
+    // Don't auto-translate during tutorial — let the user see the translate prompt
+    if (readerTutorialRunning) return;
 
     const state = pageTranslationStates.get(currentPage);
     if (state === 'untranslated' || state === 'partial' || !state) {
@@ -705,7 +707,7 @@ export default function Reader({ bookId }: ReaderProps) {
       const endPage = Math.min(currentPage + PAGES_PER_BATCH - 1, pages.length - 1);
       handleTranslateRange(currentPage, endPage);
     }
-  }, [isLoading, book, content, pages, currentPage, pageTranslationStates, handleTranslateRange]);
+  }, [isLoading, book, content, pages, currentPage, pageTranslationStates, handleTranslateRange, readerTutorialRunning]);
 
   // Translate current page + next N pages
   const handleTranslateNext = useCallback((numPages: number = PAGES_PER_BATCH) => {
@@ -952,7 +954,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
           {/* Translate prompt banner - hidden while any translation is in progress */}
           {currentPageNeedsTranslation && !isCurrentPageLoading && !translationActivity && (
-            <div className="px-6 py-2.5 bg-primary/15 border-b border-primary/25 backdrop-blur-sm flex items-center justify-between">
+            <div data-tutorial="translate-prompt" className="px-6 py-2.5 bg-primary/15 border-b border-primary/25 backdrop-blur-sm flex items-center justify-between">
               <span className="text-sm font-medium text-base-content/80">This page hasn&apos;t been translated yet.</span>
               <button
                 className="btn btn-sm btn-primary text-white"

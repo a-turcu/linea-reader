@@ -34,7 +34,6 @@ export default function TranslationPrompt({ onTranslate, pageCount }: Translatio
       <button
         className="btn btn-primary"
         onClick={onTranslate}
-        data-tutorial="translate-prompt"
       >
         {label}
       </button>

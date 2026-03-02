@@ -69,7 +69,11 @@ export default function ReaderTutorial() {
       callback={handleCallback}
       styles={{
         options: {
-          primaryColor: 'oklch(var(--p))',
+          primaryColor: typeof window !== 'undefined'
+            ? getComputedStyle(document.documentElement).getPropertyValue('--p')
+              ? `oklch(${getComputedStyle(document.documentElement).getPropertyValue('--p').trim()})`
+              : '#6419E6'
+            : '#6419E6',
           zIndex: 10000,
         },
       }}

@@ -158,6 +158,7 @@ This prevents redundant API calls when re-translating partially completed conten
 | `ReaderHeader.tsx` | Top header with view mode, translate, settings, fullscreen controls |
 | `ShimmerLines.tsx` | Skeleton loading placeholder for untranslated content |
 | `SidebarMenu.tsx` | Table of contents sidebar with active item tracking |
+| `ReaderTutorial.tsx` | react-joyride onboarding tutorial with 7-step guided tour |
 
 ### Reader Hooks (app/reader/hooks/)
 
@@ -177,6 +178,7 @@ This prevents redundant API calls when re-translating partially completed conten
 | `DuplicateBookDialog.tsx` | Warning dialog when importing duplicate books |
 | `QuotaBadge.tsx` | Displays free tier quota usage (X/50 pages) |
 | `SignOutDialog.tsx` | Sign out confirmation modal |
+| `WelcomeModal.tsx` | First-visit welcome modal for new users |
 
 ### Shared Components (components/)
 
@@ -201,6 +203,7 @@ This prevents redundant API calls when re-translating partially completed conten
 | `settingsStore.ts` | Font size, line height, font family, theme (light/dark/system) settings |
 | `hoverStore.ts` | Hover state for alignment highlighting |
 | `libraryStore.ts` | Book library state (persisted to localStorage) |
+| `onboardingStore.ts` | Tutorial/onboarding state (welcome modal seen, tutorial completed) |
 
 ### Utilities (lib/)
 
