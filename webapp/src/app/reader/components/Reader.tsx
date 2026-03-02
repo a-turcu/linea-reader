@@ -117,7 +117,11 @@ export default function Reader({ bookId }: ReaderProps) {
   const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
   const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
   const { isFullscreen, toggleFullscreen } = useFullscreen();
-  const { readerTutorialSeen, startReaderTutorial } = useOnboardingStore();
+  const { readerTutorialSeen, readerTutorialRunning, startReaderTutorial } = useOnboardingStore();
+
+  // Force toolbars visible during tutorial so tooltips can point at buttons
+  const effectiveTopVisible = topVisible || readerTutorialRunning;
+  const effectiveBottomVisible = bottomVisible || readerTutorialRunning;
 
   // View transition merge state
   const [viewClipPath, setViewClipPath] = useState('inset(0 0)');
@@ -908,7 +912,7 @@ export default function Reader({ bookId }: ReaderProps) {
         onRetranslate={handleRetranslate}
         isTranslating={isCurrentPageLoading}
         onOpenTranslateModal={() => setIsTranslationModalOpen(true)}
-        visible={topVisible}
+        visible={effectiveTopVisible}
         barProps={topBarProps}
         isFullscreen={isFullscreen}
         onToggleFullscreen={toggleFullscreen}
@@ -919,7 +923,7 @@ export default function Reader({ bookId }: ReaderProps) {
       {(quotaExceeded || showSkipBanner || (currentPageNeedsTranslation && !isCurrentPageLoading && !translationActivity)) && (
         <div
           className={`fixed left-0 right-0 z-30 flex flex-col transition-all duration-300 ease-in-out
-            ${topVisible ? 'top-11' : 'top-0'}`}
+            ${effectiveTopVisible ? 'top-11' : 'top-0'}`}
         >
           {/* Skip to content banner */}
           {showSkipBanner && (
@@ -994,7 +998,7 @@ export default function Reader({ bookId }: ReaderProps) {
       {showTranslateMorePrompt && !currentPageNeedsTranslation && (
         <div className={`fixed left-0 right-0 z-30 px-8 py-2 bg-info/15 border-t border-info/25 backdrop-blur-sm
           transition-all duration-300 ease-in-out
-          ${bottomVisible ? 'bottom-11' : 'bottom-0'}`}
+          ${effectiveBottomVisible ? 'bottom-11' : 'bottom-0'}`}
         >
           <div className="max-w-6xl mx-auto flex items-center justify-between">
             <span className="text-sm font-medium text-base-content/60">
@@ -1019,7 +1023,7 @@ export default function Reader({ bookId }: ReaderProps) {
         pageCount={pages.length}
         onPageChange={handlePageChange}
         disabled={false}
-        visible={bottomVisible}
+        visible={effectiveBottomVisible}
         barProps={bottomBarProps}
       />
 
