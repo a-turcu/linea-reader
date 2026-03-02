@@ -81,6 +81,7 @@ export default function PageNavigation({
   return (
     <nav
       {...barProps}
+      data-tutorial="page-navigation"
       className={`fixed bottom-0 left-0 right-0 z-40 h-11 flex items-center px-4 gap-3
         bg-base-200/95 backdrop-blur-sm shadow-[0_-1px_3px_rgba(0,0,0,0.1)]
         transition-all duration-300 ease-in-out
