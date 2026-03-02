@@ -5,6 +5,7 @@ import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
 import type { Book, BookContent, Paragraph, TOCItem } from '@/types/book';
 import type { ParagraphTranslation, FlattenedSentence } from '@/types/translation';
 import { useReaderStore } from '@/store/readerStore';
+import { useLibraryStore } from '@/store/libraryStore';
 import { translatePage, translatePageFast, alignTranslations, warmupServer } from '@/services/translationService';
 import { storageService, reconstituteMaps } from '@/lib/db';
 import { updateReadingProgress, downloadTranslationsFromStorage, syncTranslationsToStorage } from '@/lib/db/actions';
@@ -510,6 +511,9 @@ export default function Reader({ bookId }: ReaderProps) {
     }
     savePageTimerRef.current = setTimeout(() => {
       storageService.updateLastPage(bookId, newPage);
+      // Update progress in library store (0 to 1)
+      const progress = pages.length > 1 ? newPage / (pages.length - 1) : 0;
+      useLibraryStore.getState().updateBook(bookId, { progress, lastPage: newPage });
       // Sync to server (fire-and-forget)
       updateReadingProgress(bookId, newPage).catch(err =>
         console.error('Failed to sync reading progress:', err)
