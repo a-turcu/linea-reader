@@ -680,6 +680,9 @@ export default function Reader({ bookId }: ReaderProps) {
     const state = pageTranslationStates.get(currentPage);
     if (state === 'untranslated' || state === 'partial' || !state) {
       hasAutoTranslatedRef.current = true;
+      // Set activity eagerly to suppress the "translate this page" banner
+      // before handleTranslateRange has a chance to set page state to 'translating'
+      setTranslationActivity({ pageIndex: currentPage, phase: 'translating' });
       const endPage = Math.min(currentPage + PAGES_PER_BATCH - 1, pages.length - 1);
       handleTranslateRange(currentPage, endPage);
     }
@@ -895,7 +898,7 @@ export default function Reader({ bookId }: ReaderProps) {
       />
 
       {/* Top banners - stack in a fixed column, slide down with toolbar */}
-      {(quotaExceeded || showSkipBanner || (currentPageNeedsTranslation && !isCurrentPageLoading)) && (
+      {(quotaExceeded || showSkipBanner || (currentPageNeedsTranslation && !isCurrentPageLoading && !translationActivity)) && (
         <div
           className={`fixed left-0 right-0 z-30 flex flex-col transition-all duration-300 ease-in-out
             ${topVisible ? 'top-11' : 'top-0'}`}
@@ -925,8 +928,8 @@ export default function Reader({ bookId }: ReaderProps) {
             </div>
           )}
 
-          {/* Translate prompt banner */}
-          {currentPageNeedsTranslation && !isCurrentPageLoading && (
+          {/* Translate prompt banner - hidden while any translation is in progress */}
+          {currentPageNeedsTranslation && !isCurrentPageLoading && !translationActivity && (
             <div className="px-6 py-2.5 bg-primary/15 border-b border-primary/25 backdrop-blur-sm flex items-center justify-between">
               <span className="text-sm font-medium text-base-content/80">This page hasn&apos;t been translated yet.</span>
               <button
