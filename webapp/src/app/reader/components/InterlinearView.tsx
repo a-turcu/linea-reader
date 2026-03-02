@@ -5,6 +5,10 @@ import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
 import InterlinearSentence from './InterlinearSentence';
+import ShimmerLines from './ShimmerLines';
+
+/** Varying widths for skeleton translation placeholders */
+const SKELETON_WIDTHS = ['w-full', 'w-[92%]', 'w-[78%]', 'w-[95%]', 'w-[85%]', 'w-[70%]'];
 
 interface InterlinearViewProps {
   sentences: FlattenedSentence[];
@@ -37,16 +41,7 @@ export default function InterlinearView({
   return (
     <div className="h-full overflow-auto" style={baseStyle}>
       {isLoading ? (
-        <div className="animate-pulse space-y-4">
-          {Array.from({ length: 8 }, (_, i) => (
-            <div key={i} className="space-y-1.5">
-              <div className="h-[1em] bg-base-300/50 rounded w-[95%]" />
-              <div className="h-[0.7em] bg-base-300/30 rounded w-[85%]" />
-              <div className="h-[1em] bg-base-300/50 rounded w-[90%]" />
-              <div className="h-[0.7em] bg-base-300/30 rounded w-[80%]" />
-            </div>
-          ))}
-        </div>
+        <ShimmerLines paragraphCount={8} linesPerParagraph={3} />
       ) : (
         paragraphs.map((para, paraIdx) => (
           <div key={paraIdx} className="mb-6">
@@ -102,15 +97,15 @@ const SentenceContent = React.memo(function SentenceContent({
     const chunks = splitIntoSentences(originalText || '');
     return (
       <div data-sentence-idx={globalIdx}>
-        {chunks.map((chunk, i) => (
-          <div key={i} className="mb-1">
-            <div>{chunk}</div>
-            <div
-              className="h-[0.7em] bg-base-300/40 rounded mt-0.5"
-              style={{ width: `${75 + ((i * 17) % 20)}%`, fontSize: '0.7em' }}
-            />
-          </div>
-        ))}
+        {chunks.map((chunk, i) => {
+          const widthClass = SKELETON_WIDTHS[(i * 2) % SKELETON_WIDTHS.length];
+          return (
+            <div key={i} className="mb-1">
+              <div>{chunk}</div>
+              <div className={`h-[0.7em] bg-base-300/50 rounded mt-1 ${widthClass}`} />
+            </div>
+          );
+        })}
       </div>
     );
   }
