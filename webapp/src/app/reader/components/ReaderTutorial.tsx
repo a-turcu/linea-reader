@@ -66,6 +66,7 @@ export default function ReaderTutorial() {
       continuous
       showSkipButton
       showProgress
+      disableScrolling
       callback={handleCallback}
       styles={{
         options: {
