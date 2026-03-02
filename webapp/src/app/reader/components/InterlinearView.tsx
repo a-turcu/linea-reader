@@ -41,8 +41,6 @@ export default function InterlinearView({
     <div className="h-full overflow-auto" style={baseStyle}>
       {isLoading ? (
         <ShimmerLines paragraphCount={8} linesPerParagraph={3} />
-      ) : allUntranslated ? (
-        <ShimmerLines paragraphCount={16} linesPerParagraph={3} animated={false} />
       ) : (
         paragraphs.map((para, paraIdx) => (
           <div key={paraIdx} className="mb-6">
@@ -95,8 +93,9 @@ const SentenceContent = React.memo(function SentenceContent({
 
   if (!sentence) {
     return (
-      <div className="mb-1" data-sentence-idx={globalIdx}>
-        <span>{originalText || ''} </span>
+      <div className="mb-3" data-sentence-idx={globalIdx}>
+        <div>{originalText || ''} </div>
+        <div className="h-[1em] bg-base-300/40 rounded mt-0.5 w-[90%]" />
       </div>
     );
   }
