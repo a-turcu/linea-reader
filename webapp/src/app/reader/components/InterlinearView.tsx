@@ -5,7 +5,6 @@ import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
 import InterlinearSentence from './InterlinearSentence';
-import ShimmerLines from './ShimmerLines';
 
 interface InterlinearViewProps {
   sentences: FlattenedSentence[];
@@ -35,12 +34,19 @@ export default function InterlinearView({
 
   const paragraphs = groupByParagraph(sentences);
 
-  const allUntranslated = sentences.every((s) => !s.sentence);
-
   return (
     <div className="h-full overflow-auto" style={baseStyle}>
       {isLoading ? (
-        <ShimmerLines paragraphCount={8} linesPerParagraph={3} />
+        <div className="animate-pulse space-y-4">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="space-y-1.5">
+              <div className="h-[1em] bg-base-300/50 rounded w-[95%]" />
+              <div className="h-[0.7em] bg-base-300/30 rounded w-[85%]" />
+              <div className="h-[1em] bg-base-300/50 rounded w-[90%]" />
+              <div className="h-[0.7em] bg-base-300/30 rounded w-[80%]" />
+            </div>
+          ))}
+        </div>
       ) : (
         paragraphs.map((para, paraIdx) => (
           <div key={paraIdx} className="mb-6">
@@ -92,10 +98,19 @@ const SentenceContent = React.memo(function SentenceContent({
   const { globalIdx, paragraphIdx, localSentenceIdx, sentence, originalText } = flatSentence;
 
   if (!sentence) {
+    // Split paragraph into approximate sentences for interleaved display
+    const chunks = splitIntoSentences(originalText || '');
     return (
-      <div className="mb-3" data-sentence-idx={globalIdx}>
-        <div>{originalText || ''} </div>
-        <div className="h-[1em] bg-base-300/40 rounded mt-0.5 w-[90%]" />
+      <div data-sentence-idx={globalIdx}>
+        {chunks.map((chunk, i) => (
+          <div key={i} className="mb-1">
+            <div>{chunk}</div>
+            <div
+              className="h-[0.7em] bg-base-300/40 rounded mt-0.5"
+              style={{ width: `${75 + ((i * 17) % 20)}%`, fontSize: '0.7em' }}
+            />
+          </div>
+        ))}
       </div>
     );
   }
@@ -125,3 +140,11 @@ const SentenceContent = React.memo(function SentenceContent({
     </div>
   );
 });
+
+/** Split text into approximate sentences for untranslated interlinear display. */
+function splitIntoSentences(text: string): string[] {
+  if (!text) return [''];
+  // Split on sentence-ending punctuation followed by a space or end of string
+  const parts = text.split(/(?<=[.!?])\s+/);
+  return parts.filter(s => s.length > 0);
+}
