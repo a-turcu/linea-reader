@@ -212,9 +212,10 @@ export const storageService = {
   /**
    * Update last viewed page for a book (for restoring reading position)
    */
-  async updateLastPage(bookId: string, pageIndex: number): Promise<void> {
+  async updateLastPage(bookId: string, pageIndex: number, progress?: number): Promise<void> {
     await db.books.update(bookId, {
       lastPage: pageIndex,
+      ...(progress !== undefined && { progress }),
       updatedAt: Date.now()
     });
   },

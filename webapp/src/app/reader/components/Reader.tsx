@@ -525,9 +525,9 @@ export default function Reader({ bookId }: ReaderProps) {
       clearTimeout(savePageTimerRef.current);
     }
     savePageTimerRef.current = setTimeout(() => {
-      storageService.updateLastPage(bookId, newPage);
       // Update progress in library store (0 to 1)
       const progress = pages.length > 1 ? newPage / (pages.length - 1) : 0;
+      storageService.updateLastPage(bookId, newPage, progress);
       useLibraryStore.getState().updateBook(bookId, { progress, lastPage: newPage });
       // Sync to server (fire-and-forget)
       updateReadingProgress(bookId, newPage).catch(err =>
