@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
+import { GoogleSignInButton } from '@/app/components/GoogleSignInButton'
 
 export default function SignupPage() {
   const [email, setEmail] = useState('')
@@ -111,6 +112,9 @@ export default function SignupPage() {
               {loading ? <span className="loading loading-spinner loading-sm" /> : 'Sign Up'}
             </button>
           </form>
+
+          <div className="divider text-xs text-base-content/40">or</div>
+          <GoogleSignInButton />
 
           <p className="text-center text-sm mt-4">
             Already have an account?{' '}
