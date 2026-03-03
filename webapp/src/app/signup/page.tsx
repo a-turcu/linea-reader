@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
-import { GoogleSignInButton } from '@/app/components/GoogleSignInButton'
+import { GoogleSignInButton } from '@/components/GoogleSignInButton'
 
 export default function SignupPage() {
   const [email, setEmail] = useState('')

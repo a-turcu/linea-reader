@@ -4,12 +4,12 @@ import { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
-import { GoogleSignInButton } from '@/app/components/GoogleSignInButton'
+import { GoogleSignInButton } from '@/components/GoogleSignInButton'
 
 function LoginContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const callbackError = searchParams.get('error')
+  const [callbackError] = useState(() => searchParams.get('error'))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
