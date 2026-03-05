@@ -15,6 +15,21 @@ import { hasActiveSubscription } from '@/lib/db/subscription-actions';
 const RUNPOD_API_URL = process.env.RUNPOD_API_URL;
 const RUNPOD_API_KEY = process.env.RUNPOD_API_KEY;
 
+// Retry config for RunPod cold starts ("no workers available" / 502s)
+const MAX_RETRIES = 3;
+const RETRY_DELAYS_MS = [5_000, 8_000, 12_000]; // escalating backoff
+
+/**
+ * Check if a RunPod response is a retryable cold-start error.
+ * RunPod returns 502 with "no workers available" during cold starts,
+ * or the fetch itself may fail with a network error.
+ */
+function isRetryableResponse(status: number, body: string): boolean {
+  if (status === 502 || status === 503) return true;
+  if (body.includes('no workers available')) return true;
+  return false;
+}
+
 async function proxyRequest(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
   // Auth check — reject unauthenticated requests
   const supabase = await createClient();
@@ -80,40 +95,72 @@ async function proxyRequest(request: NextRequest, { params }: { params: Promise<
     headers['Authorization'] = `Bearer ${RUNPOD_API_KEY}`;
   }
 
-  try {
-    const fetchOptions: RequestInit = {
-      method: request.method,
-      headers,
-    };
+  const fetchOptions: RequestInit = {
+    method: request.method,
+    headers,
+  };
 
-    // Forward body for POST/PUT/PATCH
-    if (request.method !== 'GET' && request.method !== 'HEAD') {
-      fetchOptions.body = await request.text();
-    }
-
-    const response = await fetch(targetUrl, fetchOptions);
-    const responseBody = await response.text();
-
-    // Increment quota counter on successful translation (fire-and-forget)
-    if (backendPath === '/translate-paragraph' && response.status === 200) {
-      incrementUsage(user.id).catch(err =>
-        console.error('Failed to increment quota:', err)
-      )
-    }
-
-    return new NextResponse(responseBody, {
-      status: response.status,
-      headers: {
-        'Content-Type': response.headers.get('Content-Type') || 'application/json',
-      },
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return NextResponse.json(
-      { error: `Proxy error: ${message}` },
-      { status: 502 }
-    );
+  // Read body once (can't re-read from request on retries)
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    fetchOptions.body = await request.text();
   }
+
+  let lastStatus = 502;
+  let lastBody = '';
+
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const response = await fetch(targetUrl, fetchOptions);
+      const responseBody = await response.text();
+
+      if (!response.ok) {
+        console.warn(`[proxy] ${backendPath} got ${response.status}: ${responseBody.slice(0, 500)}`);
+      }
+
+      if (isRetryableResponse(response.status, responseBody) && attempt < MAX_RETRIES) {
+        lastStatus = response.status;
+        lastBody = responseBody;
+        console.warn(`[proxy] ${backendPath} attempt ${attempt + 1}/${MAX_RETRIES + 1}, retrying in ${RETRY_DELAYS_MS[attempt]}ms...`);
+        await new Promise(r => setTimeout(r, RETRY_DELAYS_MS[attempt]));
+        continue;
+      }
+
+      // Increment quota counter on successful translation (fire-and-forget)
+      if (backendPath === '/translate-paragraph' && response.status === 200) {
+        incrementUsage(user.id).catch(err =>
+          console.error('Failed to increment quota:', err)
+        )
+      }
+
+      if (attempt > 0 && response.status === 200) {
+        console.log(`[proxy] ${backendPath} succeeded on attempt ${attempt + 1}`);
+      }
+
+      return new NextResponse(responseBody, {
+        status: response.status,
+        headers: {
+          'Content-Type': response.headers.get('Content-Type') || 'application/json',
+        },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      lastStatus = 502;
+      lastBody = JSON.stringify({ error: `Proxy error: ${message}` });
+
+      if (attempt < MAX_RETRIES) {
+        console.warn(`[proxy] ${backendPath} attempt ${attempt + 1} failed (${message}), retrying in ${RETRY_DELAYS_MS[attempt]}ms...`);
+        await new Promise(r => setTimeout(r, RETRY_DELAYS_MS[attempt]));
+        continue;
+      }
+    }
+  }
+
+  // All retries exhausted
+  console.error(`[proxy] ${backendPath} failed after ${MAX_RETRIES + 1} attempts (last status: ${lastStatus})`);
+  return new NextResponse(lastBody, {
+    status: lastStatus,
+    headers: { 'Content-Type': 'application/json' },
+  });
 }
 
 export const GET = proxyRequest;
