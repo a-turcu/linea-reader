@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
 import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
-import { translatePage, warmupServer, detectContentStart } from '@/services/translationService';
+import { translatePageFast, warmupServer, waitForServer, detectContentStart } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
@@ -33,6 +33,8 @@ export default function LibraryPage() {
   const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean } | null>(null);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
+  const [processingBookIds, setProcessingBookIds] = useState<Set<string>>(new Set());
+  const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
   const isSyncingRef = useRef(false);
 
   // Load books: merge local IndexedDB with server-side book list
@@ -168,6 +170,10 @@ export default function LibraryPage() {
   // Number of pages to translate on initial import
   const INITIAL_PAGES_TO_TRANSLATE = 5;
 
+  const updateStatus = (bookId: string, status: string) => {
+    setProcessingStatus(prev => new Map(prev).set(bookId, status));
+  };
+
   // Start translation in background after import (first 5 pages only)
   const startBackgroundTranslation = async (
     book: Book,
@@ -176,15 +182,27 @@ export default function LibraryPage() {
   ) => {
     console.log(`[Background] Starting translation for "${book.title}"...`);
 
+    // Wait for server to be ready before translating (handles cold starts)
+    updateStatus(book.id, 'Warming up server...');
+    const serverReady = await waitForServer();
+    if (!serverReady) {
+      console.warn(`[Background] Server not ready, skipping initial translation for "${book.title}"`);
+      return;
+    }
+
     const pages = calculatePages(paragraphs);
     const startPage = Math.min(startFromPage, pages.length - 1);
     const endPage = Math.min(startPage + INITIAL_PAGES_TO_TRANSLATE, pages.length);
+    const totalPages = endPage - startPage;
     console.log(`[Background] Book has ${pages.length} pages, translating pages ${startPage + 1}–${endPage}`);
 
     for (let pageIndex = startPage; pageIndex < endPage; pageIndex++) {
       try {
         const range = getParagraphsForPage(pages, pageIndex);
         if (!range) continue;
+
+        const pageNum = pageIndex - startPage + 1;
+        updateStatus(book.id, `Translating page ${pageNum}/${totalPages}...`);
 
         // Get paragraphs for this page
         const pageParagraphs = paragraphs
@@ -193,8 +211,8 @@ export default function LibraryPage() {
 
         console.log(`[Background] Translating page ${pageIndex + 1}/${endPage} (${pageParagraphs.length} paragraphs)...`);
 
-        // Translate
-        const results = await translatePage(
+        // Translate (skip alignment — let the Reader handle it when the user opens the book)
+        const results = await translatePageFast(
           pageParagraphs,
           book.sourceLanguage,
           book.targetLanguage
@@ -373,65 +391,79 @@ export default function LibraryPage() {
         );
       }
 
-      // Detect content start for EPUB files
-      let contentStartPage = 0;
-      if (isEpub && paragraphs.length >= 10) {
+      // Detect content start + background translate (async, don't block import)
+      const postImportWork = async () => {
+        setProcessingBookIds(prev => new Set(prev).add(book.id));
         try {
-          // Flatten TOC labels
-          const tocLabels: string[] = [];
-          function flattenToc(items: TOCItem[]) {
-            for (const item of items) {
-              tocLabels.push(item.label);
-              if (item.subitems) flattenToc(item.subitems);
+          // Detect content start for EPUB files
+          let contentStartPage = 0;
+          if (isEpub && paragraphs.length >= 10) {
+            updateStatus(book.id, 'Detecting content start...');
+            try {
+              const tocLabels: string[] = [];
+              function flattenToc(items: TOCItem[]) {
+                for (const item of items) {
+                  tocLabels.push(item.label);
+                  if (item.subitems) flattenToc(item.subitems);
+                }
+              }
+              if (toc) flattenToc(toc);
+
+              let detectParagraphs: { index: number; text: string; elementType?: string }[];
+
+              if (tocLabels.length > 0) {
+                detectParagraphs = paragraphs.slice(0, 500)
+                  .filter(p => p.elementType === 'heading' || p.elementType === 'title')
+                  .map(p => ({
+                    index: p.index,
+                    text: p.originalText,
+                    elementType: p.elementType
+                  }));
+              } else {
+                detectParagraphs = paragraphs.slice(0, 80).map(p => ({
+                  index: p.index,
+                  text: p.originalText.slice(0, 150),
+                  elementType: p.elementType
+                }));
+              }
+
+              const result = await detectContentStart(detectParagraphs, tocLabels);
+
+              if (result.contentStartIndex > 0) {
+                book.contentStartIndex = result.contentStartIndex;
+                await storageService.saveBook(book);
+                updateBook(book.id, { contentStartIndex: result.contentStartIndex });
+
+                const allPages = calculatePages(paragraphs);
+                contentStartPage = allPages.findIndex(
+                  p => p.endParagraphIdx > result.contentStartIndex
+                );
+                if (contentStartPage < 0) contentStartPage = 0;
+
+                console.log(`[Import] Content starts at paragraph ${result.contentStartIndex} (page ${contentStartPage + 1}): "${result.label}"`);
+              }
+            } catch (error) {
+              console.warn('[Import] Content start detection failed, using page 1:', error);
             }
           }
-          if (toc) flattenToc(toc);
 
-          // Strategy 1 (has TOC): Send heading/title paragraphs only — the LLM
-          // matches them against TOC labels to find the first real chapter.
-          // Strategy 2 (no TOC): Send first 80 paragraphs, truncated to 150 chars.
-          let detectParagraphs: { index: number; text: string; elementType?: string }[];
-
-          if (tocLabels.length > 0) {
-            // Send all heading/title paragraphs from the first 500 paragraphs
-            detectParagraphs = paragraphs.slice(0, 500)
-              .filter(p => p.elementType === 'heading' || p.elementType === 'title')
-              .map(p => ({
-                index: p.index,
-                text: p.originalText,
-                elementType: p.elementType
-              }));
-          } else {
-            // No TOC: send first 80 paragraphs, truncated
-            detectParagraphs = paragraphs.slice(0, 80).map(p => ({
-              index: p.index,
-              text: p.originalText.slice(0, 150),
-              elementType: p.elementType
-            }));
-          }
-
-          const result = await detectContentStart(detectParagraphs, tocLabels);
-
-          if (result.contentStartIndex > 0) {
-            book.contentStartIndex = result.contentStartIndex;
-            await storageService.saveBook(book);
-            updateBook(book.id, { contentStartIndex: result.contentStartIndex });
-
-            const allPages = calculatePages(paragraphs);
-            contentStartPage = allPages.findIndex(
-              p => p.endParagraphIdx > result.contentStartIndex
-            );
-            if (contentStartPage < 0) contentStartPage = 0;
-
-            console.log(`[Import] Content starts at paragraph ${result.contentStartIndex} (page ${contentStartPage + 1}): "${result.label}"`);
-          }
-        } catch (error) {
-          console.warn('[Import] Content start detection failed, using page 1:', error);
+          // Background translation
+          await startBackgroundTranslation(book, paragraphs, contentStartPage);
+        } finally {
+          setProcessingBookIds(prev => {
+            const next = new Set(prev);
+            next.delete(book.id);
+            return next;
+          });
+          setProcessingStatus(prev => {
+            const next = new Map(prev);
+            next.delete(book.id);
+            return next;
+          });
         }
-      }
+      };
 
-      // Start background translation (don't await - runs async)
-      startBackgroundTranslation(book, paragraphs, contentStartPage);
+      postImportWork();
     } catch (error) {
       console.error('Failed to import file:', error);
       const message = getErrorMessage(error);
@@ -491,6 +523,8 @@ export default function LibraryPage() {
           books={books}
           onOpenBook={handleOpenBook}
           onDeleteBook={handleDeleteBook}
+          processingBookIds={processingBookIds}
+          processingStatus={processingStatus}
         />
       </main>
 

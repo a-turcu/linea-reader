@@ -8,22 +8,32 @@ interface BookCardProps {
   book: Book;
   onOpen: (book: Book) => void;
   onDelete: (book: Book) => void;
+  isProcessing?: boolean;
+  processingStatus?: string;
 }
 
 function getLang(code: string) {
   return SUPPORTED_LANGUAGES.find(l => l.code === code);
 }
 
-export default function BookCard({ book, onOpen, onDelete }: BookCardProps) {
+export default function BookCard({ book, onOpen, onDelete, isProcessing, processingStatus }: BookCardProps) {
   const progressPercent = Math.round(book.progress * 100);
 
   return (
-    <div className="card bg-base-200 shadow-md hover:shadow-lg transition-shadow h-full">
+    <div className="card bg-base-200 shadow-md hover:shadow-lg transition-shadow h-full relative">
+      {/* Processing overlay */}
+      {isProcessing && (
+        <div className="absolute inset-0 z-10 bg-base-200/80 backdrop-blur-[1px] rounded-2xl flex flex-col items-center justify-center gap-2">
+          <span className="loading loading-spinner loading-md text-primary"></span>
+          <span className="text-xs text-base-content/60 font-medium">{processingStatus || 'Preparing book...'}</span>
+        </div>
+      )}
+
       <div className="card-body p-4 flex flex-col">
         {/* Book cover or icon placeholder */}
         <div
-          className="w-full h-40 bg-base-300 rounded-lg flex items-center justify-center cursor-pointer hover:bg-base-100 transition-colors shrink-0 overflow-hidden"
-          onClick={() => onOpen(book)}
+          className={`w-full h-40 bg-base-300 rounded-lg flex items-center justify-center transition-colors shrink-0 overflow-hidden ${isProcessing ? 'pointer-events-none' : 'cursor-pointer hover:bg-base-100'}`}
+          onClick={() => !isProcessing && onOpen(book)}
         >
           {book.coverImageUrl ? (
             <img
@@ -38,8 +48,8 @@ export default function BookCard({ book, onOpen, onDelete }: BookCardProps) {
 
         {/* Title and author */}
         <h3
-          className="card-title text-sm mt-2 cursor-pointer hover:text-primary line-clamp-2"
-          onClick={() => onOpen(book)}
+          className={`card-title text-sm mt-2 line-clamp-2 ${isProcessing ? 'pointer-events-none' : 'cursor-pointer hover:text-primary'}`}
+          onClick={() => !isProcessing && onOpen(book)}
         >
           {book.title}
         </h3>
@@ -78,6 +88,7 @@ export default function BookCard({ book, onOpen, onDelete }: BookCardProps) {
         <div className="card-actions justify-end mt-2">
           <button
             className="btn btn-ghost btn-xs text-error"
+            disabled={isProcessing}
             onClick={(e) => {
               e.stopPropagation();
               onDelete(book);
