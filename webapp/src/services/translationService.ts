@@ -100,7 +100,7 @@ export interface TranslationContext {
 }
 
 /**
- * Translate a paragraph using the server's /translate-paragraph endpoint.
+ * Translate a paragraph using the /translate endpoint.
  * Uses Groq LLM for T4T translation.
  *
  * @param signal Optional AbortSignal to cancel the request
@@ -140,9 +140,6 @@ export async function translateParagraph(
 
   const data: TranslateParagraphResponse = await response.json();
 
-  // Fix orphaned punctuation sentences from server's spaCy splitting.
-  // spaCy sometimes splits leading quotes (e.g. ') as separate "sentences",
-  // causing translation numbering to shift. Merge them into the next sentence.
   const fixedSentences = data.sentences;
 
   // Convert raw response to our internal format with alignment groups (or null)
@@ -687,7 +684,7 @@ export async function translatePage(
     if (i < includedParagraphs.length - 1) pos += 2; // "\n\n" separator
   }
 
-  // Call the server's translate-paragraph endpoint
+  // Call the translate endpoint
   const translation = await translateParagraph(combinedText, sourceLang, targetLang, signal, context);
 
   // Match sentences to paragraphs using positional matching
