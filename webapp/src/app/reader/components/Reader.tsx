@@ -109,7 +109,7 @@ export default function Reader({ bookId }: ReaderProps) {
   const unsyncedTranslationsRef = useRef<Set<number>>(new Set());
 
   // Guard to auto-translate only once on mount
-  const hasAutoTranslatedRef = useRef(false);
+
 
   const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
   const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
@@ -672,21 +672,6 @@ export default function Reader({ bookId }: ReaderProps) {
     }
   }, [content, book, pageTranslationStates, translatePageContent]);
 
-  // Auto-translate current page on mount if untranslated
-  // This replaces the old library-page background translation that couldn't update Reader state
-  useEffect(() => {
-    if (isLoading || !book || !content || pages.length === 0 || hasAutoTranslatedRef.current) return;
-
-    const state = pageTranslationStates.get(currentPage);
-    if (state === 'untranslated' || state === 'partial' || !state) {
-      hasAutoTranslatedRef.current = true;
-      // Set activity eagerly to suppress the "translate this page" banner
-      // before handleTranslateRange has a chance to set page state to 'translating'
-      setTranslationActivity({ pageIndex: currentPage, phase: 'translating' });
-      const endPage = Math.min(currentPage + PAGES_PER_BATCH - 1, pages.length - 1);
-      handleTranslateRange(currentPage, endPage);
-    }
-  }, [isLoading, book, content, pages, currentPage, pageTranslationStates, handleTranslateRange]);
 
   // Translate current page + next N pages
   const handleTranslateNext = useCallback((numPages: number = PAGES_PER_BATCH) => {
