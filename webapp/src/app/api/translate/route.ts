@@ -49,8 +49,17 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  let body;
   try {
-    const body = await request.json();
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: 'Invalid JSON in request body' },
+      { status: 400 }
+    );
+  }
+
+  try {
     const { text, source_lang, target_lang, book_title, page_number } = body;
 
     if (!text || !source_lang || !target_lang) {
