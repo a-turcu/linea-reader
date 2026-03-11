@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
+import Logo from '@/components/Logo'
 
 export default function SignupPage() {
   const [email, setEmail] = useState('')
@@ -40,7 +41,10 @@ export default function SignupPage() {
       <div className="min-h-screen bg-base-100 flex items-center justify-center p-4">
         <div className="card bg-base-200 w-full max-w-sm shadow-xl">
           <div className="card-body text-center">
-            <h1 className="card-title text-2xl justify-center mb-2">Check Your Email</h1>
+            <div className="flex justify-center mb-2">
+              <Logo variant="full" height={48} />
+            </div>
+            <h2 className="card-title text-xl justify-center mb-2">Check Your Email</h2>
             <p className="text-base-content/60">
               We sent a confirmation link to <strong>{email}</strong>.
               Click the link to activate your account.
@@ -58,7 +62,9 @@ export default function SignupPage() {
     <div className="min-h-screen bg-base-100 flex items-center justify-center p-4">
       <div className="card bg-base-200 w-full max-w-sm shadow-xl">
         <div className="card-body">
-          <h1 className="card-title text-2xl justify-center mb-2">Interlinear Reader</h1>
+          <div className="flex justify-center mb-2">
+            <Logo variant="full" height={48} />
+          </div>
           <p className="text-center text-base-content/60 text-sm mb-4">
             Create a new account
           </p>

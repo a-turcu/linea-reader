@@ -30,6 +30,10 @@ import numpy as np
 import spacy
 import threading
 
+# Import simalign at module level so torch+transformers load during server startup,
+# not mid-request (avoids memory spike killing the RunPod worker)
+from simalign import SentenceAligner
+
 # Load environment variables
 load_dotenv()
 
@@ -97,8 +101,6 @@ def get_aligner():
         # Double-check after acquiring lock
         if aligner is not None:
             return aligner
-
-        from simalign import SentenceAligner
 
         device = _get_device()
         print(f"Loading SimAlign model on {device}...", flush=True)
