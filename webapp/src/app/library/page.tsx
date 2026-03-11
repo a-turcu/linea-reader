@@ -15,6 +15,7 @@ import { trackEvent } from '@/lib/analytics';
 import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, downloadBookContentFromStorage, deleteBookStorageData, dismissDefaultBookByBookId, ensureBooksSynced } from '@/lib/db/actions';
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph, TOCItem } from '@/types/book';
+import Logo from '@/components/Logo';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
 import DeleteConfirmDialog from './components/DeleteConfirmDialog';
@@ -455,8 +456,8 @@ export default function LibraryPage() {
     <div className="min-h-screen bg-base-100">
       {/* Header */}
       <header className="navbar bg-base-200 px-4">
-        <div className="flex-1 gap-3">
-          <h1 className="text-xl font-bold">Interlinear Reader</h1>
+        <div className="flex-1 flex items-center gap-3">
+          <Logo variant="wordmark" height={24} />
           {quota && <QuotaBadge used={quota.used} limit={quota.limit} isPro={quota.isPro} />}
         </div>
         <div className="flex-none gap-2">
