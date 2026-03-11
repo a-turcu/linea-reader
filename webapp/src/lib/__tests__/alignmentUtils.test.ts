@@ -63,6 +63,13 @@ describe('normalizeQuotes', () => {
   it('leaves ASCII quotes unchanged', () => {
     expect(normalizeQuotes("'hello'")).toBe("'hello'")
   })
+
+  it('normalizes double prime and CJK quotes to ASCII double quote', () => {
+    // \u2033 double prime, \u2036 reversed double prime
+    // \u301D reversed double prime quotation mark, \u301E double prime quotation mark
+    expect(normalizeQuotes('\u2033hello\u2036')).toBe('"hello"')
+    expect(normalizeQuotes('\u301Dhello\u301E')).toBe('"hello"')
+  })
 })
 
 describe('convertSimAlignToGroups', () => {
