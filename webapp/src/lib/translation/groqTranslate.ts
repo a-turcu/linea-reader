@@ -78,6 +78,7 @@ export function mapSentencesToParagraphs(
   let searchPos = 0;
   for (const sent of sentences) {
     const normalizedOriginal = normalizeQuotes(sent.original);
+    const normalizedTranslation = normalizeQuotes(sent.translation);
     const pos = combined.indexOf(normalizedOriginal, searchPos);
     if (pos === -1) continue;
 
@@ -86,13 +87,11 @@ export function mapSentencesToParagraphs(
     // Find containing paragraph
     for (const range of ranges) {
       if (pos >= range.start && pos < range.end) {
-        const normalizedOrig = normalizeQuotes(sent.original);
-        const normalizedTrans = normalizeQuotes(sent.translation);
         result.get(range.index)!.sentences.push({
-          original: normalizedOrig,
-          t4t: normalizedTrans,
-          srcTokens: tokenize(normalizedOrig),
-          t4tTokens: tokenize(normalizedTrans),
+          original: normalizedOriginal,
+          t4t: normalizedTranslation,
+          srcTokens: tokenize(normalizedOriginal),
+          t4tTokens: tokenize(normalizedTranslation),
           t4tAlignments: null,
         });
         break;
@@ -143,7 +142,11 @@ export async function callGroqTranslate(
   }
 
   const data = await resp.json();
-  return data.choices[0].message.content;
+  const content = data.choices?.[0]?.message?.content;
+  if (!content) {
+    throw new Error('Groq API returned empty or missing content');
+  }
+  return content;
 }
 
 /**
