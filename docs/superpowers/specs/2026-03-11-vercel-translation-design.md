@@ -81,12 +81,14 @@ Accepts `TranslateParagraphRequest`, returns `TranslateParagraphResponse` — sa
 The route:
 1. Authenticates via Supabase (reuse existing auth)
 2. Checks rate limit + quota (reuse existing middleware)
-3. Splits input text on `\n\n` into paragraphs
+3. Splits input text on `\n\n` to track paragraph boundaries
 4. Sends all text to Groq in a single API call
 5. Parses `|||`-delimited response into original/translation pairs
-6. Tokenizes both sides in JS
-7. Maps sentences back to paragraphs positionally
-8. Returns response with `t4t_alignments: null`
+6. Normalizes quotes on both source and translation
+7. Tokenizes both sides in JS
+8. Maps sentences back to paragraphs positionally
+9. Increments usage quota on success (`incrementUsage(userId)`)
+10. Returns response with `t4t_alignments: null`
 
 ### Response Parsing
 
@@ -110,16 +112,21 @@ re.findall(r"[\w'-]+", text, re.UNICODE)  # then strip quotes
 function tokenize(text) {
   const raw = text.match(/[\w'-]+/gu) || [];
   return raw
-    .map(t => t.replace(/^['"]|['"]$/g, ''))
-    .filter(t => t.length > 0);
+    .map(t => {
+      const stripped = t.replace(/^['"]|['"]$/g, '');
+      if (!stripped) return null;
+      // Preserve short tokens (contractions: 's, 't, 'n) in original form
+      return stripped.length >= 2 ? stripped : t;
+    })
+    .filter(t => t !== null);
 }
 ```
 
-Tokens are used by SimAlign during the alignment phase. SimAlign works on whatever word-level tokens it receives — exact parity with Python output is not required.
+Matches the Python tokenizer's contraction handling (Dutch `'s`, `'t`, `'n` are preserved with their leading apostrophe). Tokens are used by SimAlign during the alignment phase — exact parity with Python output is not required, but contraction handling affects alignment quality for Dutch.
 
 ### Quote Normalization
 
-Same Unicode → ASCII replacements as current `normalize_quotes()` in server.py. Applied to both source and translation after parsing. The LLM already normalizes some quotes (German „", guillemets «»), and we normalize the rest.
+Port the full Python `normalize_quotes()` from server.py. The existing JS `normalizeQuotes` in `alignmentUtils.ts` is missing 4 characters vs the Python version (double-prime `\u2033`, reversed double-prime `\u2036`, CJK quotes `\u301D`, `\u301E`). Create a complete version for the Vercel route covering all characters from the Python implementation. Applied to both source and translation after parsing.
 
 ### Paragraph Boundary Preservation
 
@@ -152,7 +159,7 @@ No other new env vars. `RUNPOD_API_URL`, `RUNPOD_API_KEY` stay for alignment pro
 
 **`translationService.ts`:**
 - `translateParagraph()` / `translatePageFast()`: Change URL from `/api/translate-paragraph` to `/api/translate`
-- Remove `mergeOrphanedPunctuationSentences()` call for Vercel responses (LLM doesn't produce orphaned punctuation)
+- Skip `mergeOrphanedPunctuationSentences()` when response comes from Vercel route (LLM doesn't produce orphaned punctuation). Keep it for RunPod fallback path.
 - Everything else unchanged — same request type, same response type, same two-phase flow
 
 **`alignTranslations()`**: No changes. Still sends tokens to `/api/align-sentences` (proxied to RunPod).
@@ -162,7 +169,7 @@ No other new env vars. `RUNPOD_API_URL`, `RUNPOD_API_KEY` stay for alignment pro
 - **Groq API failure**: Return 502 with error message
 - **All lines fail to parse**: Return 502 — "Translation response could not be parsed"
 - **Partial parse failure**: Return successful response with parsed sentences, log skipped lines
-- **Timeout**: `export const maxDuration = 300` (Hobby plan max)
+- **Timeout**: `export const maxDuration = 300` (Hobby plan max with Fluid Compute enabled)
 
 ## What Doesn't Change
 
