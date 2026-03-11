@@ -2,12 +2,12 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/client'
-import { GoogleSignInButton } from '@/components/GoogleSignInButton'
+import { signupWithInviteCode } from './actions'
 
 export default function SignupPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [inviteCode, setInviteCode] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
@@ -17,17 +17,10 @@ export default function SignupPage() {
     setError(null)
     setLoading(true)
 
-    const supabase = createClient()
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
-      },
-    })
+    const result = await signupWithInviteCode(email, password, inviteCode)
 
-    if (error) {
-      setError(error.message)
+    if (result.error) {
+      setError(result.error)
       setLoading(false)
       return
     }
@@ -60,11 +53,27 @@ export default function SignupPage() {
       <div className="card bg-base-200 w-full max-w-sm shadow-xl">
         <div className="card-body">
           <h1 className="card-title text-2xl justify-center mb-2">Interlinear Reader</h1>
-          <p className="text-center text-base-content/60 text-sm mb-4">
+          <div className="badge badge-primary badge-outline mx-auto">Private Beta</div>
+          <p className="text-center text-base-content/60 text-sm mb-4 mt-2">
             Create a new account
           </p>
 
           <form onSubmit={handleSignup} className="space-y-4">
+            <div className="form-control">
+              <label className="label">
+                <span className="label-text">Invite Code</span>
+              </label>
+              <input
+                type="text"
+                className="input input-bordered w-full"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+                placeholder="Enter your invite code"
+                required
+                autoFocus
+              />
+            </div>
+
             <div className="form-control">
               <label className="label">
                 <span className="label-text">Email</span>
@@ -75,7 +84,6 @@ export default function SignupPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                autoFocus
               />
             </div>
 
@@ -113,8 +121,7 @@ export default function SignupPage() {
             </button>
           </form>
 
-          <div className="divider text-xs text-base-content/40">or</div>
-          <GoogleSignInButton />
+          {/* Google OAuth hidden during private beta */}
 
           <p className="text-center text-sm mt-4">
             Already have an account?{' '}

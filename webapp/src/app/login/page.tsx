@@ -4,7 +4,7 @@ import { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
-import { GoogleSignInButton } from '@/components/GoogleSignInButton'
+// import { GoogleSignInButton } from '@/components/GoogleSignInButton'
 
 function LoginContent() {
   const router = useRouter()
@@ -85,8 +85,7 @@ function LoginContent() {
             </button>
           </form>
 
-          <div className="divider text-xs text-base-content/40">or</div>
-          <GoogleSignInButton />
+          {/* Google OAuth hidden during private beta */}
 
           <p className="text-center text-sm mt-4">
             Don&apos;t have an account?{' '}
