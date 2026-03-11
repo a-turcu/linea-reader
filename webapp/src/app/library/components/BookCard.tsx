@@ -20,7 +20,7 @@ export default function BookCard({ book, onOpen, onDelete, isProcessing, process
   const progressPercent = Math.round(book.progress * 100);
 
   return (
-    <div className="card bg-base-200 shadow-md hover:shadow-lg transition-shadow h-full relative">
+    <div className="card bg-base-200 shadow-md hover:shadow-lg hover:-translate-y-1 transition-all duration-200 h-full relative">
       {/* Processing overlay */}
       {isProcessing && (
         <div className="absolute inset-0 z-10 bg-base-200/80 backdrop-blur-[1px] rounded-2xl flex flex-col items-center justify-center gap-2">

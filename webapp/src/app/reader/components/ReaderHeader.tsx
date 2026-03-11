@@ -61,7 +61,7 @@ export default function ReaderHeader({
       {/* Left tools */}
       <div className="flex items-center gap-1">
         <button
-          className="btn btn-ghost btn-sm btn-square"
+          className="btn btn-ghost btn-sm btn-square hover:bg-base-content/15"
           onClick={onToggleSidebar}
           title="Table of contents (M)"
           data-tutorial="toc-sidebar"
@@ -71,7 +71,7 @@ export default function ReaderHeader({
 
         <Link
           href="/library"
-          className="btn btn-ghost btn-sm btn-square"
+          className="btn btn-ghost btn-sm btn-square hover:bg-base-content/15"
           title="Back to library"
         >
           <ArrowLeft className="w-[18px] h-[18px]" />
@@ -113,7 +113,7 @@ export default function ReaderHeader({
       <div className="flex items-center gap-1">
         {onOpenTranslateModal && (
           <button
-            className="btn btn-sm btn-square btn-ghost"
+            className="btn btn-sm btn-square btn-ghost hover:bg-base-content/15"
             onClick={onOpenTranslateModal}
             disabled={isTranslating}
             title="Translate pages ahead"
@@ -125,7 +125,7 @@ export default function ReaderHeader({
 
         {onRetranslate && (
           <button
-            className="btn btn-sm btn-square btn-ghost"
+            className="btn btn-sm btn-square btn-ghost hover:bg-base-content/15"
             onClick={onRetranslate}
             disabled={isTranslating}
             title="Retranslate current page"
@@ -150,7 +150,7 @@ export default function ReaderHeader({
         </div>
 
         <button
-          className="btn btn-ghost btn-sm btn-square"
+          className="btn btn-ghost btn-sm btn-square hover:bg-base-content/15"
           onClick={startReaderTutorial}
           title="Show tutorial"
         >
@@ -158,7 +158,7 @@ export default function ReaderHeader({
         </button>
 
         <button
-          className="btn btn-sm btn-square btn-ghost"
+          className="btn btn-sm btn-square btn-ghost hover:bg-base-content/15"
           onClick={onToggleFullscreen}
           title={isFullscreen ? 'Exit fullscreen (F)' : 'Enter fullscreen (F)'}
         >

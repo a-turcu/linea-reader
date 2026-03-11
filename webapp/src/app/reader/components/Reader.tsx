@@ -857,51 +857,63 @@ export default function Reader({ bookId }: ReaderProps) {
         onToggleSidebar={toggleSidebar}
       />
 
-      {/* Top banners - stack in a fixed column, slide down with toolbar */}
-      {(quotaExceeded || showSkipBanner || (currentPageNeedsTranslation && !isCurrentPageLoading && !translationActivity)) && (
+      {/* Skip to content pill - top center */}
+      {showSkipBanner && (
         <div
-          className={`fixed left-0 right-0 z-30 flex flex-col transition-all duration-300 ease-in-out
+          className={`fixed left-1/2 z-30 transition-all duration-300 ease-in-out
+            ${effectiveTopVisible ? 'top-14' : 'top-3'}`}
+          style={{ animation: 'pillIn 0.3s ease-out forwards' }}
+        >
+          <div className="flex items-center gap-3 px-5 py-2.5 rounded-full bg-base-300/88 backdrop-blur-lg border border-base-content/8 shadow-lg">
+            <span className="text-sm text-base-content/75 whitespace-nowrap">
+              Content starts on page {contentStartPage + 1}
+            </span>
+            <button
+              className="px-4 py-1.5 rounded-full bg-accent text-accent-content text-xs font-medium whitespace-nowrap hover:brightness-110 transition-all"
+              onClick={handleSkipToContent}
+            >
+              Skip to content
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Quota exceeded banner - stays as full-width bar (different category: error/warning) */}
+      {quotaExceeded && (
+        <div
+          className={`fixed left-0 right-0 z-30 transition-all duration-300 ease-in-out
             ${effectiveTopVisible ? 'top-11' : 'top-0'}`}
         >
-          {/* Skip to content banner */}
-          {showSkipBanner && (
-            <div className="px-6 py-2.5 bg-info/15 border-b border-info/25 backdrop-blur-sm flex items-center justify-between">
-              <span className="text-sm font-medium text-base-content/80">
-                Content starts on page {contentStartPage + 1}.
-              </span>
-              <button
-                className="btn btn-sm btn-info text-white"
-                onClick={handleSkipToContent}
-              >
-                Skip to content
-              </button>
-            </div>
-          )}
+          <div className="px-6 py-3 bg-warning/10 border-b border-warning/20 backdrop-blur-sm">
+            <span className="text-sm font-medium text-warning-content">Monthly translation limit reached</span>
+            <p className="text-xs text-base-content/60 mt-0.5">
+              You&apos;ve used your 50 free page translations for this month. Your quota resets at the start of next month.
+            </p>
+          </div>
+        </div>
+      )}
 
-          {/* Quota exceeded banner */}
-          {quotaExceeded && (
-            <div className="px-6 py-3 bg-warning/10 border-b border-warning/20 backdrop-blur-sm">
-              <span className="text-sm font-medium text-warning-content">Monthly translation limit reached</span>
-              <p className="text-xs text-base-content/60 mt-0.5">
-                You&apos;ve used your 50 free page translations for this month. Your quota resets at the start of next month.
-              </p>
-            </div>
-          )}
-
-          {/* Translate prompt banner - hidden while any translation is in progress */}
-          {currentPageNeedsTranslation && !isCurrentPageLoading && !translationActivity && (
-            <div data-tutorial="translate-prompt" className="px-6 py-2.5 bg-primary/15 border-b border-primary/25 backdrop-blur-sm flex items-center justify-between">
-              <span className="text-sm font-medium text-base-content/80">This page hasn&apos;t been translated yet.</span>
-              <button
-                className="btn btn-sm btn-primary text-white"
-                onClick={() => handleTranslateNext(PAGES_PER_BATCH)}
-              >
-                {translateAheadCount <= 1
-                  ? 'Translate this page'
-                  : `Translate ahead (${translateAheadCount} pages)`}
-              </button>
-            </div>
-          )}
+      {/* Translate now pill - bottom center (more prominent CTA) */}
+      {currentPageNeedsTranslation && !isCurrentPageLoading && !translationActivity && (
+        <div
+          data-tutorial="translate-prompt"
+          className={`fixed left-1/2 z-30 transition-all duration-300 ease-in-out
+            ${effectiveBottomVisible ? 'bottom-14' : 'bottom-3'}`}
+          style={{ animation: 'pillIn 0.3s ease-out forwards' }}
+        >
+          <div className="flex items-center gap-3 px-5 py-2.5 rounded-full bg-base-300/88 backdrop-blur-lg border border-base-content/8 shadow-lg">
+            <span className="text-sm text-base-content/75 whitespace-nowrap">
+              This page hasn&apos;t been translated yet
+            </span>
+            <button
+              className="px-5 py-2 rounded-full bg-primary text-primary-content text-xs font-semibold whitespace-nowrap shadow-md shadow-primary/25 hover:brightness-110 transition-all"
+              onClick={() => handleTranslateNext(PAGES_PER_BATCH)}
+            >
+              {translateAheadCount <= 1
+                ? 'Translate this page'
+                : `Translate ahead (${translateAheadCount} pages)`}
+            </button>
+          </div>
         </div>
       )}
 
@@ -932,18 +944,19 @@ export default function Reader({ bookId }: ReaderProps) {
         </div>
       </main>
 
-      {/* End-of-content translation prompt - slides up with bottom bar */}
+      {/* Translate ahead pill - bottom center (standard CTA) */}
       {showTranslateMorePrompt && !currentPageNeedsTranslation && !isAnyTranslationActive && (
-        <div className={`fixed left-0 right-0 z-30 px-8 py-2 bg-info/15 border-t border-info/25 backdrop-blur-sm
-          transition-all duration-300 ease-in-out
-          ${effectiveBottomVisible ? 'bottom-11' : 'bottom-0'}`}
+        <div
+          className={`fixed left-1/2 z-30 transition-all duration-300 ease-in-out
+            ${effectiveBottomVisible ? 'bottom-14' : 'bottom-3'}`}
+          style={{ animation: 'pillIn 0.3s ease-out forwards' }}
         >
-          <div className="max-w-6xl mx-auto flex items-center justify-between">
-            <span className="text-sm font-medium text-base-content/60">
-              You&apos;ve reached the end of translated content.
+          <div className="flex items-center gap-3 px-5 py-2.5 rounded-full bg-base-300/88 backdrop-blur-lg border border-base-content/8 shadow-lg">
+            <span className="text-sm text-base-content/75 whitespace-nowrap">
+              You&apos;ve reached the end of translated content
             </span>
             <button
-              className="btn btn-sm btn-info text-white"
+              className="px-4 py-1.5 rounded-full bg-primary text-primary-content text-xs font-medium whitespace-nowrap hover:brightness-110 transition-all"
               onClick={handleTranslateMore}
             >
               Translate ahead ({Math.min(PAGES_PER_BATCH, pages.length - 1 - lastTranslatedPage)} pages)

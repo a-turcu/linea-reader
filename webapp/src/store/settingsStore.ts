@@ -5,7 +5,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type FontFamily = 'serif' | 'sans-serif' | 'monospace';
+export type FontFamily = 'serif' | 'sans-serif';
 
 interface SettingsState {
   // Language settings
@@ -35,9 +35,8 @@ interface SettingsState {
 
 // Font family CSS mappings
 export const FONT_FAMILIES: Record<FontFamily, string> = {
-  'serif': 'Georgia, "Times New Roman", serif',
-  'sans-serif': 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-  'monospace': '"Fira Code", Consolas, "Courier New", monospace',
+  'serif': 'var(--font-literata), Georgia, serif',
+  'sans-serif': 'var(--font-inter), system-ui, sans-serif',
 };
 
 // Font size limits
@@ -77,7 +76,16 @@ export const useSettingsStore = create<SettingsState>()(
       setPreloadPages: (pages) => set({ preloadPages: pages })
     }),
     {
-      name: 'settings-storage'
+      name: 'settings-storage',
+      version: 1,
+      // Migrate users who had 'monospace' selected (removed option)
+      migrate: (persisted: unknown, _version: number) => {
+        const state = persisted as Partial<SettingsState>;
+        if (state.fontFamily && !(state.fontFamily in FONT_FAMILIES)) {
+          state.fontFamily = 'serif';
+        }
+        return state as SettingsState;
+      },
     }
   )
 );

@@ -34,12 +34,12 @@ function LoginContent() {
   }
 
   return (
-    <div className="min-h-screen bg-base-100 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-base-100 flex flex-col items-center justify-center p-4">
+      <div className="flex justify-center mb-8" style={{ animation: 'fadeIn 0.8s ease-out' }}>
+        <Logo variant="full" height={120} />
+      </div>
       <div className="card bg-base-200 w-full max-w-sm shadow-xl">
         <div className="card-body">
-          <div className="flex justify-center mb-2">
-            <Logo variant="full" height={64} />
-          </div>
           <p className="text-center text-base-content/60 text-sm mb-4">
             Sign in to your account
           </p>
