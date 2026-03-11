@@ -88,7 +88,7 @@ export default function FontSettingsPanel({ isOpen, onClose }: FontSettingsPanel
               }`}
               style={{ fontFamily: FONT_FAMILIES[family] }}
             >
-              {family === 'serif' ? 'Literata' : 'Inter'}
+              {family === 'serif' ? 'Serif (Literata)' : 'Sans (Inter)'}
             </button>
           ))}
         </div>
