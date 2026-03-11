@@ -25,7 +25,7 @@ export default function SidebarMenu({
   onClose,
   onNavigate,
 }: SidebarMenuProps) {
-  const [expandedItems, setExpandedItems] = useState<Set<number>>(new Set());
+  const [userExpandedItems, setUserExpandedItems] = useState<Set<number>>(new Set());
   const sidebarRef = useRef<HTMLDivElement>(null);
   const activeItemRef = useRef<HTMLButtonElement>(null);
 
@@ -35,18 +35,14 @@ export default function SidebarMenu({
     [currentPage, tocMapping, toc]
   );
 
-  // Auto-expand ancestors of active item
-  useEffect(() => {
-    if (activeTocId === null) return;
-    const ancestors = getAncestorIds(activeTocId, toc);
-    if (ancestors.length > 0) {
-      setExpandedItems(prev => {
-        const next = new Set(prev);
-        for (const id of ancestors) next.add(id);
-        return next;
-      });
+  // Merge user-toggled expansions with auto-expanded ancestors of active item
+  const expandedItems = useMemo(() => {
+    const merged = new Set(userExpandedItems);
+    if (activeTocId !== null) {
+      for (const id of getAncestorIds(activeTocId, toc)) merged.add(id);
     }
-  }, [activeTocId, toc]);
+    return merged;
+  }, [userExpandedItems, activeTocId, toc]);
 
   // Scroll active item into view when sidebar opens
   useEffect(() => {
@@ -69,7 +65,7 @@ export default function SidebarMenu({
   }, [isOpen, onClose]);
 
   const toggleExpanded = useCallback((id: number) => {
-    setExpandedItems(prev => {
+    setUserExpandedItems(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
