@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
 import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
-import { translatePage, warmupServer, detectContentStart } from '@/services/translationService';
+import { translatePage, warmupServer, waitForServer, detectContentStart } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
@@ -23,6 +23,7 @@ import DeleteConfirmDialog from './components/DeleteConfirmDialog';
 import DuplicateBookDialog from './components/DuplicateBookDialog';
 import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
+import WelcomeModal from './components/WelcomeModal';
 
 function ThemeToggle() {
   const { theme, setTheme } = useSettingsStore();
@@ -49,6 +50,7 @@ export default function LibraryPage() {
   const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean } | null>(null);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
+  const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
   const isSyncingRef = useRef(false);
 
   // Load books: merge local IndexedDB with server-side book list
@@ -115,10 +117,17 @@ export default function LibraryPage() {
               lastPage: sb.lastPage ?? 0,
               format: (sb.format as 'epub' | 'txt') ?? 'txt',
               coverImageUrl: sb.coverUrl ?? undefined,
+              hash: sb.hash ?? undefined,
+              translationHidden: sb.translationHidden ?? undefined,
             };
 
+            // Ensure content bookId matches the synced book's ID
+            // (may differ if server resolved a different canonical ID via hash dedup)
+            const typedContent = content as BookContent;
+            typedContent.bookId = sb.bookId;
+
             await storageService.saveBook(book);
-            await storageService.saveBookContent(content as BookContent);
+            await storageService.saveBookContent(typedContent);
             addBook(book);
             synced++;
             setSyncStatus(`Synced ${synced} book${synced > 1 ? 's' : ''}...`);
@@ -141,6 +150,71 @@ export default function LibraryPage() {
       console.error('Failed to fetch quota:', err)
     )
   }, [])
+
+  // Resume background translation for books that were interrupted (e.g. page refresh)
+  const resumedRef = useRef(false);
+  useEffect(() => {
+    if (isLoading || resumedRef.current) return;
+    resumedRef.current = true;
+
+    const processingBooks = books.filter(b => b.processing);
+    if (processingBooks.length === 0) return;
+
+    for (const book of processingBooks) {
+      (async () => {
+        try {
+          const content = await storageService.getBookContent(book.id);
+          if (!content) {
+            // No content — just clear the flag
+            updateBook(book.id, { processing: false });
+            return;
+          }
+
+          const paragraphs = content.paragraphs;
+          const pages = calculatePages(paragraphs);
+          const contentStartPage = book.contentStartIndex
+            ? Math.max(0, pages.findIndex(p => p.endParagraphIdx > book.contentStartIndex!))
+            : 0;
+
+          // Find first page without translations to resume from
+          let resumeFromPage = contentStartPage;
+          for (let i = contentStartPage; i < Math.min(contentStartPage + INITIAL_PAGES_TO_TRANSLATE, pages.length); i++) {
+            const range = getParagraphsForPage(pages, i);
+            if (!range) continue;
+            const firstParaIndex = paragraphs[range.start]?.index;
+            if (firstParaIndex === undefined) continue;
+            const existing = await storageService.getTranslation(book.id, firstParaIndex);
+            if (!existing) break;
+            resumeFromPage = i + 1;
+          }
+
+          const endPage = Math.min(contentStartPage + INITIAL_PAGES_TO_TRANSLATE, pages.length);
+          if (resumeFromPage >= endPage) {
+            // All pages already translated — just clear the flag
+            book.processing = false;
+            await storageService.saveBook(book);
+            updateBook(book.id, { processing: false });
+            return;
+          }
+
+          console.log(`[Resume] Resuming translation for "${book.title}" from page ${resumeFromPage + 1}`);
+          await startBackgroundTranslation(book, paragraphs, resumeFromPage);
+        } catch (error) {
+          console.error(`[Resume] Failed to resume translation for "${book.title}":`, error);
+        } finally {
+          book.processing = false;
+          await storageService.saveBook(book);
+          updateBook(book.id, { processing: false });
+          setProcessingStatus(prev => {
+            const next = new Map(prev);
+            next.delete(book.id);
+            return next;
+          });
+        }
+      })();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading]);
 
   const handleOpenBook = (book: Book) => {
     router.push(`/reader?bookId=${book.id}`);
@@ -184,6 +258,10 @@ export default function LibraryPage() {
   // Number of pages to translate on initial import
   const INITIAL_PAGES_TO_TRANSLATE = 5;
 
+  const updateStatus = (bookId: string, status: string) => {
+    setProcessingStatus(prev => new Map(prev).set(bookId, status));
+  };
+
   // Start translation in background after import (first 5 pages only)
   const startBackgroundTranslation = async (
     book: Book,
@@ -192,15 +270,27 @@ export default function LibraryPage() {
   ) => {
     console.log(`[Background] Starting translation for "${book.title}"...`);
 
+    // Wait for server to be ready before translating (handles cold starts)
+    updateStatus(book.id, 'Warming up server...');
+    const serverReady = await waitForServer();
+    if (!serverReady) {
+      console.warn(`[Background] Server not ready, skipping initial translation for "${book.title}"`);
+      return;
+    }
+
     const pages = calculatePages(paragraphs);
     const startPage = Math.min(startFromPage, pages.length - 1);
     const endPage = Math.min(startPage + INITIAL_PAGES_TO_TRANSLATE, pages.length);
+    const totalPages = endPage - startPage;
     console.log(`[Background] Book has ${pages.length} pages, translating pages ${startPage + 1}–${endPage}`);
 
     for (let pageIndex = startPage; pageIndex < endPage; pageIndex++) {
       try {
         const range = getParagraphsForPage(pages, pageIndex);
         if (!range) continue;
+
+        const pageNum = pageIndex - startPage + 1;
+        updateStatus(book.id, `Translating page ${pageNum}/${totalPages}...`);
 
         // Get paragraphs for this page
         const pageParagraphs = paragraphs
@@ -209,7 +299,7 @@ export default function LibraryPage() {
 
         console.log(`[Background] Translating page ${pageIndex + 1}/${endPage} (${pageParagraphs.length} paragraphs)...`);
 
-        // Translate
+        // Translate with alignment so the book is fully ready when opened
         const results = await translatePage(
           pageParagraphs,
           book.sourceLanguage,
@@ -334,6 +424,7 @@ export default function LibraryPage() {
         description,
         series,
         seriesIndex,
+        processing: true,
       };
 
       // Create book content
@@ -352,7 +443,7 @@ export default function LibraryPage() {
         throw new ImportError('Failed to save book to storage', 'STORAGE_ERROR');
       }
 
-      // Update store
+      // Add to store (book.processing is already true, so it renders locked)
       addBook(book);
       trackEvent('book_imported', { format: book.format, language: book.sourceLanguage });
 
@@ -389,65 +480,77 @@ export default function LibraryPage() {
         );
       }
 
-      // Detect content start for EPUB files
-      let contentStartPage = 0;
-      if (isEpub && paragraphs.length >= 10) {
+      // Detect content start + background translate (async, don't block import)
+      const postImportWork = async () => {
         try {
-          // Flatten TOC labels
-          const tocLabels: string[] = [];
-          function flattenToc(items: TOCItem[]) {
-            for (const item of items) {
-              tocLabels.push(item.label);
-              if (item.subitems) flattenToc(item.subitems);
+          // Detect content start for EPUB files
+          let contentStartPage = 0;
+          if (isEpub && paragraphs.length >= 10) {
+            updateStatus(book.id, 'Detecting content start...');
+            try {
+              const tocLabels: string[] = [];
+              function flattenToc(items: TOCItem[]) {
+                for (const item of items) {
+                  tocLabels.push(item.label);
+                  if (item.subitems) flattenToc(item.subitems);
+                }
+              }
+              if (toc) flattenToc(toc);
+
+              let detectParagraphs: { index: number; text: string; elementType?: string }[];
+
+              if (tocLabels.length > 0) {
+                detectParagraphs = paragraphs.slice(0, 500)
+                  .filter(p => p.elementType === 'heading' || p.elementType === 'title')
+                  .map(p => ({
+                    index: p.index,
+                    text: p.originalText,
+                    elementType: p.elementType
+                  }));
+              } else {
+                detectParagraphs = paragraphs.slice(0, 80).map(p => ({
+                  index: p.index,
+                  text: p.originalText.slice(0, 150),
+                  elementType: p.elementType
+                }));
+              }
+
+              const result = await detectContentStart(detectParagraphs, tocLabels);
+
+              if (result.contentStartIndex > 0) {
+                book.contentStartIndex = result.contentStartIndex;
+                await storageService.saveBook(book);
+                updateBook(book.id, { contentStartIndex: result.contentStartIndex });
+
+                const allPages = calculatePages(paragraphs);
+                contentStartPage = allPages.findIndex(
+                  p => p.endParagraphIdx > result.contentStartIndex
+                );
+                if (contentStartPage < 0) contentStartPage = 0;
+
+                console.log(`[Import] Content starts at paragraph ${result.contentStartIndex} (page ${contentStartPage + 1}): "${result.label}"`);
+              }
+            } catch (error) {
+              console.warn('[Import] Content start detection failed, using page 1:', error);
             }
           }
-          if (toc) flattenToc(toc);
 
-          // Strategy 1 (has TOC): Send heading/title paragraphs only — the LLM
-          // matches them against TOC labels to find the first real chapter.
-          // Strategy 2 (no TOC): Send first 80 paragraphs, truncated to 150 chars.
-          let detectParagraphs: { index: number; text: string; elementType?: string }[];
-
-          if (tocLabels.length > 0) {
-            // Send all heading/title paragraphs from the first 500 paragraphs
-            detectParagraphs = paragraphs.slice(0, 500)
-              .filter(p => p.elementType === 'heading' || p.elementType === 'title')
-              .map(p => ({
-                index: p.index,
-                text: p.originalText,
-                elementType: p.elementType
-              }));
-          } else {
-            // No TOC: send first 80 paragraphs, truncated
-            detectParagraphs = paragraphs.slice(0, 80).map(p => ({
-              index: p.index,
-              text: p.originalText.slice(0, 150),
-              elementType: p.elementType
-            }));
-          }
-
-          const result = await detectContentStart(detectParagraphs, tocLabels);
-
-          if (result.contentStartIndex > 0) {
-            book.contentStartIndex = result.contentStartIndex;
-            await storageService.saveBook(book);
-            updateBook(book.id, { contentStartIndex: result.contentStartIndex });
-
-            const allPages = calculatePages(paragraphs);
-            contentStartPage = allPages.findIndex(
-              p => p.endParagraphIdx > result.contentStartIndex
-            );
-            if (contentStartPage < 0) contentStartPage = 0;
-
-            console.log(`[Import] Content starts at paragraph ${result.contentStartIndex} (page ${contentStartPage + 1}): "${result.label}"`);
-          }
-        } catch (error) {
-          console.warn('[Import] Content start detection failed, using page 1:', error);
+          // Background translation
+          await startBackgroundTranslation(book, paragraphs, contentStartPage);
+        } finally {
+          // Clear processing flag (persisted in store + IndexedDB)
+          book.processing = false;
+          await storageService.saveBook(book);
+          updateBook(book.id, { processing: false });
+          setProcessingStatus(prev => {
+            const next = new Map(prev);
+            next.delete(book.id);
+            return next;
+          });
         }
-      }
+      };
 
-      // Start background translation (don't await - runs async)
-      startBackgroundTranslation(book, paragraphs, contentStartPage);
+      postImportWork();
     } catch (error) {
       console.error('Failed to import file:', error);
       const message = getErrorMessage(error);
@@ -508,6 +611,7 @@ export default function LibraryPage() {
           books={books}
           onOpenBook={handleOpenBook}
           onDeleteBook={handleDeleteBook}
+          processingStatus={processingStatus}
         />
       </main>
 
@@ -552,6 +656,9 @@ export default function LibraryPage() {
           router.push('/login')
         }}
       />
+
+      {/* Welcome modal for first-time users */}
+      <WelcomeModal />
     </div>
   );
 }

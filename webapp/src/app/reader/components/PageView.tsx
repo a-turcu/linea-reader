@@ -44,7 +44,7 @@ export default function PageView({
   if (allUntranslated) {
     return (
       <div className="h-full overflow-auto" style={baseStyle}>
-        <div className="flex gap-8" style={{ lineHeight }}>
+        <div className="flex gap-8 relative" style={{ lineHeight }}>
           <div className="flex-1">
             {paragraphs.map((para, paraIdx) => (
               <p key={paraIdx} className="mb-4">
@@ -57,6 +57,8 @@ export default function PageView({
               </p>
             ))}
           </div>
+          {/* Vertical delimiter between columns */}
+          <div className="absolute top-0 bottom-0 left-1/2 w-px bg-base-content/10" />
           <div className="flex-1 relative">
             <div className="absolute inset-0 overflow-hidden">
               <ShimmerLines paragraphCount={16} linesPerParagraph={4} animated={false} />
@@ -73,7 +75,9 @@ export default function PageView({
       className="h-full overflow-auto"
       style={baseStyle}
     >
-      <div className="grid gap-x-8" style={{ gridTemplateColumns: '1fr 1fr', lineHeight }}>
+      <div className="grid gap-x-8 relative" style={{ gridTemplateColumns: '1fr 1fr', lineHeight }}>
+        {/* Vertical delimiter between columns */}
+        <div className="absolute top-0 bottom-0 left-1/2 w-px bg-base-content/10" />
         {paragraphs.map((para, paraIdx) => (
           <React.Fragment key={paraIdx}>
             {/* Left cell - Original paragraph (always shown) */}

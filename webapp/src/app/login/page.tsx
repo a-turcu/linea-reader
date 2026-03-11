@@ -1,13 +1,15 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import Logo from '@/components/Logo'
 
-export default function LoginPage() {
+function LoginContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const [callbackError] = useState(() => searchParams.get('error'))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -70,9 +72,9 @@ export default function LoginPage() {
               />
             </div>
 
-            {error && (
+            {(error || callbackError) && (
               <div className="alert alert-error text-sm">
-                <span>{error}</span>
+                <span>{error || 'Sign in failed. Please try again.'}</span>
               </div>
             )}
 
@@ -84,6 +86,8 @@ export default function LoginPage() {
               {loading ? <span className="loading loading-spinner loading-sm" /> : 'Sign In'}
             </button>
           </form>
+
+          {/* Google OAuth hidden during private beta */}
 
           <p className="text-center text-sm mt-4">
             Don&apos;t have an account?{' '}
@@ -100,5 +104,17 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center">
+        <span className="loading loading-spinner loading-lg"></span>
+      </div>
+    }>
+      <LoginContent />
+    </Suspense>
   )
 }

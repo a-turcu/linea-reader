@@ -27,6 +27,7 @@ export interface Book {
   seriesIndex?: number;
   subtitle?: string;
   contentStartIndex?: number; // Paragraph index where main content begins (skipping front matter)
+  processing?: boolean; // True while post-import work (content detection + initial translation) is running
 }
 
 export interface TOCItem {

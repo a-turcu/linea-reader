@@ -14,8 +14,10 @@ import {
   Settings2,
   Maximize,
   Minimize,
+  HelpCircle,
 } from 'lucide-react';
 import { useReaderStore } from '@/store/readerStore';
+import { useOnboardingStore } from '@/store/onboardingStore';
 import FontSettingsPanel from '@/components/FontSettingsPanel';
 
 interface ReaderHeaderProps {
@@ -45,6 +47,7 @@ export default function ReaderHeader({
   onToggleSidebar,
 }: ReaderHeaderProps) {
   const { translationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
+  const { startReaderTutorial } = useOnboardingStore();
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
 
   return (
@@ -61,6 +64,7 @@ export default function ReaderHeader({
           className="btn btn-ghost btn-sm btn-square"
           onClick={onToggleSidebar}
           title="Table of contents (M)"
+          data-tutorial="toc-sidebar"
         >
           <Menu className="w-[18px] h-[18px]" />
         </button>
@@ -77,6 +81,7 @@ export default function ReaderHeader({
           className={`btn btn-sm btn-square ${viewMode === 'interlinear' ? 'btn-primary' : 'btn-ghost'}`}
           onClick={() => setViewMode(viewMode === 'side-by-side' ? 'interlinear' : 'side-by-side')}
           title={viewMode === 'side-by-side' ? 'Switch to interlinear view (V)' : 'Switch to side-by-side view (V)'}
+          data-tutorial="view-mode"
         >
           {viewMode === 'interlinear' ? (
             <AlignLeft className="w-[18px] h-[18px]" />
@@ -89,6 +94,7 @@ export default function ReaderHeader({
           className={`btn btn-sm btn-square ${translationHidden ? 'btn-ghost' : 'btn-primary'}`}
           onClick={toggleTranslationHidden}
           title={translationHidden ? 'Show translations (T)' : 'Hide translations (T)'}
+          data-tutorial="translation-toggle"
         >
           {translationHidden ? (
             <EyeOff className="w-[18px] h-[18px]" />
@@ -109,7 +115,9 @@ export default function ReaderHeader({
           <button
             className="btn btn-sm btn-square btn-ghost"
             onClick={onOpenTranslateModal}
+            disabled={isTranslating}
             title="Translate pages ahead"
+            data-tutorial="batch-translate"
           >
             <Languages className="w-[18px] h-[18px]" />
           </button>
@@ -131,6 +139,7 @@ export default function ReaderHeader({
             className={`btn btn-sm btn-square ${fontPanelOpen ? 'btn-primary' : 'btn-ghost'}`}
             onClick={() => setFontPanelOpen(!fontPanelOpen)}
             title="Display settings"
+            data-tutorial="display-settings"
           >
             <Settings2 className="w-[18px] h-[18px]" />
           </button>
@@ -139,6 +148,14 @@ export default function ReaderHeader({
             onClose={() => setFontPanelOpen(false)}
           />
         </div>
+
+        <button
+          className="btn btn-ghost btn-sm btn-square"
+          onClick={startReaderTutorial}
+          title="Show tutorial"
+        >
+          <HelpCircle size={18} />
+        </button>
 
         <button
           className="btn btn-sm btn-square btn-ghost"
