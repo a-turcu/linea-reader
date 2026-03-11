@@ -23,6 +23,9 @@ const sora = Sora({
 export const metadata: Metadata = {
   title: "Linea - Subtitles for Reading",
   description: "Side-by-side translation reader for language learning",
+  other: {
+    "apple-mobile-web-app-title": "MyWebSite",
+  },
 };
 
 export default function RootLayout({
