@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { FiPlus, FiLogOut, FiSettings } from 'react-icons/fi';
+import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon } from 'react-icons/fi';
+import { useSettingsStore } from '@/store/settingsStore';
 import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
@@ -15,6 +16,7 @@ import { trackEvent } from '@/lib/analytics';
 import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, downloadBookContentFromStorage, deleteBookStorageData, dismissDefaultBookByBookId, ensureBooksSynced } from '@/lib/db/actions';
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph, TOCItem } from '@/types/book';
+import Logo from '@/components/Logo';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
 import DeleteConfirmDialog from './components/DeleteConfirmDialog';
@@ -22,6 +24,21 @@ import DuplicateBookDialog from './components/DuplicateBookDialog';
 import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
 import WelcomeModal from './components/WelcomeModal';
+
+function ThemeToggle() {
+  const { theme, setTheme } = useSettingsStore();
+  const isDark = theme === 'dark' || (theme === 'system' && typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+  return (
+    <button
+      className="btn btn-ghost btn-sm"
+      onClick={() => setTheme(isDark ? 'light' : 'dark')}
+      title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+    >
+      {isDark ? <FiSun className="w-4 h-4" /> : <FiMoon className="w-4 h-4" />}
+    </button>
+  );
+}
 
 export default function LibraryPage() {
   const router = useRouter();
@@ -558,8 +575,8 @@ export default function LibraryPage() {
     <div className="min-h-screen bg-base-100">
       {/* Header */}
       <header className="navbar bg-base-200 px-4">
-        <div className="flex-1 gap-3">
-          <h1 className="text-xl font-bold">Interlinear Reader</h1>
+        <div className="flex-1 flex items-center gap-3">
+          <Logo variant="wordmark" height={24} />
           {quota && <QuotaBadge used={quota.used} limit={quota.limit} isPro={quota.isPro} />}
         </div>
         <div className="flex-none gap-2">
@@ -570,6 +587,7 @@ export default function LibraryPage() {
             <FiPlus className="w-4 h-4" />
             Import
           </button>
+          <ThemeToggle />
           <button
             className="btn btn-ghost btn-sm"
             onClick={() => router.push('/settings')}

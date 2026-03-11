@@ -73,7 +73,10 @@
       "mcp__plugin_playwright_playwright__browser_type",
       "Bash(python3:*)",
       "Bash(find:*)",
-      "Bash(head:*)"
+      "Bash(head:*)",
+      "Bash(git push:*)",
+      "WebFetch(domain:www.gutenberg.org)",
+      "Bash(/home/alex/projects/reader/server/.venv/bin/python:*)"
     ],
     "deny": [],
     "ask": []

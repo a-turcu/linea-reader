@@ -9,7 +9,7 @@ interface QuotaBadgeProps {
 export default function QuotaBadge({ used, limit, isPro }: QuotaBadgeProps) {
   if (isPro) {
     return (
-      <span className="badge badge-sm badge-success gap-1">
+      <span className="badge badge-sm badge-success gap-1 translate-y-0.5 font-sora">
         Pro
       </span>
     )

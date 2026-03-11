@@ -4,7 +4,7 @@ import { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
-// import { GoogleSignInButton } from '@/components/GoogleSignInButton'
+import Logo from '@/components/Logo'
 
 function LoginContent() {
   const router = useRouter()
@@ -37,7 +37,9 @@ function LoginContent() {
     <div className="min-h-screen bg-base-100 flex items-center justify-center p-4">
       <div className="card bg-base-200 w-full max-w-sm shadow-xl">
         <div className="card-body">
-          <h1 className="card-title text-2xl justify-center mb-2">Interlinear Reader</h1>
+          <div className="flex justify-center mb-2">
+            <Logo variant="full" height={64} />
+          </div>
           <p className="text-center text-base-content/60 text-sm mb-4">
             Sign in to your account
           </p>
