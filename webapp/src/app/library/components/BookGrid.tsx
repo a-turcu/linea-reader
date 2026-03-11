@@ -8,15 +8,15 @@ interface BookGridProps {
   onOpenBook: (book: Book) => void;
   onDeleteBook: (book: Book) => void;
   processingStatus?: Map<string, string>;
+  isSearchResult?: boolean;
 }
 
-export default function BookGrid({ books, onOpenBook, onDeleteBook, processingStatus }: BookGridProps) {
+export default function BookGrid({ books, onOpenBook, onDeleteBook, processingStatus, isSearchResult }: BookGridProps) {
   if (books.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-base-content/60">
-        <div className="text-6xl mb-4">📚</div>
-        <p className="text-lg">No books in your library</p>
-        <p className="text-sm">Import to get started</p>
+        <p className="text-lg">{isSearchResult ? 'No books found' : 'No books in your library'}</p>
+        {!isSearchResult && <p className="text-sm">Import to get started</p>}
       </div>
     );
   }

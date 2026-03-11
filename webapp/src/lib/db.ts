@@ -80,7 +80,7 @@ export const storageService = {
   },
 
   async getAllBooks(): Promise<Book[]> {
-    return db.books.orderBy('updatedAt').reverse().toArray();
+    return db.books.orderBy('createdAt').toArray();
   },
 
   async deleteBook(id: string): Promise<void> {

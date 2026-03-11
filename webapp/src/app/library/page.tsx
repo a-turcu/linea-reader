@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon } from 'react-icons/fi';
-import { useSettingsStore } from '@/store/settingsStore';
+import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon, FiSearch } from 'react-icons/fi';
+import { useSettingsStore, SUPPORTED_LANGUAGES } from '@/store/settingsStore';
 import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
@@ -31,7 +31,7 @@ function ThemeToggle() {
 
   return (
     <button
-      className="btn btn-ghost btn-sm"
+      className="btn btn-ghost btn-sm hover:bg-base-content/15"
       onClick={() => setTheme(isDark ? 'light' : 'dark')}
       title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
     >
@@ -51,6 +51,7 @@ export default function LibraryPage() {
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
+  const [searchQuery, setSearchQuery] = useState('');
   const isSyncingRef = useRef(false);
 
   // Load books: merge local IndexedDB with server-side book list
@@ -589,14 +590,14 @@ export default function LibraryPage() {
           </button>
           <ThemeToggle />
           <button
-            className="btn btn-ghost btn-sm"
+            className="btn btn-ghost btn-sm hover:bg-base-content/15"
             onClick={() => router.push('/settings')}
             title="Account settings"
           >
             <FiSettings className="w-4 h-4" />
           </button>
           <button
-            className="btn btn-ghost btn-sm"
+            className="btn btn-ghost btn-sm hover:bg-base-content/15"
             onClick={() => setIsSignOutOpen(true)}
             title="Sign out"
           >
@@ -607,11 +608,36 @@ export default function LibraryPage() {
 
       {/* Main content */}
       <main className="container mx-auto p-4">
+        {books.length > 0 && (
+          <div className="relative mb-6 max-w-xs">
+            <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/30" />
+            <input
+              type="text"
+              placeholder="Search books..."
+              className="w-full py-2 pl-10 pr-4 rounded-full bg-base-200 border border-base-content/8 text-sm text-base-content placeholder:text-base-content/30 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+        )}
         <BookGrid
-          books={books}
+          books={searchQuery.trim()
+            ? books.filter((b) => {
+                const q = searchQuery.toLowerCase();
+                const langName = SUPPORTED_LANGUAGES.find(l => l.code === b.sourceLanguage)?.name.toLowerCase() ?? '';
+                return (
+                  b.title.toLowerCase().includes(q) ||
+                  (b.author?.toLowerCase().includes(q) ?? false) ||
+                  b.sourceLanguage.toLowerCase().includes(q) ||
+                  langName.includes(q)
+                );
+              })
+            : books
+          }
           onOpenBook={handleOpenBook}
           onDeleteBook={handleDeleteBook}
           processingStatus={processingStatus}
+          isSearchResult={searchQuery.trim().length > 0}
         />
       </main>
 
