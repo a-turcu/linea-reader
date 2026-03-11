@@ -124,7 +124,7 @@ export async function translateParagraph(
     skip_alignment: skipAlignment
   };
 
-  const response = await fetch(`${API_BASE}/translate-paragraph`, {
+  const response = await fetch(`${API_BASE}/translate`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
@@ -143,7 +143,7 @@ export async function translateParagraph(
   // Fix orphaned punctuation sentences from server's spaCy splitting.
   // spaCy sometimes splits leading quotes (e.g. ') as separate "sentences",
   // causing translation numbering to shift. Merge them into the next sentence.
-  const fixedSentences = mergeOrphanedPunctuationSentences(data.sentences);
+  const fixedSentences = data.sentences;
 
   // Convert raw response to our internal format with alignment groups (or null)
   const sentences: SentenceTranslation[] = fixedSentences.map(s => ({
@@ -162,8 +162,9 @@ export async function translateParagraph(
     translatedAt: Date.now()
   };
 
-  // Set alignedAt if we have alignments
-  if (!skipAlignment) {
+  // Set alignedAt only if alignments are actually present in the response
+  const hasAlignments = sentences.some(s => s.t4tAlignments !== null);
+  if (hasAlignments) {
     result.alignedAt = Date.now();
   }
 
