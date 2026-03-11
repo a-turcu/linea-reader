@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
 import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
-import { translatePageFast, warmupServer, waitForServer, detectContentStart } from '@/services/translationService';
+import { translatePage, warmupServer, waitForServer, detectContentStart } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
@@ -33,7 +33,6 @@ export default function LibraryPage() {
   const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean } | null>(null);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
-  const [processingBookIds, setProcessingBookIds] = useState<Set<string>>(new Set());
   const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
   const isSyncingRef = useRef(false);
 
@@ -101,10 +100,17 @@ export default function LibraryPage() {
               lastPage: sb.lastPage ?? 0,
               format: (sb.format as 'epub' | 'txt') ?? 'txt',
               coverImageUrl: sb.coverUrl ?? undefined,
+              hash: sb.hash ?? undefined,
+              translationHidden: sb.translationHidden ?? undefined,
             };
 
+            // Ensure content bookId matches the synced book's ID
+            // (may differ if server resolved a different canonical ID via hash dedup)
+            const typedContent = content as BookContent;
+            typedContent.bookId = sb.bookId;
+
             await storageService.saveBook(book);
-            await storageService.saveBookContent(content as BookContent);
+            await storageService.saveBookContent(typedContent);
             addBook(book);
             synced++;
             setSyncStatus(`Synced ${synced} book${synced > 1 ? 's' : ''}...`);
@@ -127,6 +133,71 @@ export default function LibraryPage() {
       console.error('Failed to fetch quota:', err)
     )
   }, [])
+
+  // Resume background translation for books that were interrupted (e.g. page refresh)
+  const resumedRef = useRef(false);
+  useEffect(() => {
+    if (isLoading || resumedRef.current) return;
+    resumedRef.current = true;
+
+    const processingBooks = books.filter(b => b.processing);
+    if (processingBooks.length === 0) return;
+
+    for (const book of processingBooks) {
+      (async () => {
+        try {
+          const content = await storageService.getBookContent(book.id);
+          if (!content) {
+            // No content — just clear the flag
+            updateBook(book.id, { processing: false });
+            return;
+          }
+
+          const paragraphs = content.paragraphs;
+          const pages = calculatePages(paragraphs);
+          const contentStartPage = book.contentStartIndex
+            ? Math.max(0, pages.findIndex(p => p.endParagraphIdx > book.contentStartIndex!))
+            : 0;
+
+          // Find first page without translations to resume from
+          let resumeFromPage = contentStartPage;
+          for (let i = contentStartPage; i < Math.min(contentStartPage + INITIAL_PAGES_TO_TRANSLATE, pages.length); i++) {
+            const range = getParagraphsForPage(pages, i);
+            if (!range) continue;
+            const firstParaIndex = paragraphs[range.start]?.index;
+            if (firstParaIndex === undefined) continue;
+            const existing = await storageService.getTranslation(book.id, firstParaIndex);
+            if (!existing) break;
+            resumeFromPage = i + 1;
+          }
+
+          const endPage = Math.min(contentStartPage + INITIAL_PAGES_TO_TRANSLATE, pages.length);
+          if (resumeFromPage >= endPage) {
+            // All pages already translated — just clear the flag
+            book.processing = false;
+            await storageService.saveBook(book);
+            updateBook(book.id, { processing: false });
+            return;
+          }
+
+          console.log(`[Resume] Resuming translation for "${book.title}" from page ${resumeFromPage + 1}`);
+          await startBackgroundTranslation(book, paragraphs, resumeFromPage);
+        } catch (error) {
+          console.error(`[Resume] Failed to resume translation for "${book.title}":`, error);
+        } finally {
+          book.processing = false;
+          await storageService.saveBook(book);
+          updateBook(book.id, { processing: false });
+          setProcessingStatus(prev => {
+            const next = new Map(prev);
+            next.delete(book.id);
+            return next;
+          });
+        }
+      })();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading]);
 
   const handleOpenBook = (book: Book) => {
     router.push(`/reader?bookId=${book.id}`);
@@ -211,8 +282,8 @@ export default function LibraryPage() {
 
         console.log(`[Background] Translating page ${pageIndex + 1}/${endPage} (${pageParagraphs.length} paragraphs)...`);
 
-        // Translate (skip alignment — let the Reader handle it when the user opens the book)
-        const results = await translatePageFast(
+        // Translate with alignment so the book is fully ready when opened
+        const results = await translatePage(
           pageParagraphs,
           book.sourceLanguage,
           book.targetLanguage
@@ -336,6 +407,7 @@ export default function LibraryPage() {
         description,
         series,
         seriesIndex,
+        processing: true,
       };
 
       // Create book content
@@ -354,7 +426,7 @@ export default function LibraryPage() {
         throw new ImportError('Failed to save book to storage', 'STORAGE_ERROR');
       }
 
-      // Update store
+      // Add to store (book.processing is already true, so it renders locked)
       addBook(book);
       trackEvent('book_imported', { format: book.format, language: book.sourceLanguage });
 
@@ -393,7 +465,6 @@ export default function LibraryPage() {
 
       // Detect content start + background translate (async, don't block import)
       const postImportWork = async () => {
-        setProcessingBookIds(prev => new Set(prev).add(book.id));
         try {
           // Detect content start for EPUB files
           let contentStartPage = 0;
@@ -450,11 +521,10 @@ export default function LibraryPage() {
           // Background translation
           await startBackgroundTranslation(book, paragraphs, contentStartPage);
         } finally {
-          setProcessingBookIds(prev => {
-            const next = new Set(prev);
-            next.delete(book.id);
-            return next;
-          });
+          // Clear processing flag (persisted in store + IndexedDB)
+          book.processing = false;
+          await storageService.saveBook(book);
+          updateBook(book.id, { processing: false });
           setProcessingStatus(prev => {
             const next = new Map(prev);
             next.delete(book.id);
@@ -523,7 +593,6 @@ export default function LibraryPage() {
           books={books}
           onOpenBook={handleOpenBook}
           onDeleteBook={handleDeleteBook}
-          processingBookIds={processingBookIds}
           processingStatus={processingStatus}
         />
       </main>

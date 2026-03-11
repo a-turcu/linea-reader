@@ -115,6 +115,7 @@ export default function ReaderHeader({
           <button
             className="btn btn-sm btn-square btn-ghost"
             onClick={onOpenTranslateModal}
+            disabled={isTranslating}
             title="Translate pages ahead"
             data-tutorial="batch-translate"
           >
