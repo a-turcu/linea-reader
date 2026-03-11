@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { FiPlus, FiLogOut, FiSettings } from 'react-icons/fi';
+import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon } from 'react-icons/fi';
+import { useSettingsStore } from '@/store/settingsStore';
 import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
@@ -22,6 +23,21 @@ import DeleteConfirmDialog from './components/DeleteConfirmDialog';
 import DuplicateBookDialog from './components/DuplicateBookDialog';
 import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
+
+function ThemeToggle() {
+  const { theme, setTheme } = useSettingsStore();
+  const isDark = theme === 'dark' || (theme === 'system' && typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+  return (
+    <button
+      className="btn btn-ghost btn-sm"
+      onClick={() => setTheme(isDark ? 'light' : 'dark')}
+      title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+    >
+      {isDark ? <FiSun className="w-4 h-4" /> : <FiMoon className="w-4 h-4" />}
+    </button>
+  );
+}
 
 export default function LibraryPage() {
   const router = useRouter();
@@ -468,6 +484,7 @@ export default function LibraryPage() {
             <FiPlus className="w-4 h-4" />
             Import
           </button>
+          <ThemeToggle />
           <button
             className="btn btn-ghost btn-sm"
             onClick={() => router.push('/settings')}
