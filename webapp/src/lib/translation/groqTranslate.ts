@@ -41,6 +41,8 @@ export function parseTranslationResponse(raw: string): ParsedSentence[] {
         original: match[1].trim(),
         translation: match[2].trim(),
       });
+    } else if (line.trim()) {
+      console.warn('Skipped unparseable line:', line);
     }
   }
   return results;

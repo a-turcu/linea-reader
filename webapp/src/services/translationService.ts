@@ -140,10 +140,8 @@ export async function translateParagraph(
 
   const data: TranslateParagraphResponse = await response.json();
 
-  const fixedSentences = data.sentences;
-
   // Convert raw response to our internal format with alignment groups (or null)
-  const sentences: SentenceTranslation[] = fixedSentences.map(s => ({
+  const sentences: SentenceTranslation[] = data.sentences.map(s => ({
     original: s.original,
     t4t: s.t4t,
     srcTokens: s.src_tokens,
