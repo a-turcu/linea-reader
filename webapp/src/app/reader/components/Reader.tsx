@@ -665,26 +665,33 @@ export default function Reader({ bookId }: ReaderProps) {
     }
   }, [bookId, book, translationHidden]);
 
-  // Retranslate handler - clears cache and re-translates current page
+  // Retranslate handler - clears current page's cache and re-translates it
   const handleRetranslate = useCallback(async () => {
     if (!content || !book) return;
     // Block if a translation is already in progress
     if (translatingPagesRef.current.size > 0) return;
 
-    // Clear all cached translations
-    await storageService.clearAllTranslations(bookId);
-    setTranslations(new Map());
+    const range = getParagraphsForPage(pages, currentPage);
+    if (!range) return;
 
-    // Reset all page states
-    const states = new Map<number, PageTranslationState>();
-    for (let i = 0; i < pages.length; i++) {
-      states.set(i, 'untranslated');
+    // Clear only the current page's translations
+    for (let j = range.start; j < range.end; j++) {
+      await storageService.deleteTranslation(bookId, j);
     }
-    setPageTranslationStates(states);
+    setTranslations(prev => {
+      const next = new Map(prev);
+      for (let j = range.start; j < range.end; j++) {
+        next.delete(j);
+      }
+      return next;
+    });
+
+    // Reset only the current page's state
+    setPageTranslationStates(prev => new Map(prev).set(currentPage, 'untranslated'));
 
     // Translate current page immediately
     translatePageContent(currentPage, true);
-  }, [content, book, bookId, pages.length, currentPage, translatePageContent]);
+  }, [content, book, bookId, pages, currentPage, translatePageContent]);
 
   // Batch translate a range of pages
   const handleTranslateRange = useCallback(async (startPage: number, endPage: number) => {

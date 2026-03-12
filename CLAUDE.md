@@ -18,8 +18,8 @@ Interlinear Reader helps language learners assimilate vocabulary through extensi
 Interlinear Reader exists as both a **Next.js webapp** (primary) and a **Chrome extension** (secondary). Currently supports Dutch and Italian to English translation.
 
 The application uses:
-- **Groq LLM (Llama 3.3-70B)**: Produces sentence translations
-- **SimAlign (LaBSE model)**: Word alignment between source and translated text
+- **Groq LLM (Llama 3.3-70B)**: Sentence splitting and translation (via Vercel functions)
+- **Groq LLM (gpt-oss-120b)**: LLM-based word alignment (replaces SimAlign)
 - **Supabase**: Authentication, PostgreSQL database, and file storage
 - **Lemon Squeezy**: Subscription/payment processing
 - **Upstash Redis**: Rate limiting and monthly quota tracking
@@ -44,18 +44,19 @@ reader/
 │   │   │   ├── privacy/   # Privacy policy (static)
 │   │   │   ├── terms/     # Terms of service (static)
 │   │   │   ├── auth/      # OAuth callback handler
-│   │   │   └── api/       # API proxy route + webhook handlers
+│   │   │   └── api/       # Vercel function routes + webhook handlers
 │   │   ├── components/    # Shared components
 │   │   ├── services/      # Translation service client
 │   │   ├── store/         # Zustand stores (reader, settings, hover, library)
 │   │   ├── lib/           # Utilities, database, cloud integrations
+│   │   │   ├── translation/  # Groq translation, LLM alignment, content detection
 │   │   │   ├── db/        # Drizzle ORM schema + server actions
 │   │   │   └── supabase/  # Supabase client + storage utilities
 │   │   └── types/         # TypeScript types
 │   └── package.json
-├── server/                # FastAPI backend (translation + alignment)
-│   ├── server.py          # Main server with translation + alignment
-│   ├── Dockerfile         # Docker containerization for deployment
+├── server/                # FastAPI backend (DEPRECATED — kept for reference)
+│   ├── server.py          # Legacy server with spaCy + SimAlign
+│   ├── Dockerfile
 │   ├── pyproject.toml
 │   └── .env               # API keys (gitignored)
 ├── extension/             # Chrome Extension (Manifest V3) - secondary
@@ -66,11 +67,14 @@ reader/
 │   ├── utils/             # Tokenizer, alignment client
 │   ├── prompts/           # LLM prompts
 │   └── popup/             # Extension popup UI
-├── simalign/              # SimAlign Python library (local)
+├── simalign/              # SimAlign Python library (legacy, unused)
 │   └── simalign/          # Core alignment algorithm
 ├── experiments/            # Research & benchmarks
 │   ├── simalign/          # SimAlign alignment experiments (Python)
-│   └── llm-alignment/     # LLM alignment experiments (TypeScript)
+│   ├── llm-alignment/     # LLM alignment experiments (TypeScript)
+│   └── llm-translation/   # LLM translation pipeline experiments
+├── tests/                 # Automated tests
+│   └── sentence-splitting/# Sentence splitting test suite
 ├── notes/                 # Development notes and planning
 └── data/                  # Sample EPUB files for testing
 ```
@@ -116,23 +120,24 @@ Server actions in `webapp/src/lib/db/actions.ts`: book sync, user queries, data 
 
 ## Translation Pipeline
 
-The server uses Groq LLM (Llama 3.3-70B) for translations. The prompt asks the model to output a numbered format:
+Translation and alignment run as **Vercel functions** (serverless), using Groq LLM for both. The prompt outputs a pipe-delimited format:
 
 ```
-1. [translation]
-2. [translation]
+1. [source] ||| [translation]
+2. [source] ||| [translation]
 ```
 
 **Pipeline steps:**
 1. Text truncated to max ~2600 words
-2. spaCy splits text into sentences (language-specific models)
-3. Sentences formatted as numbered list
-4. Single Groq API call produces translations
-5. Response parsed and validated (punctuation repair)
-6. SimAlign generates word alignments (with graded confidence scores)
-7. Results returned with tokens and alignment data
+2. Groq (Llama 3.3-70B) splits text into sentences and translates each in pipe-delimited format
+3. Response parsed and matched back to original paragraphs
+4. Tokens extracted using Unicode-aware tokenizer (`lib/translation/tokenizer.ts`)
+5. Word alignment via Groq (gpt-oss-120b) LLM calls, or skipped for fast-path translation
+6. Results returned with tokens and alignment data (or null for fast-path)
 
-**Two-phase translation**: Translation and alignment can run as separate steps — fast LLM translation first (`skip_alignment=true`), then alignment added later via `/align-sentences`. This gives users faster initial results.
+**Learner-friendly prompt**: Translations mirror source structure and prefer cognates, making it easier for learners to see how the two languages correspond. Idioms are still translated as proper equivalents (not word-by-word).
+
+**Two-phase translation**: Translation and alignment run as separate steps — fast LLM translation first, then alignment added later via `/api/align-sentences`. This gives users immediate readable text without waiting for alignment.
 
 **Smart Translation Skipping**: When translating a range of pages, the system skips:
 - Pages that are already fully translated ('complete' state)
@@ -168,6 +173,7 @@ This prevents redundant API calls when re-translating partially completed conten
 |------|---------|
 | `useAutoHide.ts` | Auto-hide/show header and footer on mouse hover |
 | `useFullscreen.ts` | Fullscreen mode support |
+| `useReducedMotion.ts` | Detects and respects prefers-reduced-motion media query |
 
 ### Library Components (app/library/components/)
 
@@ -195,7 +201,7 @@ This prevents redundant API calls when re-translating partially completed conten
 
 | File | Purpose |
 |------|---------|
-| `translationService.ts` | API client: `translatePage()`, `translateParagraph()`, `splitSentences()` |
+| `translationService.ts` | API client: `translatePage()`, `translatePageFast()`, `alignTranslations()`, `detectContentStart()` |
 
 ### State Management (store/)
 
@@ -212,7 +218,7 @@ This prevents redundant API calls when re-translating partially completed conten
 | File | Purpose |
 |------|---------|
 | `db.ts` | IndexedDB storage using Dexie (books, content, translations) |
-| `alignmentUtils.ts` | Converts SimAlign output to visual alignment groups (Union-Find), graded confidence |
+| `alignmentUtils.ts` | Converts alignment output to visual alignment groups (Union-Find), graded confidence |
 | `pagination.ts` | Page boundary calculations |
 | `epubParser.ts` | Full EPUB parsing with metadata, TOC, and cover extraction |
 | `elementTypeDetector.ts` | Detects heading vs paragraph elements from HTML/EPUB structure |
@@ -233,6 +239,15 @@ This prevents redundant API calls when re-translating partially completed conten
 | `drizzle.ts` | Drizzle ORM configuration |
 | `actions.ts` | Server actions: book sync, user queries, data export, account deletion |
 | `subscription-actions.ts` | Subscription status queries |
+
+### Translation Layer (lib/translation/)
+
+| File | Purpose |
+|------|---------|
+| `groqTranslate.ts` | Groq LLM translation with sentence splitting and response parsing |
+| `llmAlign.ts` | LLM-based word alignment using Groq gpt-oss-120b with retry logic |
+| `detectContentStart.ts` | Front-matter detection via LLM + deterministic TOC matching |
+| `tokenizer.ts` | Unicode-aware word tokenizer |
 
 ### Supabase Integration (lib/supabase/)
 
@@ -266,21 +281,9 @@ npm run dev
 
 Or from the root: `./start-webapp.sh`
 
-### Server
+### Server (deprecated — not needed for local development)
 
-```bash
-cd server
-
-# Create environment and install dependencies
-uv sync
-
-# Start server (runs on http://localhost:8000)
-uv run python server.py
-```
-
-Or from the root: `./start-server.sh`
-
-The server must be running for translations and alignments to work.
+Translation and alignment now run as Vercel functions in the webapp. The FastAPI server in `server/` is kept for reference only.
 
 ### Chrome Extension
 
@@ -301,10 +304,8 @@ Sample EPUB files for testing are in `data/`:
 
 ## Environment Variables
 
-### Server (`server/.env`)
-- `GROQ_API_KEY` - Groq API key for translation
-
 ### Webapp (`webapp/.env.local`)
+- `GROQ_API_KEY` - Groq API key for translation and alignment (server-side only, used by Vercel functions)
 - `NEXT_PUBLIC_SUPABASE_URL` - Supabase project URL
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` - Supabase anonymous key
 - `SUPABASE_SERVICE_ROLE_KEY` - Supabase service role key (server-side only)
@@ -316,17 +317,20 @@ Sample EPUB files for testing are in `data/`:
 - `NEXT_PUBLIC_POSTHOG_HOST` - PostHog host URL
 - `NEXT_PUBLIC_SENTRY_DSN` - Sentry DSN for error monitoring
 
-## Server API
+## API Routes (Vercel Functions)
 
-### POST /translate-paragraph (main endpoint)
+All translation and alignment endpoints run as serverless functions in the webapp (`webapp/src/app/api/`).
+
+### POST /api/translate
+
+Translate text using Groq LLM (includes sentence splitting). Auth required, rate-limited, quota-checked.
 
 ```json
 // Request
 {
   "text": "Ik eet brood. Het is lekker.",
   "source_lang": "nl",
-  "target_lang": "en",
-  "skip_alignment": false
+  "target_lang": "en"
 }
 
 // Response
@@ -334,49 +338,23 @@ Sample EPUB files for testing are in `data/`:
   "sentences": [
     {
       "original": "Ik eet brood.",
-      "t4t": "I eat bread.",                    // translation (legacy field name)
-      "src_tokens": ["Ik", "eet", "brood"],       // source tokens
-      "t4t_tokens": ["I", "eat", "bread"],         // translation tokens
-      "t4t_alignments": { "fwd": [...], "primary": [...], "graded": [...] }
+      "t4t": "I eat bread.",                      // translation (legacy field name)
+      "src_tokens": ["Ik", "eet", "brood"],        // source tokens
+      "t4t_tokens": ["I", "eat", "bread"],          // translation tokens
+      "t4t_alignments": null                        // null (alignment is a separate step)
     }
   ],
-  "timing": { "llm_ms": 1200, "alignment_ms": 50, "sentence_split_ms": 10, "total_ms": 1260 }
+  "timing": { "llm_ms": 1200, "alignment_ms": 0, "sentence_split_ms": 0, "total_ms": 1200 }
 }
 ```
 
-### POST /align-sentences
+### POST /api/align-sentences
 
-Add alignments to already-translated sentences (used for two-phase translation).
+Add LLM-based word alignments to already-translated sentences. Uses Groq gpt-oss-120b with retry + exponential backoff on rate limits.
 
-### POST /align
+### POST /api/detect-content-start
 
-```json
-// Request
-{ "src_words": ["Ik", "eet", "brood"], "trg_words": ["I", "eat", "bread"] }
-
-// Response
-{
-  "fwd": [[0, 0], [1, 1], [2, 2]],
-  "rev": [[0, 0], [1, 1], [2, 2]],
-  "sim_matrix": [[...]]
-}
-```
-
-### POST /translate/groq
-
-Direct Groq translation without alignment (fast path).
-
-### POST /detect-content-start
-
-LLM-based front-matter detection — analyzes first ~50 paragraphs to find where main content begins.
-
-### GET /health
-
-Returns server status and configuration info.
-
-### GET /ping
-
-Lightweight health check endpoint.
+LLM-based front-matter detection — analyzes first paragraphs and TOC to find where main content begins. Falls back to deterministic TOC matching when possible.
 
 ## Key Features
 
@@ -387,7 +365,9 @@ Lightweight health check endpoint.
 - **Pagination**: Page-by-page display with keyboard navigation (arrow keys, home/end)
 - **Translation Overlay**: Press W or hold Shift to show translations above source words
 - **Self-Testing Cover**: Hide translations to test comprehension, reveal on hover
-- **Graded Alignment**: Two-level highlighting — purple for confident alignments, yellow for uncertain
+- **Graded Alignment**: Two-level highlighting — purple for confident LLM alignments, yellow for uncertain
+- **Library Search**: Filter books by title, author, or language
+- **Zoom Transitions**: Smooth library-to-reader transition with zoom from clicked book card
 - **Font Settings**: Adjustable font size, line height, font family (serif, sans-serif, monospace)
 - **Theme Support**: Light, dark, and system-following themes
 - **TOC Sidebar**: Navigable table of contents with active section highlighting
@@ -400,9 +380,12 @@ Lightweight health check endpoint.
 
 ## Deployment
 
-The server is containerized with Docker and deployed on **RunPod** (serverless GPU). The webapp uses an API proxy route (`/api/[...path]`) to route requests to the RunPod endpoint.
+**Vercel** hosts the webapp and serverless functions. Translation, alignment, and content detection run as Vercel functions (Next.js API routes) — no separate server needed.
+
+The old RunPod/FastAPI server code is kept in `server/` for potential future reuse but is not deployed.
 
 Cloud infrastructure:
+- **Vercel** — Webapp hosting and serverless functions (translation, alignment, content detection)
 - **Supabase** — Auth, PostgreSQL database, file storage (book covers)
 - **Upstash Redis** — Rate limiting and quota tracking
 - **Lemon Squeezy** — Payment processing and subscription management
@@ -427,13 +410,14 @@ Worktree directory: `.worktrees/` (project-local, hidden). Already in `.gitignor
 ## Troubleshooting
 
 **Translations not working**
-- Verify server is running: `curl http://localhost:8000/health`
-- Check `GROQ_API_KEY` in `server/.env`
-- Check browser console for errors
+- Check `GROQ_API_KEY` in `webapp/.env.local`
+- Check browser console and network tab for errors
+- Verify you're authenticated (redirects to login if not)
 
-**Alignments look wrong**
-- Verify server has CUDA/GPU support for better SimAlign performance
+**Alignments missing or wrong**
+- Alignment uses LLM (Groq gpt-oss-120b), check for 429 rate limit errors in network tab
+- Automatic retry with exponential backoff handles transient failures
 
 **Webapp not loading**
 - Ensure `npm run dev` is running in webapp/
-- Check that server is running on port 8000
+- No separate server needed — translations run as Vercel functions locally
