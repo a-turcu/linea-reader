@@ -9,9 +9,10 @@ interface BookGridProps {
   onDeleteBook: (book: Book) => void;
   processingStatus?: Map<string, string>;
   isSearchResult?: boolean;
+  animate?: boolean;
 }
 
-export default function BookGrid({ books, onOpenBook, onDeleteBook, processingStatus, isSearchResult }: BookGridProps) {
+export default function BookGrid({ books, onOpenBook, onDeleteBook, processingStatus, isSearchResult, animate }: BookGridProps) {
   if (books.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-base-content/60">
@@ -23,15 +24,24 @@ export default function BookGrid({ books, onOpenBook, onDeleteBook, processingSt
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-      {books.map((book) => (
-        <BookCard
+      {books.map((book, index) => (
+        <div
           key={book.id}
-          book={book}
-          onOpen={onOpenBook}
-          onDelete={onDeleteBook}
-          isProcessing={book.processing ?? false}
-          processingStatus={processingStatus?.get(book.id)}
-        />
+          className={animate ? 'animate-book-rise' : undefined}
+          style={animate ? {
+            opacity: 0,
+            animation: 'bookCardRise 350ms ease-out forwards',
+            animationDelay: `${index * 40}ms`,
+          } : undefined}
+        >
+          <BookCard
+            book={book}
+            onOpen={onOpenBook}
+            onDelete={onDeleteBook}
+            isProcessing={book.processing ?? false}
+            processingStatus={processingStatus?.get(book.id)}
+          />
+        </div>
       ))}
     </div>
   );
