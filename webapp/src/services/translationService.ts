@@ -963,7 +963,7 @@ export async function alignTranslations(
 
 /**
  * Detect where main content begins in a book.
- * Sends first ~30 paragraphs and TOC labels to the server LLM endpoint.
+ * Sends first paragraphs and TOC labels to the LLM endpoint.
  * Returns 0 if detection fails (graceful fallback).
  */
 export async function detectContentStart(

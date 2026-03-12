@@ -77,7 +77,9 @@ export const useSettingsStore = create<SettingsState>()(
       setPreloadPages: (pages) => set({ preloadPages: pages })
     }),
     {
-      name: 'settings-storage'
+      name: 'settings-storage',
+      version: 1,
+      migrate: (persisted, version) => persisted as SettingsState,
     }
   )
 );

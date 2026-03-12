@@ -9,9 +9,10 @@ interface TranslationProgressProps {
     phase: 'downloading' | 'uploading';
     detail?: string;
   } | null;
+  backgroundStatus?: string | null;
 }
 
-export default function TranslationProgress({ activity, syncActivity }: TranslationProgressProps) {
+export default function TranslationProgress({ activity, syncActivity, backgroundStatus }: TranslationProgressProps) {
   const text = activity
     ? (activity.phase === 'translating'
         ? `Translating page ${activity.pageIndex + 1}`
@@ -20,7 +21,7 @@ export default function TranslationProgress({ activity, syncActivity }: Translat
       ? (syncActivity.phase === 'downloading'
           ? `Syncing translations${syncActivity.detail ? ` — ${syncActivity.detail}` : ''}...`
           : `Uploading translations${syncActivity.detail ? ` — ${syncActivity.detail}` : ''}...`)
-      : null;
+      : backgroundStatus ?? null;
 
   if (!text) return null;
 
