@@ -92,3 +92,72 @@ body {
     transform: none !important;
   }
 }
+
+/* Page flip animation */
+.page-flip-container {
+  perspective: 2000px;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
+.page-flip-page {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  transform-origin: left center;
+}
+
+/* Outgoing page (flips away) */
+.page-flip-page.flip-forward-out {
+  animation: flipForwardOut 400ms ease-in-out forwards;
+  z-index: 2;
+}
+
+.page-flip-page.flip-backward-out {
+  animation: flipBackwardOut 400ms ease-in-out forwards;
+  transform-origin: right center;
+  z-index: 2;
+}
+
+/* Incoming page (revealed underneath) */
+.page-flip-page.flip-in {
+  z-index: 1;
+}
+
+/* Shadow on the folding page */
+.page-flip-page.flip-forward-out::after,
+.page-flip-page.flip-backward-out::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to left, rgba(0,0,0,0.15) 0%, transparent 40%);
+  pointer-events: none;
+}
+
+@keyframes flipForwardOut {
+  0% {
+    transform: rotateY(0deg);
+  }
+  100% {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes flipBackwardOut {
+  0% {
+    transform: rotateY(0deg);
+  }
+  100% {
+    transform: rotateY(180deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-flip-page {
+    animation: none !important;
+  }
+  .page-flip-page::after {
+    display: none !important;
+  }
+}
