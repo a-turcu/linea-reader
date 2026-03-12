@@ -1,7 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
-import { getUsage, FREE_MONTHLY_LIMIT } from '@/lib/quota'
+import { getUsage, DEFAULT_MONTHLY_LIMIT } from '@/lib/quota'
 import { lemonSqueezySetup, createCheckout } from '@lemonsqueezy/lemonsqueezy.js'
 import { db } from './drizzle'
 import { subscriptions } from './schema'
@@ -40,8 +40,8 @@ export async function getTranslationQuota(): Promise<{
 
   return {
     used,
-    limit: FREE_MONTHLY_LIMIT,
-    remaining: Math.max(0, FREE_MONTHLY_LIMIT - used),
+    limit: DEFAULT_MONTHLY_LIMIT,
+    remaining: Math.max(0, DEFAULT_MONTHLY_LIMIT - used),
     isPro: false,
   }
 }

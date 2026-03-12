@@ -1,6 +1,9 @@
 import { Redis } from '@upstash/redis'
 
-export const FREE_MONTHLY_LIMIT = 50
+// Free tier limit (for future use when tester period ends)
+// export const FREE_MONTHLY_LIMIT = 50
+export const TESTER_MONTHLY_LIMIT = 200
+export const DEFAULT_MONTHLY_LIMIT = TESTER_MONTHLY_LIMIT
 const QUOTA_TTL_SECONDS = 45 * 24 * 60 * 60 // 45 days
 
 // Lazy-init to avoid config errors when importing pure functions in tests
@@ -50,11 +53,11 @@ export async function checkQuota(userId: string, hasActiveSubscription: boolean)
   if (hasActiveSubscription) {
     return { allowed: true, used, limit: Infinity, remaining: Infinity }
   }
-  const remaining = Math.max(0, FREE_MONTHLY_LIMIT - used)
+  const remaining = Math.max(0, DEFAULT_MONTHLY_LIMIT - used)
   return {
-    allowed: used < FREE_MONTHLY_LIMIT,
+    allowed: used < DEFAULT_MONTHLY_LIMIT,
     used,
-    limit: FREE_MONTHLY_LIMIT,
+    limit: DEFAULT_MONTHLY_LIMIT,
     remaining,
   }
 }

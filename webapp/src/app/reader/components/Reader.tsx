@@ -975,7 +975,7 @@ export default function Reader({ bookId }: ReaderProps) {
           <div className="px-6 py-3 bg-warning/10 border-b border-warning/20 backdrop-blur-sm">
             <span className="text-sm font-medium text-warning-content">Monthly translation limit reached</span>
             <p className="text-xs text-base-content/60 mt-0.5">
-              You&apos;ve used your 50 free page translations for this month. Your quota resets at the start of next month.
+              You&apos;ve used all your page translations for this month. Your quota resets at the start of next month.
             </p>
           </div>
         </div>

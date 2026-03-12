@@ -22,11 +22,11 @@ export default function QuotaBadge({ used, limit, isPro }: QuotaBadgeProps) {
   return (
     <span
       className={`badge badge-sm gap-1 ${
-        isAtLimit ? 'badge-error' : isNearLimit ? 'badge-warning' : 'badge-ghost'
+        isAtLimit ? 'badge-error' : isNearLimit ? 'badge-warning' : 'badge-info'
       }`}
-      title={`${used} of ${limit} pages translated this month`}
+      title={`${used} of ${limit} pages translated this month (tester)`}
     >
-      {used}/{limit} pages
+      Tester &middot; {used}/{limit} pages
     </span>
   )
 }
