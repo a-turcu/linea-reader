@@ -123,6 +123,12 @@ export default function Reader({ bookId }: ReaderProps) {
       requestAnimationFrame(() => setMounted(true));
     }
   }, [prefersReducedMotion]);
+
+  // Page flip animation state
+  const [flipState, setFlipState] = useState<{
+    direction: 'forward' | 'backward';
+    outgoingPage: number; // page being flipped away
+  } | null>(null);
   const { readerTutorialSeen, readerTutorialRunning, startReaderTutorial } = useOnboardingStore();
 
   // Force toolbars visible during tutorial so tooltips can point at buttons
@@ -479,34 +485,51 @@ export default function Reader({ bookId }: ReaderProps) {
   // NO automatic translation on page change - user must request it
   // This effect is intentionally removed to give users control over translation
 
-  // Handle page change
-  const handlePageChange = useCallback((newPage: number) => {
-    if (newPage < 0 || newPage >= pages.length) return;
-    setCurrentPage(newPage);
-
-    // Show/hide skip-to-content banner based on whether we're in front matter
+  // Shared page save logic — debounced save to IndexedDB + server sync
+  const savePageProgress = useCallback((newPage: number) => {
     if (contentStartPage > 0) {
       setShowSkipBanner(newPage < contentStartPage);
     }
-
-    // Don't cancel batch translations — the user explicitly requested them
-    // They should continue running in the background even when navigating
-
-    // Debounced save to IndexedDB
     if (savePageTimerRef.current) {
       clearTimeout(savePageTimerRef.current);
     }
     savePageTimerRef.current = setTimeout(() => {
-      // Update progress in library store (0 to 1)
       const progress = pages.length > 1 ? newPage / (pages.length - 1) : 0;
       storageService.updateLastPage(bookId, newPage, progress);
       useLibraryStore.getState().updateBook(bookId, { progress, lastPage: newPage });
-      // Sync to server (fire-and-forget)
       updateReadingProgress(bookId, newPage).catch(err =>
         console.error('Failed to sync reading progress:', err)
       );
     }, SAVE_PAGE_DEBOUNCE);
   }, [pages.length, bookId, contentStartPage]);
+
+  // Handle page change
+  const handlePageChange = useCallback((newPage: number) => {
+    if (newPage < 0 || newPage >= pages.length) return;
+
+    const delta = newPage - currentPage;
+
+    // Use flip animation for single-step changes when motion is allowed
+    if (!prefersReducedMotion && Math.abs(delta) === 1) {
+      // Start flip: keep current page visible as "outgoing", set new page as current
+      setFlipState({
+        direction: delta === 1 ? 'forward' : 'backward',
+        outgoingPage: currentPage,
+      });
+      setCurrentPage(newPage);
+      savePageProgress(newPage);
+
+      // Clear flip state after animation completes
+      setTimeout(() => {
+        setFlipState(null);
+      }, 420); // slightly longer than animation (400ms) to avoid flash
+      return;
+    }
+
+    // Instant change for large jumps or reduced motion
+    setCurrentPage(newPage);
+    savePageProgress(newPage);
+  }, [pages.length, currentPage, prefersReducedMotion, savePageProgress]);
 
   const toggleSidebar = useCallback(() => {
     setIsSidebarOpen(prev => !prev);
@@ -734,11 +757,11 @@ export default function Reader({ bookId }: ReaderProps) {
     return state === 'untranslated' || state === 'partial' || !state;
   }, [currentPage, pageTranslationStates, pages, translations]);
 
-  // Get flattened sentences for current page
-  const currentPageSentences = useMemo((): FlattenedSentence[] => {
-    if (!content || pages.length === 0) return [];
+  // Get flattened sentences for any page index
+  const getSentencesForPage = useCallback((pageIndex: number): FlattenedSentence[] => {
+    if (!content || pages.length === 0 || pageIndex < 0 || pageIndex >= pages.length) return [];
 
-    const range = getParagraphsForPage(pages, currentPage);
+    const range = getParagraphsForPage(pages, pageIndex);
     if (!range) return [];
 
     const result: FlattenedSentence[] = [];
@@ -749,8 +772,6 @@ export default function Reader({ bookId }: ReaderProps) {
       if (!paragraph) continue;
 
       const translation = translations.get(paraIdx);
-      const isFirst = paraIdx === range.start;
-      const isLast = paraIdx === range.end - 1;
 
       if (translation && translation.sentences.length > 0) {
         translation.sentences.forEach((sentence, localSentenceIdx) => {
@@ -778,7 +799,18 @@ export default function Reader({ bookId }: ReaderProps) {
     }
 
     return result;
-  }, [content, pages, currentPage, translations]);
+  }, [content, pages, translations]);
+
+  const currentPageSentences = useMemo(
+    () => getSentencesForPage(currentPage),
+    [getSentencesForPage, currentPage]
+  );
+
+  // Sentences for the page being flipped away (during animation)
+  const outgoingPageSentences = useMemo(
+    () => flipState ? getSentencesForPage(flipState.outgoingPage) : [],
+    [getSentencesForPage, flipState]
+  );
 
   // Check if current page is in a loading state
   // Only 'translating' shows loading - during 'aligning' we already have text to show
@@ -944,18 +976,53 @@ export default function Reader({ bookId }: ReaderProps) {
               transition: 'clip-path 300ms ease-in-out',
             }}
           >
-            {renderedViewMode === 'interlinear' ? (
-              <InterlinearView
-                key={currentPage}
-                sentences={currentPageSentences}
-                isLoading={isCurrentPageLoading}
-              />
+            {flipState ? (
+              /* During flip animation: show outgoing page flipping away + incoming page underneath */
+              <div className="page-flip-container">
+                {/* Incoming page (new current) — sits underneath */}
+                <div className="page-flip-page flip-in">
+                  {renderedViewMode === 'interlinear' ? (
+                    <InterlinearView
+                      sentences={currentPageSentences}
+                      isLoading={isCurrentPageLoading}
+                    />
+                  ) : (
+                    <PageView
+                      sentences={currentPageSentences}
+                      isLoading={isCurrentPageLoading}
+                    />
+                  )}
+                </div>
+                {/* Outgoing page — flips away */}
+                <div className={`page-flip-page ${flipState.direction === 'forward' ? 'flip-forward-out' : 'flip-backward-out'}`}>
+                  {renderedViewMode === 'interlinear' ? (
+                    <InterlinearView
+                      sentences={outgoingPageSentences}
+                      isLoading={false}
+                    />
+                  ) : (
+                    <PageView
+                      sentences={outgoingPageSentences}
+                      isLoading={false}
+                    />
+                  )}
+                </div>
+              </div>
             ) : (
-              <PageView
-                key={currentPage}
-                sentences={currentPageSentences}
-                isLoading={isCurrentPageLoading}
-              />
+              /* Normal rendering (no flip in progress) */
+              renderedViewMode === 'interlinear' ? (
+                <InterlinearView
+                  key={currentPage}
+                  sentences={currentPageSentences}
+                  isLoading={isCurrentPageLoading}
+                />
+              ) : (
+                <PageView
+                  key={currentPage}
+                  sentences={currentPageSentences}
+                  isLoading={isCurrentPageLoading}
+                />
+              )
             )}
           </div>
         </div>
