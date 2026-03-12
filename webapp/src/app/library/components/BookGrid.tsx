@@ -38,7 +38,7 @@ export default function BookGrid({ books, onOpenBook, onDeleteBook, processingSt
             book={book}
             onOpen={onOpenBook}
             onDelete={onDeleteBook}
-            isProcessing={book.processing ?? false}
+            isProcessing={(book.processing ?? false) || (processingStatus?.has(book.id) ?? false)}
             processingStatus={processingStatus?.get(book.id)}
           />
         </div>

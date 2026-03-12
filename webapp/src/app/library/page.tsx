@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
 import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
-import { translatePage, warmupServer, waitForServer, detectContentStart } from '@/services/translationService';
+import { translatePage, alignTranslations, warmupServer, waitForServer, detectContentStart } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
@@ -43,7 +43,7 @@ function ThemeToggle() {
 
 function LibraryContent() {
   const router = useRouter();
-  const { books, setBooks, addBook, removeBook, updateBook } = useLibraryStore();
+  const { books, setBooks, addBook, removeBook, updateBook, backgroundStatus, setBackgroundStatus, clearBackgroundStatus } = useLibraryStore();
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
@@ -287,7 +287,60 @@ function LibraryContent() {
     setProcessingStatus(prev => new Map(prev).set(bookId, status));
   };
 
+  const clearProcessing = (bookId: string) => {
+    setProcessingStatus(prev => {
+      const next = new Map(prev);
+      next.delete(bookId);
+      return next;
+    });
+  };
+
+  // Translate and align a single page, saving results to IndexedDB
+  const translateAndAlignPage = async (
+    book: Book,
+    paragraphs: Paragraph[],
+    pages: ReturnType<typeof calculatePages>,
+    pageIndex: number
+  ) => {
+    const range = getParagraphsForPage(pages, pageIndex);
+    if (!range) return;
+
+    const pageParagraphs = paragraphs
+      .slice(range.start, range.end)
+      .map(p => ({ index: p.index, text: p.originalText }));
+
+    console.log(`[Background] Translating page ${pageIndex + 1} (${pageParagraphs.length} paragraphs)...`);
+
+    let results = await translatePage(
+      pageParagraphs,
+      book.sourceLanguage,
+      book.targetLanguage
+    );
+
+    try {
+      results = await alignTranslations(
+        results,
+        book.sourceLanguage,
+        book.targetLanguage
+      );
+    } catch (error) {
+      console.warn(`[Background] Alignment failed for page ${pageIndex + 1}, saving without alignments:`, error);
+    }
+
+    for (const [index, translation] of results) {
+      await storageService.saveTranslation(book.id, index, translation);
+    }
+
+    // Notify reader (if open) that new translations are available
+    window.dispatchEvent(new CustomEvent('background-translations-saved', {
+      detail: { bookId: book.id }
+    }));
+
+    console.log(`[Background] Page ${pageIndex + 1} complete`);
+  };
+
   // Start translation in background after import (first 5 pages only)
+  // Only the first page is locked (blocking); remaining pages translate unlocked.
   const startBackgroundTranslation = async (
     book: Book,
     paragraphs: Paragraph[],
@@ -309,38 +362,30 @@ function LibraryContent() {
     const totalPages = endPage - startPage;
     console.log(`[Background] Book has ${pages.length} pages, translating pages ${startPage + 1}–${endPage}`);
 
-    for (let pageIndex = startPage; pageIndex < endPage; pageIndex++) {
-      try {
-        const range = getParagraphsForPage(pages, pageIndex);
-        if (!range) continue;
+    // First page: translate + align while locked
+    updateStatus(book.id, 'Translating first page...');
+    try {
+      await translateAndAlignPage(book, paragraphs, pages, startPage);
+    } catch (error) {
+      console.error(`[Background] Failed to translate first page:`, error);
+    }
 
-        const pageNum = pageIndex - startPage + 1;
-        updateStatus(book.id, `Translating page ${pageNum}/${totalPages}...`);
+    // Unlock after first page
+    clearProcessing(book.id);
 
-        // Get paragraphs for this page
-        const pageParagraphs = paragraphs
-          .slice(range.start, range.end)
-          .map(p => ({ index: p.index, text: p.originalText }));
-
-        console.log(`[Background] Translating page ${pageIndex + 1}/${endPage} (${pageParagraphs.length} paragraphs)...`);
-
-        // Translate with alignment so the book is fully ready when opened
-        const results = await translatePage(
-          pageParagraphs,
-          book.sourceLanguage,
-          book.targetLanguage
-        );
-
-        // Cache results to IndexedDB
-        for (const [index, translation] of results) {
-          await storageService.saveTranslation(book.id, index, translation);
+    // Remaining pages: translate in background (unlocked, shown in pill only)
+    if (startPage + 1 < endPage) {
+      const totalRemaining = endPage - startPage - 1;
+      for (let pageIndex = startPage + 1; pageIndex < endPage; pageIndex++) {
+        const pageNum = pageIndex - startPage;
+        setBackgroundStatus(book.id, `Translating page ${pageNum + 1}/${totalRemaining + 1}...`);
+        try {
+          await translateAndAlignPage(book, paragraphs, pages, pageIndex);
+        } catch (error) {
+          console.error(`[Background] Failed to translate page ${pageIndex + 1}:`, error);
         }
-
-        console.log(`[Background] Page ${pageIndex + 1}/${endPage} complete`);
-      } catch (error) {
-        console.error(`[Background] Failed to translate page ${pageIndex + 1}:`, error);
-        // Continue with next page even if one fails
       }
+      clearBackgroundStatus(book.id);
     }
 
     console.log(`[Background] Initial translation complete for "${book.title}" (pages ${startPage + 1}–${endPage})`);
@@ -470,6 +515,7 @@ function LibraryContent() {
 
       // Add to store (book.processing is already true, so it renders locked)
       addBook(book);
+      updateStatus(book.id, 'Preparing book...');
       trackEvent('book_imported', { format: book.format, language: book.sourceLanguage });
 
       // Sync to server (await to ensure book is in DB)
@@ -560,20 +606,16 @@ function LibraryContent() {
             }
           }
 
-          // Background translation
+          // Translate + align first pages (clears card lock after first page)
           await startBackgroundTranslation(book, paragraphs, contentStartPage);
         } finally {
-          // Clear processing flag (persisted in store + IndexedDB)
+          // Clear persisted processing flag
           book.processing = false;
           await storageService.saveBook(book);
           updateBook(book.id, { processing: false });
-          setProcessingStatus(prev => {
-            const next = new Map(prev);
-            next.delete(book.id);
-            return next;
-          });
         }
       };
+
 
       postImportWork();
     } catch (error) {
@@ -669,13 +711,19 @@ function LibraryContent() {
         />
       </main>
 
-      {/* Sync progress indicator */}
-      {syncStatus && (
-        <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-300/90 backdrop-blur-sm shadow-md text-xs text-base-content/70">
-          <span className="loading loading-spinner loading-xs"></span>
-          <span>{syncStatus}</span>
-        </div>
-      )}
+      {/* Floating status pill (sync, processing, or background translation) */}
+      {(() => {
+        const processingEntry = Array.from(processingStatus.entries())[0];
+        const backgroundEntry = Array.from(backgroundStatus.entries())[0];
+        const statusText = processingEntry?.[1] ?? backgroundEntry?.[1] ?? syncStatus;
+        if (!statusText) return null;
+        return (
+          <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-300/90 backdrop-blur-sm shadow-md text-xs text-base-content/70">
+            <span className="loading loading-spinner loading-xs"></span>
+            <span>{statusText}</span>
+          </div>
+        );
+      })()}
 
       {/* Import dialog */}
       <ImportDialog

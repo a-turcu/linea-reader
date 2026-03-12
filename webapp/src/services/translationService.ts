@@ -100,7 +100,7 @@ export interface TranslationContext {
 }
 
 /**
- * Translate a paragraph using the server's /translate-paragraph endpoint.
+ * Translate a paragraph using the /translate endpoint.
  * Uses Groq LLM for T4T translation.
  *
  * @param signal Optional AbortSignal to cancel the request
@@ -124,7 +124,7 @@ export async function translateParagraph(
     skip_alignment: skipAlignment
   };
 
-  const response = await fetch(`${API_BASE}/translate-paragraph`, {
+  const response = await fetch(`${API_BASE}/translate`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
@@ -140,13 +140,8 @@ export async function translateParagraph(
 
   const data: TranslateParagraphResponse = await response.json();
 
-  // Fix orphaned punctuation sentences from server's spaCy splitting.
-  // spaCy sometimes splits leading quotes (e.g. ') as separate "sentences",
-  // causing translation numbering to shift. Merge them into the next sentence.
-  const fixedSentences = mergeOrphanedPunctuationSentences(data.sentences);
-
   // Convert raw response to our internal format with alignment groups (or null)
-  const sentences: SentenceTranslation[] = fixedSentences.map(s => ({
+  const sentences: SentenceTranslation[] = data.sentences.map(s => ({
     original: s.original,
     t4t: s.t4t,
     srcTokens: s.src_tokens,
@@ -162,8 +157,9 @@ export async function translateParagraph(
     translatedAt: Date.now()
   };
 
-  // Set alignedAt if we have alignments
-  if (!skipAlignment) {
+  // Set alignedAt only if alignments are actually present in the response
+  const hasAlignments = sentences.some(s => s.t4tAlignments !== null);
+  if (hasAlignments) {
     result.alignedAt = Date.now();
   }
 
@@ -713,7 +709,7 @@ export async function translatePage(
     if (i < includedParagraphs.length - 1) pos += 2; // "\n\n" separator
   }
 
-  // Call the server's translate-paragraph endpoint
+  // Call the translate endpoint
   const translation = await translateParagraph(combinedText, sourceLang, targetLang, signal, context);
 
   // Match sentences to paragraphs using positional matching
@@ -994,7 +990,7 @@ export async function alignTranslations(
 
 /**
  * Detect where main content begins in a book.
- * Sends first ~30 paragraphs and TOC labels to the server LLM endpoint.
+ * Sends first paragraphs and TOC labels to the LLM endpoint.
  * Returns 0 if detection fails (graceful fallback).
  */
 export async function detectContentStart(

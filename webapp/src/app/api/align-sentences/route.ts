@@ -1,0 +1,113 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+import { translationRateLimit } from '@/lib/rateLimit';
+import { alignSentencesBatch } from '@/lib/translation/llmAlign';
+import type {
+  AlignSentencesRequest,
+  AlignSentencesResponse,
+} from '@/types/translation';
+
+export const maxDuration = 300;
+
+export async function POST(request: NextRequest) {
+  // Auth check
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  // Rate limit
+  const { success, remaining, reset } = await translationRateLimit.limit(user.id);
+  if (!success) {
+    return NextResponse.json(
+      { error: 'Rate limit exceeded. Try again later.' },
+      {
+        status: 429,
+        headers: {
+          'X-RateLimit-Remaining': remaining.toString(),
+          'X-RateLimit-Reset': reset.toString(),
+        },
+      }
+    );
+  }
+
+  let body: AlignSentencesRequest;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: 'Invalid JSON in request body' },
+      { status: 400 }
+    );
+  }
+
+  const { sentences, source_lang, book_title, page_number } = body;
+
+  if (!sentences || !Array.isArray(sentences) || sentences.length === 0) {
+    return NextResponse.json(
+      { error: 'Missing or empty sentences array' },
+      { status: 400 }
+    );
+  }
+
+  if (!source_lang) {
+    return NextResponse.json(
+      { error: 'Missing required field: source_lang' },
+      { status: 400 }
+    );
+  }
+
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) {
+    return NextResponse.json(
+      { error: 'GROQ_API_KEY not configured' },
+      { status: 503 }
+    );
+  }
+
+  const logContext = book_title ? ` [${book_title} p${page_number}]` : '';
+  console.log(`LLM alignment: ${sentences.length} sentences${logContext}`);
+
+  try {
+    const startTime = performance.now();
+
+    const results = await alignSentencesBatch(
+      apiKey,
+      sentences.map(s => ({
+        srcTokens: s.src_tokens,
+        tgtTokens: s.tgt_tokens,
+        sourceLang: source_lang,
+      }))
+    );
+
+    const totalMs = performance.now() - startTime;
+    const avgMs = Math.round(totalMs / sentences.length);
+
+    console.log(
+      `LLM alignment done: ${sentences.length} sentences in ${Math.round(totalMs)}ms (${avgMs}ms/sent)${logContext}`
+    );
+
+    const response: AlignSentencesResponse = {
+      alignments: results.map((r, i) => ({
+        original: sentences[i].original,
+        t4t_alignments: r.alignment,
+      })),
+      timing: {
+        llm_ms: Math.round(totalMs),
+        alignment_ms: Math.round(totalMs),
+        sentence_split_ms: 0,
+        total_ms: Math.round(totalMs),
+      },
+    };
+
+    return NextResponse.json(response);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    console.error('LLM alignment error:', message);
+    return NextResponse.json(
+      { error: `Alignment failed: ${message}` },
+      { status: 502 }
+    );
+  }
+}

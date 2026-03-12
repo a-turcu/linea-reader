@@ -11,6 +11,9 @@ interface LibraryState {
   selectedBookId: string | null;
   isLoading: boolean;
 
+  // Background translation status (not persisted)
+  backgroundStatus: Map<string, string>;
+
   // Actions
   setBooks: (books: Book[]) => void;
   addBook: (book: Book) => void;
@@ -19,6 +22,8 @@ interface LibraryState {
   selectBook: (id: string | null) => void;
   getBook: (id: string) => Book | undefined;
   setLoading: (loading: boolean) => void;
+  setBackgroundStatus: (bookId: string, status: string) => void;
+  clearBackgroundStatus: (bookId: string) => void;
 }
 
 export const useLibraryStore = create<LibraryState>()(
@@ -27,6 +32,7 @@ export const useLibraryStore = create<LibraryState>()(
       books: [],
       selectedBookId: null,
       isLoading: false,
+      backgroundStatus: new Map(),
 
       setBooks: (books) => set({ books }),
 
@@ -49,10 +55,24 @@ export const useLibraryStore = create<LibraryState>()(
 
       getBook: (id) => get().books.find(b => b.id === id),
 
-      setLoading: (loading) => set({ isLoading: loading })
+      setLoading: (loading) => set({ isLoading: loading }),
+
+      setBackgroundStatus: (bookId, status) => set((state) => {
+        const next = new Map(state.backgroundStatus);
+        next.set(bookId, status);
+        return { backgroundStatus: next };
+      }),
+
+      clearBackgroundStatus: (bookId) => set((state) => {
+        const next = new Map(state.backgroundStatus);
+        next.delete(bookId);
+        return { backgroundStatus: next };
+      })
     }),
     {
       name: 'library-storage',
+      version: 1,
+      migrate: (persisted) => persisted as LibraryState,
       partialize: (state) => ({
         books: state.books,
         selectedBookId: state.selectedBookId

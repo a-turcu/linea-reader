@@ -68,7 +68,9 @@ reader/
 │   └── popup/             # Extension popup UI
 ├── simalign/              # SimAlign Python library (local)
 │   └── simalign/          # Core alignment algorithm
-├── alignment-method/      # Alignment research & benchmarks
+├── experiments/            # Research & benchmarks
+│   ├── simalign/          # SimAlign alignment experiments (Python)
+│   └── llm-alignment/     # LLM alignment experiments (TypeScript)
 ├── notes/                 # Development notes and planning
 └── data/                  # Sample EPUB files for testing
 ```

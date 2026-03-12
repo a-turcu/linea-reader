@@ -112,6 +112,7 @@ export default function Reader({ bookId }: ReaderProps) {
   // Guard to auto-translate only once on mount
 
   const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
+  const bgStatus = useLibraryStore(s => s.backgroundStatus.get(bookId) ?? null);
   const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
   const { isFullscreen, toggleFullscreen } = useFullscreen();
 
@@ -597,6 +598,66 @@ export default function Reader({ bookId }: ReaderProps) {
     };
   }, [bookId]);
 
+  // Listen for background translations saved by the library page after import
+  useEffect(() => {
+    const handler = async (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.bookId !== bookId) return;
+
+      // Reload all translations from IndexedDB and merge new ones
+      const fresh = await storageService.getAllTranslationsForBook(bookId);
+      setTranslations(prev => {
+        const next = new Map(prev);
+        let hasNew = false;
+        for (const [idx, trans] of fresh) {
+          if (!prev.has(idx)) {
+            next.set(idx, trans);
+            hasNew = true;
+          }
+        }
+        return hasNew ? next : prev;
+      });
+
+      // Update page translation states for any newly translated pages
+      if (pages.length > 0) {
+        setPageTranslationStates(prev => {
+          const next = new Map(prev);
+          for (let i = 0; i < pages.length; i++) {
+            const range = getParagraphsForPage(pages, i);
+            if (!range) continue;
+            const currentState = prev.get(i);
+            if (currentState === 'complete') continue; // already done
+
+            let allTranslated = true;
+            let allAligned = true;
+            let hasAny = false;
+            let hasGaps = false;
+            for (let j = range.start; j < range.end; j++) {
+              const t = fresh.get(j);
+              if (!t) { allTranslated = false; allAligned = false; }
+              else {
+                hasAny = true;
+                if (hasTranslationGaps(t)) { hasGaps = true; allTranslated = false; }
+                if (!t.sentences.some(s => s.t4tAlignments !== null)) allAligned = false;
+              }
+            }
+
+            let state: PageTranslationState;
+            if (allTranslated && !hasGaps && allAligned) state = 'complete';
+            else if (allTranslated && !hasGaps) state = 'translated';
+            else if (hasAny && hasGaps) state = 'partial';
+            else state = 'untranslated';
+            next.set(i, state);
+          }
+          return next;
+        });
+      }
+    };
+
+    window.addEventListener('background-translations-saved', handler);
+    return () => window.removeEventListener('background-translations-saved', handler);
+  }, [bookId, pages]);
+
   // Save translation hidden state when it changes
   useEffect(() => {
     if (book) {
@@ -986,7 +1047,7 @@ export default function Reader({ bookId }: ReaderProps) {
       )}
 
       {/* Floating translation progress badge */}
-      <TranslationProgress activity={translationActivity} syncActivity={syncActivity} />
+      <TranslationProgress activity={translationActivity} syncActivity={syncActivity} backgroundStatus={bgStatus} />
 
       {/* Auto-hiding bottom navigation */}
       <PageNavigation

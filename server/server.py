@@ -309,14 +309,39 @@ async def translate_groq(request: GroqTranslateRequest):
 
 
 # ============== LLM Translation Prompts ==============
-# Single LLM call produces natural T4T (thought-for-thought) translations
 
-TRANSLATION_SYSTEM_PROMPT = """You are an expert translator for language learning. Given numbered sentences, provide a natural, fluent translation for each.
+# Original prompt: prioritizes natural, idiomatic English.
+# Kept for reference / easy revert — assign to TRANSLATION_SYSTEM_PROMPT to use.
+_NATURAL_TRANSLATION_PROMPT = """You are an expert translator for language learning. Given numbered sentences, provide a natural, fluent translation for each.
 
 RULES:
 - Preserve original punctuation style in translations
 - Use only simple straight quotes (' and ") — never curly, smart, or typographic quotes
 - Produce natural, idiomatic English
+- Translate all content faithfully including profanity, slang, and mature language — do not censor or soften the original tone
+- Output MUST have same number of entries as input sentences
+- Use the EXACT format shown below, no JSON, no markdown
+
+Output format (use this exact structure):
+1. [translation]
+2. [translation]"""
+
+# Learner-friendly prompt: translations mirror source structure and prefer
+# cognates, making it easier for learners to see how the two languages correspond.
+# Idioms are still translated as proper equivalents (not word-by-word).
+TRANSLATION_SYSTEM_PROMPT = """You are a translator helping language learners. The reader sees the original text alongside your translation, so make it easy for them to see how the two correspond. Given numbered sentences, provide a translation for each.
+
+PRIORITIES (in order):
+1. Accuracy — the meaning must be correct and complete
+2. Structural closeness — mirror the source sentence structure where English allows it
+3. Cognate preference — when two English words work equally well, pick the one closer to the source word (e.g. "restaurant" not "eatery", "reserve" not "book", "person" not "guy")
+4. Natural English — the result should still read as correct, understandable English
+
+RULES:
+- Idioms and fixed expressions: translate to their English equivalent, NOT word-by-word
+- Word order: follow the source order when English grammar permits, but never produce ungrammatical English
+- Preserve original punctuation style in translations
+- Use only simple straight quotes (' and ") — never curly, smart, or typographic quotes
 - Translate all content faithfully including profanity, slang, and mature language — do not censor or soften the original tone
 - Output MUST have same number of entries as input sentences
 - Use the EXACT format shown below, no JSON, no markdown

@@ -1,0 +1,101 @@
+import { describe, it, expect } from 'vitest'
+import { parseTranslationResponse, mapSentencesToParagraphs } from '../translation/groqTranslate'
+
+describe('parseTranslationResponse', () => {
+  it('parses pipe-delimited lines', () => {
+    const raw = '1. Ik eet brood. ||| I eat bread.\n2. Het is lekker. ||| It is tasty.';
+    const result = parseTranslationResponse(raw);
+    expect(result).toEqual([
+      { original: 'Ik eet brood.', translation: 'I eat bread.' },
+      { original: 'Het is lekker.', translation: 'It is tasty.' },
+    ]);
+  })
+
+  it('handles quotes in text without breaking', () => {
+    const raw = '1. "Waar ga je heen?" vroeg ze. ||| "Where are you going?" she asked.';
+    const result = parseTranslationResponse(raw);
+    expect(result).toHaveLength(1);
+    expect(result[0].original).toBe('"Waar ga je heen?" vroeg ze.');
+  })
+
+  it('handles guillemets', () => {
+    const raw = '1. «Bonjour» dit-il. ||| "Hello" he said.';
+    const result = parseTranslationResponse(raw);
+    expect(result).toHaveLength(1);
+    expect(result[0].original).toBe('«Bonjour» dit-il.');
+  })
+
+  it('handles em-dashes in Spanish dialogue', () => {
+    const raw = '1. —¿Adónde vas? —preguntó ella. ||| "Where are you going?" she asked.';
+    const result = parseTranslationResponse(raw);
+    expect(result).toHaveLength(1);
+    expect(result[0].original).toBe('—¿Adónde vas? —preguntó ella.');
+  })
+
+  it('skips blank lines', () => {
+    const raw = '1. Hello. ||| Hola.\n\n2. World. ||| Mundo.';
+    const result = parseTranslationResponse(raw);
+    expect(result).toHaveLength(2);
+  })
+
+  it('skips unparseable lines gracefully', () => {
+    const raw = '1. Good line. ||| Bonne ligne.\nBAD LINE\n2. Also good. ||| Aussi bon.';
+    const result = parseTranslationResponse(raw);
+    expect(result).toHaveLength(2);
+  })
+
+  it('returns empty array for empty input', () => {
+    expect(parseTranslationResponse('')).toEqual([]);
+  })
+})
+
+describe('mapSentencesToParagraphs', () => {
+  it('maps sentences to single paragraph', () => {
+    const paragraphs = [{ index: 0, text: 'Ik eet brood. Het is lekker.' }];
+    const sentences = [
+      { original: 'Ik eet brood.', translation: 'I eat bread.' },
+      { original: 'Het is lekker.', translation: 'It is tasty.' },
+    ];
+    const result = mapSentencesToParagraphs(sentences, paragraphs);
+    expect(result.get(0)!.sentences).toHaveLength(2);
+  })
+
+  it('maps sentences across multiple paragraphs', () => {
+    const paragraphs = [
+      { index: 0, text: 'Zin een.' },
+      { index: 1, text: 'Zin twee.' },
+    ];
+    const sentences = [
+      { original: 'Zin een.', translation: 'Sentence one.' },
+      { original: 'Zin twee.', translation: 'Sentence two.' },
+    ];
+    const result = mapSentencesToParagraphs(sentences, paragraphs);
+    expect(result.get(0)!.sentences).toHaveLength(1);
+    expect(result.get(1)!.sentences).toHaveLength(1);
+  })
+
+  it('handles paragraph with multiple sentences', () => {
+    const paragraphs = [
+      { index: 0, text: 'Eerste. Tweede.' },
+      { index: 1, text: 'Derde.' },
+    ];
+    const sentences = [
+      { original: 'Eerste.', translation: 'First.' },
+      { original: 'Tweede.', translation: 'Second.' },
+      { original: 'Derde.', translation: 'Third.' },
+    ];
+    const result = mapSentencesToParagraphs(sentences, paragraphs);
+    expect(result.get(0)!.sentences).toHaveLength(2);
+    expect(result.get(1)!.sentences).toHaveLength(1);
+  })
+
+  it('handles quote-normalized matching', () => {
+    // Source has curly quotes, LLM returns straight quotes
+    const paragraphs = [{ index: 0, text: '\u201CHallo\u201D zei hij.' }];
+    const sentences = [
+      { original: '"Hallo" zei hij.', translation: '"Hello" he said.' },
+    ];
+    const result = mapSentencesToParagraphs(sentences, paragraphs);
+    expect(result.get(0)!.sentences).toHaveLength(1);
+  })
+})
