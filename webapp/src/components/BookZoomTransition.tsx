@@ -13,7 +13,9 @@ const ZOOM_DURATION = 400; // ms
 export default function BookZoomTransition({ rect, coverUrl, onComplete }: BookZoomTransitionProps) {
   const [phase, setPhase] = useState<'start' | 'zooming'>('start');
   const onCompleteRef = useRef(onComplete);
-  onCompleteRef.current = onComplete;
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  });
 
   useEffect(() => {
     // Trigger zoom on next frame so the browser paints the start position first
