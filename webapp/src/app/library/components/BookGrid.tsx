@@ -5,7 +5,7 @@ import BookCard from './BookCard';
 
 interface BookGridProps {
   books: Book[];
-  onOpenBook: (book: Book) => void;
+  onOpenBook: (book: Book, rect: DOMRect) => void;
   onDeleteBook: (book: Book) => void;
   processingStatus?: Map<string, string>;
   isSearchResult?: boolean;
