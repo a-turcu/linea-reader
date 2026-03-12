@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon, FiSearch } from 'react-icons/fi';
 import { useSettingsStore, SUPPORTED_LANGUAGES } from '@/store/settingsStore';
 import { createClient } from '@/lib/supabase/client';
@@ -24,6 +24,7 @@ import DuplicateBookDialog from './components/DuplicateBookDialog';
 import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
 import WelcomeModal from './components/WelcomeModal';
+import BookZoomTransition from '@/components/BookZoomTransition';
 
 function ThemeToggle() {
   const { theme, setTheme } = useSettingsStore();
@@ -40,7 +41,7 @@ function ThemeToggle() {
   );
 }
 
-export default function LibraryPage() {
+function LibraryContent() {
   const router = useRouter();
   const { books, setBooks, addBook, removeBook, updateBook } = useLibraryStore();
   const [isImportOpen, setIsImportOpen] = useState(false);
@@ -53,6 +54,18 @@ export default function LibraryPage() {
   const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
   const isSyncingRef = useRef(false);
+
+  const searchParams = useSearchParams();
+  const [animateEntrance, setAnimateEntrance] = useState(false);
+  const [zoomingBook, setZoomingBook] = useState<{ book: Book; rect: DOMRect; coverUrl?: string } | null>(null);
+
+  // Detect ?fresh=1 param for post-login entrance animation
+  useEffect(() => {
+    if (searchParams.get('fresh') === '1') {
+      setAnimateEntrance(true);
+      window.history.replaceState(null, '', '/library');
+    }
+  }, [searchParams]);
 
   // Load books: merge local IndexedDB with server-side book list
   useEffect(() => {
@@ -217,9 +230,20 @@ export default function LibraryPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading]);
 
-  const handleOpenBook = (book: Book) => {
-    router.push(`/reader?bookId=${book.id}`);
+  const handleOpenBook = (book: Book, rect: DOMRect) => {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      router.push(`/reader?bookId=${book.id}`);
+      return;
+    }
+    setZoomingBook({ book, rect, coverUrl: book.coverImageUrl });
   };
+
+  const handleZoomComplete = useCallback(() => {
+    if (zoomingBook) {
+      router.push(`/reader?bookId=${zoomingBook.book.id}`);
+    }
+  }, [zoomingBook, router]);
 
   const handleDeleteBook = (book: Book) => {
     setBookToDelete(book);
@@ -575,7 +599,10 @@ export default function LibraryPage() {
   return (
     <div className="min-h-screen bg-base-100">
       {/* Header */}
-      <header className="navbar bg-base-200 px-4">
+      <header
+        className={`navbar bg-base-200 px-4 ${animateEntrance ? 'animate-header-fade' : ''}`}
+        style={animateEntrance ? { animation: 'headerFadeIn 300ms ease-out forwards' } : undefined}
+      >
         <div className="flex-1 flex items-center gap-3">
           <Logo variant="wordmark" height={24} />
           {quota && <QuotaBadge used={quota.used} limit={quota.limit} isPro={quota.isPro} />}
@@ -621,6 +648,7 @@ export default function LibraryPage() {
           </div>
         )}
         <BookGrid
+          animate={animateEntrance}
           books={searchQuery.trim()
             ? books.filter((b) => {
                 const q = searchQuery.toLowerCase();
@@ -685,6 +713,27 @@ export default function LibraryPage() {
 
       {/* Welcome modal for first-time users */}
       <WelcomeModal />
+
+      {/* Book zoom transition overlay */}
+      {zoomingBook && (
+        <BookZoomTransition
+          rect={zoomingBook.rect}
+          coverUrl={zoomingBook.coverUrl}
+          onComplete={handleZoomComplete}
+        />
+      )}
     </div>
+  );
+}
+
+export default function LibraryPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center">
+        <span className="loading loading-spinner loading-lg"></span>
+      </div>
+    }>
+      <LibraryContent />
+    </Suspense>
   );
 }

@@ -23,6 +23,7 @@ import TranslationProgress from './TranslationProgress';
 import ReaderTutorial from './ReaderTutorial';
 import { useAutoHide } from '../hooks/useAutoHide';
 import { useFullscreen } from '../hooks/useFullscreen';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useOnboardingStore } from '@/store/onboardingStore';
 
 interface ReaderProps {
@@ -104,6 +105,7 @@ export default function Reader({ bookId }: ReaderProps) {
   // Debounce timer for saving last page
   const savePageTimerRef = useRef<NodeJS.Timeout | null>(null);
 
+
   // Track paragraph indices translated in this session but not yet synced to Storage
   const unsyncedTranslationsRef = useRef<Set<number>>(new Set());
 
@@ -112,6 +114,17 @@ export default function Reader({ bookId }: ReaderProps) {
   const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
   const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
   const { isFullscreen, toggleFullscreen } = useFullscreen();
+
+  const prefersReducedMotion = useReducedMotion();
+
+  // Mount fade-in for smooth transition from library zoom (skip if reduced motion)
+  const [mounted, setMounted] = useState(prefersReducedMotion);
+  useEffect(() => {
+    if (!prefersReducedMotion) {
+      requestAnimationFrame(() => setMounted(true));
+    }
+  }, [prefersReducedMotion]);
+
   const { readerTutorialSeen, readerTutorialRunning, startReaderTutorial } = useOnboardingStore();
 
   // Force toolbars visible during tutorial so tooltips can point at buttons
@@ -468,34 +481,31 @@ export default function Reader({ bookId }: ReaderProps) {
   // NO automatic translation on page change - user must request it
   // This effect is intentionally removed to give users control over translation
 
-  // Handle page change
-  const handlePageChange = useCallback((newPage: number) => {
-    if (newPage < 0 || newPage >= pages.length) return;
-    setCurrentPage(newPage);
-
-    // Show/hide skip-to-content banner based on whether we're in front matter
+  // Shared page save logic — debounced save to IndexedDB + server sync
+  const savePageProgress = useCallback((newPage: number) => {
     if (contentStartPage > 0) {
       setShowSkipBanner(newPage < contentStartPage);
     }
-
-    // Don't cancel batch translations — the user explicitly requested them
-    // They should continue running in the background even when navigating
-
-    // Debounced save to IndexedDB
     if (savePageTimerRef.current) {
       clearTimeout(savePageTimerRef.current);
     }
     savePageTimerRef.current = setTimeout(() => {
-      // Update progress in library store (0 to 1)
       const progress = pages.length > 1 ? newPage / (pages.length - 1) : 0;
       storageService.updateLastPage(bookId, newPage, progress);
       useLibraryStore.getState().updateBook(bookId, { progress, lastPage: newPage });
-      // Sync to server (fire-and-forget)
       updateReadingProgress(bookId, newPage).catch(err =>
         console.error('Failed to sync reading progress:', err)
       );
     }, SAVE_PAGE_DEBOUNCE);
   }, [pages.length, bookId, contentStartPage]);
+
+  // Handle page change
+  const handlePageChange = useCallback((newPage: number) => {
+    if (newPage < 0 || newPage >= pages.length) return;
+
+    setCurrentPage(newPage);
+    savePageProgress(newPage);
+  }, [pages.length, savePageProgress]);
 
   const toggleSidebar = useCallback(() => {
     setIsSidebarOpen(prev => !prev);
@@ -723,11 +733,11 @@ export default function Reader({ bookId }: ReaderProps) {
     return state === 'untranslated' || state === 'partial' || !state;
   }, [currentPage, pageTranslationStates, pages, translations]);
 
-  // Get flattened sentences for current page
-  const currentPageSentences = useMemo((): FlattenedSentence[] => {
-    if (!content || pages.length === 0) return [];
+  // Get flattened sentences for any page index
+  const getSentencesForPage = useCallback((pageIndex: number): FlattenedSentence[] => {
+    if (!content || pages.length === 0 || pageIndex < 0 || pageIndex >= pages.length) return [];
 
-    const range = getParagraphsForPage(pages, currentPage);
+    const range = getParagraphsForPage(pages, pageIndex);
     if (!range) return [];
 
     const result: FlattenedSentence[] = [];
@@ -738,8 +748,6 @@ export default function Reader({ bookId }: ReaderProps) {
       if (!paragraph) continue;
 
       const translation = translations.get(paraIdx);
-      const isFirst = paraIdx === range.start;
-      const isLast = paraIdx === range.end - 1;
 
       if (translation && translation.sentences.length > 0) {
         translation.sentences.forEach((sentence, localSentenceIdx) => {
@@ -767,7 +775,13 @@ export default function Reader({ bookId }: ReaderProps) {
     }
 
     return result;
-  }, [content, pages, currentPage, translations]);
+  }, [content, pages, translations]);
+
+  const currentPageSentences = useMemo(
+    () => getSentencesForPage(currentPage),
+    [getSentencesForPage, currentPage]
+  );
+
 
   // Check if current page is in a loading state
   // Only 'translating' shows loading - during 'aligning' we already have text to show
@@ -829,7 +843,13 @@ export default function Reader({ bookId }: ReaderProps) {
   }
 
   return (
-    <div className="h-screen relative bg-base-100">
+    <div
+      className="h-screen relative bg-base-100"
+      style={{
+        opacity: mounted ? 1 : 0,
+        transition: mounted ? 'opacity 200ms ease-out' : 'none',
+      }}
+    >
       {/* Reader tutorial overlay */}
       <ReaderTutorial />
 
