@@ -30,7 +30,7 @@ function LoginContent() {
     }
 
     router.refresh()
-    router.push('/library')
+    router.push('/library?fresh=1')
   }
 
   return (
