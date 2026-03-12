@@ -23,6 +23,7 @@ import TranslationProgress from './TranslationProgress';
 import ReaderTutorial from './ReaderTutorial';
 import { useAutoHide } from '../hooks/useAutoHide';
 import { useFullscreen } from '../hooks/useFullscreen';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useOnboardingStore } from '@/store/onboardingStore';
 
 interface ReaderProps {
@@ -112,6 +113,16 @@ export default function Reader({ bookId }: ReaderProps) {
   const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
   const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
   const { isFullscreen, toggleFullscreen } = useFullscreen();
+
+  const prefersReducedMotion = useReducedMotion();
+
+  // Mount fade-in for smooth transition from library zoom (skip if reduced motion)
+  const [mounted, setMounted] = useState(prefersReducedMotion);
+  useEffect(() => {
+    if (!prefersReducedMotion) {
+      requestAnimationFrame(() => setMounted(true));
+    }
+  }, [prefersReducedMotion]);
   const { readerTutorialSeen, readerTutorialRunning, startReaderTutorial } = useOnboardingStore();
 
   // Force toolbars visible during tutorial so tooltips can point at buttons
@@ -829,7 +840,13 @@ export default function Reader({ bookId }: ReaderProps) {
   }
 
   return (
-    <div className="h-screen relative bg-base-100">
+    <div
+      className="h-screen relative bg-base-100"
+      style={{
+        opacity: mounted ? 1 : 0,
+        transition: mounted ? 'opacity 200ms ease-out' : 'none',
+      }}
+    >
       {/* Reader tutorial overlay */}
       <ReaderTutorial />
 
