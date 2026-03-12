@@ -23,11 +23,11 @@ const COST_MODEL = {
     outputPricePerM: 0.79,
   },
 
-  // Alignment (gpt-oss-120b, per-sentence, reasoning: low)
+  // Alignment (gpt-oss-120b, per-sentence, reasoning: medium)
   alignment: {
     systemPromptTokens: 400,
     userTokensPerSentence: 35,
-    outputTokensPerSentence: 250,  // includes ~150 reasoning tokens
+    outputTokensPerSentence: 750,  // includes ~700 reasoning tokens
     inputPricePerM: 0.15,
     outputPricePerM: 0.60,
     promptCachingDiscount: 0.5,    // 50% off cached system prompt
