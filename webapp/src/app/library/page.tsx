@@ -26,6 +26,46 @@ import QuotaBadge from './components/QuotaBadge';
 import WelcomeModal from './components/WelcomeModal';
 import BookZoomTransition from '@/components/BookZoomTransition';
 
+const GREETINGS_WITH_NAME = [
+  (name: string) => `Hey ${name}, ready to read?`,
+  (name: string) => `Welcome back, ${name}!`,
+  (name: string) => `Good to see you, ${name}.`,
+  (name: string) => `Happy reading, ${name}!`,
+  (name: string) => `What are we reading today, ${name}?`,
+  (name: string) => `Pick up where you left off, ${name}.`,
+  (name: string) => `Your books missed you, ${name}.`,
+  (name: string) => `Another chapter awaits, ${name}.`,
+  (name: string) => `Dive back in, ${name}.`,
+  (name: string) => `One more page, ${name}?`,
+  (name: string) => `Let's keep reading, ${name}.`,
+  (name: string) => `New words await, ${name}.`,
+  (name: string) => `Time to read, ${name}.`,
+  (name: string) => `Every page counts, ${name}.`,
+  (name: string) => `The next chapter is calling, ${name}.`,
+]
+
+const GREETINGS_GENERIC = [
+  'Ready to read?',
+  'Welcome back!',
+  'Happy reading!',
+  'What are we reading today?',
+  'Pick up where you left off.',
+  'Another chapter awaits.',
+  'Dive back in.',
+  'One more page?',
+  'New words await.',
+  'Time to read.',
+  'Every page counts.',
+  'The next chapter is calling.',
+]
+
+function pickGreeting(name: string | null): string {
+  if (name) {
+    return GREETINGS_WITH_NAME[Math.floor(Math.random() * GREETINGS_WITH_NAME.length)](name)
+  }
+  return GREETINGS_GENERIC[Math.floor(Math.random() * GREETINGS_GENERIC.length)]
+}
+
 function ThemeToggle() {
   const { theme, setTheme } = useSettingsStore();
   const isDark = theme === 'dark' || (theme === 'system' && typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -53,6 +93,7 @@ function LibraryContent() {
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
+  const [greeting, setGreeting] = useState<string | null>(null);
   const isSyncingRef = useRef(false);
 
   const searchParams = useSearchParams();
@@ -163,6 +204,16 @@ function LibraryContent() {
     getTranslationQuota().then(setQuota).catch(err =>
       console.error('Failed to fetch quota:', err)
     )
+  }, [])
+
+  useEffect(() => {
+    const supabase = createClient()
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        const name = user.user_metadata?.first_name ?? user.user_metadata?.full_name ?? null
+        setGreeting(pickGreeting(name))
+      }
+    })
   }, [])
 
   // Resume background translation for books that were interrupted (e.g. page refresh)
@@ -677,6 +728,9 @@ function LibraryContent() {
 
       {/* Main content */}
       <main className="container mx-auto p-4">
+        {greeting && (
+          <p className="text-base-content/50 text-sm mb-4">{greeting}</p>
+        )}
         {books.length > 0 && (
           <div className="relative mb-6 max-w-xs">
             <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/30" />

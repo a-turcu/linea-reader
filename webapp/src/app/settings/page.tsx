@@ -21,7 +21,7 @@ export default function SettingsPage() {
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) {
         setUserEmail(user.email ?? null)
-        setUserName(user.user_metadata?.full_name ?? user.user_metadata?.name ?? null)
+        setUserName(user.user_metadata?.first_name ?? user.user_metadata?.full_name ?? user.user_metadata?.name ?? null)
       }
     })
   }, [])

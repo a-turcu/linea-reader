@@ -8,7 +8,8 @@ const BETA_INVITE_CODE = 'TESTING03'
 export async function signupWithInviteCode(
   email: string,
   password: string,
-  inviteCode: string
+  inviteCode: string,
+  firstName?: string,
 ): Promise<{ error?: string }> {
   if (inviteCode.trim().toUpperCase() !== BETA_INVITE_CODE) {
     return { error: 'Invalid invite code. You need a valid invite code to create an account during the beta.' }
@@ -23,6 +24,9 @@ export async function signupWithInviteCode(
     password,
     options: {
       emailRedirectTo: `${origin}/auth/callback`,
+      data: {
+        ...(firstName ? { first_name: firstName } : {}),
+      },
     },
   })
 

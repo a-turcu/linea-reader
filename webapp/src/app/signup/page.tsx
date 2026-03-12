@@ -6,8 +6,10 @@ import { signupWithInviteCode } from './actions'
 import Logo from '@/components/Logo'
 
 export default function SignupPage() {
+  const [firstName, setFirstName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [inviteCode, setInviteCode] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -16,9 +18,15 @@ export default function SignupPage() {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.')
+      return
+    }
+
     setLoading(true)
 
-    const result = await signupWithInviteCode(email, password, inviteCode)
+    const result = await signupWithInviteCode(email, password, inviteCode, firstName.trim())
 
     if (result.error) {
       setError(result.error)
@@ -82,6 +90,20 @@ export default function SignupPage() {
 
             <div className="form-control">
               <label className="label">
+                <span className="label-text">First Name</span>
+              </label>
+              <input
+                type="text"
+                className="input input-bordered w-full"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                required
+                autoComplete="given-name"
+              />
+            </div>
+
+            <div className="form-control">
+              <label className="label">
                 <span className="label-text">Email</span>
               </label>
               <input
@@ -90,6 +112,7 @@ export default function SignupPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
+                autoComplete="email"
               />
             </div>
 
@@ -104,12 +127,28 @@ export default function SignupPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 minLength={6}
+                autoComplete="new-password"
               />
               <label className="label">
                 <span className="label-text-alt text-base-content/50">
                   Minimum 6 characters
                 </span>
               </label>
+            </div>
+
+            <div className="form-control">
+              <label className="label">
+                <span className="label-text">Confirm Password</span>
+              </label>
+              <input
+                type="password"
+                className="input input-bordered w-full"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+                minLength={6}
+                autoComplete="new-password"
+              />
             </div>
 
             {error && (
