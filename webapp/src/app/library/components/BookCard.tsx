@@ -6,7 +6,7 @@ import { SUPPORTED_LANGUAGES } from '@/store/settingsStore';
 
 interface BookCardProps {
   book: Book;
-  onOpen: (book: Book) => void;
+  onOpen: (book: Book, rect: DOMRect) => void;
   onDelete: (book: Book) => void;
   isProcessing?: boolean;
   processingStatus?: string;
@@ -33,7 +33,11 @@ export default function BookCard({ book, onOpen, onDelete, isProcessing, process
         {/* Book cover or icon placeholder */}
         <div
           className={`w-full h-40 bg-base-300 rounded-lg flex items-center justify-center transition-colors shrink-0 overflow-hidden ${isProcessing ? 'pointer-events-none' : 'cursor-pointer hover:bg-base-100'}`}
-          onClick={() => !isProcessing && onOpen(book)}
+          onClick={(e) => {
+            if (isProcessing) return;
+            const cardRect = e.currentTarget.closest('.card')?.getBoundingClientRect();
+            if (cardRect) onOpen(book, cardRect);
+          }}
         >
           {book.coverImageUrl ? (
             <img
@@ -49,7 +53,11 @@ export default function BookCard({ book, onOpen, onDelete, isProcessing, process
         {/* Title and author */}
         <h3
           className={`card-title text-sm mt-2 line-clamp-2 ${isProcessing ? 'pointer-events-none' : 'cursor-pointer hover:text-primary'}`}
-          onClick={() => !isProcessing && onOpen(book)}
+          onClick={(e) => {
+            if (isProcessing) return;
+            const cardRect = e.currentTarget.closest('.card')?.getBoundingClientRect();
+            if (cardRect) onOpen(book, cardRect);
+          }}
         >
           {book.title}
         </h3>
