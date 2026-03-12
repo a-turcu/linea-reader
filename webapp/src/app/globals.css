@@ -106,16 +106,11 @@ body {
   backface-visibility: hidden;
 }
 
-/* Outgoing page (flips away) */
-.page-flip-page.flip-forward-out {
-  transform-origin: left center;
-  animation: flipForwardOut 400ms ease-in-out forwards;
-  z-index: 2;
-}
-
+/* Outgoing page (folds down the middle) */
+.page-flip-page.flip-forward-out,
 .page-flip-page.flip-backward-out {
-  transform-origin: right center;
-  animation: flipBackwardOut 400ms ease-in-out forwards;
+  transform-origin: center center;
+  animation: flipFoldOut 400ms ease-in-out forwards;
   z-index: 2;
 }
 
@@ -135,24 +130,13 @@ body {
   animation: shadowFadeIn 400ms ease-in-out forwards;
 }
 
-@keyframes flipForwardOut {
+@keyframes flipFoldOut {
   0% {
     transform: perspective(1200px) rotateY(0deg);
     opacity: 1;
   }
   100% {
-    transform: perspective(1200px) rotateY(-100deg);
-    opacity: 0;
-  }
-}
-
-@keyframes flipBackwardOut {
-  0% {
-    transform: perspective(1200px) rotateY(0deg);
-    opacity: 1;
-  }
-  100% {
-    transform: perspective(1200px) rotateY(100deg);
+    transform: perspective(1200px) rotateY(90deg);
     opacity: 0;
   }
 }
