@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { translationRateLimit } from '@/lib/rateLimit';
 import { alignSentencesBatch } from '@/lib/translation/llmAlign';
+import { logUsage } from '@/lib/db/usage-actions';
 import type {
   AlignSentencesRequest,
   AlignSentencesResponse,
+  GroqUsage,
 } from '@/types/translation';
 
 export const maxDuration = 300;
@@ -87,6 +89,24 @@ export async function POST(request: NextRequest) {
     console.log(
       `LLM alignment done: ${sentences.length} sentences in ${Math.round(totalMs)}ms (${avgMs}ms/sent)${logContext}`
     );
+
+    // Aggregate usage across all sentence alignments
+    const aggregatedUsage: GroqUsage = results.reduce(
+      (acc, r) => ({
+        promptTokens: acc.promptTokens + r.usage.promptTokens,
+        completionTokens: acc.completionTokens + r.usage.completionTokens,
+        totalTokens: acc.totalTokens + r.usage.totalTokens,
+        model: r.usage.model,
+      }),
+      { promptTokens: 0, completionTokens: 0, totalTokens: 0, model: '' }
+    );
+
+    // Log aggregated usage (fire-and-forget)
+    if (aggregatedUsage.totalTokens > 0) {
+      logUsage(user.id, 'align', aggregatedUsage, user.email).catch(err =>
+        console.error('Failed to log usage:', err)
+      );
+    }
 
     const response: AlignSentencesResponse = {
       alignments: results.map((r, i) => ({

@@ -1,6 +1,6 @@
 import { normalizeQuotes } from '@/lib/alignmentUtils';
 import { tokenize } from './tokenizer';
-import type { TranslateParagraphResponse } from '@/types/translation';
+import type { TranslateParagraphResponse, GroqUsage } from '@/types/translation';
 
 const SUPPORTED_LANG_NAMES: Record<string, string> = {
   nl: 'Dutch', it: 'Italian', de: 'German', fr: 'French', es: 'Spanish',
@@ -139,11 +139,13 @@ export function mapSentencesToParagraphs(
  * Call Groq API to split and translate text.
  * Returns the raw response content string.
  */
+const TRANSLATE_MODEL = 'llama-3.3-70b-versatile';
+
 export async function callGroqTranslate(
   text: string,
   sourceLang: string,
   targetLang: string
-): Promise<string> {
+): Promise<{ content: string; usage: GroqUsage }> {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
     throw new Error('GROQ_API_KEY not configured');
@@ -159,7 +161,7 @@ export async function callGroqTranslate(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'llama-3.3-70b-versatile',
+      model: TRANSLATE_MODEL,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: `Translate this ${langName} to ${targetName}:\n\n${text}` },
@@ -179,7 +181,13 @@ export async function callGroqTranslate(
   if (!content) {
     throw new Error('Groq API returned empty or missing content');
   }
-  return content;
+  const usage: GroqUsage = {
+    promptTokens: data.usage?.prompt_tokens ?? 0,
+    completionTokens: data.usage?.completion_tokens ?? 0,
+    totalTokens: data.usage?.total_tokens ?? 0,
+    model: TRANSLATE_MODEL,
+  };
+  return { content, usage };
 }
 
 /**
@@ -199,7 +207,7 @@ export async function translateWithGroq(
 
   // Call Groq
   const llmStart = performance.now();
-  const rawResponse = await callGroqTranslate(text, sourceLang, targetLang);
+  const { content: rawResponse, usage } = await callGroqTranslate(text, sourceLang, targetLang);
   const llmMs = performance.now() - llmStart;
 
   // Parse response
@@ -238,5 +246,6 @@ export async function translateWithGroq(
       sentence_split_ms: 0,
       total_ms: Math.round(totalMs),
     },
+    usage,
   };
 }

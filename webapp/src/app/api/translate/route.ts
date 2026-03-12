@@ -4,6 +4,7 @@ import { translationRateLimit } from '@/lib/rateLimit';
 import { checkQuota, incrementUsage } from '@/lib/quota';
 import { hasActiveSubscription } from '@/lib/db/subscription-actions';
 import { translateWithGroq } from '@/lib/translation/groqTranslate';
+import { logUsage } from '@/lib/db/usage-actions';
 
 export const maxDuration = 300;
 
@@ -79,7 +80,16 @@ export async function POST(request: NextRequest) {
       console.error('Failed to increment quota:', err)
     );
 
-    return NextResponse.json(result);
+    // Log usage (fire-and-forget)
+    if (result.usage) {
+      logUsage(user.id, 'translate', result.usage, user.email).catch(err =>
+        console.error('Failed to log usage:', err)
+      );
+    }
+
+    // Don't send usage to client
+    const { usage: _usage, ...response } = result;
+    return NextResponse.json(response);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     console.error('Translation error:', message);

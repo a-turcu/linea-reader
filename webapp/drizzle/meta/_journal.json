@@ -8,6 +8,13 @@
       "when": 1771443247537,
       "tag": "0000_sturdy_victor_mancha",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1773327602238,
+      "tag": "0001_nifty_namor",
+      "breakpoints": true
     }
   ]
 }

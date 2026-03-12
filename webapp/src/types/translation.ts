@@ -51,6 +51,14 @@ export interface RawAlignment {
   graded?: GradedPair[];        // Primary alignments with gap-based confidence
 }
 
+// Groq API token usage (returned from all LLM calls)
+export interface GroqUsage {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  model: string;
+}
+
 // API request/response types
 export interface TranslateParagraphRequest {
   text: string;
@@ -77,6 +85,7 @@ export interface TranslateParagraphResponse {
     t4t_alignments: RawAlignment | null;  // null if skip_alignment was true
   }>;
   timing?: TimingInfo;
+  usage?: GroqUsage;
 }
 
 // Request/response types for /align-sentences endpoint

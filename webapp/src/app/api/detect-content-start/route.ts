@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { detectContentStartWithGroq } from '@/lib/translation/detectContentStart';
+import { logUsage } from '@/lib/db/usage-actions';
 
 export const maxDuration = 30;
 
@@ -39,7 +40,16 @@ export async function POST(request: NextRequest) {
 
     console.log(`Content start detected: index=${result.content_start_index}, label='${result.label}'`);
 
-    return NextResponse.json(result);
+    // Log usage if LLM was called (not deterministic match)
+    if (result.usage) {
+      logUsage(user.id, 'detect-content-start', result.usage, user.email).catch(err =>
+        console.error('Failed to log usage:', err)
+      );
+    }
+
+    // Don't send usage to client
+    const { usage: _usage, ...response } = result;
+    return NextResponse.json(response);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     console.error('Content start detection error:', message);
