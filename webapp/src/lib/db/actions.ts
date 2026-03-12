@@ -1,9 +1,10 @@
 'use server'
 
 import { db } from './drizzle'
-import { books, userBooks, defaultBooks, dismissedDefaultBooks } from './schema'
+import { books, userBooks, defaultBooks, dismissedDefaultBooks, subscriptions, usageLogs } from './schema'
 import { eq, and, sql } from 'drizzle-orm'
 import { createClient } from '@/lib/supabase/server'
+import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 
 async function getAuthenticatedUser() {
   const supabase = await createClient()
@@ -217,14 +218,21 @@ export async function deleteAccount() {
   const user = await getAuthenticatedUser()
   const supabase = await createClient()
 
-  // Delete user's book associations
+  // Delete all user data from database
+  await db.delete(dismissedDefaultBooks).where(eq(dismissedDefaultBooks.userId, user.id))
   await db.delete(userBooks).where(eq(userBooks.userId, user.id))
+  await db.delete(subscriptions).where(eq(subscriptions.userId, user.id))
+  await db.delete(usageLogs).where(eq(usageLogs.userId, user.id))
 
-  // Sign out
+  // Sign out before deleting auth record
   await supabase.auth.signOut()
 
-  // TODO: Delete the Supabase Auth user record with supabase.auth.admin.deleteUser(user.id)
-  // Requires SUPABASE_SERVICE_ROLE_KEY env var and a service-role client
+  // Delete the Supabase Auth user record (requires service role)
+  const serviceClient = createSupabaseClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  )
+  await serviceClient.auth.admin.deleteUser(user.id)
 
   return { success: true }
 }
