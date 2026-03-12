@@ -104,7 +104,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Debounce timer for saving last page
   const savePageTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const flipTimerRef = useRef<NodeJS.Timeout | null>(null);
+
 
   // Track paragraph indices translated in this session but not yet synced to Storage
   const unsyncedTranslationsRef = useRef<Set<number>>(new Set());
@@ -125,11 +125,6 @@ export default function Reader({ bookId }: ReaderProps) {
     }
   }, [prefersReducedMotion]);
 
-  // Page flip animation state
-  const [flipState, setFlipState] = useState<{
-    direction: 'forward' | 'backward';
-    outgoingPage: number; // page being flipped away
-  } | null>(null);
   const { readerTutorialSeen, readerTutorialRunning, startReaderTutorial } = useOnboardingStore();
 
   // Force toolbars visible during tutorial so tooltips can point at buttons
@@ -508,33 +503,9 @@ export default function Reader({ bookId }: ReaderProps) {
   const handlePageChange = useCallback((newPage: number) => {
     if (newPage < 0 || newPage >= pages.length) return;
 
-    const delta = newPage - currentPage;
-
-    // Use flip animation for single-step changes when motion is allowed
-    if (!prefersReducedMotion && Math.abs(delta) === 1) {
-      // Start flip: keep current page visible as "outgoing", set new page as current
-      // Cancel any in-progress flip timer to avoid stale clears on rapid presses
-      if (flipTimerRef.current) clearTimeout(flipTimerRef.current);
-
-      setFlipState({
-        direction: delta === 1 ? 'forward' : 'backward',
-        outgoingPage: currentPage,
-      });
-      setCurrentPage(newPage);
-      savePageProgress(newPage);
-
-      // Clear flip state after animation completes
-      flipTimerRef.current = setTimeout(() => {
-        setFlipState(null);
-        flipTimerRef.current = null;
-      }, 420); // slightly longer than animation (400ms) to avoid flash
-      return;
-    }
-
-    // Instant change for large jumps or reduced motion
     setCurrentPage(newPage);
     savePageProgress(newPage);
-  }, [pages.length, currentPage, prefersReducedMotion, savePageProgress]);
+  }, [pages.length, savePageProgress]);
 
   const toggleSidebar = useCallback(() => {
     setIsSidebarOpen(prev => !prev);
@@ -811,11 +782,6 @@ export default function Reader({ bookId }: ReaderProps) {
     [getSentencesForPage, currentPage]
   );
 
-  // Sentences for the page being flipped away (during animation)
-  const outgoingPageSentences = useMemo(
-    () => flipState ? getSentencesForPage(flipState.outgoingPage) : [],
-    [getSentencesForPage, flipState]
-  );
 
   // Check if current page is in a loading state
   // Only 'translating' shows loading - during 'aligning' we already have text to show
@@ -981,53 +947,18 @@ export default function Reader({ bookId }: ReaderProps) {
               transition: 'clip-path 300ms ease-in-out',
             }}
           >
-            {flipState ? (
-              /* During flip animation: show outgoing page flipping away + incoming page underneath */
-              <div className="page-flip-container">
-                {/* Incoming page (new current) — sits underneath */}
-                <div className="page-flip-page flip-in">
-                  {renderedViewMode === 'interlinear' ? (
-                    <InterlinearView
-                      sentences={currentPageSentences}
-                      isLoading={isCurrentPageLoading}
-                    />
-                  ) : (
-                    <PageView
-                      sentences={currentPageSentences}
-                      isLoading={isCurrentPageLoading}
-                    />
-                  )}
-                </div>
-                {/* Outgoing page — flips away */}
-                <div className={`page-flip-page ${flipState.direction === 'forward' ? 'flip-forward-out' : 'flip-backward-out'}`}>
-                  {renderedViewMode === 'interlinear' ? (
-                    <InterlinearView
-                      sentences={outgoingPageSentences}
-                      isLoading={false}
-                    />
-                  ) : (
-                    <PageView
-                      sentences={outgoingPageSentences}
-                      isLoading={false}
-                    />
-                  )}
-                </div>
-              </div>
+            {renderedViewMode === 'interlinear' ? (
+              <InterlinearView
+                key={currentPage}
+                sentences={currentPageSentences}
+                isLoading={isCurrentPageLoading}
+              />
             ) : (
-              /* Normal rendering (no flip in progress) */
-              renderedViewMode === 'interlinear' ? (
-                <InterlinearView
-                  key={currentPage}
-                  sentences={currentPageSentences}
-                  isLoading={isCurrentPageLoading}
-                />
-              ) : (
-                <PageView
-                  key={currentPage}
-                  sentences={currentPageSentences}
-                  isLoading={isCurrentPageLoading}
-                />
-              )
+              <PageView
+                key={currentPage}
+                sentences={currentPageSentences}
+                isLoading={isCurrentPageLoading}
+              />
             )}
           </div>
         </div>
