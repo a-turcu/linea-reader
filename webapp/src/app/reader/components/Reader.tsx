@@ -104,6 +104,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Debounce timer for saving last page
   const savePageTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const flipTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Track paragraph indices translated in this session but not yet synced to Storage
   const unsyncedTranslationsRef = useRef<Set<number>>(new Set());
@@ -512,6 +513,9 @@ export default function Reader({ bookId }: ReaderProps) {
     // Use flip animation for single-step changes when motion is allowed
     if (!prefersReducedMotion && Math.abs(delta) === 1) {
       // Start flip: keep current page visible as "outgoing", set new page as current
+      // Cancel any in-progress flip timer to avoid stale clears on rapid presses
+      if (flipTimerRef.current) clearTimeout(flipTimerRef.current);
+
       setFlipState({
         direction: delta === 1 ? 'forward' : 'backward',
         outgoingPage: currentPage,
@@ -520,8 +524,9 @@ export default function Reader({ bookId }: ReaderProps) {
       savePageProgress(newPage);
 
       // Clear flip state after animation completes
-      setTimeout(() => {
+      flipTimerRef.current = setTimeout(() => {
         setFlipState(null);
+        flipTimerRef.current = null;
       }, 420); // slightly longer than animation (400ms) to avoid flash
       return;
     }
