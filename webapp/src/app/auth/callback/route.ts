@@ -13,5 +13,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.redirect(`${origin}/library`)
+  return NextResponse.redirect(`${origin}/library?fresh=1`)
 }
