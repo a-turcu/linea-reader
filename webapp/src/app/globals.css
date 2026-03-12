@@ -93,30 +93,29 @@ body {
   }
 }
 
-/* Page flip animation */
+/* Page flip animation — uses perspective() as a transform function
+   so it works inside overflow:hidden parents (which flatten 3D contexts) */
 .page-flip-container {
-  perspective: 2000px;
   position: relative;
   height: 100%;
-  overflow: hidden;
 }
 
 .page-flip-page {
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
-  transform-origin: left center;
 }
 
 /* Outgoing page (flips away) */
 .page-flip-page.flip-forward-out {
+  transform-origin: left center;
   animation: flipForwardOut 400ms ease-in-out forwards;
   z-index: 2;
 }
 
 .page-flip-page.flip-backward-out {
-  animation: flipBackwardOut 400ms ease-in-out forwards;
   transform-origin: right center;
+  animation: flipBackwardOut 400ms ease-in-out forwards;
   z-index: 2;
 }
 
@@ -125,32 +124,43 @@ body {
   z-index: 1;
 }
 
-/* Shadow on the folding page */
+/* Shadow on the folding page — intensifies as page rotates */
 .page-flip-page.flip-forward-out::after,
 .page-flip-page.flip-backward-out::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(to left, rgba(0,0,0,0.15) 0%, transparent 40%);
+  background: linear-gradient(to left, rgba(0,0,0,0.2) 0%, transparent 50%);
   pointer-events: none;
+  animation: shadowFadeIn 400ms ease-in-out forwards;
 }
 
 @keyframes flipForwardOut {
   0% {
-    transform: rotateY(0deg);
+    transform: perspective(1200px) rotateY(0deg);
+    opacity: 1;
   }
   100% {
-    transform: rotateY(-180deg);
+    transform: perspective(1200px) rotateY(-100deg);
+    opacity: 0;
   }
 }
 
 @keyframes flipBackwardOut {
   0% {
-    transform: rotateY(0deg);
+    transform: perspective(1200px) rotateY(0deg);
+    opacity: 1;
   }
   100% {
-    transform: rotateY(180deg);
+    transform: perspective(1200px) rotateY(100deg);
+    opacity: 0;
   }
+}
+
+@keyframes shadowFadeIn {
+  0% { opacity: 0; }
+  50% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
