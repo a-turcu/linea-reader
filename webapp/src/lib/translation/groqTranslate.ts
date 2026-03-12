@@ -6,7 +6,11 @@ const SUPPORTED_LANG_NAMES: Record<string, string> = {
   nl: 'Dutch', it: 'Italian', de: 'German', fr: 'French', es: 'Spanish',
 };
 
-const SYSTEM_PROMPT = `You are a translator for language learning. Split the text into sentences and translate each.
+/**
+ * Original prompt: prioritizes natural, idiomatic English.
+ * Kept for reference / easy revert — switch SYSTEM_PROMPT below to use it.
+ */
+const _NATURAL_PROMPT = `You are a translator for language learning. Split the text into sentences and translate each.
 
 Rules:
 - Preserve source text exactly
@@ -20,7 +24,34 @@ Format:
 1. [source] ||| [translation]
 2. [source] ||| [translation]`;
 
-const LINE_PATTERN = /^\d+\.\s*(.+?)\s*\|\|\|\s*(.+)$/;
+/**
+ * Learner-friendly prompt: translations mirror source structure and prefer
+ * cognates, making it easier for learners to see how the two languages correspond.
+ * Idioms are still translated as proper equivalents (not word-by-word).
+ */
+const SYSTEM_PROMPT = `You are a translator helping language learners read foreign texts. The reader sees the original text alongside your translation, so make it easy for them to see how the two correspond. Split the text into sentences and translate each.
+
+Priorities (in order):
+1. Accuracy — the meaning must be correct and complete
+2. Structural closeness — mirror the source sentence structure where English allows it
+3. Cognate preference — when two English words work equally well, pick the one closer to the source word (e.g. "restaurant" not "eatery", "reserve" not "book", "person" not "guy")
+4. Natural English — the result should still read as correct, understandable English
+
+Specific rules:
+- Preserve source text exactly
+- Idioms and fixed expressions: translate to their English equivalent, NOT word-by-word
+- Word order: follow the source order when English grammar permits, but never produce ungrammatical English
+- Keep dialogue with its attribution as one sentence
+- Abbreviations (Dr., Prof., etc.) are not sentence boundaries
+- Use straight quotes (' and ") in translations
+- Translate faithfully including profanity and slang
+
+Format:
+1. [source] ||| [translation]
+2. [source] ||| [translation]`;
+
+// Accept both "1. [source] ||| [translation]" and "[source] ||| [translation]"
+const LINE_PATTERN = /^(?:\d+\.\s*)?(.+?)\s*\|\|\|\s*(.+)$/;
 
 interface ParsedSentence {
   original: string;
