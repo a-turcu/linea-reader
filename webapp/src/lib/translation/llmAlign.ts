@@ -1,0 +1,240 @@
+/**
+ * LLM-based word alignment using gpt-oss-120b on Groq.
+ *
+ * Replaces SimAlign (GPU server) with LLM API calls for fully serverless alignment.
+ * Uses the optimized word-mapping prompt with low reasoning effort.
+ *
+ * Each sentence is aligned individually (b=1) with retry + exponential backoff
+ * on rate limit (429) and server errors (5xx).
+ */
+
+import type { RawAlignment, GradedPair } from '@/types/translation';
+
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const MODEL = 'openai/gpt-oss-120b';
+
+const MAX_RETRIES = 4;
+const BASE_DELAY_MS = 500;
+const MAX_DELAY_MS = 16_000;
+
+const SYSTEM_PROMPT = `You are a word alignment tool for language learning. Given numbered source and target tokens, output the alignment as index pairs.
+
+Format:
+- One alignment per line: src_index -> tgt_index
+- For multiple targets: src_index -> tgt_index, tgt_index
+- If two source words map to the same target, write two separate lines
+- Skip words with no semantic match
+- Use ONLY the numbers from the input
+
+Patterns to handle:
+- Separable verbs (Dutch/German): each part -> the target verb index, on separate lines
+- Compound words: one source index -> all target indices with commas
+- Compound tenses: align auxiliary and participle to their respective targets
+- Clitics/reflexives: each clitic -> what it semantically represents
+- Idioms: align the closest word pairs, skip unmappable words
+
+Example — separable verb:
+Source (nl): 0:Ik 1:bel 2:je 3:morgen 4:op
+Target (en): 0:I 1:will 2:call 3:you 4:tomorrow
+
+0 -> 0
+1 -> 2
+2 -> 3
+3 -> 4
+4 -> 2
+
+Example — compound word:
+Source (nl): 0:De 1:fietsenstalling 2:was 3:vol
+Target (en): 0:The 1:bicycle 2:parking 3:area 4:was 5:full
+
+0 -> 0
+1 -> 1, 2, 3
+2 -> 4
+3 -> 5`;
+
+// ── Response parsing ──
+
+interface AlignmentPair {
+  src: number;
+  tgt: number;
+}
+
+function parseAlignmentResponse(
+  raw: string,
+  srcLen: number,
+  tgtLen: number
+): AlignmentPair[] {
+  const pairs: AlignmentPair[] = [];
+
+  for (const line of raw.split('\n')) {
+    const match = line.match(/^(\d+)\s*->\s*(.+)$/);
+    if (!match) continue;
+
+    const srcIdx = parseInt(match[1], 10);
+    if (srcIdx >= srcLen) continue;
+
+    for (const part of match[2].split(',')) {
+      const tgtIdx = parseInt(part.trim(), 10);
+      if (!isNaN(tgtIdx) && tgtIdx < tgtLen) {
+        pairs.push({ src: srcIdx, tgt: tgtIdx });
+      }
+    }
+  }
+
+  return pairs;
+}
+
+// ── Convert to RawAlignment format ──
+
+function pairsToRawAlignment(pairs: AlignmentPair[]): RawAlignment {
+  const tuples: [number, number][] = pairs.map(p => [p.src, p.tgt]);
+  const graded: GradedPair[] = pairs.map(p => ({
+    src: p.src,
+    tgt: p.tgt,
+    score: 0.9,       // LLM alignments are semantic — high confidence default
+    gap: 0.1,         // Above the 0.05 threshold → confident
+    confident: true,
+  }));
+
+  return {
+    fwd: tuples,
+    primary: tuples,
+    graded,
+  };
+}
+
+// ── Groq API call with retry ──
+
+async function callGroqAlignment(
+  apiKey: string,
+  srcTokens: string[],
+  tgtTokens: string[],
+  sourceLang: string,
+): Promise<string> {
+  const src = srcTokens.map((t, i) => `${i}:${t}`).join(' ');
+  const tgt = tgtTokens.map((t, i) => `${i}:${t}`).join(' ');
+  const userPrompt = `Align these words:\nSource (${sourceLang}): ${src}\nTarget (en): ${tgt}`;
+
+  let lastError: Error | null = null;
+
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    if (attempt > 0) {
+      // Exponential backoff with jitter
+      const baseDelay = Math.min(BASE_DELAY_MS * Math.pow(2, attempt - 1), MAX_DELAY_MS);
+      const jitter = baseDelay * 0.2 * Math.random();
+      const delay = baseDelay + jitter;
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+
+    const resp = await fetch(GROQ_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: userPrompt },
+        ],
+        temperature: 0.0,
+        max_completion_tokens: 4096,
+        reasoning_effort: 'medium',
+      }),
+    });
+
+    if (resp.ok) {
+      const data = await resp.json();
+      const content = data.choices?.[0]?.message?.content;
+      if (!content) throw new Error('Groq returned empty content');
+      return content;
+    }
+
+    const status = resp.status;
+    const errBody = await resp.text().catch(() => '');
+
+    // Retry on rate limit or server errors
+    if (status === 429 || status >= 500) {
+      lastError = new Error(`Groq ${status}: ${errBody.slice(0, 200)}`);
+      // Parse Retry-After header if present
+      const retryAfter = resp.headers.get('retry-after');
+      if (retryAfter && attempt < MAX_RETRIES) {
+        const retryMs = parseInt(retryAfter, 10) * 1000;
+        if (!isNaN(retryMs) && retryMs > 0 && retryMs <= MAX_DELAY_MS) {
+          await new Promise(resolve => setTimeout(resolve, retryMs));
+        }
+      }
+      continue;
+    }
+
+    // Non-retryable error
+    throw new Error(`Groq API error ${status}: ${errBody.slice(0, 200)}`);
+  }
+
+  throw lastError ?? new Error('Groq alignment failed after retries');
+}
+
+// ── Public API ──
+
+export interface SentenceToAlign {
+  srcTokens: string[];
+  tgtTokens: string[];
+  sourceLang: string;
+}
+
+export interface AlignmentResult {
+  alignment: RawAlignment;
+  durationMs: number;
+}
+
+/**
+ * Align a single sentence pair using LLM.
+ */
+export async function alignSentence(
+  apiKey: string,
+  sentence: SentenceToAlign,
+): Promise<AlignmentResult> {
+  const start = performance.now();
+
+  const raw = await callGroqAlignment(
+    apiKey,
+    sentence.srcTokens,
+    sentence.tgtTokens,
+    sentence.sourceLang,
+  );
+
+  const pairs = parseAlignmentResponse(raw, sentence.srcTokens.length, sentence.tgtTokens.length);
+  const alignment = pairsToRawAlignment(pairs);
+  const durationMs = performance.now() - start;
+
+  return { alignment, durationMs };
+}
+
+/**
+ * Align multiple sentences in parallel (b=1, all fired concurrently).
+ * Returns results in the same order as input.
+ * Failed sentences get empty alignments (graceful degradation).
+ */
+export async function alignSentencesBatch(
+  apiKey: string,
+  sentences: SentenceToAlign[],
+): Promise<AlignmentResult[]> {
+  const results = await Promise.allSettled(
+    sentences.map(s => alignSentence(apiKey, s))
+  );
+
+  return results.map((r, i) => {
+    if (r.status === 'fulfilled') return r.value;
+
+    // Log failure but don't crash — return empty alignment
+    console.error(
+      `Alignment failed for sentence ${i} (${sentences[i].srcTokens.slice(0, 5).join(' ')}...):`,
+      r.reason?.message ?? r.reason
+    );
+    return {
+      alignment: { fwd: [], primary: [], graded: [] },
+      durationMs: 0,
+    };
+  });
+}
