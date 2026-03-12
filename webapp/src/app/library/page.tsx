@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon, FiSearch } from 'react-icons/fi';
 import { useSettingsStore, SUPPORTED_LANGUAGES } from '@/store/settingsStore';
@@ -24,6 +24,7 @@ import DuplicateBookDialog from './components/DuplicateBookDialog';
 import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
 import WelcomeModal from './components/WelcomeModal';
+import BookZoomTransition from '@/components/BookZoomTransition';
 
 function ThemeToggle() {
   const { theme, setTheme } = useSettingsStore();
@@ -56,6 +57,7 @@ function LibraryContent() {
 
   const searchParams = useSearchParams();
   const [animateEntrance, setAnimateEntrance] = useState(false);
+  const [zoomingBook, setZoomingBook] = useState<{ book: Book; rect: DOMRect; coverUrl?: string } | null>(null);
 
   // Detect ?fresh=1 param for post-login entrance animation
   useEffect(() => {
@@ -228,9 +230,20 @@ function LibraryContent() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading]);
 
-  const handleOpenBook = (book: Book) => {
-    router.push(`/reader?bookId=${book.id}`);
+  const handleOpenBook = (book: Book, rect: DOMRect) => {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      router.push(`/reader?bookId=${book.id}`);
+      return;
+    }
+    setZoomingBook({ book, rect, coverUrl: book.coverImageUrl });
   };
+
+  const handleZoomComplete = useCallback(() => {
+    if (zoomingBook) {
+      router.push(`/reader?bookId=${zoomingBook.book.id}`);
+    }
+  }, [zoomingBook, router]);
 
   const handleDeleteBook = (book: Book) => {
     setBookToDelete(book);
@@ -700,6 +713,15 @@ function LibraryContent() {
 
       {/* Welcome modal for first-time users */}
       <WelcomeModal />
+
+      {/* Book zoom transition overlay */}
+      {zoomingBook && (
+        <BookZoomTransition
+          rect={zoomingBook.rect}
+          coverUrl={zoomingBook.coverUrl}
+          onComplete={handleZoomComplete}
+        />
+      )}
     </div>
   );
 }
