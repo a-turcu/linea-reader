@@ -77,7 +77,7 @@ export default function FontSettingsPanel({ isOpen, onClose }: FontSettingsPanel
       <div className="mb-4">
         <label className="text-xs text-base-content/70 mb-2 block">Font Family</label>
         <div className="flex gap-1">
-          {(['serif', 'sans-serif', 'monospace'] as FontFamily[]).map((family) => (
+          {(['serif', 'sans-serif'] as FontFamily[]).map((family) => (
             <button
               key={family}
               onClick={() => setFontFamily(family)}
@@ -88,7 +88,7 @@ export default function FontSettingsPanel({ isOpen, onClose }: FontSettingsPanel
               }`}
               style={{ fontFamily: FONT_FAMILIES[family] }}
             >
-              {family === 'serif' ? 'Serif' : family === 'sans-serif' ? 'Sans' : 'Mono'}
+              {family === 'serif' ? 'Serif (Literata)' : 'Sans (Inter)'}
             </button>
           ))}
         </div>

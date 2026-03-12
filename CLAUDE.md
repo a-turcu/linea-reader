@@ -20,6 +20,11 @@ Interlinear Reader exists as both a **Next.js webapp** (primary) and a **Chrome 
 The application uses:
 - **Groq LLM (Llama 3.3-70B)**: Produces sentence translations
 - **SimAlign (LaBSE model)**: Word alignment between source and translated text
+- **Supabase**: Authentication, PostgreSQL database, and file storage
+- **Lemon Squeezy**: Subscription/payment processing
+- **Upstash Redis**: Rate limiting and monthly quota tracking
+- **PostHog**: Privacy-friendly analytics
+- **Sentry**: Error monitoring
 
 ## Architecture
 
@@ -30,13 +35,22 @@ reader/
 │   │   ├── app/           # Next.js app router pages
 │   │   │   ├── reader/    # Reader page and components
 │   │   │   │   ├── page.tsx
-│   │   │   │   └── components/
+│   │   │   │   ├── components/
+│   │   │   │   └── hooks/     # Reader-specific hooks
 │   │   │   ├── library/   # Book library page and components
-│   │   │   └── api/       # API proxy route (for RunPod deployment)
-│   │   ├── components/    # Shared components (FontSettingsPanel, Slider)
+│   │   │   ├── login/     # Login page (Supabase auth)
+│   │   │   ├── signup/    # Sign up page with email verification
+│   │   │   ├── settings/  # Account settings, data export, account deletion
+│   │   │   ├── privacy/   # Privacy policy (static)
+│   │   │   ├── terms/     # Terms of service (static)
+│   │   │   ├── auth/      # OAuth callback handler
+│   │   │   └── api/       # API proxy route + webhook handlers
+│   │   ├── components/    # Shared components
 │   │   ├── services/      # Translation service client
 │   │   ├── store/         # Zustand stores (reader, settings, hover, library)
-│   │   ├── lib/           # Utilities (IndexedDB, alignment, EPUB parsing, pagination)
+│   │   ├── lib/           # Utilities, database, cloud integrations
+│   │   │   ├── db/        # Drizzle ORM schema + server actions
+│   │   │   └── supabase/  # Supabase client + storage utilities
 │   │   └── types/         # TypeScript types
 │   └── package.json
 ├── server/                # FastAPI backend (translation + alignment)
@@ -69,6 +83,36 @@ reader/
 | **Translation** | The natural, fluent sentence-level translation into the reader's language (e.g. English) |
 
 **Legacy field name**: The codebase uses `t4t` as the field name for translations (from an older "thought-for-thought" naming convention). When reading code, `t4t` = translation.
+
+## Authentication & Accounts
+
+- **Supabase Auth** handles email/password authentication
+- Sign up at `/signup` with email verification, login at `/login`
+- OAuth callback at `/auth/callback` exchanges code for session
+- Protected routes check `supabase.auth.getUser()` server-side
+- Account settings at `/settings` — data export (JSON), account deletion
+
+## Database (PostgreSQL + Drizzle ORM)
+
+Schema in `webapp/src/lib/db/schema.ts`:
+
+| Table | Purpose |
+|-------|---------|
+| `books` | Shared book metadata (title, author, language, hash, format, paragraphCount, coverUrl) |
+| `userBooks` | Per-user book state (lastPage, translationHidden, timestamps) |
+| `translationRecords` | Cross-user translation caching (bookId, paragraphIndex, translatedAt, alignedAt) |
+| `subscriptions` | Lemon Squeezy subscription state (userId, status, currentPeriodEnd) |
+| `defaultBooks` | Pre-loaded sample books for new users |
+| `dismissedDefaultBooks` | Tracks which default books a user has dismissed |
+
+Server actions in `webapp/src/lib/db/actions.ts`: book sync, user queries, data export, account deletion.
+
+## Subscription & Quotas
+
+- **Lemon Squeezy** handles payments — webhook at `/api/webhooks/lemon-squeezy`
+- **Free tier**: 50 translated pages/month (tracked in Upstash Redis, key: `quota:${userId}:YYYY-MM`)
+- **Pro tier**: Unlimited translations
+- `QuotaBadge` component in library shows remaining quota
 
 ## Translation Pipeline
 
@@ -113,17 +157,30 @@ This prevents redundant API calls when re-translating partially completed conten
 | `TranslationProgress.tsx` | Real-time translation progress indicator |
 | `TranslationPrompt.tsx` | Prompts user to translate when viewing untranslated pages |
 | `PageNavigation.tsx` | Bottom navigation bar with page controls |
-| `ReaderHeader.tsx` | Top header with retranslate button |
+| `ReaderHeader.tsx` | Top header with view mode, translate, settings, fullscreen controls |
+| `ShimmerLines.tsx` | Skeleton loading placeholder for untranslated content |
+| `SidebarMenu.tsx` | Table of contents sidebar with active item tracking |
+| `ReaderTutorial.tsx` | react-joyride onboarding tutorial with 7-step guided tour |
+
+### Reader Hooks (app/reader/hooks/)
+
+| File | Purpose |
+|------|---------|
+| `useAutoHide.ts` | Auto-hide/show header and footer on mouse hover |
+| `useFullscreen.ts` | Fullscreen mode support |
 
 ### Library Components (app/library/components/)
 
 | File | Purpose |
 |------|---------|
 | `BookGrid.tsx` | Grid display of imported books |
-| `BookCard.tsx` | Individual book card with cover and metadata |
+| `BookCard.tsx` | Individual book card with cover, metadata, and progress bar |
 | `ImportDialog.tsx` | Book import UI (EPUB, TXT) |
 | `DeleteConfirmDialog.tsx` | Confirmation dialog for book deletion |
 | `DuplicateBookDialog.tsx` | Warning dialog when importing duplicate books |
+| `QuotaBadge.tsx` | Displays free tier quota usage (X/50 pages) |
+| `SignOutDialog.tsx` | Sign out confirmation modal |
+| `WelcomeModal.tsx` | First-visit welcome modal for new users |
 
 ### Shared Components (components/)
 
@@ -131,6 +188,8 @@ This prevents redundant API calls when re-translating partially completed conten
 |------|---------|
 | `FontSettingsPanel.tsx` | Font size, line height, font family controls |
 | `Slider.tsx` | Reusable slider component |
+| `PostHogProvider.tsx` | PostHog analytics initialization |
+| `ThemeProvider.tsx` | Theme management (light/dark/system) |
 
 ### Services (services/)
 
@@ -143,9 +202,10 @@ This prevents redundant API calls when re-translating partially completed conten
 | File | Purpose |
 |------|---------|
 | `readerStore.ts` | Reader state with LRU cache (500 items max) for translations |
-| `settingsStore.ts` | Font size, line height, font family settings |
+| `settingsStore.ts` | Font size, line height, font family, theme (light/dark/system) settings |
 | `hoverStore.ts` | Hover state for alignment highlighting |
-| `libraryStore.ts` | Book library state |
+| `libraryStore.ts` | Book library state (persisted to localStorage) |
+| `onboardingStore.ts` | Tutorial/onboarding state (welcome modal seen, tutorial completed) |
 
 ### Utilities (lib/)
 
@@ -160,6 +220,28 @@ This prevents redundant API calls when re-translating partially completed conten
 | `fileHash.ts` | Partial MD5 hashing for duplicate book detection |
 | `svgToPng.ts` | SVG to PNG conversion for EPUB covers |
 | `importErrors.ts` | Import error handling utilities |
+| `tocMapping.ts` | TOC-to-paragraph mapping with active item detection |
+| `analytics.ts` | PostHog analytics wrapper (init, track, identify) |
+| `quota.ts` | Monthly translation quota tracking (Upstash Redis) |
+| `rateLimit.ts` | Per-user (20/min) and per-IP (60/min) rate limiting |
+
+### Database Layer (lib/db/)
+
+| File | Purpose |
+|------|---------|
+| `schema.ts` | PostgreSQL schema (Drizzle ORM) — books, userBooks, translations, subscriptions |
+| `drizzle.ts` | Drizzle ORM configuration |
+| `actions.ts` | Server actions: book sync, user queries, data export, account deletion |
+| `subscription-actions.ts` | Subscription status queries |
+
+### Supabase Integration (lib/supabase/)
+
+| File | Purpose |
+|------|---------|
+| `client.ts` | Browser-side Supabase client |
+| `server.ts` | Server-side Supabase client |
+| `storage.ts` | Supabase storage utilities |
+| `book-storage.ts` | Book cover and content cloud storage |
 
 ### Types (types/)
 
@@ -217,18 +299,22 @@ Sample EPUB files for testing are in `data/`:
 - `Koch, Herman - Het Diner (2010) - libgen.li.epub` — Dutch novel
 - `input_no_titles.txt` — Plain text test file
 
-## API Keys
+## Environment Variables
 
-API keys are stored server-side in `server/.env` (gitignored).
-
-```bash
-cd server
-cp .env.example .env
-# Edit .env with your API keys
-```
-
-Required keys in `.env`:
+### Server (`server/.env`)
 - `GROQ_API_KEY` - Groq API key for translation
+
+### Webapp (`webapp/.env.local`)
+- `NEXT_PUBLIC_SUPABASE_URL` - Supabase project URL
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` - Supabase anonymous key
+- `SUPABASE_SERVICE_ROLE_KEY` - Supabase service role key (server-side only)
+- `DATABASE_URL` - PostgreSQL connection string
+- `UPSTASH_REDIS_REST_URL` - Upstash Redis URL
+- `UPSTASH_REDIS_REST_TOKEN` - Upstash Redis token
+- `LEMON_SQUEEZY_WEBHOOK_SECRET` - Lemon Squeezy webhook signing secret
+- `NEXT_PUBLIC_POSTHOG_KEY` - PostHog project API key
+- `NEXT_PUBLIC_POSTHOG_HOST` - PostHog host URL
+- `NEXT_PUBLIC_SENTRY_DSN` - Sentry DSN for error monitoring
 
 ## Server API
 
@@ -276,19 +362,21 @@ Add alignments to already-translated sentences (used for two-phase translation).
 }
 ```
 
-### POST /split-sentences
+### POST /translate/groq
 
-```json
-// Request
-{ "text": "Ik eet brood. Het is lekker.", "lang": "nl" }
+Direct Groq translation without alignment (fast path).
 
-// Response
-{ "sentences": ["Ik eet brood.", "Het is lekker."] }
-```
+### POST /detect-content-start
+
+LLM-based front-matter detection — analyzes first ~50 paragraphs to find where main content begins.
 
 ### GET /health
 
 Returns server status and configuration info.
+
+### GET /ping
+
+Lightweight health check endpoint.
 
 ## Key Features
 
@@ -301,11 +389,25 @@ Returns server status and configuration info.
 - **Self-Testing Cover**: Hide translations to test comprehension, reveal on hover
 - **Graded Alignment**: Two-level highlighting — purple for confident alignments, yellow for uncertain
 - **Font Settings**: Adjustable font size, line height, font family (serif, sans-serif, monospace)
+- **Theme Support**: Light, dark, and system-following themes
+- **TOC Sidebar**: Navigable table of contents with active section highlighting
+- **Front-Matter Detection**: LLM-based detection of where main content begins, with skip-to-content banner
 - **Caching**: IndexedDB for persistence, LRU cache (500 items) for performance
+- **Authentication**: Email/password sign up/login via Supabase
+- **Subscriptions**: Free tier (50 pages/month) and Pro tier (unlimited) via Lemon Squeezy
+- **Rate Limiting**: Per-user and per-IP rate limits via Upstash Redis
+- **Cloud Sync**: Book metadata and reading progress synced to PostgreSQL
 
 ## Deployment
 
 The server is containerized with Docker and deployed on **RunPod** (serverless GPU). The webapp uses an API proxy route (`/api/[...path]`) to route requests to the RunPod endpoint.
+
+Cloud infrastructure:
+- **Supabase** — Auth, PostgreSQL database, file storage (book covers)
+- **Upstash Redis** — Rate limiting and quota tracking
+- **Lemon Squeezy** — Payment processing and subscription management
+- **PostHog** — Privacy-friendly analytics
+- **Sentry** — Error monitoring
 
 ## Language Support
 

@@ -186,6 +186,33 @@ export async function checkServerHealth(): Promise<{
 }
 
 /**
+ * Wait for the server to be ready, retrying with backoff.
+ * Use before batch operations to avoid sending translation requests during cold start.
+ */
+export async function waitForServer(maxRetries: number = 5, initialDelayMs: number = 3_000): Promise<boolean> {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const response = await fetch(`${API_BASE}/health`, { signal: AbortSignal.timeout(10_000) });
+      if (response.ok) {
+        if (attempt > 0) console.log(`[warmup] Server ready after ${attempt + 1} attempts`);
+        return true;
+      }
+    } catch {
+      // Network error or timeout — expected during cold start
+    }
+
+    if (attempt < maxRetries) {
+      const delay = initialDelayMs * Math.pow(1.5, attempt);
+      console.log(`[warmup] Attempt ${attempt + 1} failed, retrying in ${Math.round(delay / 1000)}s...`);
+      await new Promise(r => setTimeout(r, delay));
+    }
+  }
+
+  console.warn(`[warmup] Server not ready after ${maxRetries + 1} attempts`);
+  return false;
+}
+
+/**
  * Fire-and-forget ping to start RunPod cold boot early.
  * Deduplicated: only pings once per 60s window.
  */

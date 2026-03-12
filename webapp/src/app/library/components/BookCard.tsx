@@ -6,7 +6,7 @@ import { SUPPORTED_LANGUAGES } from '@/store/settingsStore';
 
 interface BookCardProps {
   book: Book;
-  onOpen: (book: Book) => void;
+  onOpen: (book: Book, rect: DOMRect) => void;
   onDelete: (book: Book) => void;
   isProcessing?: boolean;
   processingStatus?: string;
@@ -20,7 +20,8 @@ export default function BookCard({ book, onOpen, onDelete, isProcessing, process
   const progressPercent = Math.round(book.progress * 100);
 
   return (
-    <div className="card bg-base-200 shadow-md hover:shadow-lg transition-shadow h-full relative">
+    <div className="card bg-base-200 shadow-md hover:shadow-lg hover:-translate-y-1 transition-all duration-200 h-full relative">
+      {/* Processing overlay */}
       {isProcessing && (
         <div className="absolute inset-0 z-10 bg-base-200/80 backdrop-blur-[1px] rounded-2xl flex flex-col items-center justify-center gap-2">
           <span className="loading loading-spinner loading-md text-primary"></span>
@@ -32,7 +33,11 @@ export default function BookCard({ book, onOpen, onDelete, isProcessing, process
         {/* Book cover or icon placeholder */}
         <div
           className={`w-full h-40 bg-base-300 rounded-lg flex items-center justify-center transition-colors shrink-0 overflow-hidden ${isProcessing ? 'pointer-events-none' : 'cursor-pointer hover:bg-base-100'}`}
-          onClick={() => !isProcessing && onOpen(book)}
+          onClick={(e) => {
+            if (isProcessing) return;
+            const cardRect = e.currentTarget.closest('.card')?.getBoundingClientRect();
+            if (cardRect) onOpen(book, cardRect);
+          }}
         >
           {book.coverImageUrl ? (
             <img
@@ -48,7 +53,11 @@ export default function BookCard({ book, onOpen, onDelete, isProcessing, process
         {/* Title and author */}
         <h3
           className={`card-title text-sm mt-2 line-clamp-2 ${isProcessing ? 'pointer-events-none' : 'cursor-pointer hover:text-primary'}`}
-          onClick={() => !isProcessing && onOpen(book)}
+          onClick={(e) => {
+            if (isProcessing) return;
+            const cardRect = e.currentTarget.closest('.card')?.getBoundingClientRect();
+            if (cardRect) onOpen(book, cardRect);
+          }}
         >
           {book.title}
         </h3>

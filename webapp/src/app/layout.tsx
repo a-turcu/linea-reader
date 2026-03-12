@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Sora } from "next/font/google";
+import { Geist, Geist_Mono, Sora, Literata, Inter } from "next/font/google";
 import PostHogProvider from "@/components/PostHogProvider";
 import ThemeProvider from "@/components/ThemeProvider";
 import "flag-icons/css/flag-icons.min.css";
@@ -17,6 +17,16 @@ const geistMono = Geist_Mono({
 
 const sora = Sora({
   variable: "--font-sora",
+  subsets: ["latin"],
+});
+
+const literata = Literata({
+  variable: "--font-literata",
+  subsets: ["latin"],
+});
+
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
@@ -50,7 +60,7 @@ export default function RootLayout({
         `}} />
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${sora.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} ${sora.variable} ${literata.variable} ${inter.variable} antialiased`}
       >
         <PostHogProvider>
           <ThemeProvider>

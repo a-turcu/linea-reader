@@ -1,14 +1,14 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
-import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon } from 'react-icons/fi';
-import { useSettingsStore } from '@/store/settingsStore';
+import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon, FiSearch } from 'react-icons/fi';
+import { useSettingsStore, SUPPORTED_LANGUAGES } from '@/store/settingsStore';
 import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService } from '@/lib/db';
 import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
-import { translatePage, alignTranslations, warmupServer, detectContentStart } from '@/services/translationService';
+import { translatePage, alignTranslations, warmupServer, waitForServer, detectContentStart } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
@@ -23,6 +23,8 @@ import DeleteConfirmDialog from './components/DeleteConfirmDialog';
 import DuplicateBookDialog from './components/DuplicateBookDialog';
 import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
+import WelcomeModal from './components/WelcomeModal';
+import BookZoomTransition from '@/components/BookZoomTransition';
 
 function ThemeToggle() {
   const { theme, setTheme } = useSettingsStore();
@@ -30,7 +32,7 @@ function ThemeToggle() {
 
   return (
     <button
-      className="btn btn-ghost btn-sm"
+      className="btn btn-ghost btn-sm hover:bg-base-content/15"
       onClick={() => setTheme(isDark ? 'light' : 'dark')}
       title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
     >
@@ -39,7 +41,7 @@ function ThemeToggle() {
   );
 }
 
-export default function LibraryPage() {
+function LibraryContent() {
   const router = useRouter();
   const { books, setBooks, addBook, removeBook, updateBook, backgroundStatus, setBackgroundStatus, clearBackgroundStatus } = useLibraryStore();
   const [isImportOpen, setIsImportOpen] = useState(false);
@@ -50,7 +52,20 @@ export default function LibraryPage() {
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
+  const [searchQuery, setSearchQuery] = useState('');
   const isSyncingRef = useRef(false);
+
+  const searchParams = useSearchParams();
+  const [animateEntrance, setAnimateEntrance] = useState(false);
+  const [zoomingBook, setZoomingBook] = useState<{ book: Book; rect: DOMRect; coverUrl?: string } | null>(null);
+
+  // Detect ?fresh=1 param for post-login entrance animation
+  useEffect(() => {
+    if (searchParams.get('fresh') === '1') {
+      setAnimateEntrance(true);
+      window.history.replaceState(null, '', '/library');
+    }
+  }, [searchParams]);
 
   // Load books: merge local IndexedDB with server-side book list
   useEffect(() => {
@@ -116,10 +131,17 @@ export default function LibraryPage() {
               lastPage: sb.lastPage ?? 0,
               format: (sb.format as 'epub' | 'txt') ?? 'txt',
               coverImageUrl: sb.coverUrl ?? undefined,
+              hash: sb.hash ?? undefined,
+              translationHidden: sb.translationHidden ?? undefined,
             };
 
+            // Ensure content bookId matches the synced book's ID
+            // (may differ if server resolved a different canonical ID via hash dedup)
+            const typedContent = content as BookContent;
+            typedContent.bookId = sb.bookId;
+
             await storageService.saveBook(book);
-            await storageService.saveBookContent(content as BookContent);
+            await storageService.saveBookContent(typedContent);
             addBook(book);
             synced++;
             setSyncStatus(`Synced ${synced} book${synced > 1 ? 's' : ''}...`);
@@ -143,9 +165,85 @@ export default function LibraryPage() {
     )
   }, [])
 
-  const handleOpenBook = (book: Book) => {
-    router.push(`/reader?bookId=${book.id}`);
+  // Resume background translation for books that were interrupted (e.g. page refresh)
+  const resumedRef = useRef(false);
+  useEffect(() => {
+    if (isLoading || resumedRef.current) return;
+    resumedRef.current = true;
+
+    const processingBooks = books.filter(b => b.processing);
+    if (processingBooks.length === 0) return;
+
+    for (const book of processingBooks) {
+      (async () => {
+        try {
+          const content = await storageService.getBookContent(book.id);
+          if (!content) {
+            // No content — just clear the flag
+            updateBook(book.id, { processing: false });
+            return;
+          }
+
+          const paragraphs = content.paragraphs;
+          const pages = calculatePages(paragraphs);
+          const contentStartPage = book.contentStartIndex
+            ? Math.max(0, pages.findIndex(p => p.endParagraphIdx > book.contentStartIndex!))
+            : 0;
+
+          // Find first page without translations to resume from
+          let resumeFromPage = contentStartPage;
+          for (let i = contentStartPage; i < Math.min(contentStartPage + INITIAL_PAGES_TO_TRANSLATE, pages.length); i++) {
+            const range = getParagraphsForPage(pages, i);
+            if (!range) continue;
+            const firstParaIndex = paragraphs[range.start]?.index;
+            if (firstParaIndex === undefined) continue;
+            const existing = await storageService.getTranslation(book.id, firstParaIndex);
+            if (!existing) break;
+            resumeFromPage = i + 1;
+          }
+
+          const endPage = Math.min(contentStartPage + INITIAL_PAGES_TO_TRANSLATE, pages.length);
+          if (resumeFromPage >= endPage) {
+            // All pages already translated — just clear the flag
+            book.processing = false;
+            await storageService.saveBook(book);
+            updateBook(book.id, { processing: false });
+            return;
+          }
+
+          console.log(`[Resume] Resuming translation for "${book.title}" from page ${resumeFromPage + 1}`);
+          await startBackgroundTranslation(book, paragraphs, resumeFromPage);
+        } catch (error) {
+          console.error(`[Resume] Failed to resume translation for "${book.title}":`, error);
+        } finally {
+          book.processing = false;
+          await storageService.saveBook(book);
+          updateBook(book.id, { processing: false });
+          setProcessingStatus(prev => {
+            const next = new Map(prev);
+            next.delete(book.id);
+            return next;
+          });
+        }
+      })();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading]);
+
+  const handleOpenBook = (book: Book, rect: DOMRect) => {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      router.push(`/reader?bookId=${book.id}`);
+      return;
+    }
+    setZoomingBook({ book, rect, coverUrl: book.coverImageUrl });
   };
+
+  const handleZoomComplete = useCallback(() => {
+    if (zoomingBook) {
+      router.push(`/reader?bookId=${zoomingBook.book.id}`);
+    }
+  }, [zoomingBook, router]);
 
   const handleDeleteBook = (book: Book) => {
     setBookToDelete(book);
@@ -250,9 +348,18 @@ export default function LibraryPage() {
   ) => {
     console.log(`[Background] Starting translation for "${book.title}"...`);
 
+    // Wait for server to be ready before translating (handles cold starts)
+    updateStatus(book.id, 'Warming up server...');
+    const serverReady = await waitForServer();
+    if (!serverReady) {
+      console.warn(`[Background] Server not ready, skipping initial translation for "${book.title}"`);
+      return;
+    }
+
     const pages = calculatePages(paragraphs);
     const startPage = Math.min(startFromPage, pages.length - 1);
     const endPage = Math.min(startPage + INITIAL_PAGES_TO_TRANSLATE, pages.length);
+    const totalPages = endPage - startPage;
     console.log(`[Background] Book has ${pages.length} pages, translating pages ${startPage + 1}–${endPage}`);
 
     // First page: translate + align while locked
@@ -387,6 +494,7 @@ export default function LibraryPage() {
         description,
         series,
         seriesIndex,
+        processing: true,
       };
 
       // Create book content
@@ -405,7 +513,7 @@ export default function LibraryPage() {
         throw new ImportError('Failed to save book to storage', 'STORAGE_ERROR');
       }
 
-      // Update store and lock book immediately
+      // Add to store (book.processing is already true, so it renders locked)
       addBook(book);
       updateStatus(book.id, 'Preparing book...');
       trackEvent('book_imported', { format: book.format, language: book.sourceLanguage });
@@ -443,63 +551,71 @@ export default function LibraryPage() {
         );
       }
 
-      // Post-import: detect content start + translate first pages (async, locks book)
+      // Detect content start + background translate (async, don't block import)
       const postImportWork = async () => {
-        // Detect content start for EPUB files
-        let contentStartPage = 0;
-        if (isEpub && paragraphs.length >= 10) {
-          updateStatus(book.id, 'Detecting content start...');
-          try {
-            const tocLabels: string[] = [];
-            function flattenToc(items: TOCItem[]) {
-              for (const item of items) {
-                tocLabels.push(item.label);
-                if (item.subitems) flattenToc(item.subitems);
+        try {
+          // Detect content start for EPUB files
+          let contentStartPage = 0;
+          if (isEpub && paragraphs.length >= 10) {
+            updateStatus(book.id, 'Detecting content start...');
+            try {
+              const tocLabels: string[] = [];
+              function flattenToc(items: TOCItem[]) {
+                for (const item of items) {
+                  tocLabels.push(item.label);
+                  if (item.subitems) flattenToc(item.subitems);
+                }
               }
-            }
-            if (toc) flattenToc(toc);
+              if (toc) flattenToc(toc);
 
-            let detectParagraphs: { index: number; text: string; elementType?: string }[];
+              let detectParagraphs: { index: number; text: string; elementType?: string }[];
 
-            if (tocLabels.length > 0) {
-              detectParagraphs = paragraphs.slice(0, 500)
-                .filter(p => p.elementType === 'heading' || p.elementType === 'title')
-                .map(p => ({
+              if (tocLabels.length > 0) {
+                detectParagraphs = paragraphs.slice(0, 500)
+                  .filter(p => p.elementType === 'heading' || p.elementType === 'title')
+                  .map(p => ({
+                    index: p.index,
+                    text: p.originalText,
+                    elementType: p.elementType
+                  }));
+              } else {
+                detectParagraphs = paragraphs.slice(0, 80).map(p => ({
                   index: p.index,
-                  text: p.originalText,
+                  text: p.originalText.slice(0, 150),
                   elementType: p.elementType
                 }));
-            } else {
-              detectParagraphs = paragraphs.slice(0, 80).map(p => ({
-                index: p.index,
-                text: p.originalText.slice(0, 150),
-                elementType: p.elementType
-              }));
+              }
+
+              const result = await detectContentStart(detectParagraphs, tocLabels);
+
+              if (result.contentStartIndex > 0) {
+                book.contentStartIndex = result.contentStartIndex;
+                await storageService.saveBook(book);
+                updateBook(book.id, { contentStartIndex: result.contentStartIndex });
+
+                const allPages = calculatePages(paragraphs);
+                contentStartPage = allPages.findIndex(
+                  p => p.endParagraphIdx > result.contentStartIndex
+                );
+                if (contentStartPage < 0) contentStartPage = 0;
+
+                console.log(`[Import] Content starts at paragraph ${result.contentStartIndex} (page ${contentStartPage + 1}): "${result.label}"`);
+              }
+            } catch (error) {
+              console.warn('[Import] Content start detection failed, using page 1:', error);
             }
-
-            const result = await detectContentStart(detectParagraphs, tocLabels);
-
-            if (result.contentStartIndex > 0) {
-              book.contentStartIndex = result.contentStartIndex;
-              await storageService.saveBook(book);
-              updateBook(book.id, { contentStartIndex: result.contentStartIndex });
-
-              const allPages = calculatePages(paragraphs);
-              contentStartPage = allPages.findIndex(
-                p => p.endParagraphIdx > result.contentStartIndex
-              );
-              if (contentStartPage < 0) contentStartPage = 0;
-
-              console.log(`[Import] Content starts at paragraph ${result.contentStartIndex} (page ${contentStartPage + 1}): "${result.label}"`);
-            }
-          } catch (error) {
-            console.warn('[Import] Content start detection failed, using page 1:', error);
           }
-        }
 
-        // Translate + align first pages (clears lock after first page)
-        await startBackgroundTranslation(book, paragraphs, contentStartPage);
+          // Translate + align first pages (clears card lock after first page)
+          await startBackgroundTranslation(book, paragraphs, contentStartPage);
+        } finally {
+          // Clear persisted processing flag
+          book.processing = false;
+          await storageService.saveBook(book);
+          updateBook(book.id, { processing: false });
+        }
       };
+
 
       postImportWork();
     } catch (error) {
@@ -525,7 +641,10 @@ export default function LibraryPage() {
   return (
     <div className="min-h-screen bg-base-100">
       {/* Header */}
-      <header className="navbar bg-base-200 px-4">
+      <header
+        className={`navbar bg-base-200 px-4 ${animateEntrance ? 'animate-header-fade' : ''}`}
+        style={animateEntrance ? { animation: 'headerFadeIn 300ms ease-out forwards' } : undefined}
+      >
         <div className="flex-1 flex items-center gap-3">
           <Logo variant="wordmark" height={24} />
           {quota && <QuotaBadge used={quota.used} limit={quota.limit} isPro={quota.isPro} />}
@@ -540,14 +659,14 @@ export default function LibraryPage() {
           </button>
           <ThemeToggle />
           <button
-            className="btn btn-ghost btn-sm"
+            className="btn btn-ghost btn-sm hover:bg-base-content/15"
             onClick={() => router.push('/settings')}
             title="Account settings"
           >
             <FiSettings className="w-4 h-4" />
           </button>
           <button
-            className="btn btn-ghost btn-sm"
+            className="btn btn-ghost btn-sm hover:bg-base-content/15"
             onClick={() => setIsSignOutOpen(true)}
             title="Sign out"
           >
@@ -558,11 +677,37 @@ export default function LibraryPage() {
 
       {/* Main content */}
       <main className="container mx-auto p-4">
+        {books.length > 0 && (
+          <div className="relative mb-6 max-w-xs">
+            <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/30" />
+            <input
+              type="text"
+              placeholder="Search books..."
+              className="w-full py-2 pl-10 pr-4 rounded-full bg-base-200 border border-base-content/8 text-sm text-base-content placeholder:text-base-content/30 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+        )}
         <BookGrid
-          books={books}
+          animate={animateEntrance}
+          books={searchQuery.trim()
+            ? books.filter((b) => {
+                const q = searchQuery.toLowerCase();
+                const langName = SUPPORTED_LANGUAGES.find(l => l.code === b.sourceLanguage)?.name.toLowerCase() ?? '';
+                return (
+                  b.title.toLowerCase().includes(q) ||
+                  (b.author?.toLowerCase().includes(q) ?? false) ||
+                  b.sourceLanguage.toLowerCase().includes(q) ||
+                  langName.includes(q)
+                );
+              })
+            : books
+          }
           onOpenBook={handleOpenBook}
           onDeleteBook={handleDeleteBook}
           processingStatus={processingStatus}
+          isSearchResult={searchQuery.trim().length > 0}
         />
       </main>
 
@@ -613,6 +758,30 @@ export default function LibraryPage() {
           router.push('/login')
         }}
       />
+
+      {/* Welcome modal for first-time users */}
+      <WelcomeModal />
+
+      {/* Book zoom transition overlay */}
+      {zoomingBook && (
+        <BookZoomTransition
+          rect={zoomingBook.rect}
+          coverUrl={zoomingBook.coverUrl}
+          onComplete={handleZoomComplete}
+        />
+      )}
     </div>
+  );
+}
+
+export default function LibraryPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center">
+        <span className="loading loading-spinner loading-lg"></span>
+      </div>
+    }>
+      <LibraryContent />
+    </Suspense>
   );
 }

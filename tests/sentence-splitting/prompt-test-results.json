@@ -1,0 +1,727 @@
+[
+  {
+    "label": "prose",
+    "lang": "nl",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Het was een koude winterochtend toen ik voor het eerst de stad binnenreed.",
+        "translation": "It was a cold winter morning when I first drove into the city."
+      },
+      {
+        "source": "De straten waren bedekt met een dunne laag sneeuw, en de huizen stonden er stil en somber bij in het grijze ochtendlicht.",
+        "translation": "The streets were covered with a thin layer of snow, and the houses stood still and somber in the gray morning light."
+      },
+      {
+        "source": "Hier en daar brandde al een lamp achter de ramen, en de rook steeg langzaam op uit de schoorstenen.",
+        "translation": "Here and there, a lamp was already burning behind the windows, and the smoke rose slowly out of the chimneys."
+      }
+    ],
+    "failures": [],
+    "raw": "1. Het was een koude winterochtend toen ik voor het eerst de stad binnenreed. ||| It was a cold winter morning when I first drove into the city.\n2. De straten waren bedekt met een dunne laag sneeuw, en de huizen stonden er stil en somber bij in het grijze ochtendlicht. ||| The streets were covered with a thin layer of snow, and the houses stood still and somber in the gray morning light.\n3. Hier en daar brandde al een lamp achter de ramen, en de rook steeg langzaam op uit de schoorstenen. ||| Here and there, a lamp was already burning behind the windows, and the smoke rose slowly out of the chimneys."
+  },
+  {
+    "label": "abbreviations",
+    "lang": "nl",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Dr. Van der Berg liep over de gracht.",
+        "translation": "Dr. Van der Berg walked across the canal."
+      },
+      {
+        "source": "Hij sprak met dhr. Jansen en mevr. De Vries over het project.",
+        "translation": "He spoke with Mr. Jansen and Mrs. De Vries about the project."
+      },
+      {
+        "source": "Ze hadden bijv. nog geen oplossing voor het probleem.",
+        "translation": "They, for example, still had no solution to the problem."
+      },
+      {
+        "source": "Prof. Bakker zou om 14.30 uur langskomen.",
+        "translation": "Prof. Bakker would come by at 14:30."
+      }
+    ],
+    "failures": [],
+    "raw": "1. Dr. Van der Berg liep over de gracht. ||| Dr. Van der Berg walked across the canal.\n2. Hij sprak met dhr. Jansen en mevr. De Vries over het project. ||| He spoke with Mr. Jansen and Mrs. De Vries about the project.\n3. Ze hadden bijv. nog geen oplossing voor het probleem. ||| They, for example, still had no solution to the problem.\n4. Prof. Bakker zou om 14.30 uur langskomen. ||| Prof. Bakker would come by at 14:30."
+  },
+  {
+    "label": "dialogue",
+    "lang": "nl",
+    "success": true,
+    "parsed": [
+      {
+        "source": "\"Waar ga je heen?\" vroeg ze.",
+        "translation": "\"Where are you going?\" she asked."
+      },
+      {
+        "source": "\"Naar de markt,\" antwoordde hij.",
+        "translation": "\"To the market,\" he replied."
+      },
+      {
+        "source": "\"Maar het regent!\" riep ze uit.",
+        "translation": "\"But it's raining!\" she exclaimed."
+      },
+      {
+        "source": "Hij haalde zijn schouders op.",
+        "translation": "He shrugged."
+      },
+      {
+        "source": "\"Dan word ik nat.\"",
+        "translation": "\"Then I'll get wet.\""
+      }
+    ],
+    "failures": [],
+    "raw": "1. \"Waar ga je heen?\" vroeg ze. ||| \"Where are you going?\" she asked.\n2. \"Naar de markt,\" antwoordde hij. ||| \"To the market,\" he replied.\n3. \"Maar het regent!\" riep ze uit. ||| \"But it's raining!\" she exclaimed.\n4. Hij haalde zijn schouders op. ||| He shrugged.\n5. \"Dan word ik nat.\" ||| \"Then I'll get wet.\""
+  },
+  {
+    "label": "dialogue_guillemets",
+    "lang": "nl",
+    "success": true,
+    "parsed": [
+      {
+        "source": "«Waar ga je heen?» vroeg ze.",
+        "translation": "\"Where are you going?\" she asked."
+      },
+      {
+        "source": "«Naar de markt,» antwoordde hij.",
+        "translation": "\"To the market,\" he replied."
+      },
+      {
+        "source": "«Maar het regent!» riep ze uit.",
+        "translation": "\"But it's raining!\" she exclaimed."
+      }
+    ],
+    "failures": [],
+    "raw": "1. «Waar ga je heen?» vroeg ze. ||| \"Where are you going?\" she asked.\n2. «Naar de markt,» antwoordde hij. ||| \"To the market,\" he replied.\n3. «Maar het regent!» riep ze uit. ||| \"But it's raining!\" she exclaimed."
+  },
+  {
+    "label": "ellipsis",
+    "lang": "nl",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Hij keek naar buiten...",
+        "translation": "He looked outside..."
+      },
+      {
+        "source": "De straat was leeg.",
+        "translation": "The street was empty."
+      },
+      {
+        "source": "Misschien was het beter om te wachten...",
+        "translation": "Maybe it was better to wait..."
+      },
+      {
+        "source": "of misschien niet.",
+        "translation": "or maybe not."
+      },
+      {
+        "source": "Ze zei alleen maar: \"Ik weet het niet...\"",
+        "translation": "She just said: \"I don't know...\""
+      }
+    ],
+    "failures": [],
+    "raw": "1. Hij keek naar buiten... ||| He looked outside...\n2. De straat was leeg. ||| The street was empty.\n3. Misschien was het beter om te wachten... ||| Maybe it was better to wait...\n4. of misschien niet. ||| or maybe not.\n5. Ze zei alleen maar: \"Ik weet het niet...\" ||| She just said: \"I don't know...\""
+  },
+  {
+    "label": "title: \"Hoofdstuk 1\"",
+    "lang": "nl",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Hoofdstuk 1",
+        "translation": "Chapter 1"
+      }
+    ],
+    "failures": [],
+    "raw": "1. Hoofdstuk 1 ||| Chapter 1"
+  },
+  {
+    "label": "title: \"De Ontmoeting\"",
+    "lang": "nl",
+    "success": true,
+    "parsed": [
+      {
+        "source": "De Ontmoeting",
+        "translation": "The Meeting"
+      }
+    ],
+    "failures": [],
+    "raw": "1. De Ontmoeting ||| The Meeting"
+  },
+  {
+    "label": "title: \"Hoofdstuk 3. De Reis naar Amsterdam\"",
+    "lang": "nl",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Hoofdstuk 3. De Reis naar Amsterdam",
+        "translation": "Chapter 3. The Journey to Amsterdam"
+      }
+    ],
+    "failures": [],
+    "raw": "1. Hoofdstuk 3. De Reis naar Amsterdam ||| Chapter 3. The Journey to Amsterdam"
+  },
+  {
+    "label": "mixed_with_titles",
+    "lang": "nl",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Hoofdstuk 3. De Reis naar Amsterdam",
+        "translation": "Chapter 3. The Journey to Amsterdam"
+      },
+      {
+        "source": "Het was een koude winterochtend toen ik voor het eerst de stad binnenreed.",
+        "translation": "It was a cold winter morning when I first drove into the city."
+      },
+      {
+        "source": "De straten waren bedekt met een dunne laag sneeuw.",
+        "translation": "The streets were covered with a thin layer of snow."
+      }
+    ],
+    "failures": [],
+    "raw": "1. Hoofdstuk 3. De Reis naar Amsterdam ||| Chapter 3. The Journey to Amsterdam\n2. Het was een koude winterochtend toen ik voor het eerst de stad binnenreed. ||| It was a cold winter morning when I first drove into the city.\n3. De straten waren bedekt met een dunne laag sneeuw. ||| The streets were covered with a thin layer of snow."
+  },
+  {
+    "label": "prose",
+    "lang": "it",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Era una fredda mattina d'inverno quando entrai in città per la prima volta.",
+        "translation": "It was a cold winter morning when I entered the city for the first time."
+      },
+      {
+        "source": "Le strade erano coperte da un sottile strato di neve e le case stavano silenziose e cupe nella luce grigia del mattino.",
+        "translation": "The streets were covered with a thin layer of snow and the houses stood silent and gloomy in the gray morning light."
+      }
+    ],
+    "failures": [],
+    "raw": "1. Era una fredda mattina d'inverno quando entrai in città per la prima volta. ||| It was a cold winter morning when I entered the city for the first time.\n2. Le strade erano coperte da un sottile strato di neve e le case stavano silenziose e cupe nella luce grigia del mattino. ||| The streets were covered with a thin layer of snow and the houses stood silent and gloomy in the gray morning light."
+  },
+  {
+    "label": "abbreviations",
+    "lang": "it",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Il Dott. Rossi camminava lungo il fiume.",
+        "translation": "Dr. Rossi was walking along the river."
+      },
+      {
+        "source": "Parlava con il Prof. Bianchi e la Sig.ra Verdi del progetto.",
+        "translation": "He was talking to Prof. Bianchi and Mrs. Verdi about the project."
+      },
+      {
+        "source": "Ad es. non avevano ancora trovato una soluzione.",
+        "translation": "For example, they still hadn't found a solution."
+      },
+      {
+        "source": "L'Avv. Neri sarebbe arrivato alle 14.30.",
+        "translation": "Lawyer Neri would arrive at 2:30."
+      }
+    ],
+    "failures": [],
+    "raw": "1. Il Dott. Rossi camminava lungo il fiume. ||| Dr. Rossi was walking along the river.\n2. Parlava con il Prof. Bianchi e la Sig.ra Verdi del progetto. ||| He was talking to Prof. Bianchi and Mrs. Verdi about the project.\n3. Ad es. non avevano ancora trovato una soluzione. ||| For example, they still hadn't found a solution.\n4. L'Avv. Neri sarebbe arrivato alle 14.30. ||| Lawyer Neri would arrive at 2:30."
+  },
+  {
+    "label": "dialogue",
+    "lang": "it",
+    "success": true,
+    "parsed": [
+      {
+        "source": "\"Dove vai?\" chiese lei.",
+        "translation": "\"Where are you going?\" she asked."
+      },
+      {
+        "source": "\"Al mercato,\" rispose lui.",
+        "translation": "\"To the market,\" he replied."
+      },
+      {
+        "source": "\"Ma piove!\" esclamò lei.",
+        "translation": "\"But it's raining!\" she exclaimed."
+      },
+      {
+        "source": "Lui scrollò le spalle.",
+        "translation": "He shrugged his shoulders."
+      },
+      {
+        "source": "\"Allora mi bagnerò.\"",
+        "translation": "\"Then I'll get wet.\""
+      }
+    ],
+    "failures": [],
+    "raw": "1. \"Dove vai?\" chiese lei. ||| \"Where are you going?\" she asked.\n2. \"Al mercato,\" rispose lui. ||| \"To the market,\" he replied.\n3. \"Ma piove!\" esclamò lei. ||| \"But it's raining!\" she exclaimed.\n4. Lui scrollò le spalle. ||| He shrugged his shoulders.\n5. \"Allora mi bagnerò.\" ||| \"Then I'll get wet.\""
+  },
+  {
+    "label": "ellipsis",
+    "lang": "it",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Guardò fuori dalla finestra... La strada era vuota.",
+        "translation": "He looked out the window... The street was empty."
+      },
+      {
+        "source": "Forse era meglio aspettare... o forse no.",
+        "translation": "Maybe it was better to wait... or maybe not."
+      },
+      {
+        "source": "Lei disse soltanto: \"Non lo so...\"",
+        "translation": "She said only: \"I don't know...\""
+      }
+    ],
+    "failures": [],
+    "raw": "1. Guardò fuori dalla finestra... La strada era vuota. ||| He looked out the window... The street was empty.\n2. Forse era meglio aspettare... o forse no. ||| Maybe it was better to wait... or maybe not.\n3. Lei disse soltanto: \"Non lo so...\" ||| She said only: \"I don't know...\""
+  },
+  {
+    "label": "title: \"Capitolo 1\"",
+    "lang": "it",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Capitolo 1",
+        "translation": "Chapter 1"
+      }
+    ],
+    "failures": [],
+    "raw": "1. Capitolo 1 ||| Chapter 1"
+  },
+  {
+    "label": "title: \"L'Incontro\"",
+    "lang": "it",
+    "success": true,
+    "parsed": [
+      {
+        "source": "L'Incontro",
+        "translation": "The Meeting"
+      }
+    ],
+    "failures": [],
+    "raw": "1. L'Incontro ||| The Meeting"
+  },
+  {
+    "label": "title: \"Capitolo 3. Il Viaggio a Roma\"",
+    "lang": "it",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Capitolo 3. Il Viaggio a Roma",
+        "translation": "Chapter 3. The Journey to Rome"
+      }
+    ],
+    "failures": [],
+    "raw": "1. Capitolo 3. Il Viaggio a Roma ||| Chapter 3. The Journey to Rome"
+  },
+  {
+    "label": "prose",
+    "lang": "de",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Es war ein kalter Wintermorgen, als ich zum ersten Mal in die Stadt einfuhr.",
+        "translation": "It was a cold winter morning when I first drove into the city."
+      },
+      {
+        "source": "Die Straßen waren mit einer dünnen Schneeschicht bedeckt, und die Häuser standen still und düster im grauen Morgenlicht.",
+        "translation": "The streets were covered with a thin layer of snow, and the houses stood still and gloomy in the grey morning light."
+      }
+    ],
+    "failures": [],
+    "raw": "1. Es war ein kalter Wintermorgen, als ich zum ersten Mal in die Stadt einfuhr. ||| It was a cold winter morning when I first drove into the city.\n2. Die Straßen waren mit einer dünnen Schneeschicht bedeckt, und die Häuser standen still und düster im grauen Morgenlicht. ||| The streets were covered with a thin layer of snow, and the houses stood still and gloomy in the grey morning light."
+  },
+  {
+    "label": "abbreviations",
+    "lang": "de",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Dr. Müller ging über die Brücke.",
+        "translation": "Dr. Müller walked across the bridge."
+      },
+      {
+        "source": "Er sprach mit Herrn Prof. Schmidt und Frau Dr. Weber über das Projekt.",
+        "translation": "He spoke with Mr. Prof. Schmidt and Dr. Weber about the project."
+      },
+      {
+        "source": "Sie hatten z.B. noch keine Lösung für das Problem.",
+        "translation": "They, for example, still had no solution to the problem."
+      },
+      {
+        "source": "Nr. 5 war noch nicht fertig.",
+        "translation": "No. 5 was not yet finished."
+      }
+    ],
+    "failures": [],
+    "raw": "1. Dr. Müller ging über die Brücke. ||| Dr. Müller walked across the bridge.\n2. Er sprach mit Herrn Prof. Schmidt und Frau Dr. Weber über das Projekt. ||| He spoke with Mr. Prof. Schmidt and Dr. Weber about the project.\n3. Sie hatten z.B. noch keine Lösung für das Problem. ||| They, for example, still had no solution to the problem.\n4. Nr. 5 war noch nicht fertig. ||| No. 5 was not yet finished."
+  },
+  {
+    "label": "dialogue",
+    "lang": "de",
+    "success": true,
+    "parsed": [
+      {
+        "source": "\"Wohin gehst du?\" fragte sie.",
+        "translation": "\"Where are you going?\" she asked."
+      },
+      {
+        "source": "\"Zum Markt,\" antwortete er.",
+        "translation": "\"To the market,\" he replied."
+      },
+      {
+        "source": "\"Aber es regnet!\" rief sie aus.",
+        "translation": "\"But it's raining!\" she exclaimed."
+      },
+      {
+        "source": "Er zuckte mit den Schultern.",
+        "translation": "He shrugged."
+      },
+      {
+        "source": "\"Dann werde ich nass.\"",
+        "translation": "\"Then I'll get wet.\""
+      }
+    ],
+    "failures": [],
+    "raw": "1. \"Wohin gehst du?\" fragte sie. ||| \"Where are you going?\" she asked.\n2. \"Zum Markt,\" antwortete er. ||| \"To the market,\" he replied.\n3. \"Aber es regnet!\" rief sie aus. ||| \"But it's raining!\" she exclaimed.\n4. Er zuckte mit den Schultern. ||| He shrugged.\n5. \"Dann werde ich nass.\" ||| \"Then I'll get wet.\""
+  },
+  {
+    "label": "ellipsis",
+    "lang": "de",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Er schaute hinaus...",
+        "translation": "He looked out..."
+      },
+      {
+        "source": "Die Straße war leer.",
+        "translation": "The street was empty."
+      },
+      {
+        "source": "Vielleicht war es besser zu warten...",
+        "translation": "Maybe it was better to wait..."
+      },
+      {
+        "source": "oder vielleicht nicht.",
+        "translation": "or maybe not."
+      },
+      {
+        "source": "Sie sagte nur: \"Ich weiß es nicht...\"",
+        "translation": "She just said: \"I don't know...\""
+      }
+    ],
+    "failures": [],
+    "raw": "1. Er schaute hinaus... ||| He looked out...\n2. Die Straße war leer. ||| The street was empty.\n3. Vielleicht war es besser zu warten... ||| Maybe it was better to wait...\n4. oder vielleicht nicht. ||| or maybe not.\n5. Sie sagte nur: \"Ich weiß es nicht...\" ||| She just said: \"I don't know...\""
+  },
+  {
+    "label": "title: \"Kapitel 1\"",
+    "lang": "de",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Kapitel 1",
+        "translation": "Chapter 1"
+      }
+    ],
+    "failures": [],
+    "raw": "1. Kapitel 1 ||| Chapter 1"
+  },
+  {
+    "label": "title: \"Die Begegnung\"",
+    "lang": "de",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Die Begegnung",
+        "translation": "The encounter"
+      }
+    ],
+    "failures": [],
+    "raw": "1. Die Begegnung ||| The encounter"
+  },
+  {
+    "label": "title: \"Kapitel 3. Die Reise nach Berlin\"",
+    "lang": "de",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Kapitel 3. Die Reise nach Berlin",
+        "translation": "Chapter 3. The Trip to Berlin"
+      }
+    ],
+    "failures": [],
+    "raw": "1. Kapitel 3. Die Reise nach Berlin ||| Chapter 3. The Trip to Berlin"
+  },
+  {
+    "label": "prose",
+    "lang": "fr",
+    "success": true,
+    "parsed": [
+      {
+        "source": "C'était un froid matin d'hiver quand j'entrai dans la ville pour la première fois.",
+        "translation": "It was a cold winter morning when I entered the town for the first time."
+      },
+      {
+        "source": "Les rues étaient couvertes d'une fine couche de neige et les maisons se dressaient silencieuses et sombres dans la lumière grise du matin.",
+        "translation": "The streets were covered with a thin layer of snow and the houses stood silent and dark in the grey morning light."
+      }
+    ],
+    "failures": [],
+    "raw": "1. C'était un froid matin d'hiver quand j'entrai dans la ville pour la première fois. ||| It was a cold winter morning when I entered the town for the first time.\n2. Les rues étaient couvertes d'une fine couche de neige et les maisons se dressaient silencieuses et sombres dans la lumière grise du matin. ||| The streets were covered with a thin layer of snow and the houses stood silent and dark in the grey morning light."
+  },
+  {
+    "label": "abbreviations",
+    "lang": "fr",
+    "success": true,
+    "parsed": [
+      {
+        "source": "M. Dupont marchait le long de la Seine.",
+        "translation": "Mr. Dupont was walking along the Seine."
+      },
+      {
+        "source": "Il parlait avec le Prof. Martin et Mme Duval du projet.",
+        "translation": "He was talking to Prof. Martin and Mrs. Duval about the project."
+      },
+      {
+        "source": "P. ex. ils n'avaient pas encore trouvé de solution.",
+        "translation": "For example, they had not yet found a solution."
+      },
+      {
+        "source": "Le Dr. Bernard arriverait à 14h30.",
+        "translation": "Dr. Bernard would arrive at 2:30 PM."
+      }
+    ],
+    "failures": [],
+    "raw": "1. M. Dupont marchait le long de la Seine. ||| Mr. Dupont was walking along the Seine.\n2. Il parlait avec le Prof. Martin et Mme Duval du projet. ||| He was talking to Prof. Martin and Mrs. Duval about the project.\n3. P. ex. ils n'avaient pas encore trouvé de solution. ||| For example, they had not yet found a solution.\n4. Le Dr. Bernard arriverait à 14h30. ||| Dr. Bernard would arrive at 2:30 PM."
+  },
+  {
+    "label": "dialogue",
+    "lang": "fr",
+    "success": true,
+    "parsed": [
+      {
+        "source": "« Où vas-tu ? » demanda-t-elle.",
+        "translation": "\"Where are you going?\" she asked."
+      },
+      {
+        "source": "« Au marché, » répondit-il.",
+        "translation": "\"To the market,\" he replied."
+      },
+      {
+        "source": "« Mais il pleut ! » s'écria-t-elle.",
+        "translation": "\"But it's raining!\" she exclaimed."
+      },
+      {
+        "source": "Il haussa les épaules.",
+        "translation": "He shrugged his shoulders."
+      },
+      {
+        "source": "« Alors je serai mouillé. »",
+        "translation": "\"So I'll get wet.\""
+      }
+    ],
+    "failures": [],
+    "raw": "1. « Où vas-tu ? » demanda-t-elle. ||| \"Where are you going?\" she asked.\n2. « Au marché, » répondit-il. ||| \"To the market,\" he replied.\n3. « Mais il pleut ! » s'écria-t-elle. ||| \"But it's raining!\" she exclaimed.\n4. Il haussa les épaules. ||| He shrugged his shoulders.\n5. « Alors je serai mouillé. » ||| \"So I'll get wet.\""
+  },
+  {
+    "label": "ellipsis",
+    "lang": "fr",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Il regarda dehors... La rue était vide.",
+        "translation": "He looked outside... The street was empty."
+      },
+      {
+        "source": "Peut-être valait-il mieux attendre... ou peut-être pas.",
+        "translation": "Maybe it was better to wait... or maybe not."
+      },
+      {
+        "source": "Elle dit seulement : « Je ne sais pas... »",
+        "translation": "She said only: \"I don't know...\""
+      }
+    ],
+    "failures": [],
+    "raw": "1. Il regarda dehors... La rue était vide. ||| He looked outside... The street was empty.\n2. Peut-être valait-il mieux attendre... ou peut-être pas. ||| Maybe it was better to wait... or maybe not.\n3. Elle dit seulement : « Je ne sais pas... » ||| She said only: \"I don't know...\""
+  },
+  {
+    "label": "title: \"Chapitre 1\"",
+    "lang": "fr",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Chapitre 1",
+        "translation": "Chapter 1"
+      }
+    ],
+    "failures": [],
+    "raw": "1. Chapitre 1 ||| Chapter 1"
+  },
+  {
+    "label": "title: \"La Rencontre\"",
+    "lang": "fr",
+    "success": true,
+    "parsed": [
+      {
+        "source": "La Rencontre",
+        "translation": "The Encounter"
+      }
+    ],
+    "failures": [],
+    "raw": "1. La Rencontre ||| The Encounter"
+  },
+  {
+    "label": "title: \"Chapitre 3. Le Voyage à Paris\"",
+    "lang": "fr",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Chapitre 3. Le Voyage à Paris",
+        "translation": "Chapter 3. The Trip to Paris"
+      }
+    ],
+    "failures": [],
+    "raw": "1. Chapitre 3. Le Voyage à Paris ||| Chapter 3. The Trip to Paris"
+  },
+  {
+    "label": "prose",
+    "lang": "es",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Era una fría mañana de invierno cuando entré en la ciudad por primera vez.",
+        "translation": "It was a cold winter morning when I entered the city for the first time."
+      },
+      {
+        "source": "Las calles estaban cubiertas por una fina capa de nieve y las casas se erguían silenciosas y sombrías en la luz gris de la mañana.",
+        "translation": "The streets were covered by a thin layer of snow and the houses stood silent and gloomy in the gray morning light."
+      }
+    ],
+    "failures": [],
+    "raw": "1. Era una fría mañana de invierno cuando entré en la ciudad por primera vez. ||| It was a cold winter morning when I entered the city for the first time.\n2. Las calles estaban cubiertas por una fina capa de nieve y las casas se erguían silenciosas y sombrías en la luz gris de la mañana. ||| The streets were covered by a thin layer of snow and the houses stood silent and gloomy in the gray morning light."
+  },
+  {
+    "label": "abbreviations",
+    "lang": "es",
+    "success": true,
+    "parsed": [
+      {
+        "source": "El Dr. García caminaba por la avenida.",
+        "translation": "Dr. García was walking down the avenue."
+      },
+      {
+        "source": "Hablaba con el Prof. Martínez y la Sra. López sobre el proyecto.",
+        "translation": "He was talking to Prof. Martínez and Mrs. López about the project."
+      },
+      {
+        "source": "P. ej. aún no habían encontrado una solución.",
+        "translation": "For example, they still hadn't found a solution."
+      },
+      {
+        "source": "El Sr. Fernández llegaría a las 14.30.",
+        "translation": "Mr. Fernández would arrive at 14:30."
+      }
+    ],
+    "failures": [],
+    "raw": "1. El Dr. García caminaba por la avenida. ||| Dr. García was walking down the avenue.\n2. Hablaba con el Prof. Martínez y la Sra. López sobre el proyecto. ||| He was talking to Prof. Martínez and Mrs. López about the project.\n3. P. ej. aún no habían encontrado una solución. ||| For example, they still hadn't found a solution.\n4. El Sr. Fernández llegaría a las 14.30. ||| Mr. Fernández would arrive at 14:30."
+  },
+  {
+    "label": "dialogue",
+    "lang": "es",
+    "success": true,
+    "parsed": [
+      {
+        "source": "—¿Adónde vas? —preguntó ella.",
+        "translation": "\"Where are you going?\" she asked."
+      },
+      {
+        "source": "—Al mercado —respondió él.",
+        "translation": "\"To the market,\" he replied."
+      },
+      {
+        "source": "—¡Pero está lloviendo! —exclamó ella.",
+        "translation": "\"But it's raining!\" she exclaimed."
+      },
+      {
+        "source": "Él se encogió de hombros.",
+        "translation": "He shrugged."
+      },
+      {
+        "source": "—Entonces me mojaré.",
+        "translation": "\"Then I'll get wet.\""
+      }
+    ],
+    "failures": [],
+    "raw": "1. —¿Adónde vas? —preguntó ella. ||| \"Where are you going?\" she asked.\n2. —Al mercado —respondió él. ||| \"To the market,\" he replied.\n3. —¡Pero está lloviendo! —exclamó ella. ||| \"But it's raining!\" she exclaimed.\n4. Él se encogió de hombros. ||| He shrugged.\n5. —Entonces me mojaré. ||| \"Then I'll get wet.\""
+  },
+  {
+    "label": "ellipsis",
+    "lang": "es",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Miró hacia afuera...",
+        "translation": "She looked outside..."
+      },
+      {
+        "source": "La calle estaba vacía.",
+        "translation": "The street was empty."
+      },
+      {
+        "source": "Quizás era mejor esperar...",
+        "translation": "Maybe it was better to wait..."
+      },
+      {
+        "source": "o quizás no.",
+        "translation": "or maybe not."
+      },
+      {
+        "source": "Ella solo dijo: \"No lo sé...\"",
+        "translation": "She just said: \"I don't know...\""
+      }
+    ],
+    "failures": [],
+    "raw": "1. Miró hacia afuera... ||| She looked outside...\n2. La calle estaba vacía. ||| The street was empty.\n3. Quizás era mejor esperar... ||| Maybe it was better to wait...\n4. o quizás no. ||| or maybe not.\n5. Ella solo dijo: \"No lo sé...\" ||| She just said: \"I don't know...\""
+  },
+  {
+    "label": "title: \"Capítulo 1\"",
+    "lang": "es",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Capítulo 1",
+        "translation": "Chapter 1"
+      }
+    ],
+    "failures": [],
+    "raw": "1. Capítulo 1 ||| Chapter 1"
+  },
+  {
+    "label": "title: \"El Encuentro\"",
+    "lang": "es",
+    "success": true,
+    "parsed": [
+      {
+        "source": "El Encuentro",
+        "translation": "The Encounter"
+      }
+    ],
+    "failures": [],
+    "raw": "1. El Encuentro ||| The Encounter"
+  },
+  {
+    "label": "title: \"Capítulo 3. El Viaje a Madrid\"",
+    "lang": "es",
+    "success": true,
+    "parsed": [
+      {
+        "source": "Capítulo 3. El Viaje a Madrid",
+        "translation": "Chapter 3. The Trip to Madrid"
+      }
+    ],
+    "failures": [],
+    "raw": "1. Capítulo 3. El Viaje a Madrid ||| Chapter 3. The Trip to Madrid"
+  }
+]
