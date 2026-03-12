@@ -400,7 +400,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
       // Mark as translated (text visible, no alignment yet)
       setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'translated'));
-      trackEvent('page_translated', { language: book.sourceLanguage, pageIndex });
+      trackEvent('page_translated', { bookId, language: book.sourceLanguage, pageIndex });
 
       // Yield to browser to allow React to render the translation before starting alignment
       // This ensures the user sees the text immediately, not after alignment completes
@@ -772,6 +772,23 @@ export default function Reader({ bookId }: ReaderProps) {
       setPageTranslationStates(prev => new Map(prev).set(currentPage, 'partial'));
     }
   }, [currentPage, pages, translations, pageTranslationStates]);
+
+  // Track page views for analytics (fires on page change including initial load)
+  const prevTrackedPageRef = useRef<number>(-1);
+  useEffect(() => {
+    if (!book || pages.length === 0 || isLoading) return;
+    if (currentPage === prevTrackedPageRef.current) return;
+    prevTrackedPageRef.current = currentPage;
+
+    const state = pageTranslationStates.get(currentPage);
+    const hasTranslation = state === 'translated' || state === 'aligning' || state === 'complete';
+    trackEvent('page_viewed', {
+      bookId,
+      language: book.sourceLanguage,
+      pageIndex: currentPage,
+      hasTranslation,
+    });
+  }, [currentPage, book, bookId, pages.length, isLoading, pageTranslationStates]);
 
   // Check if current page needs translation
   const currentPageNeedsTranslation = useMemo(() => {
