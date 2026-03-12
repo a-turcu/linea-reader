@@ -188,45 +188,24 @@ export async function checkServerHealth(): Promise<{
 /**
  * Wait for the server to be ready, retrying with backoff.
  * Use before batch operations to avoid sending translation requests during cold start.
+ *
+ * NOTE: Always returns true while using Vercel functions (no cold boot).
+ * Kept for potential future RunPod reuse.
  */
-export async function waitForServer(maxRetries: number = 5, initialDelayMs: number = 3_000): Promise<boolean> {
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      const response = await fetch(`${API_BASE}/health`, { signal: AbortSignal.timeout(10_000) });
-      if (response.ok) {
-        if (attempt > 0) console.log(`[warmup] Server ready after ${attempt + 1} attempts`);
-        return true;
-      }
-    } catch {
-      // Network error or timeout — expected during cold start
-    }
-
-    if (attempt < maxRetries) {
-      const delay = initialDelayMs * Math.pow(1.5, attempt);
-      console.log(`[warmup] Attempt ${attempt + 1} failed, retrying in ${Math.round(delay / 1000)}s...`);
-      await new Promise(r => setTimeout(r, delay));
-    }
-  }
-
-  console.warn(`[warmup] Server not ready after ${maxRetries + 1} attempts`);
-  return false;
+export async function waitForServer(_maxRetries: number = 5, _initialDelayMs: number = 3_000): Promise<boolean> {
+  // No-op: Vercel functions are always ready
+  return true;
 }
 
 /**
  * Fire-and-forget ping to start RunPod cold boot early.
  * Deduplicated: only pings once per 60s window.
+ *
+ * NOTE: No-op while using Vercel functions (no cold boot needed).
+ * Kept for potential future RunPod reuse.
  */
-let lastWarmupTime = 0;
-const WARMUP_COOLDOWN_MS = 60_000;
-
 export function warmupServer(): void {
-  const now = Date.now();
-  if (now - lastWarmupTime < WARMUP_COOLDOWN_MS) return;
-  lastWarmupTime = now;
-
-  fetch(`${API_BASE}/health`).catch(() => {
-    // Silently ignore - this is best-effort
-  });
+  // No-op: Vercel functions don't need cold-boot warmup
 }
 
 const MAX_WORDS = 2600;
