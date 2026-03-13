@@ -25,4 +25,5 @@ server/loadtest*.txt
 notes/*
 .worktrees/
 webapp/docs/*
+docs/superpowers/
 .superpowers/
