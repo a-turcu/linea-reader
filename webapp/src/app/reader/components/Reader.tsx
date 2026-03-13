@@ -1009,6 +1009,28 @@ export default function Reader({ bookId }: ReaderProps) {
         </div>
       )}
 
+      {/* Translation warning banner - dismissible */}
+      {translationWarning && (
+        <div
+          className={`fixed left-0 right-0 z-30 transition-all duration-300 ease-in-out
+            ${effectiveTopVisible ? 'top-11' : 'top-0'}
+            ${quotaExceeded ? 'mt-[52px]' : ''}`}
+        >
+          <div className="px-6 py-3 bg-info/10 border-b border-info/20 backdrop-blur-sm flex items-center justify-between">
+            <div>
+              <span className="text-sm font-medium text-info-content">{translationWarning}</span>
+            </div>
+            <button
+              onClick={() => setTranslationWarning(null)}
+              className="text-info-content/60 hover:text-info-content ml-4 text-lg leading-none"
+              aria-label="Dismiss"
+            >
+              &times;
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Translate now pill - bottom center (more prominent CTA) */}
       {currentPageNeedsTranslation && !isCurrentPageLoading && !translationActivity && (
         <div
