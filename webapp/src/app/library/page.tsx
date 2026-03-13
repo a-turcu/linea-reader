@@ -26,23 +26,23 @@ import QuotaBadge from './components/QuotaBadge';
 import WelcomeModal from './components/WelcomeModal';
 import BookZoomTransition from '@/components/BookZoomTransition';
 
-const GREETINGS_WITH_NAME = [
-  (name: string) => `Hey ${name}, ready to read?`,
-  (name: string) => `Welcome back, ${name}!`,
-  (name: string) => `Good to see you, ${name}.`,
-  (name: string) => `Happy reading, ${name}!`,
-  (name: string) => `What are we reading today, ${name}?`,
-  (name: string) => `Pick up where you left off, ${name}.`,
-  (name: string) => `Your books missed you, ${name}.`,
-  (name: string) => `Another chapter awaits, ${name}.`,
-  (name: string) => `Dive back in, ${name}.`,
-  (name: string) => `One more page, ${name}?`,
-  (name: string) => `Let's keep reading, ${name}.`,
-  (name: string) => `New words await, ${name}.`,
-  (name: string) => `Time to read, ${name}.`,
-  (name: string) => `Every page counts, ${name}.`,
-  (name: string) => `The next chapter is calling, ${name}.`,
-  (name: string) => `Every sentence teaches something, ${name}.`,
+const GREETINGS_WITH_NAME: [string, string][] = [
+  ['Hey ', ', ready to read?'],
+  ['Welcome back, ', '!'],
+  ['Good to see you, ', '.'],
+  ['Happy reading, ', '!'],
+  ['What are we reading today, ', '?'],
+  ['Pick up where you left off, ', '.'],
+  ['Your books missed you, ', '.'],
+  ['Another chapter awaits, ', '.'],
+  ['Dive back in, ', '.'],
+  ['One more page, ', '?'],
+  ["Let's keep reading, ", '.'],
+  ['New words await, ', '.'],
+  ['Time to read, ', '.'],
+  ['Every page counts, ', '.'],
+  ['The next chapter is calling, ', '.'],
+  ['Every sentence teaches something, ', '.'],
 ]
 
 const GREETINGS_GENERIC = [
@@ -61,9 +61,10 @@ const GREETINGS_GENERIC = [
   'Every sentence teaches something.',
 ]
 
-function pickGreeting(name: string | null): string {
+function pickGreeting(name: string | null): React.ReactNode {
   if (name) {
-    return GREETINGS_WITH_NAME[Math.floor(Math.random() * GREETINGS_WITH_NAME.length)](name)
+    const [before, after] = GREETINGS_WITH_NAME[Math.floor(Math.random() * GREETINGS_WITH_NAME.length)]
+    return <>{before}<span className="text-primary">{name}</span>{after}</>
   }
   return GREETINGS_GENERIC[Math.floor(Math.random() * GREETINGS_GENERIC.length)]
 }
@@ -95,7 +96,7 @@ function LibraryContent() {
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
-  const [greeting, setGreeting] = useState<string | null>(null);
+  const [greeting, setGreeting] = useState<React.ReactNode | null>(null);
   const isSyncingRef = useRef(false);
 
   const searchParams = useSearchParams();
@@ -731,7 +732,7 @@ function LibraryContent() {
       {/* Main content */}
       <main className="container mx-auto p-4">
         {greeting && (
-          <p className="text-base-content/50 text-sm mb-4">{greeting}</p>
+          <p className="text-base-content/60 text-lg font-medium mb-4" style={{ fontFamily: 'var(--font-sora), sans-serif' }}>{greeting}</p>
         )}
         {books.length > 0 && (
           <div className="relative mb-6 max-w-xs">
