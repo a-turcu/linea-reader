@@ -77,6 +77,7 @@ export interface TranslateParagraphResponse {
     t4t_alignments: RawAlignment | null;  // null if skip_alignment was true
   }>;
   timing?: TimingInfo;
+  warnings?: string[];  // Present when some sentences failed validation/retry
 }
 
 // Request/response types for /align-sentences endpoint

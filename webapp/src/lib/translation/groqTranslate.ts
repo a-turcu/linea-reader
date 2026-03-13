@@ -219,6 +219,76 @@ export async function callGroqTranslate(
 }
 
 /**
+ * Detect text gaps in a paragraph not covered by any matched sentence.
+ * Returns uncovered text segments that are substantial (not just whitespace/punctuation).
+ */
+export function findUncoveredText(
+  paragraphText: string,
+  matchedOriginals: string[]
+): string[] {
+  const normalizedPara = normalizeQuotes(paragraphText);
+  const covered = new Array(normalizedPara.length).fill(false);
+
+  for (const original of matchedOriginals) {
+    const normalizedOrig = normalizeQuotes(original);
+    const idx = normalizedPara.indexOf(normalizedOrig);
+    if (idx !== -1) {
+      for (let i = idx; i < idx + normalizedOrig.length; i++) {
+        covered[i] = true;
+      }
+    }
+  }
+
+  const gaps: string[] = [];
+  let i = 0;
+  while (i < normalizedPara.length) {
+    if (!covered[i]) {
+      const start = i;
+      while (i < normalizedPara.length && !covered[i]) i++;
+      const gapText = paragraphText.substring(start, i).trim();
+      if (gapText.length > 3 && /\w/.test(gapText)) {
+        gaps.push(gapText);
+      }
+    } else {
+      i++;
+    }
+  }
+
+  return gaps;
+}
+
+/**
+ * Retry translating a single sentence/gap text.
+ * Breaks immediately on throw from callGroqTranslate (which already retries 429/5xx).
+ * Only retries on empty/unparseable LLM output.
+ */
+async function retrySentenceTranslation(
+  text: string,
+  sourceLang: string,
+  targetLang: string,
+): Promise<ParsedSentence | null> {
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    if (attempt > 0) {
+      const baseDelay = Math.min(BASE_DELAY_MS * Math.pow(2, attempt - 1), MAX_DELAY_MS);
+      const jitter = baseDelay * 0.2 * Math.random();
+      await new Promise(resolve => setTimeout(resolve, baseDelay + jitter));
+    }
+
+    try {
+      const raw = await callGroqTranslate(text, sourceLang, targetLang);
+      const parsed = parseTranslationResponse(raw);
+      const valid = parsed.find(s => s.translation && s.translation.trim() !== '');
+      if (valid) return valid;
+    } catch (error) {
+      // callGroqTranslate already retried 429/5xx — don't compound retries
+      console.warn(`Sentence retry failed (non-retryable):`, error);
+      break;
+    }
+  }
+  return null;
+}
+
+/**
  * Full translation pipeline: call Groq, parse response, map to paragraphs.
  * Returns a TranslateParagraphResponse matching the existing API format.
  */
@@ -247,6 +317,34 @@ export async function translateWithGroq(
   // Map to paragraphs
   const mapped = mapSentencesToParagraphs(parsed, paragraphs);
 
+  // Validation pass: detect and retry coverage gaps
+  const warnings: string[] = [];
+  for (const para of paragraphs) {
+    const paraData = mapped.get(para.index);
+    if (!paraData) continue;
+
+    const matchedOriginals = paraData.sentences.map(s => s.original);
+    const gaps = findUncoveredText(para.text, matchedOriginals);
+
+    for (const gap of gaps) {
+      const retried = await retrySentenceTranslation(gap, sourceLang, targetLang);
+      // Validate: the retried sentence must actually be found within the gap text
+      const retriedCoversGap = retried !== null &&
+        normalizeQuotes(gap).includes(normalizeQuotes(retried.original));
+      if (retriedCoversGap && retried) {
+        paraData.sentences.push({
+          original: retried.original,
+          t4t: retried.translation,
+          srcTokens: tokenize(retried.original),
+          t4tTokens: tokenize(retried.translation),
+          t4tAlignments: null,
+        });
+      } else {
+        warnings.push(`Could not translate gap: "${gap.slice(0, 60)}${gap.length > 60 ? '…' : ''}"`);
+      }
+    }
+  }
+
   // Flatten into response format
   const allSentences: TranslateParagraphResponse['sentences'] = [];
   for (const para of paragraphs) {
@@ -266,7 +364,7 @@ export async function translateWithGroq(
 
   const totalMs = performance.now() - startTime;
 
-  return {
+  const response: TranslateParagraphResponse = {
     sentences: allSentences,
     timing: {
       llm_ms: Math.round(llmMs),
@@ -275,4 +373,10 @@ export async function translateWithGroq(
       total_ms: Math.round(totalMs),
     },
   };
+
+  if (warnings.length > 0) {
+    response.warnings = warnings;
+  }
+
+  return response;
 }

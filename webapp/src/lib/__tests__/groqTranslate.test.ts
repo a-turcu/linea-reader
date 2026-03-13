@@ -100,6 +100,83 @@ describe('mapSentencesToParagraphs', () => {
   })
 })
 
+describe('translateWithGroq validation', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.stubEnv('GROQ_API_KEY', 'test-key')
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+  })
+
+  it('retries missing sentences (coverage gaps)', async () => {
+    let callCount = 0
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      callCount++
+      if (callCount === 1) {
+        // First call: LLM skips second sentence entirely
+        return new Response(JSON.stringify({
+          choices: [{ message: { content: '1. Ik eet brood. ||| I eat bread.' } }]
+        }), { status: 200 })
+      }
+      // Retry: translate the gap
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '1. Het is lekker. ||| It is tasty.' } }]
+      }), { status: 200 })
+    }))
+
+    const { translateWithGroq } = await import('../translation/groqTranslate')
+    const promise = translateWithGroq('Ik eet brood. Het is lekker.', 'nl', 'en')
+    await vi.runAllTimersAsync()
+    const result = await promise
+    expect(result.sentences).toHaveLength(2)
+    expect(result.sentences[1].t4t).toBe('It is tasty.')
+  })
+
+  it('returns partial results with warnings when retries exhausted', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      // Always return only the first sentence
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '1. Ik eet brood. ||| I eat bread.' } }]
+      }), { status: 200 })
+    }))
+
+    const { translateWithGroq } = await import('../translation/groqTranslate')
+    const promise = translateWithGroq('Ik eet brood. Het is lekker.', 'nl', 'en')
+    await vi.runAllTimersAsync()
+    const result = await promise
+    expect(result.sentences.length).toBeGreaterThanOrEqual(1)
+    expect(result.sentences[0].t4t).toBe('I eat bread.')
+    expect(result.warnings).toBeDefined()
+    expect(result.warnings!.length).toBeGreaterThan(0)
+  })
+
+  it('handles multi-paragraph text with gaps in different paragraphs', async () => {
+    let callCount = 0
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      callCount++
+      if (callCount === 1) {
+        return new Response(JSON.stringify({
+          choices: [{ message: { content: '1. Eerste zin. ||| First sentence.' } }]
+        }), { status: 200 })
+      }
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '1. Tweede zin. ||| Second sentence.' } }]
+      }), { status: 200 })
+    }))
+
+    const { translateWithGroq } = await import('../translation/groqTranslate')
+    const promise = translateWithGroq('Eerste zin.\n\nTweede zin.', 'nl', 'en')
+    await vi.runAllTimersAsync()
+    const result = await promise
+    expect(result.sentences).toHaveLength(2)
+  })
+})
+
 describe('callGroqTranslate retry', () => {
   beforeEach(() => {
     vi.resetModules()
