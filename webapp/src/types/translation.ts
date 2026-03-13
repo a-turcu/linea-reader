@@ -86,6 +86,7 @@ export interface TranslateParagraphResponse {
   }>;
   timing?: TimingInfo;
   usage?: GroqUsage;
+  warnings?: string[];  // Present when some sentences failed validation/retry
 }
 
 // Request/response types for /align-sentences endpoint
@@ -112,6 +113,7 @@ export interface AlignedSentenceResult {
 export interface AlignSentencesResponse {
   alignments: AlignedSentenceResult[];
   timing?: TimingInfo;
+  warnings?: string[];  // Present when some alignments failed validation/retry
 }
 
 import type { ElementType } from './book';

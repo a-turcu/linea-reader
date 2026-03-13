@@ -76,6 +76,9 @@ export default function Reader({ bookId }: ReaderProps) {
   // Quota exceeded state
   const [quotaExceeded, setQuotaExceeded] = useState(false);
 
+  // Translation warning state (partial results)
+  const [translationWarning, setTranslationWarning] = useState<string | null>(null);
+
   // Sidebar state
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [toc, setToc] = useState<TOCItem[]>([]);
@@ -346,7 +349,8 @@ export default function Reader({ bookId }: ReaderProps) {
       }
     }
 
-    // Mark as translating
+    // Clear any previous warning and mark as translating
+    setTranslationWarning(null);
     translatingPagesRef.current.add(pageIndex);
     setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'translating'));
     setTranslationActivity({ pageIndex, phase: 'translating' });
@@ -387,13 +391,17 @@ export default function Reader({ bookId }: ReaderProps) {
       }
 
       // PHASE 1: Fast translation (no alignment)
-      const fastResults = await translatePageFast(
+      const { translations: fastResults, warnings: translationWarnings } = await translatePageFast(
         pageParagraphs,
         book.sourceLanguage,
         book.targetLanguage,
         undefined,
         { bookTitle: book.title, pageNumber: pageIndex }
       );
+
+      if (translationWarnings.length > 0) {
+        setTranslationWarning(`Some sentences couldn't be translated. Try retranslating later.`);
+      }
 
       // Update translations state immediately (shows text to user)
       setTranslations(prev => {
@@ -422,13 +430,17 @@ export default function Reader({ bookId }: ReaderProps) {
       setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'aligning'));
       setTranslationActivity({ pageIndex, phase: 'aligning' });
 
-      const alignedResults = await alignTranslations(
+      const { translations: alignedResults, warnings: alignmentWarnings } = await alignTranslations(
         fastResults,
         book.sourceLanguage,
         book.targetLanguage,
         undefined,
         { bookTitle: book.title, pageNumber: pageIndex }
       );
+
+      if (alignmentWarnings.length > 0 && translationWarnings.length === 0) {
+        setTranslationWarning(`Some word alignments couldn't be completed. Hover highlighting may be incomplete.`);
+      }
 
       // Update with aligned results
       setTranslations(prev => {
@@ -476,9 +488,9 @@ export default function Reader({ bookId }: ReaderProps) {
         setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'untranslated'));
       }
 
-      // Auto-retry once after a short delay
-      if (!isRetry) {
-        console.log(`Auto-retrying translation for page ${pageIndex + 1}...`);
+      // Auto-retry once on network errors only (server handles LLM retries)
+      if (!isRetry && error instanceof TypeError && error.message.includes('fetch')) {
+        console.log(`Network error, retrying translation for page ${pageIndex + 1}...`);
         translatingPagesRef.current.delete(pageIndex);
         setTranslationActivity(prev => prev?.pageIndex === pageIndex ? null : prev);
         await new Promise(r => setTimeout(r, 1500));
@@ -1036,8 +1048,30 @@ export default function Reader({ bookId }: ReaderProps) {
           <div className="px-6 py-3 bg-warning/10 border-b border-warning/20 backdrop-blur-sm">
             <span className="text-sm font-medium text-warning-content">Monthly translation limit reached</span>
             <p className="text-xs text-base-content/60 mt-0.5">
-              You&apos;ve used your 50 free page translations for this month. Your quota resets at the start of next month.
+              You&apos;ve used all your page translations for this month. Your quota resets at the start of next month.
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* Translation warning banner - dismissible */}
+      {translationWarning && (
+        <div
+          className={`fixed left-0 right-0 z-30 transition-all duration-300 ease-in-out
+            ${effectiveTopVisible ? 'top-11' : 'top-0'}
+            ${quotaExceeded ? 'mt-[52px]' : ''}`}
+        >
+          <div className="px-6 py-3 bg-info/10 border-b border-info/20 backdrop-blur-sm flex items-center justify-between">
+            <div>
+              <span className="text-sm font-medium text-info-content">{translationWarning}</span>
+            </div>
+            <button
+              onClick={() => setTranslationWarning(null)}
+              className="text-info-content/60 hover:text-info-content ml-4 text-lg leading-none"
+              aria-label="Dismiss"
+            >
+              &times;
+            </button>
           </div>
         </div>
       )}

@@ -99,6 +99,16 @@ export interface TranslationContext {
   pageNumber?: number;  // 0-indexed
 }
 
+export interface TranslatePageResult {
+  translations: Map<number, ParagraphTranslation>;
+  warnings: string[];
+}
+
+export interface AlignResult {
+  translations: Map<number, ParagraphTranslation>;
+  warnings: string[];
+}
+
 /**
  * Translate a paragraph using the /translate endpoint.
  * Uses Groq LLM for T4T translation.
@@ -114,7 +124,7 @@ export async function translateParagraph(
   signal?: AbortSignal,
   context?: TranslationContext,
   skipAlignment: boolean = false
-): Promise<ParagraphTranslation> {
+): Promise<{ translation: ParagraphTranslation; warnings: string[] }> {
   const request: TranslateParagraphRequest = {
     text,
     source_lang: sourceLang,
@@ -167,7 +177,7 @@ export async function translateParagraph(
     result.timing = data.timing;
   }
 
-  return result;
+  return { translation: result, warnings: data.warnings ?? [] };
 }
 
 /**
@@ -689,7 +699,10 @@ export async function translatePage(
   }
 
   // Call the translate endpoint
-  const translation = await translateParagraph(combinedText, sourceLang, targetLang, signal, context);
+  const { translation, warnings: translateWarnings } = await translateParagraph(combinedText, sourceLang, targetLang, signal, context);
+  if (translateWarnings.length > 0) {
+    console.warn('translatePage warnings:', translateWarnings);
+  }
 
   // Match sentences to paragraphs using positional matching
   // Normalize quotes for matching: server normalizes quotes in sentence.original,
@@ -826,10 +839,10 @@ export async function translatePageFast(
   targetLang: string,
   signal?: AbortSignal,
   context?: TranslationContext
-): Promise<Map<number, ParagraphTranslation>> {
+): Promise<TranslatePageResult> {
   const results = new Map<number, ParagraphTranslation>();
 
-  if (paragraphs.length === 0) return results;
+  if (paragraphs.length === 0) return { translations: results, warnings: [] };
 
   // Separate metadata from content; add passthrough translations immediately
   const { translatable: translatableParagraphs, passthrough: passthroughParagraphs } =
@@ -839,13 +852,13 @@ export async function translatePageFast(
     results.set(para.index, createPassthroughTranslation(para.text));
   }
 
-  if (translatableParagraphs.length === 0) return results;
+  if (translatableParagraphs.length === 0) return { translations: results, warnings: [] };
 
   const includedParagraphs = collectParagraphsUpToLimit(translatableParagraphs);
   const combinedText = buildCombinedText(includedParagraphs);
 
   // Translate WITHOUT alignment (skip_alignment=true)
-  const translation = await translateParagraph(
+  const { translation, warnings } = await translateParagraph(
     combinedText,
     sourceLang,
     targetLang,
@@ -862,7 +875,7 @@ export async function translatePageFast(
     results.set(index, trans);
   }
 
-  return results;
+  return { translations: results, warnings };
 }
 
 /**
@@ -882,7 +895,7 @@ export async function alignTranslations(
   targetLang: string,
   signal?: AbortSignal,
   context?: TranslationContext
-): Promise<Map<number, ParagraphTranslation>> {
+): Promise<AlignResult> {
   // Collect all sentences that need alignment
   const sentencesToAlign: SentenceForAlignment[] = [];
   const sentenceMapping: { paraIndex: number; sentenceIndex: number }[] = [];
@@ -904,7 +917,7 @@ export async function alignTranslations(
   }
 
   if (sentencesToAlign.length === 0) {
-    return translations;
+    return { translations, warnings: [] };
   }
 
   // Call the alignment endpoint
@@ -931,6 +944,7 @@ export async function alignTranslations(
   }
 
   const data: AlignSentencesResponse = await response.json();
+  const alignWarnings: string[] = data.warnings ?? [];
 
   // Update translations with alignment data
   const updatedTranslations = new Map<number, ParagraphTranslation>();
@@ -964,7 +978,7 @@ export async function alignTranslations(
     }
   }
 
-  return updatedTranslations;
+  return { translations: updatedTranslations, warnings: alignWarnings };
 }
 
 /**

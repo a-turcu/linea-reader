@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { parseTranslationResponse, mapSentencesToParagraphs } from '../translation/groqTranslate'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { parseTranslationResponse, mapSentencesToParagraphs, findUncoveredText } from '../translation/groqTranslate'
 
 describe('parseTranslationResponse', () => {
   it('parses pipe-delimited lines', () => {
@@ -97,5 +97,171 @@ describe('mapSentencesToParagraphs', () => {
     ];
     const result = mapSentencesToParagraphs(sentences, paragraphs);
     expect(result.get(0)!.sentences).toHaveLength(1);
+  })
+})
+
+describe('findUncoveredText', () => {
+  it('detects a gap in the middle of a paragraph', () => {
+    const gaps = findUncoveredText('Eerste zin. Missing content. Derde zin.', ['Eerste zin.', 'Derde zin.'])
+    expect(gaps).toEqual(['Missing content.'])
+  })
+
+  it('returns empty array when fully covered', () => {
+    const gaps = findUncoveredText('Only one sentence.', ['Only one sentence.'])
+    expect(gaps).toEqual([])
+  })
+
+  it('detects multiple disjoint gaps', () => {
+    const gaps = findUncoveredText('First. Gap one. Second. Gap two. Third.', ['First.', 'Second.', 'Third.'])
+    expect(gaps).toHaveLength(2)
+    expect(gaps[0]).toBe('Gap one.')
+    expect(gaps[1]).toBe('Gap two.')
+  })
+
+  it('filters gaps shorter than 4 characters', () => {
+    const gaps = findUncoveredText('First. X. Second.', ['First.', 'Second.'])
+    expect(gaps).toEqual([])
+  })
+
+  it('filters gaps with no word characters', () => {
+    const gaps = findUncoveredText('First. ... Second.', ['First.', 'Second.'])
+    expect(gaps).toEqual([])
+  })
+
+  it('normalizes quotes when matching', () => {
+    const gaps = findUncoveredText('\u201CHallo\u201D zei hij.', ['"Hallo" zei hij.'])
+    expect(gaps).toEqual([])
+  })
+
+  it('handles repeated sentences by advancing search position', () => {
+    const gaps = findUncoveredText('Ja. Ja.', ['Ja.', 'Ja.'])
+    expect(gaps).toEqual([])
+  })
+})
+
+describe('translateWithGroq validation', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.stubEnv('GROQ_API_KEY', 'test-key')
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+  })
+
+  it('retries missing sentences (coverage gaps)', async () => {
+    let callCount = 0
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      callCount++
+      if (callCount === 1) {
+        // First call: LLM skips second sentence entirely
+        return new Response(JSON.stringify({
+          choices: [{ message: { content: '1. Ik eet brood. ||| I eat bread.' } }]
+        }), { status: 200 })
+      }
+      // Retry: translate the gap
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '1. Het is lekker. ||| It is tasty.' } }]
+      }), { status: 200 })
+    }))
+
+    const { translateWithGroq } = await import('../translation/groqTranslate')
+    const promise = translateWithGroq('Ik eet brood. Het is lekker.', 'nl', 'en')
+    await vi.runAllTimersAsync()
+    const result = await promise
+    expect(result.sentences).toHaveLength(2)
+    expect(result.sentences[1].t4t).toBe('It is tasty.')
+  })
+
+  it('returns partial results with warnings when retries exhausted', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      // Always return only the first sentence
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '1. Ik eet brood. ||| I eat bread.' } }]
+      }), { status: 200 })
+    }))
+
+    const { translateWithGroq } = await import('../translation/groqTranslate')
+    const promise = translateWithGroq('Ik eet brood. Het is lekker.', 'nl', 'en')
+    await vi.runAllTimersAsync()
+    const result = await promise
+    expect(result.sentences.length).toBeGreaterThanOrEqual(1)
+    expect(result.sentences[0].t4t).toBe('I eat bread.')
+    expect(result.warnings).toBeDefined()
+    expect(result.warnings!.length).toBeGreaterThan(0)
+  })
+
+  it('handles multi-paragraph text with gaps in different paragraphs', async () => {
+    let callCount = 0
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      callCount++
+      if (callCount === 1) {
+        return new Response(JSON.stringify({
+          choices: [{ message: { content: '1. Eerste zin. ||| First sentence.' } }]
+        }), { status: 200 })
+      }
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '1. Tweede zin. ||| Second sentence.' } }]
+      }), { status: 200 })
+    }))
+
+    const { translateWithGroq } = await import('../translation/groqTranslate')
+    const promise = translateWithGroq('Eerste zin.\n\nTweede zin.', 'nl', 'en')
+    await vi.runAllTimersAsync()
+    const result = await promise
+    expect(result.sentences).toHaveLength(2)
+  })
+})
+
+describe('callGroqTranslate retry', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.stubEnv('GROQ_API_KEY', 'test-key')
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+  })
+
+  it('retries on 429 and succeeds', async () => {
+    let callCount = 0
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      callCount++
+      if (callCount <= 2) {
+        return new Response('rate limited', { status: 429, headers: {} })
+      }
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '1. Hallo. ||| Hello.' } }]
+      }), { status: 200 })
+    }))
+
+    const { callGroqTranslate } = await import('../translation/groqTranslate')
+    const promise = callGroqTranslate('Hallo.', 'nl', 'en')
+    // Advance timers past all backoff delays
+    await vi.runAllTimersAsync()
+    const result = await promise
+    expect(result).toBe('1. Hallo. ||| Hello.')
+    expect(callCount).toBe(3)
+  })
+
+  it('throws after exhausting retries', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      return new Response('rate limited', { status: 429, headers: {} })
+    }))
+
+    const { callGroqTranslate } = await import('../translation/groqTranslate')
+    const promise = callGroqTranslate('Hallo.', 'nl', 'en')
+    // Attach rejection handler immediately so Node doesn't flag it as unhandled
+    const caught = promise.catch((e: Error) => e)
+    await vi.runAllTimersAsync()
+    const err = await caught
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).message).toMatch(/Groq/)
   })
 })
