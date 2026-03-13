@@ -475,9 +475,9 @@ export default function Reader({ bookId }: ReaderProps) {
         setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'untranslated'));
       }
 
-      // Auto-retry once after a short delay
-      if (!isRetry) {
-        console.log(`Auto-retrying translation for page ${pageIndex + 1}...`);
+      // Auto-retry once on network errors only (server handles LLM retries)
+      if (!isRetry && error instanceof TypeError && error.message.includes('fetch')) {
+        console.log(`Network error, retrying translation for page ${pageIndex + 1}...`);
         translatingPagesRef.current.delete(pageIndex);
         setTranslationActivity(prev => prev?.pageIndex === pageIndex ? null : prev);
         await new Promise(r => setTimeout(r, 1500));
