@@ -226,7 +226,7 @@ function AuthContent({ initialMode }: { initialMode: Mode }) {
 
                 <div className="form-control">
                   <label className="label">
-                    <span className="label-text">First Name</span>
+                    <span className="label-text">What should we call you?</span>
                   </label>
                   <input
                     type="text"
