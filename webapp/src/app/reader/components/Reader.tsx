@@ -1023,10 +1023,9 @@ export default function Reader({ bookId }: ReaderProps) {
       )}
 
       {/* Main content area - fills entire screen, padded to clear auto-hide toolbars */}
-      <main className="absolute inset-0 px-8 pt-14 pb-14 overflow-hidden">
-        <div className={`${renderedViewMode === 'interlinear' ? 'max-w-3xl' : 'max-w-6xl'} mx-auto h-full transition-[max-width] duration-300 ease-in-out`}>
+      <main className="absolute inset-0 pl-8 pr-0 pt-14 pb-14 overflow-y-auto overflow-x-hidden">
+        <div className={`${renderedViewMode === 'interlinear' ? 'max-w-3xl' : 'max-w-6xl'} mx-auto pr-8 transition-[max-width] duration-300 ease-in-out`}>
           <div
-            className="h-full"
             style={{
               clipPath: viewClipPath,
               transition: 'clip-path 300ms ease-in-out',
