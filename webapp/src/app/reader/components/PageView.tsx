@@ -43,7 +43,7 @@ export default function PageView({
   // can show a single continuous shimmer block instead of per-paragraph cells
   if (allUntranslated) {
     return (
-      <div className="h-full overflow-auto" style={baseStyle}>
+      <div className="h-full" style={baseStyle}>
         <div className="flex gap-8 relative" style={{ lineHeight }}>
           <div className="flex-1">
             {paragraphs.map((para, paraIdx) => (
@@ -72,7 +72,7 @@ export default function PageView({
   // Side-by-side mode: grid with aligned paragraph rows
   return (
     <div
-      className="h-full overflow-auto"
+      className="h-full"
       style={baseStyle}
     >
       <div className="grid gap-x-8 relative" style={{ gridTemplateColumns: '1fr 1fr', lineHeight }}>

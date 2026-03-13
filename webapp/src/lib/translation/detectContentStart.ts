@@ -26,6 +26,10 @@ Use the ACTUAL text from the paragraphs as the label — do NOT invent text.
 Respond with ONLY a JSON object:
 {"index": <paragraph_index>, "label": "<exact text from that paragraph>"}`;
 
+import type { GroqUsage } from '@/types/translation';
+
+const DETECT_MODEL = 'llama-3.3-70b-versatile';
+
 interface ContentParagraph {
   index: number;
   text: string;
@@ -40,6 +44,7 @@ export interface DetectContentStartRequest {
 export interface DetectContentStartResponse {
   content_start_index: number;
   label: string;
+  usage?: GroqUsage;
 }
 
 /**
@@ -136,7 +141,7 @@ Which paragraph index marks the start of the main content?`;
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'llama-3.3-70b-versatile',
+      model: DETECT_MODEL,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: userMessage },
@@ -158,12 +163,19 @@ Which paragraph index marks the start of the main content?`;
     return defaultResponse;
   }
 
+  const usage: GroqUsage = {
+    promptTokens: data.usage?.prompt_tokens ?? 0,
+    completionTokens: data.usage?.completion_tokens ?? 0,
+    totalTokens: data.usage?.total_tokens ?? 0,
+    model: DETECT_MODEL,
+  };
+
   let parsed;
   try {
     parsed = JSON.parse(rawContent.trim());
   } catch {
     console.warn('Failed to parse content-start LLM response:', rawContent);
-    return defaultResponse;
+    return { ...defaultResponse, usage };
   }
 
   let index = Number(parsed.index ?? 0);
@@ -176,5 +188,5 @@ Which paragraph index marks the start of the main content?`;
     label = '';
   }
 
-  return { content_start_index: index, label };
+  return { content_start_index: index, label, usage };
 }

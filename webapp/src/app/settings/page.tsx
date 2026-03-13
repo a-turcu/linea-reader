@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { FiArrowLeft, FiDownload, FiTrash2 } from 'react-icons/fi'
+import { FiArrowLeft, FiDownload, FiTrash2, FiUser } from 'react-icons/fi'
 import { exportUserData, deleteAccount } from '@/lib/db/actions'
+import { createClient } from '@/lib/supabase/client'
 
 export default function SettingsPage() {
   const router = useRouter()
@@ -12,6 +13,18 @@ export default function SettingsPage() {
   const [deleting, setDeleting] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [userEmail, setUserEmail] = useState<string | null>(null)
+  const [userName, setUserName] = useState<string | null>(null)
+
+  useEffect(() => {
+    const supabase = createClient()
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        setUserEmail(user.email ?? null)
+        setUserName(user.user_metadata?.first_name ?? user.user_metadata?.full_name ?? user.user_metadata?.name ?? null)
+      }
+    })
+  }, [])
 
   const handleExport = async () => {
     setError(null)
@@ -67,6 +80,28 @@ export default function SettingsPage() {
             <span>{error}</span>
           </div>
         )}
+
+        {/* Account Info */}
+        <div className="card bg-base-200 shadow-xl mb-6">
+          <div className="card-body">
+            <h2 className="card-title text-lg">
+              <FiUser className="w-5 h-5" />
+              Account
+            </h2>
+            <div className="mt-2 space-y-2 text-sm">
+              {userName && (
+                <div className="flex items-center gap-2">
+                  <span className="text-base-content/50 w-14">Name</span>
+                  <span>{userName}</span>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <span className="text-base-content/50 w-14">Email</span>
+                <span>{userEmail ?? <span className="loading loading-dots loading-xs" />}</span>
+              </div>
+            </div>
+          </div>
+        </div>
 
         {/* Export Data */}
         <div className="card bg-base-200 shadow-xl mb-6">

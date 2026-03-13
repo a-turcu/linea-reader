@@ -112,6 +112,14 @@ export default function Reader({ bookId }: ReaderProps) {
   // Track paragraph indices translated in this session but not yet synced to Storage
   const unsyncedTranslationsRef = useRef<Set<number>>(new Set());
 
+  // Analytics: session tracking
+  const sessionStartRef = useRef<number>(Date.now());
+  const pagesViewedInSessionRef = useRef<Set<number>>(new Set());
+
+  // Analytics: time-in-mode tracking
+  const viewModeStartRef = useRef<number>(Date.now());
+  const translationHiddenStartRef = useRef<number>(Date.now());
+
   // Guard to auto-translate only once on mount
 
   const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
@@ -143,8 +151,12 @@ export default function Reader({ bookId }: ReaderProps) {
   // Merge transition: close from sides to center, switch content, open from center
   useEffect(() => {
     if (viewMode !== prevViewModeRef.current) {
+      const now = Date.now();
+      const durationMs = now - viewModeStartRef.current;
+      viewModeStartRef.current = now;
+      const previousMode = prevViewModeRef.current;
       prevViewModeRef.current = viewMode;
-      trackEvent('view_mode_changed', { mode: viewMode });
+      trackEvent('view_mode_changed', { mode: viewMode, previousMode, durationInPreviousModeMs: durationMs });
       // Close toward center
       setViewClipPath('inset(0 50%)');
       const timer = setTimeout(() => {
@@ -557,6 +569,14 @@ export default function Reader({ bookId }: ReaderProps) {
 
       // Translation hide toggle (for self-testing)
       if (e.key === 't' || e.key === 'T') {
+        const now = Date.now();
+        const durationMs = now - translationHiddenStartRef.current;
+        translationHiddenStartRef.current = now;
+        trackEvent('translation_visibility_changed', {
+          bookId,
+          isHidden: !translationHidden,
+          durationInPreviousStateMs: durationMs,
+        });
         toggleTranslationHidden();
       }
 
@@ -581,7 +601,22 @@ export default function Reader({ bookId }: ReaderProps) {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [currentPage, pages.length, handlePageChange, toggleTranslationHidden, viewMode, setViewMode, toggleFullscreen]);
+  }, [currentPage, pages.length, handlePageChange, toggleTranslationHidden, translationHidden, viewMode, setViewMode, toggleFullscreen, bookId]);
+
+  // Analytics: track reading session on mount/unmount
+  useEffect(() => {
+    sessionStartRef.current = Date.now();
+    trackEvent('reading_session_started', { bookId });
+
+    return () => {
+      const durationMs = Date.now() - sessionStartRef.current;
+      trackEvent('reading_session_ended', {
+        bookId,
+        durationMs,
+        pagesRead: pagesViewedInSessionRef.current.size,
+      });
+    };
+  }, [bookId]);
 
   // Cleanup save timer and sync translations on unmount
   useEffect(() => {
@@ -683,6 +718,8 @@ export default function Reader({ bookId }: ReaderProps) {
     // Block if a translation is already in progress
     if (translatingPagesRef.current.size > 0) return;
 
+    trackEvent('page_retranslated', { bookId, pageIndex: currentPage });
+
     const range = getParagraphsForPage(pages, currentPage);
     if (!range) return;
 
@@ -720,6 +757,12 @@ export default function Reader({ bookId }: ReaderProps) {
     }
 
     if (pagesToTranslate.length === 0) return;
+
+    trackEvent('batch_translation_started', {
+      bookId,
+      requestedPages: endPage - startPage + 1,
+      pagesToTranslate: pagesToTranslate.length,
+    });
 
     // Block if a translation is already in progress
     if (translatingPagesRef.current.size > 0) return;
@@ -794,6 +837,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
     const state = pageTranslationStates.get(currentPage);
     const hasTranslation = state === 'translated' || state === 'aligning' || state === 'complete';
+    pagesViewedInSessionRef.current.add(currentPage);
     trackEvent('page_viewed', {
       bookId,
       language: book.sourceLanguage,
@@ -1057,10 +1101,9 @@ export default function Reader({ bookId }: ReaderProps) {
       )}
 
       {/* Main content area - fills entire screen, padded to clear auto-hide toolbars */}
-      <main className="absolute inset-0 px-8 pt-14 pb-14 overflow-hidden">
-        <div className={`${renderedViewMode === 'interlinear' ? 'max-w-3xl' : 'max-w-6xl'} mx-auto h-full transition-[max-width] duration-300 ease-in-out`}>
+      <main className="absolute inset-0 pl-8 pr-0 pt-14 pb-14 overflow-y-auto overflow-x-hidden">
+        <div className={`${renderedViewMode === 'interlinear' ? 'max-w-3xl' : 'max-w-6xl'} mx-auto pr-8 transition-[max-width] duration-300 ease-in-out`}>
           <div
-            className="h-full"
             style={{
               clipPath: viewClipPath,
               transition: 'clip-path 300ms ease-in-out',

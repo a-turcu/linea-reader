@@ -8,7 +8,7 @@
  * on rate limit (429) and server errors (5xx).
  */
 
-import type { RawAlignment, GradedPair } from '@/types/translation';
+import type { RawAlignment, GradedPair, GroqUsage } from '@/types/translation';
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const MODEL = 'openai/gpt-oss-120b';
@@ -110,7 +110,7 @@ async function callGroqAlignment(
   srcTokens: string[],
   tgtTokens: string[],
   sourceLang: string,
-): Promise<string> {
+): Promise<{ content: string; usage: GroqUsage }> {
   const src = srcTokens.map((t, i) => `${i}:${t}`).join(' ');
   const tgt = tgtTokens.map((t, i) => `${i}:${t}`).join(' ');
   const userPrompt = `Align these words:\nSource (${sourceLang}): ${src}\nTarget (en): ${tgt}`;
@@ -148,7 +148,13 @@ async function callGroqAlignment(
       const data = await resp.json();
       const content = data.choices?.[0]?.message?.content;
       if (!content) throw new Error('Groq returned empty content');
-      return content;
+      const usage: GroqUsage = {
+        promptTokens: data.usage?.prompt_tokens ?? 0,
+        completionTokens: data.usage?.completion_tokens ?? 0,
+        totalTokens: data.usage?.total_tokens ?? 0,
+        model: MODEL,
+      };
+      return { content, usage };
     }
 
     const status = resp.status;
@@ -186,6 +192,7 @@ export interface SentenceToAlign {
 export interface AlignmentResult {
   alignment: RawAlignment;
   durationMs: number;
+  usage: GroqUsage;
   warnings?: string[];
 }
 
@@ -198,18 +205,18 @@ export async function alignSentence(
 ): Promise<AlignmentResult> {
   const start = performance.now();
 
-  const raw = await callGroqAlignment(
+  const { content, usage } = await callGroqAlignment(
     apiKey,
     sentence.srcTokens,
     sentence.tgtTokens,
     sentence.sourceLang,
   );
 
-  const pairs = parseAlignmentResponse(raw, sentence.srcTokens.length, sentence.tgtTokens.length);
+  const pairs = parseAlignmentResponse(content, sentence.srcTokens.length, sentence.tgtTokens.length);
   const alignment = pairsToRawAlignment(pairs);
   const durationMs = performance.now() - start;
 
-  return { alignment, durationMs };
+  return { alignment, durationMs, usage };
 }
 
 /**
@@ -242,6 +249,7 @@ export async function alignSentencesBatch(
     return {
       alignment: { fwd: [], primary: [], graded: [] },
       durationMs: 0,
+      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, model: MODEL },
     };
   });
 

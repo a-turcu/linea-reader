@@ -402,6 +402,7 @@ Cloud infrastructure:
 
 - Do NOT add `Co-Authored-By` lines to commit messages
 - Do NOT add "Generated with Claude Code" lines to pull request descriptions
+- Always commit and push after completing a new feature
 
 ## Git Worktrees
 

@@ -39,7 +39,7 @@ export default function InterlinearView({
   const paragraphs = groupByParagraph(sentences);
 
   return (
-    <div className="h-full overflow-auto" style={baseStyle}>
+    <div className="h-full" style={baseStyle}>
       {isLoading ? (
         <ShimmerLines paragraphCount={8} linesPerParagraph={3} />
       ) : (

@@ -1,6 +1,6 @@
 import { normalizeQuotes } from '@/lib/alignmentUtils';
 import { tokenize } from './tokenizer';
-import type { TranslateParagraphResponse } from '@/types/translation';
+import type { TranslateParagraphResponse, GroqUsage } from '@/types/translation';
 
 const SUPPORTED_LANG_NAMES: Record<string, string> = {
   nl: 'Dutch', it: 'Italian', de: 'German', fr: 'French', es: 'Spanish',
@@ -144,11 +144,13 @@ export function mapSentencesToParagraphs(
  * Returns the raw response content string.
  * Retries on rate limit (429) and server errors (5xx) with exponential backoff + jitter.
  */
+const TRANSLATE_MODEL = 'llama-3.3-70b-versatile';
+
 export async function callGroqTranslate(
   text: string,
   sourceLang: string,
   targetLang: string
-): Promise<string> {
+): Promise<{ content: string; usage: GroqUsage }> {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
     throw new Error('GROQ_API_KEY not configured');
@@ -191,7 +193,13 @@ export async function callGroqTranslate(
       if (!content) {
         throw new Error('Groq API returned empty or missing content');
       }
-      return content;
+      const usage: GroqUsage = {
+        promptTokens: data.usage?.prompt_tokens ?? 0,
+        completionTokens: data.usage?.completion_tokens ?? 0,
+        totalTokens: data.usage?.total_tokens ?? 0,
+        model: TRANSLATE_MODEL,
+      };
+      return { content, usage };
     }
 
     const status = resp.status;
@@ -277,7 +285,7 @@ async function retrySentenceTranslation(
     }
 
     try {
-      const raw = await callGroqTranslate(text, sourceLang, targetLang);
+      const { content: raw } = await callGroqTranslate(text, sourceLang, targetLang);
       const parsed = parseTranslationResponse(raw);
       const valid = parsed.find(s => s.translation && s.translation.trim() !== '');
       if (valid) return valid;
@@ -307,7 +315,7 @@ export async function translateWithGroq(
 
   // Call Groq
   const llmStart = performance.now();
-  const rawResponse = await callGroqTranslate(text, sourceLang, targetLang);
+  const { content: rawResponse, usage } = await callGroqTranslate(text, sourceLang, targetLang);
   const llmMs = performance.now() - llmStart;
 
   // Parse response
@@ -374,6 +382,7 @@ export async function translateWithGroq(
       sentence_split_ms: 0,
       total_ms: Math.round(totalMs),
     },
+    usage,
   };
 
   if (warnings.length > 0) {
