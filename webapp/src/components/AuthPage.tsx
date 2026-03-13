@@ -8,7 +8,7 @@ import { Eye, EyeOff } from 'lucide-react'
 import Logo from '@/components/Logo'
 import Link from 'next/link'
 
-type Mode = 'login' | 'signup'
+type Mode = 'login' | 'signup' | 'forgot'
 
 function AuthContent({ initialMode }: { initialMode: Mode }) {
   const router = useRouter()
@@ -30,6 +30,10 @@ function AuthContent({ initialMode }: { initialMode: Mode }) {
   const [inviteCode, setInviteCode] = useState('')
   const [signupSuccess, setSignupSuccess] = useState(false)
 
+  // Forgot password state
+  const [forgotEmail, setForgotEmail] = useState('')
+  const [resetSent, setResetSent] = useState(false)
+
   // Password visibility
   const [showLoginPassword, setShowLoginPassword] = useState(false)
   const [showSignupPassword, setShowSignupPassword] = useState(false)
@@ -43,12 +47,14 @@ function AuthContent({ initialMode }: { initialMode: Mode }) {
     if (newMode === mode) return
     setTransitioning(true)
     setError(null)
+    setResetSent(false)
 
     // Wait for fade out, then switch and fade in
     setTimeout(() => {
       setMode(newMode)
       // Update URL without full navigation
-      window.history.replaceState(null, '', `/${newMode === 'login' ? 'login' : 'signup'}`)
+      const urlMap: Record<Mode, string> = { login: '/login', signup: '/signup', forgot: '/login' }
+      window.history.replaceState(null, '', urlMap[newMode])
       setTransitioning(false)
     }, 200)
   }, [mode])
@@ -94,6 +100,26 @@ function AuthContent({ initialMode }: { initialMode: Mode }) {
     }
 
     setSignupSuccess(true)
+    setLoading(false)
+  }
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setLoading(true)
+
+    const supabase = createClient()
+    const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail, {
+      redirectTo: `${window.location.origin}/auth/callback?type=recovery`,
+    })
+
+    if (error) {
+      setError(error.message)
+      setLoading(false)
+      return
+    }
+
+    setResetSent(true)
     setLoading(false)
   }
 
@@ -199,6 +225,68 @@ function AuthContent({ initialMode }: { initialMode: Mode }) {
                   Sign up
                 </button>
               </p>
+              <p className="text-center text-sm mt-1">
+                <button onClick={() => switchMode('forgot')} className="link link-primary text-base-content/50 hover:text-primary">
+                  Forgot password?
+                </button>
+              </p>
+            </>
+          ) : mode === 'forgot' ? (
+            <>
+              <p className="text-center text-base-content/60 text-sm mb-4">
+                {resetSent ? 'Check your email' : 'Reset your password'}
+              </p>
+
+              {resetSent ? (
+                <div className="text-center">
+                  <p className="text-base-content/60 text-sm mb-4">
+                    We sent a reset link to <strong>{forgotEmail}</strong>.
+                    Click the link to set a new password.
+                  </p>
+                  <button onClick={() => switchMode('login')} className="btn btn-ghost">
+                    Back to Sign In
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <form onSubmit={handleForgotPassword} className="space-y-4">
+                    <div className="form-control">
+                      <label className="label">
+                        <span className="label-text">Email</span>
+                      </label>
+                      <input
+                        type="email"
+                        className="input input-bordered w-full"
+                        value={forgotEmail}
+                        onChange={(e) => setForgotEmail(e.target.value)}
+                        required
+                        autoFocus
+                        autoComplete="email"
+                      />
+                    </div>
+
+                    {error && (
+                      <div className="alert alert-error text-sm">
+                        <span>{error}</span>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      className="btn btn-primary w-full"
+                      disabled={loading}
+                    >
+                      {loading ? <span className="loading loading-spinner loading-sm" /> : 'Send Reset Link'}
+                    </button>
+                  </form>
+
+                  <p className="text-center text-sm mt-4">
+                    <button onClick={() => switchMode('login')} className="link link-primary">
+                      Back to Sign In
+                    </button>
+                  </p>
+                </>
+              )}
             </>
           ) : (
             <>

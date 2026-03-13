@@ -21,6 +21,7 @@ data/*
 .playwright-mcp/*
 *.jpg
 *.png
+!webapp/public/branding/*.png
 server/loadtest*.txt
 notes/*
 .worktrees/
