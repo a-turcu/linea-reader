@@ -13,7 +13,7 @@ import type { RawAlignment, GradedPair } from '@/types/translation';
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const MODEL = 'openai/gpt-oss-120b';
 
-const MAX_RETRIES = 4;
+const MAX_RETRIES = 5;
 const BASE_DELAY_MS = 500;
 const MAX_DELAY_MS = 16_000;
 
@@ -186,6 +186,7 @@ export interface SentenceToAlign {
 export interface AlignmentResult {
   alignment: RawAlignment;
   durationMs: number;
+  warnings?: string[];
 }
 
 /**
@@ -215,19 +216,25 @@ export async function alignSentence(
  * Align multiple sentences in parallel (b=1, all fired concurrently).
  * Returns results in the same order as input.
  * Failed sentences get empty alignments (graceful degradation).
+ *
+ * After the initial pass, sentences that returned empty alignments (200 OK
+ * but unparseable content) are retried individually with exponential backoff.
+ * HTTP-level failures from alignSentence are not retried here — alignSentence
+ * already handles those internally via callGroqAlignment.
  */
 export async function alignSentencesBatch(
   apiKey: string,
   sentences: SentenceToAlign[],
 ): Promise<AlignmentResult[]> {
-  const results = await Promise.allSettled(
+  // First pass: align all sentences concurrently
+  const settled = await Promise.allSettled(
     sentences.map(s => alignSentence(apiKey, s))
   );
 
-  return results.map((r, i) => {
+  const output: AlignmentResult[] = settled.map((r, i) => {
     if (r.status === 'fulfilled') return r.value;
 
-    // Log failure but don't crash — return empty alignment
+    // HTTP-level failure — log and return empty alignment (no retry here)
     console.error(
       `Alignment failed for sentence ${i} (${sentences[i].srcTokens.slice(0, 5).join(' ')}...):`,
       r.reason?.message ?? r.reason
@@ -237,4 +244,48 @@ export async function alignSentencesBatch(
       durationMs: 0,
     };
   });
+
+  // Validation pass: retry sentences that succeeded HTTP-wise but got empty alignments
+  for (let i = 0; i < output.length; i++) {
+    if (output[i].alignment.fwd.length > 0) continue;
+
+    // Only retry if the first-pass result was a fulfilled (200 OK) response
+    // with empty parsed alignments — not HTTP failures (those already logged above)
+    if (settled[i].status !== 'fulfilled') continue;
+
+    const sentence = sentences[i];
+    let succeeded = false;
+
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      // Exponential backoff with jitter
+      const baseDelay = Math.min(BASE_DELAY_MS * Math.pow(2, attempt), MAX_DELAY_MS);
+      const jitter = baseDelay * 0.2 * Math.random();
+      await new Promise(resolve => setTimeout(resolve, baseDelay + jitter));
+
+      try {
+        const retryResult = await alignSentence(apiKey, sentence);
+        if (retryResult.alignment.fwd.length > 0) {
+          output[i] = retryResult;
+          succeeded = true;
+          break;
+        }
+        // alignSentence returned empty again — loop for next attempt
+      } catch {
+        // alignSentence threw (HTTP error after its own retries) — stop immediately,
+        // don't compound retry loops
+        break;
+      }
+    }
+
+    if (!succeeded) {
+      output[i] = {
+        ...output[i],
+        warnings: [
+          `Alignment returned empty results after ${MAX_RETRIES} retries for: ${sentence.srcTokens.slice(0, 5).join(' ')}`,
+        ],
+      };
+    }
+  }
+
+  return output;
 }
