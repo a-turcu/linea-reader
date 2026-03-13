@@ -229,13 +229,15 @@ export function findUncoveredText(
   const normalizedPara = normalizeQuotes(paragraphText);
   const covered = new Array(normalizedPara.length).fill(false);
 
+  let searchPos = 0;
   for (const original of matchedOriginals) {
     const normalizedOrig = normalizeQuotes(original);
-    const idx = normalizedPara.indexOf(normalizedOrig);
+    const idx = normalizedPara.indexOf(normalizedOrig, searchPos);
     if (idx !== -1) {
       for (let i = idx; i < idx + normalizedOrig.length; i++) {
         covered[i] = true;
       }
+      searchPos = idx + normalizedOrig.length;
     }
   }
 
@@ -267,7 +269,7 @@ async function retrySentenceTranslation(
   sourceLang: string,
   targetLang: string,
 ): Promise<ParsedSentence | null> {
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
     if (attempt > 0) {
       const baseDelay = Math.min(BASE_DELAY_MS * Math.pow(2, attempt - 1), MAX_DELAY_MS);
       const jitter = baseDelay * 0.2 * Math.random();

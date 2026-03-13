@@ -337,7 +337,8 @@ export default function Reader({ bookId }: ReaderProps) {
       }
     }
 
-    // Mark as translating
+    // Clear any previous warning and mark as translating
+    setTranslationWarning(null);
     translatingPagesRef.current.add(pageIndex);
     setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'translating'));
     setTranslationActivity({ pageIndex, phase: 'translating' });
