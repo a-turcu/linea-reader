@@ -42,6 +42,7 @@ const GREETINGS_WITH_NAME = [
   (name: string) => `Time to read, ${name}.`,
   (name: string) => `Every page counts, ${name}.`,
   (name: string) => `The next chapter is calling, ${name}.`,
+  (name: string) => `Every sentence teaches something, ${name}.`,
 ]
 
 const GREETINGS_GENERIC = [
@@ -57,6 +58,7 @@ const GREETINGS_GENERIC = [
   'Time to read.',
   'Every page counts.',
   'The next chapter is calling.',
+  'Every sentence teaches something.',
 ]
 
 function pickGreeting(name: string | null): string {
@@ -210,7 +212,7 @@ function LibraryContent() {
     const supabase = createClient()
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) {
-        const name = user.user_metadata?.first_name ?? user.user_metadata?.full_name ?? null
+        const name = user.user_metadata?.first_name || user.user_metadata?.full_name?.split(/\s+/)[0] || null
         setGreeting(pickGreeting(name))
       }
     })
