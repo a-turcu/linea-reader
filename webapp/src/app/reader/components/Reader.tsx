@@ -76,6 +76,9 @@ export default function Reader({ bookId }: ReaderProps) {
   // Quota exceeded state
   const [quotaExceeded, setQuotaExceeded] = useState(false);
 
+  // Translation warning state (partial results)
+  const [translationWarning, setTranslationWarning] = useState<string | null>(null);
+
   // Sidebar state
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [toc, setToc] = useState<TOCItem[]>([]);
@@ -375,13 +378,17 @@ export default function Reader({ bookId }: ReaderProps) {
       }
 
       // PHASE 1: Fast translation (no alignment)
-      const fastResults = await translatePageFast(
+      const { translations: fastResults, warnings: translationWarnings } = await translatePageFast(
         pageParagraphs,
         book.sourceLanguage,
         book.targetLanguage,
         undefined,
         { bookTitle: book.title, pageNumber: pageIndex }
       );
+
+      if (translationWarnings.length > 0) {
+        setTranslationWarning(`Some sentences couldn't be translated. Try retranslating later.`);
+      }
 
       // Update translations state immediately (shows text to user)
       setTranslations(prev => {
@@ -410,13 +417,17 @@ export default function Reader({ bookId }: ReaderProps) {
       setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'aligning'));
       setTranslationActivity({ pageIndex, phase: 'aligning' });
 
-      const alignedResults = await alignTranslations(
+      const { translations: alignedResults, warnings: alignmentWarnings } = await alignTranslations(
         fastResults,
         book.sourceLanguage,
         book.targetLanguage,
         undefined,
         { bookTitle: book.title, pageNumber: pageIndex }
       );
+
+      if (alignmentWarnings.length > 0 && translationWarnings.length === 0) {
+        setTranslationWarning(`Some word alignments couldn't be completed. Hover highlighting may be incomplete.`);
+      }
 
       // Update with aligned results
       setTranslations(prev => {
