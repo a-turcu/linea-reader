@@ -318,11 +318,12 @@ function LibraryContent() {
     );
 
     try {
-      results = await alignTranslations(
+      const { translations: alignedResults } = await alignTranslations(
         results,
         book.sourceLanguage,
         book.targetLanguage
       );
+      results = alignedResults;
     } catch (error) {
       console.warn(`[Background] Alignment failed for page ${pageIndex + 1}, saving without alignments:`, error);
     }
