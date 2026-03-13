@@ -104,6 +104,7 @@ export interface AlignedSentenceResult {
 export interface AlignSentencesResponse {
   alignments: AlignedSentenceResult[];
   timing?: TimingInfo;
+  warnings?: string[];  // Present when some alignments failed validation/retry
 }
 
 import type { ElementType } from './book';

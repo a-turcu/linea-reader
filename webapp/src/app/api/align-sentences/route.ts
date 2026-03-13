@@ -88,6 +88,13 @@ export async function POST(request: NextRequest) {
       `LLM alignment done: ${sentences.length} sentences in ${Math.round(totalMs)}ms (${avgMs}ms/sent)${logContext}`
     );
 
+    const allWarnings: string[] = [];
+    for (const r of results) {
+      if (r.warnings) {
+        allWarnings.push(...r.warnings);
+      }
+    }
+
     const response: AlignSentencesResponse = {
       alignments: results.map((r, i) => ({
         original: sentences[i].original,
@@ -99,6 +106,7 @@ export async function POST(request: NextRequest) {
         sentence_split_ms: 0,
         total_ms: Math.round(totalMs),
       },
+      ...(allWarnings.length > 0 ? { warnings: allWarnings } : {}),
     };
 
     return NextResponse.json(response);
