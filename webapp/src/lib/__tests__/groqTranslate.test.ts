@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { parseTranslationResponse, mapSentencesToParagraphs } from '../translation/groqTranslate'
 
 describe('parseTranslationResponse', () => {
@@ -97,5 +97,55 @@ describe('mapSentencesToParagraphs', () => {
     ];
     const result = mapSentencesToParagraphs(sentences, paragraphs);
     expect(result.get(0)!.sentences).toHaveLength(1);
+  })
+})
+
+describe('callGroqTranslate retry', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.stubEnv('GROQ_API_KEY', 'test-key')
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+  })
+
+  it('retries on 429 and succeeds', async () => {
+    let callCount = 0
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      callCount++
+      if (callCount <= 2) {
+        return new Response('rate limited', { status: 429, headers: {} })
+      }
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '1. Hallo. ||| Hello.' } }]
+      }), { status: 200 })
+    }))
+
+    const { callGroqTranslate } = await import('../translation/groqTranslate')
+    const promise = callGroqTranslate('Hallo.', 'nl', 'en')
+    // Advance timers past all backoff delays
+    await vi.runAllTimersAsync()
+    const result = await promise
+    expect(result).toBe('1. Hallo. ||| Hello.')
+    expect(callCount).toBe(3)
+  })
+
+  it('throws after exhausting retries', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      return new Response('rate limited', { status: 429, headers: {} })
+    }))
+
+    const { callGroqTranslate } = await import('../translation/groqTranslate')
+    const promise = callGroqTranslate('Hallo.', 'nl', 'en')
+    // Attach rejection handler immediately so Node doesn't flag it as unhandled
+    const caught = promise.catch((e: Error) => e)
+    await vi.runAllTimersAsync()
+    const err = await caught
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).message).toMatch(/Groq/)
   })
 })

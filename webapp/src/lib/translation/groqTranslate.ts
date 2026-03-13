@@ -50,6 +50,10 @@ Format:
 1. [source] ||| [translation]
 2. [source] ||| [translation]`;
 
+const MAX_RETRIES = 5;
+const BASE_DELAY_MS = 500;
+const MAX_DELAY_MS = 16_000;
+
 // Accept both "1. [source] ||| [translation]" and "[source] ||| [translation]"
 const LINE_PATTERN = /^(?:\d+\.\s*)?(.+?)\s*\|\|\|\s*(.+)$/;
 
@@ -138,6 +142,7 @@ export function mapSentencesToParagraphs(
 /**
  * Call Groq API to split and translate text.
  * Returns the raw response content string.
+ * Retries on rate limit (429) and server errors (5xx) with exponential backoff + jitter.
  */
 export async function callGroqTranslate(
   text: string,
@@ -152,34 +157,65 @@ export async function callGroqTranslate(
   const langName = SUPPORTED_LANG_NAMES[sourceLang] || sourceLang;
   const targetName = SUPPORTED_LANG_NAMES[targetLang] || targetLang;
 
-  const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'llama-3.3-70b-versatile',
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: `Translate this ${langName} to ${targetName}:\n\n${text}` },
-      ],
-      temperature: 0.1,
-      max_completion_tokens: 8192,
-    }),
-  });
+  let lastError: Error | null = null;
 
-  if (!resp.ok) {
-    const err = await resp.text();
-    throw new Error(`Groq API error ${resp.status}: ${err}`);
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    if (attempt > 0) {
+      // Exponential backoff with jitter
+      const baseDelay = Math.min(BASE_DELAY_MS * Math.pow(2, attempt - 1), MAX_DELAY_MS);
+      const jitter = baseDelay * 0.2 * Math.random();
+      const delay = baseDelay + jitter;
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+
+    const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: `Translate this ${langName} to ${targetName}:\n\n${text}` },
+        ],
+        temperature: 0.1,
+        max_completion_tokens: 8192,
+      }),
+    });
+
+    if (resp.ok) {
+      const data = await resp.json();
+      const content = data.choices?.[0]?.message?.content;
+      if (!content) {
+        throw new Error('Groq API returned empty or missing content');
+      }
+      return content;
+    }
+
+    const status = resp.status;
+    const errBody = await resp.text().catch(() => '');
+
+    // Retry on rate limit or server errors
+    if (status === 429 || status >= 500) {
+      lastError = new Error(`Groq ${status}: ${errBody.slice(0, 200)}`);
+      // Parse Retry-After header if present
+      const retryAfter = resp.headers.get('retry-after');
+      if (retryAfter && attempt < MAX_RETRIES) {
+        const retryMs = parseInt(retryAfter, 10) * 1000;
+        if (!isNaN(retryMs) && retryMs > 0 && retryMs <= MAX_DELAY_MS) {
+          await new Promise(resolve => setTimeout(resolve, retryMs));
+        }
+      }
+      continue;
+    }
+
+    // Non-retryable error (4xx except 429)
+    throw new Error(`Groq API error ${status}: ${errBody.slice(0, 200)}`);
   }
 
-  const data = await resp.json();
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error('Groq API returned empty or missing content');
-  }
-  return content;
+  throw lastError ?? new Error('Groq translation failed after retries');
 }
 
 /**
