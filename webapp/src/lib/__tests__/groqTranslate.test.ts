@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { parseTranslationResponse, mapSentencesToParagraphs } from '../translation/groqTranslate'
+import { parseTranslationResponse, mapSentencesToParagraphs, findUncoveredText } from '../translation/groqTranslate'
 
 describe('parseTranslationResponse', () => {
   it('parses pipe-delimited lines', () => {
@@ -97,6 +97,45 @@ describe('mapSentencesToParagraphs', () => {
     ];
     const result = mapSentencesToParagraphs(sentences, paragraphs);
     expect(result.get(0)!.sentences).toHaveLength(1);
+  })
+})
+
+describe('findUncoveredText', () => {
+  it('detects a gap in the middle of a paragraph', () => {
+    const gaps = findUncoveredText('Eerste zin. Missing content. Derde zin.', ['Eerste zin.', 'Derde zin.'])
+    expect(gaps).toEqual(['Missing content.'])
+  })
+
+  it('returns empty array when fully covered', () => {
+    const gaps = findUncoveredText('Only one sentence.', ['Only one sentence.'])
+    expect(gaps).toEqual([])
+  })
+
+  it('detects multiple disjoint gaps', () => {
+    const gaps = findUncoveredText('First. Gap one. Second. Gap two. Third.', ['First.', 'Second.', 'Third.'])
+    expect(gaps).toHaveLength(2)
+    expect(gaps[0]).toBe('Gap one.')
+    expect(gaps[1]).toBe('Gap two.')
+  })
+
+  it('filters gaps shorter than 4 characters', () => {
+    const gaps = findUncoveredText('First. X. Second.', ['First.', 'Second.'])
+    expect(gaps).toEqual([])
+  })
+
+  it('filters gaps with no word characters', () => {
+    const gaps = findUncoveredText('First. ... Second.', ['First.', 'Second.'])
+    expect(gaps).toEqual([])
+  })
+
+  it('normalizes quotes when matching', () => {
+    const gaps = findUncoveredText('\u201CHallo\u201D zei hij.', ['"Hallo" zei hij.'])
+    expect(gaps).toEqual([])
+  })
+
+  it('handles repeated sentences by advancing search position', () => {
+    const gaps = findUncoveredText('Ja. Ja.', ['Ja.', 'Ja.'])
+    expect(gaps).toEqual([])
   })
 })
 
