@@ -285,6 +285,13 @@ function LibraryContent() {
   }, [isLoading]);
 
   const handleOpenBook = (book: Book, rect: DOMRect) => {
+    const timeSinceImportMs = book.createdAt ? Date.now() - book.createdAt : undefined;
+    trackEvent('book_opened', {
+      bookId: book.id,
+      language: book.sourceLanguage,
+      timeSinceImportMs,
+    });
+
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) {
       router.push(`/reader?bookId=${book.id}`);
