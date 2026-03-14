@@ -1,0 +1,2725 @@
+[
+  {
+    "sentenceId": "nl-001",
+    "lang": "nl",
+    "source": "‘Je staat te lachen! Dat deed je toen ook, toen ik je voor het eerst over die pinautomaat vertelde. Weet je nog? Op mijn kamer? Toen ik over die bureaulamp vertelde begon je al te lachen, en bij die jerrycan lachte je nog steeds.’",
+    "tokens": [
+      "Je",
+      "staat",
+      "te",
+      "lachen",
+      "Dat",
+      "deed",
+      "je",
+      "toen",
+      "ook",
+      "toen",
+      "ik",
+      "je",
+      "voor",
+      "het",
+      "eerst",
+      "over",
+      "die",
+      "pinautomaat",
+      "vertelde",
+      "Weet",
+      "je",
+      "nog",
+      "Op",
+      "mijn",
+      "kamer",
+      "Toen",
+      "ik",
+      "over",
+      "die",
+      "bureaulamp",
+      "vertelde",
+      "begon",
+      "je",
+      "al",
+      "te",
+      "lachen",
+      "en",
+      "bij",
+      "die",
+      "jerrycan",
+      "lachte",
+      "je",
+      "nog",
+      "steeds"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          1,
+          2,
+          3
+        ],
+        "text": "staat te lachen",
+        "annotation": "phrasal construction: “to be laughing”"
+      },
+      {
+        "indices": [
+          2,
+          3
+        ],
+        "text": "te lachen",
+        "annotation": "phrasal construction: infinitive complement “to laugh”"
+      },
+      {
+        "indices": [
+          34,
+          35
+        ],
+        "text": "te lachen",
+        "annotation": "phrasal construction: infinitive complement “to laugh”"
+      },
+      {
+        "indices": [
+          19,
+          20,
+          21
+        ],
+        "text": "Weet je nog",
+        "annotation": "idiom: “do you remember?”"
+      },
+      {
+        "indices": [
+          42,
+          43
+        ],
+        "text": "nog steeds",
+        "annotation": "collocation: “still”"
+      },
+      {
+        "indices": [
+          31,
+          34,
+          35
+        ],
+        "text": "begon...te...lachen",
+        "annotation": "phrasal construction: “started laughing”"
+      }
+    ],
+    "raw": "[1,2,3] staat te lachen (phrasal construction: “to be laughing”)  \n[2,3] te lachen (phrasal construction: infinitive complement “to laugh”)  \n[34,35] te lachen (phrasal construction: infinitive complement “to laugh”)  \n[19,20,21] Weet je nog (idiom: “do you remember?”)  \n[42,43] nog steeds (collocation: “still”)  \n[31,34,35] begon...te...lachen (phrasal construction: “started laughing”)"
+  },
+  {
+    "sentenceId": "nl-002",
+    "lang": "nl",
+    "source": "De rector keek mij aan. Ik zag iets in zijn blik wat ik er nog niet eerder in had gezien: iets neutraals, of eerder iets nietszeggends, iets wat net zo nietszeggend was als zijn visgraatpak. Tegelijkertijd leunde hij weer achterover, maar verder dan de eerste keer.",
+    "tokens": [
+      "De",
+      "rector",
+      "keek",
+      "mij",
+      "aan",
+      "Ik",
+      "zag",
+      "iets",
+      "in",
+      "zijn",
+      "blik",
+      "wat",
+      "ik",
+      "er",
+      "nog",
+      "niet",
+      "eerder",
+      "in",
+      "had",
+      "gezien",
+      "iets",
+      "neutraals",
+      "of",
+      "eerder",
+      "iets",
+      "nietszeggends",
+      "iets",
+      "wat",
+      "net",
+      "zo",
+      "nietszeggend",
+      "was",
+      "als",
+      "zijn",
+      "visgraatpak",
+      "Tegelijkertijd",
+      "leunde",
+      "hij",
+      "weer",
+      "achterover",
+      "maar",
+      "verder",
+      "dan",
+      "de",
+      "eerste",
+      "keer"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          2,
+          4
+        ],
+        "text": "keek...aan",
+        "annotation": "separable verb: aankijken ‘to look at’"
+      },
+      {
+        "indices": [
+          28,
+          29
+        ],
+        "text": "net zo",
+        "annotation": "collocation: just as"
+      },
+      {
+        "indices": [
+          28,
+          29,
+          32
+        ],
+        "text": "net zo ... als",
+        "annotation": "phrasal construction: as … as"
+      },
+      {
+        "indices": [
+          36,
+          39
+        ],
+        "text": "leunde...achterover",
+        "annotation": "collocation: leunen achterover ‘to lean back’"
+      }
+    ],
+    "raw": "[2,4] keek...aan (separable verb: aankijken ‘to look at’)  \n[28,29] net zo (collocation: just as)  \n[28,29,32] net zo ... als (phrasal construction: as … as)  \n[36,39] leunde...achterover (collocation: leunen achterover ‘to lean back’)"
+  },
+  {
+    "sentenceId": "nl-003",
+    "lang": "nl",
+    "source": "‘Waarom komt Michel nooit bij zijn moeder op bezoek? Hoe lang ligt Claire er nu al? Dat is toch niet normaal, een zoon die zijn moeder niet zou willen zien.’",
+    "tokens": [
+      "Waarom",
+      "komt",
+      "Michel",
+      "nooit",
+      "bij",
+      "zijn",
+      "moeder",
+      "op",
+      "bezoek",
+      "Hoe",
+      "lang",
+      "ligt",
+      "Claire",
+      "er",
+      "nu",
+      "al",
+      "Dat",
+      "is",
+      "toch",
+      "niet",
+      "normaal",
+      "een",
+      "zoon",
+      "die",
+      "zijn",
+      "moeder",
+      "niet",
+      "zou",
+      "willen",
+      "zien"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          1,
+          7,
+          8
+        ],
+        "text": "komt...op bezoek",
+        "annotation": "phrasal construction: to visit"
+      },
+      {
+        "indices": [
+          14,
+          15
+        ],
+        "text": "nu al",
+        "annotation": "collocation: already"
+      }
+    ],
+    "raw": "[1,7,8] komt...op bezoek (phrasal construction: to visit)  \n[14,15] nu al (collocation: already)"
+  },
+  {
+    "sentenceId": "nl-004",
+    "lang": "nl",
+    "source": "Ik rook het nu duidelijk, boven de compostlucht uit: angst. Zoals een hond kan ruiken dat iemand bang is, rook ook ik een vage, zure lucht die er voorheen niet was geweest.",
+    "tokens": [
+      "Ik",
+      "rook",
+      "het",
+      "nu",
+      "duidelijk",
+      "boven",
+      "de",
+      "compostlucht",
+      "uit",
+      "angst",
+      "Zoals",
+      "een",
+      "hond",
+      "kan",
+      "ruiken",
+      "dat",
+      "iemand",
+      "bang",
+      "is",
+      "rook",
+      "ook",
+      "ik",
+      "een",
+      "vage",
+      "zure",
+      "lucht",
+      "die",
+      "er",
+      "voorheen",
+      "niet",
+      "was",
+      "geweest"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          8,
+          9
+        ],
+        "text": "uit angst",
+        "annotation": "collocation: out of fear"
+      },
+      {
+        "indices": [
+          24,
+          25
+        ],
+        "text": "zure lucht",
+        "annotation": "collocation: sour air"
+      }
+    ],
+    "raw": "[8,9] uit angst (collocation: out of fear)  \n[24,25] zure lucht (collocation: sour air)"
+  },
+  {
+    "sentenceId": "nl-005",
+    "lang": "nl",
+    "source": "Een paar jaar geleden waren ze ermee begonnen: dat was tenminste de eerste keer dat ik ze de bijnaam had horen gebruiken, op een verjaardagsfeestje van Claire. ‘Jij nog, Faso?’ had ik Michel horen zeggen terwijl hij Beau een met popcorn gevulde rode plastic slabak voorhield.",
+    "tokens": [
+      "Een",
+      "paar",
+      "jaar",
+      "geleden",
+      "waren",
+      "ze",
+      "ermee",
+      "begonnen",
+      "dat",
+      "was",
+      "tenminste",
+      "de",
+      "eerste",
+      "keer",
+      "dat",
+      "ik",
+      "ze",
+      "de",
+      "bijnaam",
+      "had",
+      "horen",
+      "gebruiken",
+      "op",
+      "een",
+      "verjaardagsfeestje",
+      "van",
+      "Claire",
+      "Jij",
+      "nog",
+      "Faso",
+      "had",
+      "ik",
+      "Michel",
+      "horen",
+      "zeggen",
+      "terwijl",
+      "hij",
+      "Beau",
+      "een",
+      "met",
+      "popcorn",
+      "gevulde",
+      "rode",
+      "plastic",
+      "slabak",
+      "voorhield"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "text": "een paar jaar geleden",
+        "annotation": "collocation: “a few years ago”"
+      },
+      {
+        "indices": [
+          10,
+          11,
+          12,
+          13
+        ],
+        "text": "tenminste de eerste keer",
+        "annotation": "collocation: “at least the first time”"
+      },
+      {
+        "indices": [
+          33,
+          34
+        ],
+        "text": "horen zeggen",
+        "annotation": "phrasal construction: “to hear someone say”"
+      }
+    ],
+    "raw": "[0,1,2,3] een paar jaar geleden (collocation: “a few years ago”)  \n[10,11,12,13] tenminste de eerste keer (collocation: “at least the first time”)  \n[33,34] horen zeggen (phrasal construction: “to hear someone say”)"
+  },
+  {
+    "sentenceId": "nl-006",
+    "lang": "nl",
+    "source": "Iedereen. Dat was wat Beau wilde. Hij wilde net als iedereen zijn.",
+    "tokens": [
+      "Iedereen",
+      "Dat",
+      "was",
+      "wat",
+      "Beau",
+      "wilde",
+      "Hij",
+      "wilde",
+      "net",
+      "als",
+      "iedereen",
+      "zijn"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          8,
+          9
+        ],
+        "text": "net als",
+        "annotation": "collocation: just like"
+      }
+    ],
+    "raw": "[8,9] net als (collocation: just like)"
+  },
+  {
+    "sentenceId": "nl-007",
+    "lang": "nl",
+    "source": "‘Ik heb het ook meegemaakt. Toen ik zelf nog voor de klas stond. Het is een heel akelig gevoel. Het slaat het fundament weg onder alles. Onder alles waar je in geloofde. Is dat een beetje wat je nu doormaakt, Paul? Geloof je er nog wel in?’",
+    "tokens": [
+      "Ik",
+      "heb",
+      "het",
+      "ook",
+      "meegemaakt",
+      "Toen",
+      "ik",
+      "zelf",
+      "nog",
+      "voor",
+      "de",
+      "klas",
+      "stond",
+      "Het",
+      "is",
+      "een",
+      "heel",
+      "akelig",
+      "gevoel",
+      "Het",
+      "slaat",
+      "het",
+      "fundament",
+      "weg",
+      "onder",
+      "alles",
+      "Onder",
+      "alles",
+      "waar",
+      "je",
+      "in",
+      "geloofde",
+      "Is",
+      "dat",
+      "een",
+      "beetje",
+      "wat",
+      "je",
+      "nu",
+      "doormaakt",
+      "Paul",
+      "Geloof",
+      "je",
+      "er",
+      "nog",
+      "wel",
+      "in"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          20,
+          23
+        ],
+        "text": "slaat...weg",
+        "annotation": "separable verb: wegslagen – ‘to wipe out’"
+      },
+      {
+        "indices": [
+          24,
+          25
+        ],
+        "text": "onder alles",
+        "annotation": "idiom/collocation: ‘above all’"
+      },
+      {
+        "indices": [
+          26,
+          27
+        ],
+        "text": "Onder alles",
+        "annotation": "idiom/collocation: ‘above all’"
+      },
+      {
+        "indices": [
+          41,
+          42,
+          43,
+          46
+        ],
+        "text": "Geloof...er...in",
+        "annotation": "idiom: er in geloven – ‘to believe in’"
+      },
+      {
+        "indices": [
+          9,
+          10,
+          11,
+          12
+        ],
+        "text": "voor de klas stond",
+        "annotation": "collocation: ‘to stand in front of the class’"
+      }
+    ],
+    "raw": "[20,23] slaat...weg (separable verb: wegslagen – ‘to wipe out’)  \n[24,25] onder alles (idiom/collocation: ‘above all’)  \n[26,27] Onder alles (idiom/collocation: ‘above all’)  \n[41,42,43,46] Geloof...er...in (idiom: er in geloven – ‘to believe in’)  \n[9,10,11,12] voor de klas stond (collocation: ‘to stand in front of the class’)"
+  },
+  {
+    "sentenceId": "nl-008",
+    "lang": "nl",
+    "source": "‘Claire!’ Hij stak zijn armen naar haar uit, mijn vrouw was al half uit haar stoel overeind gekomen, en nu zoenden ze elkaar drie keer op de wangen. Er zat niets anders op dan zelf ook te gaan staan: blijven zitten zou te veel uitleg vergen.",
+    "tokens": [
+      "Claire",
+      "Hij",
+      "stak",
+      "zijn",
+      "armen",
+      "naar",
+      "haar",
+      "uit",
+      "mijn",
+      "vrouw",
+      "was",
+      "al",
+      "half",
+      "uit",
+      "haar",
+      "stoel",
+      "overeind",
+      "gekomen",
+      "en",
+      "nu",
+      "zoenden",
+      "ze",
+      "elkaar",
+      "drie",
+      "keer",
+      "op",
+      "de",
+      "wangen",
+      "Er",
+      "zat",
+      "niets",
+      "anders",
+      "op",
+      "dan",
+      "zelf",
+      "ook",
+      "te",
+      "gaan",
+      "staan",
+      "blijven",
+      "zitten",
+      "zou",
+      "te",
+      "veel",
+      "uitleg",
+      "vergen"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          42,
+          43,
+          44,
+          45
+        ],
+        "text": "te veel uitleg vergen",
+        "annotation": "collocation: require too much explanation"
+      }
+    ],
+    "raw": "[42,43,44,45] te veel uitleg vergen (collocation: require too much explanation)"
+  },
+  {
+    "sentenceId": "nl-009",
+    "lang": "nl",
+    "source": "‘Ik weet niet,’ zei ze, ‘maar ik heb de laatste tijd de indruk dat Michel raar doet. Of niet raar, maar anders dan normaal. Afstandelijk. Vind jij dat ook?’",
+    "tokens": [
+      "Ik",
+      "weet",
+      "niet",
+      "zei",
+      "ze",
+      "maar",
+      "ik",
+      "heb",
+      "de",
+      "laatste",
+      "tijd",
+      "de",
+      "indruk",
+      "dat",
+      "Michel",
+      "raar",
+      "doet",
+      "Of",
+      "niet",
+      "raar",
+      "maar",
+      "anders",
+      "dan",
+      "normaal",
+      "Afstandelijk",
+      "Vind",
+      "jij",
+      "dat",
+      "ook"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          8,
+          9,
+          10
+        ],
+        "text": "de laatste tijd",
+        "annotation": "idiom: “lately”"
+      },
+      {
+        "indices": [
+          11,
+          12,
+          13
+        ],
+        "text": "de indruk dat",
+        "annotation": "collocation: “the impression that”"
+      },
+      {
+        "indices": [
+          21,
+          22,
+          23
+        ],
+        "text": "anders dan normaal",
+        "annotation": "idiom: “unusual”"
+      }
+    ],
+    "raw": "[8,9,10] de laatste tijd (idiom: “lately”)  \n[11,12,13] de indruk dat (collocation: “the impression that”)  \n[21,22,23] anders dan normaal (idiom: “unusual”)"
+  },
+  {
+    "sentenceId": "nl-010",
+    "lang": "nl",
+    "source": "‘2 ontvangen berichten’. Ik drukte op Tonen. Het eerste was een sms’ je van Beau. Er stond maar één woord. Eén woord zonder hoofdletter en zonder punt: ‘mama’.",
+    "tokens": [
+      "2",
+      "ontvangen",
+      "berichten",
+      "Ik",
+      "drukte",
+      "op",
+      "Tonen",
+      "Het",
+      "eerste",
+      "was",
+      "een",
+      "sms",
+      "je",
+      "van",
+      "Beau",
+      "Er",
+      "stond",
+      "maar",
+      "één",
+      "woord",
+      "Eén",
+      "woord",
+      "zonder",
+      "hoofdletter",
+      "en",
+      "zonder",
+      "punt",
+      "mama"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          4,
+          5
+        ],
+        "text": "drukte...op",
+        "annotation": "separable verb: opdrukken"
+      },
+      {
+        "indices": [
+          22,
+          23
+        ],
+        "text": "zonder hoofdletter",
+        "annotation": "collocation: without capital letter"
+      },
+      {
+        "indices": [
+          25,
+          26
+        ],
+        "text": "zonder punt",
+        "annotation": "collocation: without period"
+      }
+    ],
+    "raw": "[4,5] drukte...op (separable verb: opdrukken)  \n[22,23] zonder hoofdletter (collocation: without capital letter)  \n[25,26] zonder punt (collocation: without period)"
+  },
+  {
+    "sentenceId": "nl-011",
+    "lang": "nl",
+    "source": "Michel keek me ernstig aan; ik had mijn woorden voorzichtig gekozen, omdat ik hem niet nogmaals aan het huilen wilde brengen. Maar zijn ogen waren al bijna droog, hij luisterde aandachtig en knikte toen langzaam met zijn hoofd.",
+    "tokens": [
+      "Michel",
+      "keek",
+      "me",
+      "ernstig",
+      "aan",
+      "ik",
+      "had",
+      "mijn",
+      "woorden",
+      "voorzichtig",
+      "gekozen",
+      "omdat",
+      "ik",
+      "hem",
+      "niet",
+      "nogmaals",
+      "aan",
+      "het",
+      "huilen",
+      "wilde",
+      "brengen",
+      "Maar",
+      "zijn",
+      "ogen",
+      "waren",
+      "al",
+      "bijna",
+      "droog",
+      "hij",
+      "luisterde",
+      "aandachtig",
+      "en",
+      "knikte",
+      "toen",
+      "langzaam",
+      "met",
+      "zijn",
+      "hoofd"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          1,
+          4
+        ],
+        "text": "keek...aan",
+        "annotation": "separable verb: aankijken – “to look at”"
+      },
+      {
+        "indices": [
+          9,
+          10
+        ],
+        "text": "voorzichtig gekozen",
+        "annotation": "collocation: “carefully chosen”"
+      },
+      {
+        "indices": [
+          16,
+          17,
+          18
+        ],
+        "text": "aan het huilen",
+        "annotation": "phrasal construction: progressive aspect – “to be crying”"
+      }
+    ],
+    "raw": "[1,4] keek...aan (separable verb: aankijken – “to look at”)  \n[9,10] voorzichtig gekozen (collocation: “carefully chosen”)  \n[16,17,18] aan het huilen (phrasal construction: progressive aspect – “to be crying”)"
+  },
+  {
+    "sentenceId": "nl-012",
+    "lang": "nl",
+    "source": "Het was beter dan nergens in betrokken worden, dacht ik bij mezelf. Het was beter dan ‘Papa weet helemaal van niks’.",
+    "tokens": [
+      "Het",
+      "was",
+      "beter",
+      "dan",
+      "nergens",
+      "in",
+      "betrokken",
+      "worden",
+      "dacht",
+      "ik",
+      "bij",
+      "mezelf",
+      "Het",
+      "was",
+      "beter",
+      "dan",
+      "Papa",
+      "weet",
+      "helemaal",
+      "van",
+      "niks"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          6,
+          7
+        ],
+        "text": "betrokken worden",
+        "annotation": "phrasal construction: to be involved / to become involved"
+      },
+      {
+        "indices": [
+          10,
+          11
+        ],
+        "text": "bij mezelf",
+        "annotation": "collocation: to oneself"
+      },
+      {
+        "indices": [
+          16,
+          17,
+          18,
+          19,
+          20
+        ],
+        "text": "Papa weet helemaal van niks",
+        "annotation": "idiom: knows absolutely nothing"
+      }
+    ],
+    "raw": "[6,7] betrokken worden (phrasal construction: to be involved / to become involved)  \n[10,11] bij mezelf (collocation: to oneself)  \n[16,17,18,19,20] Papa weet helemaal van niks (idiom: knows absolutely nothing)"
+  },
+  {
+    "sentenceId": "nl-013",
+    "lang": "nl",
+    "source": "‘Als ik je ergens mee kan helpen…’ had ik gezegd; en weer een paar dagen later had hij mij een eerste ruwe versie laten lezen.",
+    "tokens": [
+      "Als",
+      "ik",
+      "je",
+      "ergens",
+      "mee",
+      "kan",
+      "helpen",
+      "had",
+      "ik",
+      "gezegd",
+      "en",
+      "weer",
+      "een",
+      "paar",
+      "dagen",
+      "later",
+      "had",
+      "hij",
+      "mij",
+      "een",
+      "eerste",
+      "ruwe",
+      "versie",
+      "laten",
+      "lezen"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          4,
+          6
+        ],
+        "text": "mee...helpen",
+        "annotation": "separable verb: meehelpen"
+      },
+      {
+        "indices": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "text": "een paar dagen later",
+        "annotation": "collocation: a few days later"
+      }
+    ],
+    "raw": "[4,6] mee...helpen (separable verb: meehelpen)  \n[12,13,14,15] een paar dagen later (collocation: a few days later)"
+  },
+  {
+    "sentenceId": "nl-014",
+    "lang": "nl",
+    "source": "Maar dat was niet het geval geweest.",
+    "tokens": [
+      "Maar",
+      "dat",
+      "was",
+      "niet",
+      "het",
+      "geval",
+      "geweest"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          4,
+          5
+        ],
+        "text": "het geval",
+        "annotation": "collocation: “the case”"
+      },
+      {
+        "indices": [
+          3,
+          4,
+          5
+        ],
+        "text": "niet het geval",
+        "annotation": "idiom: “not the case”"
+      }
+    ],
+    "raw": "[4,5] het geval (collocation: “the case”)\n\n[3,4,5] niet het geval (idiom: “not the case”)"
+  },
+  {
+    "sentenceId": "nl-015",
+    "lang": "nl",
+    "source": "‘Pas veel later verschenen de eerste onaangepaste negers in speelfilms,’ zei Claire. ‘Negers met baseballpetjes en patserige auto’s: gewelddadige negers uit de slechtere buurten. Maar ze waren wel zichzelf. Ze waren in elk geval geen slap aftreksel van de blanken meer.’",
+    "tokens": [
+      "Pas",
+      "veel",
+      "later",
+      "verschenen",
+      "de",
+      "eerste",
+      "onaangepaste",
+      "negers",
+      "in",
+      "speelfilms",
+      "zei",
+      "Claire",
+      "Negers",
+      "met",
+      "baseballpetjes",
+      "en",
+      "patserige",
+      "auto",
+      "s",
+      "gewelddadige",
+      "negers",
+      "uit",
+      "de",
+      "slechtere",
+      "buurten",
+      "Maar",
+      "ze",
+      "waren",
+      "wel",
+      "zichzelf",
+      "Ze",
+      "waren",
+      "in",
+      "elk",
+      "geval",
+      "geen",
+      "slap",
+      "aftreksel",
+      "van",
+      "de",
+      "blanken",
+      "meer"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          32,
+          33,
+          34
+        ],
+        "text": "in elk geval",
+        "annotation": "idiom: in any case"
+      }
+    ],
+    "raw": "[32,33,34] in elk geval (idiom: in any case)"
+  },
+  {
+    "sentenceId": "nl-016",
+    "lang": "nl",
+    "source": "‘O, dat is interessant,’ zei Claire. ‘Je houdt nog opties open. Ik dacht dat het voor jou allemaal al vaststond. Voor ons allemaal.’",
+    "tokens": [
+      "O",
+      "dat",
+      "is",
+      "interessant",
+      "zei",
+      "Claire",
+      "Je",
+      "houdt",
+      "nog",
+      "opties",
+      "open",
+      "Ik",
+      "dacht",
+      "dat",
+      "het",
+      "voor",
+      "jou",
+      "allemaal",
+      "al",
+      "vaststond",
+      "Voor",
+      "ons",
+      "allemaal"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          7,
+          10
+        ],
+        "text": "houdt...open",
+        "annotation": "separable verb: openhouden"
+      }
+    ],
+    "raw": "[7,10] houdt...open (separable verb: openhouden)"
+  },
+  {
+    "sentenceId": "nl-017",
+    "lang": "nl",
+    "source": "‘Sinds wanneer?’ vroeg ik zacht. ‘Wanneer wist je het?’",
+    "tokens": [
+      "Sinds",
+      "wanneer",
+      "vroeg",
+      "ik",
+      "zacht",
+      "Wanneer",
+      "wist",
+      "je",
+      "het"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "Sinds wanneer",
+        "annotation": "idiom: “since when”"
+      }
+    ],
+    "raw": "[0,1] Sinds wanneer (idiom: “since when”)"
+  },
+  {
+    "sentenceId": "nl-018",
+    "lang": "nl",
+    "source": "‘De regisseur wil even de locatie van mijn persconferentie bezichtigen en nog een paar dingen met mij doornemen. Het leek me geen goed idee om zoiets in Den Haag te doen, zo’n persconferentie. Dat heeft toch nooit echt bij me gepast. Daarom dacht ik aan iets minder formeels…’",
+    "tokens": [
+      "De",
+      "regisseur",
+      "wil",
+      "even",
+      "de",
+      "locatie",
+      "van",
+      "mijn",
+      "persconferentie",
+      "bezichtigen",
+      "en",
+      "nog",
+      "een",
+      "paar",
+      "dingen",
+      "met",
+      "mij",
+      "doornemen",
+      "Het",
+      "leek",
+      "me",
+      "geen",
+      "goed",
+      "idee",
+      "om",
+      "zoiets",
+      "in",
+      "Den",
+      "Haag",
+      "te",
+      "doen",
+      "zo",
+      "n",
+      "persconferentie",
+      "Dat",
+      "heeft",
+      "toch",
+      "nooit",
+      "echt",
+      "bij",
+      "me",
+      "gepast",
+      "Daarom",
+      "dacht",
+      "ik",
+      "aan",
+      "iets",
+      "minder",
+      "formeels"
+    ],
+    "expressions": [],
+    "raw": "NONE"
+  },
+  {
+    "sentenceId": "nl-019",
+    "lang": "nl",
+    "source": "‘Michel, waar ga je heen? Ik ben nog niet klaar.’",
+    "tokens": [
+      "Michel",
+      "waar",
+      "ga",
+      "je",
+      "heen",
+      "Ik",
+      "ben",
+      "nog",
+      "niet",
+      "klaar"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          7,
+          8
+        ],
+        "text": "nog niet",
+        "annotation": "collocation: not yet"
+      }
+    ],
+    "raw": "[7,8] nog niet (collocation: not yet)"
+  },
+  {
+    "sentenceId": "nl-020",
+    "lang": "nl",
+    "source": "Waarschijnlijk had Serge ‘Ik vind het gewoon discriminerend’ willen zeggen, maar had hij dit op het nippertje ingeslikt.",
+    "tokens": [
+      "Waarschijnlijk",
+      "had",
+      "Serge",
+      "Ik",
+      "vind",
+      "het",
+      "gewoon",
+      "discriminerend",
+      "willen",
+      "zeggen",
+      "maar",
+      "had",
+      "hij",
+      "dit",
+      "op",
+      "het",
+      "nippertje",
+      "ingeslikt"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          14,
+          15,
+          16
+        ],
+        "text": "op het nippertje",
+        "annotation": "idiom: just in time"
+      }
+    ],
+    "raw": "[14,15,16] op het nippertje (idiom: just in time)"
+  },
+  {
+    "sentenceId": "nl-021",
+    "lang": "nl",
+    "source": "‘Nee,’ zei Babette. ‘Dat wil zeggen…’ Haar ogen zochten steun bij mijn broer. ‘Ik heb haar nog wel gesproken, vanmiddag.’",
+    "tokens": [
+      "Nee",
+      "zei",
+      "Babette",
+      "Dat",
+      "wil",
+      "zeggen",
+      "Haar",
+      "ogen",
+      "zochten",
+      "steun",
+      "bij",
+      "mijn",
+      "broer",
+      "Ik",
+      "heb",
+      "haar",
+      "nog",
+      "wel",
+      "gesproken",
+      "vanmiddag"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          3,
+          4,
+          5
+        ],
+        "text": "Dat wil zeggen",
+        "annotation": "idiom: “that is to say”"
+      }
+    ],
+    "raw": "[3,4,5] Dat wil zeggen (idiom: “that is to say”)"
+  },
+  {
+    "sentenceId": "nl-022",
+    "lang": "nl",
+    "source": "Ik was naar de wc geweest, maar toen ik terugkwam was het hoofdgerecht er nog niet. Wel stond de nieuwe fles wijn op tafel.",
+    "tokens": [
+      "Ik",
+      "was",
+      "naar",
+      "de",
+      "wc",
+      "geweest",
+      "maar",
+      "toen",
+      "ik",
+      "terugkwam",
+      "was",
+      "het",
+      "hoofdgerecht",
+      "er",
+      "nog",
+      "niet",
+      "Wel",
+      "stond",
+      "de",
+      "nieuwe",
+      "fles",
+      "wijn",
+      "op",
+      "tafel"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          2,
+          3,
+          4
+        ],
+        "text": "naar de wc",
+        "annotation": "collocation: “to the toilet”"
+      },
+      {
+        "indices": [
+          13,
+          14,
+          15
+        ],
+        "text": "er nog niet",
+        "annotation": "idiom: “not yet”"
+      },
+      {
+        "indices": [
+          22,
+          23
+        ],
+        "text": "op tafel",
+        "annotation": "collocation: “on the table”"
+      }
+    ],
+    "raw": "[2,3,4] naar de wc (collocation: “to the toilet”)\n\n[13,14,15] er nog niet (idiom: “not yet”)\n\n[22,23] op tafel (collocation: “on the table”)"
+  },
+  {
+    "sentenceId": "nl-023",
+    "lang": "nl",
+    "source": "Nadat hij tussen de struiken aan de overzijde uit het zicht was verdwenen, vroeg Claire: ‘Hoe lang wist je het al?’",
+    "tokens": [
+      "Nadat",
+      "hij",
+      "tussen",
+      "de",
+      "struiken",
+      "aan",
+      "de",
+      "overzijde",
+      "uit",
+      "het",
+      "zicht",
+      "was",
+      "verdwenen",
+      "vroeg",
+      "Claire",
+      "Hoe",
+      "lang",
+      "wist",
+      "je",
+      "het",
+      "al"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          8,
+          9,
+          10
+        ],
+        "text": "uit het zicht",
+        "annotation": "phrasal construction: prepositional phrase meaning “out of sight”"
+      },
+      {
+        "indices": [
+          15,
+          16
+        ],
+        "text": "Hoe lang",
+        "annotation": "collocation: interrogative phrase “how long”"
+      }
+    ],
+    "raw": "[8,9,10] uit het zicht (phrasal construction: prepositional phrase meaning “out of sight”)  \n[15,16] Hoe lang (collocation: interrogative phrase “how long”)"
+  },
+  {
+    "sentenceId": "nl-024",
+    "lang": "nl",
+    "source": "Ik herinner me nog goed hoe mijn slapen waren begonnen te bonzen, eerst nog van angst, en daarna van woede. Terwijl ik mijn stem zo normaal mogelijk probeerde te laten klinken, vroeg ik Michel wat meneer Breedveld ondertussen deed, wanneer de jongens naar de grammofoonplaten luisterden.",
+    "tokens": [
+      "Ik",
+      "herinner",
+      "me",
+      "nog",
+      "goed",
+      "hoe",
+      "mijn",
+      "slapen",
+      "waren",
+      "begonnen",
+      "te",
+      "bonzen",
+      "eerst",
+      "nog",
+      "van",
+      "angst",
+      "en",
+      "daarna",
+      "van",
+      "woede",
+      "Terwijl",
+      "ik",
+      "mijn",
+      "stem",
+      "zo",
+      "normaal",
+      "mogelijk",
+      "probeerde",
+      "te",
+      "laten",
+      "klinken",
+      "vroeg",
+      "ik",
+      "Michel",
+      "wat",
+      "meneer",
+      "Breedveld",
+      "ondertussen",
+      "deed",
+      "wanneer",
+      "de",
+      "jongens",
+      "naar",
+      "de",
+      "grammofoonplaten",
+      "luisterden"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          24,
+          25,
+          26
+        ],
+        "text": "zo normaal mogelijk",
+        "annotation": "collocation: “as normal as possible”"
+      }
+    ],
+    "raw": "[24,25,26] zo normaal mogelijk (collocation: “as normal as possible”)"
+  },
+  {
+    "sentenceId": "nl-025",
+    "lang": "nl",
+    "source": "‘Daarom wilde ik ook bij elkaar komen,’ zei Serge. ‘Om gezamenlijk te bespreken hoe we het gaan doen.’",
+    "tokens": [
+      "Daarom",
+      "wilde",
+      "ik",
+      "ook",
+      "bij",
+      "elkaar",
+      "komen",
+      "zei",
+      "Serge",
+      "Om",
+      "gezamenlijk",
+      "te",
+      "bespreken",
+      "hoe",
+      "we",
+      "het",
+      "gaan",
+      "doen"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          4,
+          5,
+          6
+        ],
+        "text": "bij elkaar komen",
+        "annotation": "collocation: to meet / gather"
+      }
+    ],
+    "raw": "[4,5,6] bij elkaar komen (collocation: to meet / gather)"
+  },
+  {
+    "sentenceId": "nl-026",
+    "lang": "nl",
+    "source": "‘Zullen we dan snel naar mama gaan?’ zei ik. ‘Zullen we mama alles vertellen? Wat we samen hebben gedaan?’",
+    "tokens": [
+      "Zullen",
+      "we",
+      "dan",
+      "snel",
+      "naar",
+      "mama",
+      "gaan",
+      "zei",
+      "ik",
+      "Zullen",
+      "we",
+      "mama",
+      "alles",
+      "vertellen",
+      "Wat",
+      "we",
+      "samen",
+      "hebben",
+      "gedaan"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          12,
+          13
+        ],
+        "text": "alles vertellen",
+        "annotation": "collocation: to tell everything"
+      }
+    ],
+    "raw": "[12,13] alles vertellen (collocation: to tell everything)"
+  },
+  {
+    "sentenceId": "nl-027",
+    "lang": "nl",
+    "source": "In dat geval ben ik er erger aan toe dan ik zelf kan inschatten, dacht ik bij mezelf. Als mijn vrouw het verstandiger vindt om buiten mij om belangrijke beslissingen over onze zoon te nemen, dan heb ik daar waarschijnlijk zelf aanleiding toe gegeven.",
+    "tokens": [
+      "In",
+      "dat",
+      "geval",
+      "ben",
+      "ik",
+      "er",
+      "erger",
+      "aan",
+      "toe",
+      "dan",
+      "ik",
+      "zelf",
+      "kan",
+      "inschatten",
+      "dacht",
+      "ik",
+      "bij",
+      "mezelf",
+      "Als",
+      "mijn",
+      "vrouw",
+      "het",
+      "verstandiger",
+      "vindt",
+      "om",
+      "buiten",
+      "mij",
+      "om",
+      "belangrijke",
+      "beslissingen",
+      "over",
+      "onze",
+      "zoon",
+      "te",
+      "nemen",
+      "dan",
+      "heb",
+      "ik",
+      "daar",
+      "waarschijnlijk",
+      "zelf",
+      "aanleiding",
+      "toe",
+      "gegeven"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          0,
+          1,
+          2
+        ],
+        "text": "In dat geval",
+        "annotation": "collocation: “in that case”"
+      },
+      {
+        "indices": [
+          5,
+          6,
+          7,
+          8
+        ],
+        "text": "er erger aan toe",
+        "annotation": "idiom: “to be more annoyed / to get worse”"
+      },
+      {
+        "indices": [
+          16,
+          17
+        ],
+        "text": "bij mezelf",
+        "annotation": "collocation: “to myself”"
+      },
+      {
+        "indices": [
+          25,
+          26,
+          27
+        ],
+        "text": "buiten mij om",
+        "annotation": "idiom: “without me”"
+      },
+      {
+        "indices": [
+          41,
+          42,
+          43
+        ],
+        "text": "aanleiding toe gegeven",
+        "annotation": "phrasal construction: “to cause / to give rise to”"
+      }
+    ],
+    "raw": "[0,1,2] In dat geval (collocation: “in that case”)  \n[5,6,7,8] er erger aan toe (idiom: “to be more annoyed / to get worse”)  \n[16,17] bij mezelf (collocation: “to myself”)  \n[25,26,27] buiten mij om (idiom: “without me”)  \n[41,42,43] aanleiding toe gegeven (phrasal construction: “to cause / to give rise to”)"
+  },
+  {
+    "sentenceId": "nl-028",
+    "lang": "nl",
+    "source": "‘Maar hier aan tafel zei ze net nog – ’",
+    "tokens": [
+      "Maar",
+      "hier",
+      "aan",
+      "tafel",
+      "zei",
+      "ze",
+      "net",
+      "nog"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          6,
+          7
+        ],
+        "text": "net...nog",
+        "annotation": "phrasal construction: adverb meaning “just now / barely”"
+      }
+    ],
+    "raw": "[6,7] net...nog (phrasal construction: adverb meaning “just now / barely”)"
+  },
+  {
+    "sentenceId": "nl-029",
+    "lang": "nl",
+    "source": "Ik knikte. Ik keek even opzij en knikte nog een keer. De man met de baard had al een paar keer onze kant op gekeken. Voor de duidelijkheid knikte ik nog een derde keer. De man met de baard knikte terug.",
+    "tokens": [
+      "Ik",
+      "knikte",
+      "Ik",
+      "keek",
+      "even",
+      "opzij",
+      "en",
+      "knikte",
+      "nog",
+      "een",
+      "keer",
+      "De",
+      "man",
+      "met",
+      "de",
+      "baard",
+      "had",
+      "al",
+      "een",
+      "paar",
+      "keer",
+      "onze",
+      "kant",
+      "op",
+      "gekeken",
+      "Voor",
+      "de",
+      "duidelijkheid",
+      "knikte",
+      "ik",
+      "nog",
+      "een",
+      "derde",
+      "keer",
+      "De",
+      "man",
+      "met",
+      "de",
+      "baard",
+      "knikte",
+      "terug"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          3,
+          5
+        ],
+        "text": "keek...opzij",
+        "annotation": "separable verb: opzijkijken"
+      },
+      {
+        "indices": [
+          8,
+          9,
+          10
+        ],
+        "text": "nog een keer",
+        "annotation": "collocation: once more"
+      },
+      {
+        "indices": [
+          18,
+          19,
+          20
+        ],
+        "text": "een paar keer",
+        "annotation": "collocation: a few times"
+      },
+      {
+        "indices": [
+          31,
+          32,
+          33
+        ],
+        "text": "een derde keer",
+        "annotation": "collocation: a third time"
+      },
+      {
+        "indices": [
+          25,
+          26,
+          27
+        ],
+        "text": "Voor de duidelijkheid",
+        "annotation": "idiom: “for clarity”"
+      },
+      {
+        "indices": [
+          39,
+          40
+        ],
+        "text": "knikte terug",
+        "annotation": "phrasal construction: “to nod back”"
+      }
+    ],
+    "raw": "[3,5] keek...opzij (separable verb: opzijkijken)  \n[8,9,10] nog een keer (collocation: once more)  \n[18,19,20] een paar keer (collocation: a few times)  \n[31,32,33] een derde keer (collocation: a third time)  \n[25,26,27] Voor de duidelijkheid (idiom: “for clarity”)  \n[39,40] knikte terug (phrasal construction: “to nod back”)"
+  },
+  {
+    "sentenceId": "nl-030",
+    "lang": "nl",
+    "source": "Een minuut of vijf nadat Claire was vertrokken hoorde ik vanonder Babettes servet opnieuw een piepje.",
+    "tokens": [
+      "Een",
+      "minuut",
+      "of",
+      "vijf",
+      "nadat",
+      "Claire",
+      "was",
+      "vertrokken",
+      "hoorde",
+      "ik",
+      "vanonder",
+      "Babettes",
+      "servet",
+      "opnieuw",
+      "een",
+      "piepje"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "text": "Een minuut of vijf",
+        "annotation": "collocation: about a minute or five"
+      }
+    ],
+    "raw": "[0,1,2,3] Een minuut of vijf (collocation: about a minute or five)"
+  },
+  {
+    "sentenceId": "nl-031",
+    "lang": "nl",
+    "source": "‘Babette is slim, Paul. Het mag later nooit zo zijn dat Serge iets gaat vermoeden. Misschien dat Babette straks, als ze de vrouw is van de minister-president, pannetjes soep gaat uitdelen in een opvangcentrum voor daklozen. Maar om één dakloze geeft zij net zo weinig als jij en ik.’",
+    "tokens": [
+      "Babette",
+      "is",
+      "slim",
+      "Paul",
+      "Het",
+      "mag",
+      "later",
+      "nooit",
+      "zo",
+      "zijn",
+      "dat",
+      "Serge",
+      "iets",
+      "gaat",
+      "vermoeden",
+      "Misschien",
+      "dat",
+      "Babette",
+      "straks",
+      "als",
+      "ze",
+      "de",
+      "vrouw",
+      "is",
+      "van",
+      "de",
+      "minister-president",
+      "pannetjes",
+      "soep",
+      "gaat",
+      "uitdelen",
+      "in",
+      "een",
+      "opvangcentrum",
+      "voor",
+      "daklozen",
+      "Maar",
+      "om",
+      "één",
+      "dakloze",
+      "geeft",
+      "zij",
+      "net",
+      "zo",
+      "weinig",
+      "als",
+      "jij",
+      "en",
+      "ik"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          15,
+          16
+        ],
+        "text": "Misschien...dat",
+        "annotation": "idiom: “perhaps that”"
+      },
+      {
+        "indices": [
+          27,
+          28
+        ],
+        "text": "pannetjes...soep",
+        "annotation": "collocation: “bowls of soup”"
+      },
+      {
+        "indices": [
+          42,
+          45
+        ],
+        "text": "net...als",
+        "annotation": "collocation: “as little as”"
+      }
+    ],
+    "raw": "[15,16] Misschien...dat (idiom: “perhaps that”)\n\n[27,28] pannetjes...soep (collocation: “bowls of soup”)\n\n[42,45] net...als (collocation: “as little as”)"
+  },
+  {
+    "sentenceId": "nl-032",
+    "lang": "nl",
+    "source": "‘Gewoon. We zitten op de bank. Hij heeft altijd pinda’s en chips en cola.’",
+    "tokens": [
+      "Gewoon",
+      "We",
+      "zitten",
+      "op",
+      "de",
+      "bank",
+      "Hij",
+      "heeft",
+      "altijd",
+      "pinda",
+      "s",
+      "en",
+      "chips",
+      "en",
+      "cola"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          3,
+          4,
+          5
+        ],
+        "text": "op de bank",
+        "annotation": "phrasal construction: prepositional phrase"
+      },
+      {
+        "indices": [
+          9,
+          10,
+          11,
+          12
+        ],
+        "text": "pinda's en chips",
+        "annotation": "collocation: common snack pairing"
+      },
+      {
+        "indices": [
+          12,
+          13,
+          14
+        ],
+        "text": "chips en cola",
+        "annotation": "collocation: common snack pairing"
+      }
+    ],
+    "raw": "[3,4,5] op de bank (phrasal construction: prepositional phrase)  \n[9,10,11,12] pinda's en chips (collocation: common snack pairing)  \n[12,13,14] chips en cola (collocation: common snack pairing)"
+  },
+  {
+    "sentenceId": "nl-033",
+    "lang": "nl",
+    "source": "‘Godverdomme!’ Babette gooide haar servet op tafel. ‘Godverdomme,’ zei ze nog een keer.",
+    "tokens": [
+      "Godverdomme",
+      "Babette",
+      "gooide",
+      "haar",
+      "servet",
+      "op",
+      "tafel",
+      "Godverdomme",
+      "zei",
+      "ze",
+      "nog",
+      "een",
+      "keer"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          2,
+          5
+        ],
+        "text": "gooide...op",
+        "annotation": "separable verb: opgooien"
+      },
+      {
+        "indices": [
+          10,
+          11,
+          12
+        ],
+        "text": "nog een keer",
+        "annotation": "collocation: again/once more"
+      }
+    ],
+    "raw": "[2,5] gooide...op (separable verb: opgooien)  \n[10,11,12] nog een keer (collocation: again/once more)"
+  },
+  {
+    "sentenceId": "nl-034",
+    "lang": "nl",
+    "source": "‘Wat is er?’ vroeg ik.",
+    "tokens": [
+      "Wat",
+      "is",
+      "er",
+      "vroeg",
+      "ik"
+    ],
+    "expressions": [],
+    "raw": "NONE"
+  },
+  {
+    "sentenceId": "nl-035",
+    "lang": "nl",
+    "source": "Ik zag dat ze alleen maar speelde dat ze de naam Lohman niet kende, en ze speelde het ook nog slecht.",
+    "tokens": [
+      "Ik",
+      "zag",
+      "dat",
+      "ze",
+      "alleen",
+      "maar",
+      "speelde",
+      "dat",
+      "ze",
+      "de",
+      "naam",
+      "Lohman",
+      "niet",
+      "kende",
+      "en",
+      "ze",
+      "speelde",
+      "het",
+      "ook",
+      "nog",
+      "slecht"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          4,
+          5
+        ],
+        "text": "alleen maar",
+        "annotation": "collocation: just/only"
+      },
+      {
+        "indices": [
+          18,
+          19
+        ],
+        "text": "ook nog",
+        "annotation": "collocation: still, also"
+      }
+    ],
+    "raw": "[4,5] alleen maar (collocation: just/only)  \n[18,19] ook nog (collocation: still, also)"
+  },
+  {
+    "sentenceId": "nl-036",
+    "lang": "nl",
+    "source": "‘Hoe laat heb jij het?’ vroeg Claire.",
+    "tokens": [
+      "Hoe",
+      "laat",
+      "heb",
+      "jij",
+      "het",
+      "vroeg",
+      "Claire"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "Hoe laat",
+        "annotation": "collocation: “what time”"
+      }
+    ],
+    "raw": "[0,1] Hoe laat (collocation: “what time”)"
+  },
+  {
+    "sentenceId": "nl-037",
+    "lang": "nl",
+    "source": "‘Michel,’ zei ik, terwijl ik opnieuw mijn hand op zijn onderarm legde. ‘Wat weet Beau… Faso… Hoe weet Faso van dat filmpje? Hij was toen toch al naar huis? Ik bedoel…’",
+    "tokens": [
+      "Michel",
+      "zei",
+      "ik",
+      "terwijl",
+      "ik",
+      "opnieuw",
+      "mijn",
+      "hand",
+      "op",
+      "zijn",
+      "onderarm",
+      "legde",
+      "Wat",
+      "weet",
+      "Beau",
+      "Faso",
+      "Hoe",
+      "weet",
+      "Faso",
+      "van",
+      "dat",
+      "filmpje",
+      "Hij",
+      "was",
+      "toen",
+      "toch",
+      "al",
+      "naar",
+      "huis",
+      "Ik",
+      "bedoel"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          8,
+          11
+        ],
+        "text": "op...legde",
+        "annotation": "separable verb: opleggen ‘to lay on’"
+      },
+      {
+        "indices": [
+          25,
+          26
+        ],
+        "text": "toch al",
+        "annotation": "collocation: ‘already’"
+      },
+      {
+        "indices": [
+          27,
+          28
+        ],
+        "text": "naar huis",
+        "annotation": "collocation: ‘go home’"
+      }
+    ],
+    "raw": "[8,11] op...legde (separable verb: opleggen ‘to lay on’)  \n[25,26] toch al (collocation: ‘already’)  \n[27,28] naar huis (collocation: ‘go home’)"
+  },
+  {
+    "sentenceId": "nl-038",
+    "lang": "nl",
+    "source": "Papa weet helemaal van niks.",
+    "tokens": [
+      "Papa",
+      "weet",
+      "helemaal",
+      "van",
+      "niks"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          3,
+          4
+        ],
+        "text": "van niks",
+        "annotation": "idiom: know nothing"
+      }
+    ],
+    "raw": "[3,4] van niks (idiom: know nothing)"
+  },
+  {
+    "sentenceId": "nl-039",
+    "lang": "nl",
+    "source": "‘Wat kwam je hier doen, lieverd?’ vroeg ze. ‘Ik dacht dat je had afgesproken?’",
+    "tokens": [
+      "Wat",
+      "kwam",
+      "je",
+      "hier",
+      "doen",
+      "lieverd",
+      "vroeg",
+      "ze",
+      "Ik",
+      "dacht",
+      "dat",
+      "je",
+      "had",
+      "afgesproken"
+    ],
+    "expressions": [],
+    "raw": "NONE"
+  },
+  {
+    "sentenceId": "nl-040",
+    "lang": "nl",
+    "source": "En het was terwijl ze de kopjes en de glaasjes voor ons neerzette, dat mijn vrouw haar lippen tuitte als voor een kus.",
+    "tokens": [
+      "En",
+      "het",
+      "was",
+      "terwijl",
+      "ze",
+      "de",
+      "kopjes",
+      "en",
+      "de",
+      "glaasjes",
+      "voor",
+      "ons",
+      "neerzette",
+      "dat",
+      "mijn",
+      "vrouw",
+      "haar",
+      "lippen",
+      "tuitte",
+      "als",
+      "voor",
+      "een",
+      "kus"
+    ],
+    "expressions": [],
+    "raw": "NONE"
+  },
+  {
+    "sentenceId": "nl-041",
+    "lang": "nl",
+    "source": "En opnieuw raadpleegde Babette het display van haar mobiel en noemde de tijd.",
+    "tokens": [
+      "En",
+      "opnieuw",
+      "raadpleegde",
+      "Babette",
+      "het",
+      "display",
+      "van",
+      "haar",
+      "mobiel",
+      "en",
+      "noemde",
+      "de",
+      "tijd"
+    ],
+    "expressions": [],
+    "raw": "NONE"
+  },
+  {
+    "sentenceId": "nl-042",
+    "lang": "nl",
+    "source": "‘Paul.’ Claire had mijn hand vastgepakt; ze trok eraan, en het duurde even voordat ik begreep wat ze bedoelde: dat ik op moest staan, dat ze van plaats wilde wisselen zodat ze naast Babette kon gaan zitten.",
+    "tokens": [
+      "Paul",
+      "Claire",
+      "had",
+      "mijn",
+      "hand",
+      "vastgepakt",
+      "ze",
+      "trok",
+      "eraan",
+      "en",
+      "het",
+      "duurde",
+      "even",
+      "voordat",
+      "ik",
+      "begreep",
+      "wat",
+      "ze",
+      "bedoelde",
+      "dat",
+      "ik",
+      "op",
+      "moest",
+      "staan",
+      "dat",
+      "ze",
+      "van",
+      "plaats",
+      "wilde",
+      "wisselen",
+      "zodat",
+      "ze",
+      "naast",
+      "Babette",
+      "kon",
+      "gaan",
+      "zitten"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          21,
+          23
+        ],
+        "text": "op...staan",
+        "annotation": "separable verb: opstaan"
+      },
+      {
+        "indices": [
+          7,
+          8
+        ],
+        "text": "trok...eraan",
+        "annotation": "phrasal verb: trekken aan = to pull on"
+      },
+      {
+        "indices": [
+          11,
+          12
+        ],
+        "text": "duurde even",
+        "annotation": "collocation: lasted a moment"
+      },
+      {
+        "indices": [
+          26,
+          27,
+          29
+        ],
+        "text": "van...plaats...wisselen",
+        "annotation": "idiom: to change places"
+      },
+      {
+        "indices": [
+          35,
+          36
+        ],
+        "text": "gaan zitten",
+        "annotation": "phrasal verb: to sit down"
+      }
+    ],
+    "raw": "[21,23] op...staan (separable verb: opstaan)  \n[7,8] trok...eraan (phrasal verb: trekken aan = to pull on)  \n[11,12] duurde even (collocation: lasted a moment)  \n[26,27,29] van...plaats...wisselen (idiom: to change places)  \n[35,36] gaan zitten (phrasal verb: to sit down)"
+  },
+  {
+    "sentenceId": "nl-043",
+    "lang": "nl",
+    "source": "‘Ik wil dit niet,’ zei ze toen hij was uitgesproken.",
+    "tokens": [
+      "Ik",
+      "wil",
+      "dit",
+      "niet",
+      "zei",
+      "ze",
+      "toen",
+      "hij",
+      "was",
+      "uitgesproken"
+    ],
+    "expressions": [],
+    "raw": "NONE"
+  },
+  {
+    "sentenceId": "nl-044",
+    "lang": "nl",
+    "source": "‘Ik zat denken,’ zei ik. ‘Wanneer we nu nog een kind erbij nemen is Michel vijf als het geboren wordt.’",
+    "tokens": [
+      "Ik",
+      "zat",
+      "denken",
+      "zei",
+      "ik",
+      "Wanneer",
+      "we",
+      "nu",
+      "nog",
+      "een",
+      "kind",
+      "erbij",
+      "nemen",
+      "is",
+      "Michel",
+      "vijf",
+      "als",
+      "het",
+      "geboren",
+      "wordt"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          11,
+          12
+        ],
+        "text": "erbij nemen",
+        "annotation": "separable verb: erbij nemen = to add"
+      }
+    ],
+    "raw": "[11,12] erbij nemen (separable verb: erbij nemen = to add)"
+  },
+  {
+    "sentenceId": "nl-045",
+    "lang": "nl",
+    "source": "‘De aarde warmt op,’ zei ik, terwijl ik naar mijn broers toetje wees; ik had het gevoel dat het het beste was om iets luchtigs te zeggen. ‘Zie je, het is niet alleen maar modieuze flauwekul. Het is echt zo.’",
+    "tokens": [
+      "De",
+      "aarde",
+      "warmt",
+      "op",
+      "zei",
+      "ik",
+      "terwijl",
+      "ik",
+      "naar",
+      "mijn",
+      "broers",
+      "toetje",
+      "wees",
+      "ik",
+      "had",
+      "het",
+      "gevoel",
+      "dat",
+      "het",
+      "het",
+      "beste",
+      "was",
+      "om",
+      "iets",
+      "luchtigs",
+      "te",
+      "zeggen",
+      "Zie",
+      "je",
+      "het",
+      "is",
+      "niet",
+      "alleen",
+      "maar",
+      "modieuze",
+      "flauwekul",
+      "Het",
+      "is",
+      "echt",
+      "zo"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          2,
+          3
+        ],
+        "text": "warmt...op",
+        "annotation": "separable verb: opwarmen"
+      },
+      {
+        "indices": [
+          22,
+          23,
+          24,
+          25,
+          26
+        ],
+        "text": "om iets luchtigs te zeggen",
+        "annotation": "phrasal construction: purpose infinitive"
+      },
+      {
+        "indices": [
+          31,
+          32,
+          33
+        ],
+        "text": "niet alleen maar",
+        "annotation": "collocation: “not merely”"
+      },
+      {
+        "indices": [
+          27,
+          28
+        ],
+        "text": "Zie je",
+        "annotation": "idiom: “you see”"
+      }
+    ],
+    "raw": "[2,3] warmt...op (separable verb: opwarmen)  \n[22,23,24,25,26] om iets luchtigs te zeggen (phrasal construction: purpose infinitive)  \n[31,32,33] niet alleen maar (collocation: “not merely”)  \n[27,28] Zie je (idiom: “you see”)"
+  },
+  {
+    "sentenceId": "nl-046",
+    "lang": "nl",
+    "source": "De stilte werd het eerst verbroken door de lach van Babette; ik keek even naar mijn vrouw die mij verbijsterd aanstaarde, en daarna weer naar Serge: die probeerde ook te lachen, maar het ging niet van harte – bovendien zat er nog altijd iets in zijn mond.",
+    "tokens": [
+      "De",
+      "stilte",
+      "werd",
+      "het",
+      "eerst",
+      "verbroken",
+      "door",
+      "de",
+      "lach",
+      "van",
+      "Babette",
+      "ik",
+      "keek",
+      "even",
+      "naar",
+      "mijn",
+      "vrouw",
+      "die",
+      "mij",
+      "verbijsterd",
+      "aanstaarde",
+      "en",
+      "daarna",
+      "weer",
+      "naar",
+      "Serge",
+      "die",
+      "probeerde",
+      "ook",
+      "te",
+      "lachen",
+      "maar",
+      "het",
+      "ging",
+      "niet",
+      "van",
+      "harte",
+      "bovendien",
+      "zat",
+      "er",
+      "nog",
+      "altijd",
+      "iets",
+      "in",
+      "zijn",
+      "mond"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          34,
+          35,
+          36
+        ],
+        "text": "niet van harte",
+        "annotation": "idiom: not wholeheartedly"
+      },
+      {
+        "indices": [
+          35,
+          36
+        ],
+        "text": "van harte",
+        "annotation": "idiom: sincerely"
+      }
+    ],
+    "raw": "[34,35,36] niet van harte (idiom: not wholeheartedly)  \n[35,36] van harte (idiom: sincerely)"
+  },
+  {
+    "sentenceId": "nl-047",
+    "lang": "nl",
+    "source": "Claire zuchtte opnieuw. Ze balde haar vuisten en trommelde ermee op het tafelkleed.",
+    "tokens": [
+      "Claire",
+      "zuchtte",
+      "opnieuw",
+      "Ze",
+      "balde",
+      "haar",
+      "vuisten",
+      "en",
+      "trommelde",
+      "ermee",
+      "op",
+      "het",
+      "tafelkleed"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          8,
+          10
+        ],
+        "text": "trommelde...op",
+        "annotation": "separable verb: op trommelen"
+      }
+    ],
+    "raw": "[8,10] trommelde...op (separable verb: op trommelen)"
+  },
+  {
+    "sentenceId": "nl-048",
+    "lang": "nl",
+    "source": "Uiteindelijk werd het woord adoptie zelf taboe. ‘Beau is gewoon ons kind,’ zei ze. ‘Er is geen verschil.’ Op zulke momenten knikte Serge instemmend. ‘We houden net zoveel van hem als van Rick en Valerie,’ zei hij.",
+    "tokens": [
+      "Uiteindelijk",
+      "werd",
+      "het",
+      "woord",
+      "adoptie",
+      "zelf",
+      "taboe",
+      "Beau",
+      "is",
+      "gewoon",
+      "ons",
+      "kind",
+      "zei",
+      "ze",
+      "Er",
+      "is",
+      "geen",
+      "verschil",
+      "Op",
+      "zulke",
+      "momenten",
+      "knikte",
+      "Serge",
+      "instemmend",
+      "We",
+      "houden",
+      "net",
+      "zoveel",
+      "van",
+      "hem",
+      "als",
+      "van",
+      "Rick",
+      "en",
+      "Valerie",
+      "zei",
+      "hij"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          25,
+          28
+        ],
+        "text": "houden...van",
+        "annotation": "phrasal verb: love"
+      },
+      {
+        "indices": [
+          26,
+          27,
+          30
+        ],
+        "text": "net zoveel...als",
+        "annotation": "comparative construction: “as much … as”"
+      },
+      {
+        "indices": [
+          21,
+          23
+        ],
+        "text": "knikte...instemmend",
+        "annotation": "collocation: nodded in agreement"
+      }
+    ],
+    "raw": "[25,28] houden...van (phrasal verb: love)  \n[26,27,30] net zoveel...als (comparative construction: “as much … as”)  \n[21,23] knikte...instemmend (collocation: nodded in agreement)"
+  },
+  {
+    "sentenceId": "nl-049",
+    "lang": "nl",
+    "source": "Serge en Babette keken mij aan, hun beider gelaatsuitdrukking verried dat mijn vraag hen verraste. Maar dat zei nog niks, misschien waren ze verrast door de plotselinge omslag in mijn houding, een paar tellen eerder had ik ze immers nog gesommeerd om te vertrekken.",
+    "tokens": [
+      "Serge",
+      "en",
+      "Babette",
+      "keken",
+      "mij",
+      "aan",
+      "hun",
+      "beider",
+      "gelaatsuitdrukking",
+      "verried",
+      "dat",
+      "mijn",
+      "vraag",
+      "hen",
+      "verraste",
+      "Maar",
+      "dat",
+      "zei",
+      "nog",
+      "niks",
+      "misschien",
+      "waren",
+      "ze",
+      "verrast",
+      "door",
+      "de",
+      "plotselinge",
+      "omslag",
+      "in",
+      "mijn",
+      "houding",
+      "een",
+      "paar",
+      "tellen",
+      "eerder",
+      "had",
+      "ik",
+      "ze",
+      "immers",
+      "nog",
+      "gesommeerd",
+      "om",
+      "te",
+      "vertrekken"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          3,
+          5
+        ],
+        "text": "keken...aan",
+        "annotation": "separable verb: aankijken"
+      },
+      {
+        "indices": [
+          22,
+          23
+        ],
+        "text": "verrast door",
+        "annotation": "collocation: surprised by"
+      },
+      {
+        "indices": [
+          30,
+          31,
+          32,
+          33
+        ],
+        "text": "een paar tellen eerder",
+        "annotation": "phrasal construction: temporal expression"
+      },
+      {
+        "indices": [
+          40,
+          41,
+          42
+        ],
+        "text": "om te vertrekken",
+        "annotation": "phrasal construction: purpose infinitive"
+      }
+    ],
+    "raw": "[3,5] keken...aan (separable verb: aankijken)  \n[22,23] verrast door (collocation: surprised by)  \n[30,31,32,33] een paar tellen eerder (phrasal construction: temporal expression)  \n[40,41,42] om te vertrekken (phrasal construction: purpose infinitive)"
+  },
+  {
+    "sentenceId": "nl-050",
+    "lang": "nl",
+    "source": "Na die keer had ik Michel en Rick de bijnaam nog maar zelden in het openbaar horen gebruiken. Maar hij leefde kennelijk voort: hij had het tot in de telefoonlijst van Michels mobieltje gebracht.",
+    "tokens": [
+      "Na",
+      "die",
+      "keer",
+      "had",
+      "ik",
+      "Michel",
+      "en",
+      "Rick",
+      "de",
+      "bijnaam",
+      "nog",
+      "maar",
+      "zelden",
+      "in",
+      "het",
+      "openbaar",
+      "horen",
+      "gebruiken",
+      "Maar",
+      "hij",
+      "leefde",
+      "kennelijk",
+      "voort",
+      "hij",
+      "had",
+      "het",
+      "tot",
+      "in",
+      "de",
+      "telefoonlijst",
+      "van",
+      "Michels",
+      "mobieltje",
+      "gebracht"
+    ],
+    "expressions": [
+      {
+        "indices": [
+          13,
+          14,
+          15
+        ],
+        "text": "in het openbaar",
+        "annotation": "collocation: in public"
+      },
+      {
+        "indices": [
+          10,
+          11,
+          12
+        ],
+        "text": "nog maar zelden",
+        "annotation": "collocation: very rarely"
+      }
+    ],
+    "raw": "[13,14,15] in het openbaar (collocation: in public)  \n[10,11,12] nog maar zelden (collocation: very rarely)"
+  }
+]

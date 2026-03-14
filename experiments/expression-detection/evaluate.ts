@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { detectSingle, detectBatch } from './detect-expressions';
 import type { GoldEntry, ExpressionGroup, EvalMetrics } from './types';
-import type { ModelKey } from './groq';
+import type { ModelKey, ReasoningEffort } from './groq';
 
 const GOLD_PATH = join(__dirname, 'gold-set.json');
 const RESULTS_DIR = join(__dirname, 'results');
@@ -69,7 +69,8 @@ function computeMetrics(predictions: PredictionEntry[]): EvalMetrics {
 async function runSingle(
   goldEntries: GoldEntry[],
   model: ModelKey,
-  promptVersion: 'v1' | 'v2' = 'v2',
+  promptVersion: string = 'v5',
+  reasoning: ReasoningEffort = 'none',
 ): Promise<PredictionEntry[]> {
   const predictions: PredictionEntry[] = [];
 
@@ -78,7 +79,7 @@ async function runSingle(
     process.stdout.write(`  Single ${i + 1}/${goldEntries.length}...\r`);
 
     try {
-      const { expressions, raw } = await detectSingle(entry.tokens, entry.lang, model, promptVersion);
+      const { expressions, raw } = await detectSingle(entry.tokens, entry.lang, model, promptVersion as any, reasoning);
       predictions.push({
         id: entry.id,
         lang: entry.lang,
@@ -93,7 +94,7 @@ async function runSingle(
       if (err.message.includes('429')) {
         await new Promise(r => setTimeout(r, 30000));
         try {
-          const { expressions, raw } = await detectSingle(entry.tokens, entry.lang, model, promptVersion);
+          const { expressions, raw } = await detectSingle(entry.tokens, entry.lang, model, promptVersion as any, reasoning);
           predictions.push({
             id: entry.id,
             lang: entry.lang,
@@ -267,7 +268,8 @@ async function main() {
   const args = process.argv.slice(2);
   const mode = args.find(a => a.startsWith('--mode='))?.split('=')[1] || 'single';
   const model = (args.find(a => a.startsWith('--model='))?.split('=')[1] || 'gpt-oss-120b') as ModelKey;
-  const promptVersion = (args.find(a => a.startsWith('--prompt='))?.split('=')[1] || 'v4') as 'v1' | 'v2' | 'v3' | 'v4';
+  const promptVersion = args.find(a => a.startsWith('--prompt='))?.split('=')[1] || 'v5';
+  const reasoning = (args.find(a => a.startsWith('--reasoning='))?.split('=')[1] || 'none') as ReasoningEffort;
 
   // Load gold set
   let goldEntries: GoldEntry[];
@@ -279,13 +281,13 @@ async function main() {
   }
 
   console.log(`Gold set: ${goldEntries.length} entries`);
-  console.log(`Mode: ${mode}, Model: ${model}, Prompt: ${promptVersion}`);
+  console.log(`Mode: ${mode}, Model: ${model}, Prompt: ${promptVersion}, Reasoning: ${reasoning}`);
 
   mkdirSync(RESULTS_DIR, { recursive: true });
 
   let predictions: PredictionEntry[];
   if (mode === 'single') {
-    predictions = await runSingle(goldEntries, model, promptVersion);
+    predictions = await runSingle(goldEntries, model, promptVersion, reasoning);
   } else if (mode.startsWith('batch-')) {
     const batchSize = parseInt(mode.split('-')[1], 10);
     predictions = await runBatched(goldEntries, batchSize, model);
@@ -297,7 +299,7 @@ async function main() {
   const overall = computeMetrics(predictions);
 
   // Write report
-  const label = `${mode}-${promptVersion}`;
+  const label = reasoning === 'none' ? `${mode}-${promptVersion}` : `${mode}-${promptVersion}-r${reasoning}`;
   const report = formatReport(label, predictions, overall);
   const reportPath = join(RESULTS_DIR, `eval-${label}-${model}.md`);
   writeFileSync(reportPath, report);

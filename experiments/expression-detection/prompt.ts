@@ -30,15 +30,14 @@ Source (de): 0:Er 1:fing 2:an 3:zu 4:lesen
 
 [1,2] fing...an (separable verb: anfangen)`;
 
-const SYSTEM_PROMPT = `You are a linguistic analysis tool. Given a sentence with indexed tokens, identify idioms, separable verbs, and fixed multi-word units whose meaning is not obvious from the individual words.
+const SYSTEM_PROMPT = `You are a linguistic analysis tool. Given a sentence with indexed tokens, identify idioms and fixed multi-word units whose meaning is not obvious from the individual words.
 
 Types to detect:
-- Separable verbs split across the sentence (Dutch: "bel...op" = opbellen, German: "fing...an" = anfangen)
-- Idioms and fixed phrases ("op het nippertje", "non vedo l'ora", "Il y avait", "escurrir el bulto")
+- Idioms and fixed phrases ("op het nippertje", "non vedo l'ora", "Il y avait", "escurrir el bulto", "er niks wijzer van wordt")
 - Fixed collocations ("in elk geval", "de laatste tijd", "heen en weer", "à travers", "de nuevo", "in fretta", "tutt'a un tratto")
 - Compound prepositions/conjunctions ("ten spijt", "ter grootte van", "ook al", "hasta que", "debajo de", "jusqu'à ce que")
 
-Do NOT detect: compound tenses (had gelezen, avait vu), regular preposition phrases (in de kamer), adjective+noun pairs (grote ogen), or unseparated verb+preposition (kijkt naar).
+Do NOT detect: compound tenses (had gelezen, avait vu), regular preposition phrases (in de kamer), adjective+noun pairs (grote ogen), verb+preposition (kijkt naar), or separable verbs (bel...op, fing...an).
 
 Rules:
 - Output one idiom per line
@@ -49,20 +48,10 @@ Rules:
 const SINGLE_EXAMPLE = `
 
 Example:
-Source (nl): 0:Ik 1:bel 2:je 3:morgen 4:op
-
-[1,4] bel...op (separable verb: opbellen)
-
-Example:
 Source (nl): 0:Hij 1:had 2:het 3:in 4:elk 5:geval 6:op 7:het 8:nippertje 9:gered
 
 [3,4,5] in elk geval (collocation: in any case)
 [6,7,8] op het nippertje (idiom: in the nick of time)
-
-Example:
-Source (de): 0:Er 1:fing 2:an 3:zu 4:lesen
-
-[1,2] fing...an (separable verb: anfangen)
 
 Example:
 Source (fr): 0:Il 1:y 2:avait 3:de 4:temps 5:en 6:temps 7:un 8:bruit
@@ -88,9 +77,9 @@ Source (nl): 0:Hij 1:had 2:het 3:boek 4:al 5:gelezen 6:en 7:keek 8:naar 9:de 10:
 
 NONE`;
 
-export type PromptVersion = 'v1' | 'v2' | 'v3' | 'v4';
+export type PromptVersion = 'v1' | 'v2' | 'v3' | 'v4' | 'v5';
 
-export function buildSinglePrompt(tokens: string[], lang: string, version: PromptVersion = 'v4'): {
+export function buildSinglePrompt(tokens: string[], lang: string, version: PromptVersion = 'v5'): {
   system: string;
   user: string;
 } {
