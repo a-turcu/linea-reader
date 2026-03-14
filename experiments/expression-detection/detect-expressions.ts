@@ -1,5 +1,5 @@
 import { callGroq, type ModelKey } from './groq';
-import { buildSinglePrompt, buildBatchedPrompt } from './prompt';
+import { buildSinglePrompt, buildBatchedPrompt, type PromptVersion } from './prompt';
 import type { ExpressionGroup, DetectionResult } from './types';
 
 /** Parse LLM output for a single sentence into ExpressionGroups */
@@ -55,8 +55,9 @@ export async function detectSingle(
   tokens: string[],
   lang: string,
   model: ModelKey = 'gpt-oss-120b',
+  promptVersion: PromptVersion = 'v4',
 ): Promise<{ expressions: ExpressionGroup[]; raw: string }> {
-  const { system, user } = buildSinglePrompt(tokens, lang);
+  const { system, user } = buildSinglePrompt(tokens, lang, promptVersion);
   const resp = await callGroq(system, user, model);
   const expressions = parseDetectionOutput(resp.content);
   return { expressions, raw: resp.content };
