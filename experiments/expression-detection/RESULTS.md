@@ -1,69 +1,134 @@
 # Expression Detection Experiment — Results
 
 **Date:** 2026-03-14
-**Model:** Groq gpt-oss-120b
-**Gold set:** 135 sentences, 117 expressions, 5 languages
+**Model:** Groq gpt-oss-120b (temperature 0.0)
+**Gold set:** 135 sentences, 104 idiom expressions (separable verbs excluded), 5 languages (nl/de/es/it/fr)
+**Books:** Camera Obscura, Die Verwandlung, El sombrero de tres picos, I promessi sposi, Het Diner, Le tour du monde en 80 jours, Oorlogswinter
 
-## Key Finding
+## Summary
 
-**Single-sentence mode is the only viable approach.** Batching causes catastrophic recall degradation.
+LLM-based idiom detection works at ~65% precision / ~62% recall (F1 ~63%) in single-sentence mode. Batching is not viable. Reasoning effort has minimal impact except low (which hurts). The "idiom" framing with multilingual examples and concise exclusion rules performs best.
 
-## Overall Results
+## Evaluation Method
 
-| Mode | Precision | Recall | Exact Matches | API Calls |
-|------|-----------|--------|---------------|-----------|
-| **Single** | 47.4% | **77.8%** | 91/117 | 135 |
-| Batch-5 | 54.2% | 11.1% | 13/117 | 27 |
-| Batch-10 | 75.0% | 7.7% | 9/117 | 14 |
+- **Exact set matching**: predicted token indices must match gold indices exactly
+- **Partial tracking**: over-detections (predicted superset of gold) and under-detections (predicted subset) are logged but don't count toward precision/recall
+- Typical v5 run: 8 over-detections, 1 under-detection — so ~9 "almost right" predictions are counted as misses
 
-Batching reduces API calls by 5-10x but misses 89-92% of expressions. The higher precision in batched modes is an artifact — the model barely detects anything, so the few it finds are correct.
+## Experiment 1: Single vs Batched (v1 prompt)
 
-## Per-Language Results (Single Mode)
+**Question:** Can we batch multiple sentences per LLM call to reduce API costs?
 
-| Language | Precision | Recall | Expressions Found |
-|----------|-----------|--------|-------------------|
-| French | 51.7% | **90.9%** | 30/33 |
-| Dutch | 55.8% | 76.3% | 29/38 |
-| Italian | 45.5% | 74.1% | 20/27 |
-| Spanish | 35.0% | 63.6% | 7/11 |
-| German | 27.8% | 62.5% | 5/8 |
+| Mode | Precision | Recall | F1 | Exact Matches | API Calls |
+|------|-----------|--------|-----|---------------|-----------|
+| **Single** | 47.4% | **77.8%** | 59.0% | 91/117 | 135 |
+| Batch-5 | 54.2% | 11.1% | 18.6% | 13/117 | 27 |
+| Batch-10 | 75.0% | 7.7% | 14.0% | 9/117 | 14 |
 
-**French** has the best recall (90.9%) — the model reliably finds French idioms and collocations. **Dutch** and **Italian** perform well (74-76% recall). **Spanish** and **German** have lower recall (62-64%), likely due to smaller/less diverse test data (German had only 15 sentences from one book with very long paragraphs).
+**Finding:** Batching causes catastrophic recall loss (89-92% of expressions missed). Higher batch precision is an artifact — the model barely detects anything. **Single-sentence is the only viable mode.**
 
-**Precision is uniformly low (28-56%)** across all languages — the model over-detects, flagging regular verb phrases, prepositional phrases, and compound tenses as expressions when they're compositional.
+Note: this experiment used the v1 prompt with 117 gold expressions (including 13 separable verbs). Later experiments exclude separable verbs (104 expressions).
 
-## Common Failure Modes
+## Experiment 2: Prompt Iteration (v1→v5)
 
-### False Positives (low precision)
-- **Compound tenses** flagged as expressions (e.g., "had gelezen" = past perfect, not an expression)
-- **Regular prepositional phrases** (e.g., "in de kamer" = in the room)
-- **Compositional verb + preposition** (e.g., "kijkt naar" = looks at)
-- **Regular reflexive verbs** (e.g., "si sveglio" = he woke up)
-- **Adjective + noun pairs** (e.g., "grote ogen" = big eyes)
+**Question:** How does prompt framing affect precision/recall tradeoff?
 
-### False Negatives (missed expressions)
-- Some separable verbs with long distances between parts
-- Idioms embedded in complex sentence structures
-- Less common collocations
+| Version | Precision | Recall | F1 | Key Change |
+|---------|-----------|--------|-----|------------|
+| v1 | 47.4% | **77.8%** | 59.0% | Broad "expression" framing, minimal guidance |
+| v2 | 79.6% | 36.8% | 50.3% | "Idiom" framing + long exclusion list + "Be STRICT" |
+| v3 | **100%** | 28.2% | 44.0% | Same as v2 but Dutch-biased examples |
+| v4 | 66.0% | 59.8% | **62.8%** | Compact exclusions, multilingual examples |
+| v5 | 64.6% | 61.5% | 63.0% | v4 but dropped separable verbs, idiom-only focus |
 
-## Recommendation for Production
+### Key Learnings
 
-**Use single-sentence mode** for expression detection. The 47% precision means roughly half of detections are false positives, but this can be addressed by:
+1. **"Expression" → "idiom" framing improves precision** by ~20pp but costs recall. The LLM knows what idioms are and naturally excludes compositional phrases.
+2. **Explicit exclusion lists make the model too conservative.** V2's long "what NOT to detect" section and "Be STRICT" instruction crushed recall to 37%.
+3. **Multilingual examples are critical.** V3 had 100% precision but 0% Spanish recall and 3.7% Italian recall because all examples were Dutch. V4 added examples for all 5 languages and fixed this.
+4. **Compact > verbose.** A one-line exclusion rule ("Do NOT detect: compound tenses, regular prepositions, adjective+noun pairs, verb+preposition") works as well as a detailed bulleted list.
+5. **The best balance (v4/v5)** uses: idiom framing + multilingual positive examples + concise exclusion line.
 
-1. **Tightening the prompt** — add explicit rules to exclude compound tenses, regular prepositional phrases, and compositional verb+preposition combinations
-2. **Post-filtering** — programmatically remove known false positive patterns (e.g., auxiliary verb + past participle)
-3. **Confidence thresholding** — if the model can be prompted to output confidence scores, filter by threshold
+### V5 Prompt (current best)
 
-The 78% recall is good enough to meaningfully improve the alignment experience — most real expressions will be detected and grouped.
+System prompt focuses on three types: idioms/fixed phrases, fixed collocations, compound prepositions/conjunctions. One-line exclusion for compound tenses, regular prepositions, adjective+noun, verb+preposition, separable verbs. Examples for nl, fr, it, es, plus one negative example (NONE). User message: "Identify idioms in this sentence."
 
-## Cost Implications
+## Experiment 3: Reasoning Effort (v5 prompt)
 
-At ~1 API call per sentence, expression detection adds the same number of Groq calls as alignment. Given gpt-oss-120b's speed and the short prompts (source tokens only, no translation), latency should be <500ms per sentence. Running in parallel with alignment means no added wall-clock time.
+**Question:** Does enabling reasoning tokens improve detection quality?
 
-## Next Steps
+| Reasoning | Precision | Recall | F1 | Speed |
+|-----------|-----------|--------|-----|-------|
+| **none** | 64.6% | 61.5% | 63.0% | fast |
+| **low** | 60.6% | 38.5% | 47.1% | fast |
+| **medium** | 64.4% | **62.5%** | **63.4%** | moderate |
+| **high** | **76.3%** | 58.7% | 66.3% | slow (~3x) |
 
-1. Improve precision by refining the prompt with explicit exclusion rules
-2. Implement the merge algorithm in `alignmentUtils.ts`
-3. Update rendering components (`AlignedSentence.tsx`, `InterlinearSentence.tsx`) for source-side group highlighting
-4. Add `/api/detect-expressions` endpoint
-5. Wire into the two-phase translation pipeline as phase 3
+### Key Learnings
+
+1. **Low reasoning hurts badly** — recall drops to 38.5%. The model under-thinks and under-detects.
+2. **None and medium are nearly identical** — medium finds 1 more expression (65 vs 64).
+3. **High reasoning improves precision** (+12pp over none) with minimal recall loss (-3pp), giving best F1 (66.3%). But it's ~3x slower per call.
+4. **Recommendation: none or medium** for production. High is only worth it if latency isn't a concern.
+
+## Per-Language Results (v5, no reasoning)
+
+| Language | Precision | Recall | Gold Expressions | Sentences |
+|----------|-----------|--------|-----------------|-----------|
+| Dutch | 63.6% | 63.6% | 22 | 30 |
+| French | 65.4% | 65.4% | 26 | 30 |
+| Italian | 76.5% | 48.1% | 27 | 31 |
+| Spanish | 72.7% | 72.7% | 11 | 29 |
+| German | 50.0% | 37.5% | 8 | 15 |
+
+Note: German has smallest test set (15 sentences from one book with very long paragraphs), so metrics are least reliable.
+
+## Common False Positive Patterns
+
+Even with the idiom-focused prompt, the model still flags:
+- **"naar boven"** (upwards) — borderline collocation
+- **"de eerste keer"** (the first time) — adjective+noun
+- **"Dat is toch niet normaal"** — a full clause, not an idiom
+- **"er nu al"** (already) — compositional
+- **"leunde...achterover"** (leaned back) — verb+adverb, not idiomatic
+
+## Common False Negatives (Missed Idioms)
+
+- **"er niks wijzer van wordt"** (to be none the wiser) — inconsistently detected
+- **"nu eenmaal"** (just the way it is) — short, easily overlooked
+- **"uit zijn humeur raken"** (to lose one's temper) — sometimes detected, sometimes not
+- Some French collocations like **"au moment où"**, **"sans compter"**
+- Many Italian expressions underdetected (48% recall)
+
+## Production Recommendations
+
+1. **Use single-sentence mode** — batching is not viable
+2. **Use v5 prompt** with "idiom" framing and multilingual examples
+3. **Reasoning effort: none** (or medium if budget allows — marginal gain)
+4. **Model: gpt-oss-120b** on Groq — fast, cheap, adequate quality
+5. **Accept ~65% precision / ~62% recall** — false positives are mostly borderline collocations (annoying but not confusing); false negatives mean some idioms won't be grouped (invisible to user)
+6. **Run in parallel with alignment** to avoid added latency
+
+## Files
+
+```
+experiments/expression-detection/
+├── types.ts                  # Type definitions
+├── groq.ts                   # Groq API client
+├── tokenizer.ts              # Word tokenizer
+├── epub-extractor.ts         # EPUB text extraction
+├── prompt.ts                 # All prompt versions (v1-v5)
+├── detect-expressions.ts     # Detection + parsing logic
+├── detect-expressions.test.ts # Parser unit tests
+├── mine-sentences.ts         # Sentence extraction + initial detection
+├── evaluate.ts               # Gold set evaluation with metrics
+├── gold-set.json             # 135 annotated sentences, 104 idiom expressions
+└── results/                  # All evaluation reports and predictions
+    ├── eval-single-v5-*.md   # v5 evaluation reports
+    ├── predictions-*.json    # Raw predictions for analysis
+    └── mined-*.json          # Initial sentence mining results
+```
+
+## Design Spec
+
+See `docs/superpowers/specs/2026-03-13-expression-grouping-design.md` for the full design including merge algorithm, rendering changes, and production API endpoint design.
