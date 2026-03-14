@@ -102,6 +102,7 @@ async function runSingle(
             gold: entry.expressions,
             raw,
           });
+          await new Promise(r => setTimeout(r, 200));
           continue;
         } catch { /* fall through to placeholder */ }
       }
@@ -169,6 +170,7 @@ async function runBatched(
               raw: j === 0 ? raw : '(see batch leader)',
             });
           }
+          await new Promise(r => setTimeout(r, 500));
           continue;
         } catch { /* fall through to placeholders */ }
       }
