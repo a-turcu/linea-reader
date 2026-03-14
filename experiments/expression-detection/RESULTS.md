@@ -71,6 +71,27 @@ System prompt focuses on three types: idioms/fixed phrases, fixed collocations, 
 3. **High reasoning improves precision** (+12pp over none) with minimal recall loss (-3pp), giving best F1 (66.3%). But it's ~3x slower per call.
 4. **Recommendation: none or medium** for production. High is only worth it if latency isn't a concern.
 
+## Experiment 3b: Model Comparison (v5 prompt, no reasoning)
+
+**Question:** Does switching to a different LLM on Groq improve detection quality?
+
+| Model | Precision | Recall | F1 | Notes |
+|-------|-----------|--------|-----|-------|
+| **gpt-oss-120b** | **64.6%** | **61.5%** | **63.0%** | Baseline, best overall |
+| qwen3-32b | 53.4% | 59.6% | 56.3% | Decent recall, lower precision |
+| kimi-k2 | 39.3% | 46.2% | 42.5% | Mediocre across the board |
+| llama-3.3-70b | 9.5% | 24.0% | 13.6% | Flags everything, unusable |
+
+Note: qwen3-32b only supports `reasoning_effort: none | default` on Groq (low/medium/high return 400 errors), so reasoning effort tuning is not possible with this model.
+
+### Key Learnings
+
+1. **gpt-oss-120b is the clear winner** — no alternative comes close on F1.
+2. **llama-3.3-70b is unusable** for this task — 9.5% precision means it detects far too many false positives. It treats regular collocations, verb phrases, and even plain word sequences as idioms.
+3. **qwen3-32b is second-best** with competitive recall (59.6%) but 11pp lower precision than gpt-oss-120b, and no reasoning effort support limits further tuning.
+4. **kimi-k2 underperforms** on both precision and recall.
+5. **Recommendation: stick with gpt-oss-120b.** No model switch is warranted.
+
 ## Per-Language Results (v5, no reasoning)
 
 | Language | Precision | Recall | Gold Expressions | Sentences |

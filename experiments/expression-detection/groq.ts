@@ -26,6 +26,8 @@ loadEnv();
 const GROQ_MODELS = {
   'llama-3.3-70b': 'llama-3.3-70b-versatile',
   'gpt-oss-120b': 'openai/gpt-oss-120b',
+  'qwen3-32b': 'qwen/qwen3-32b',
+  'kimi-k2': 'moonshotai/kimi-k2-instruct-0905',
 } as const;
 
 export type ModelKey = keyof typeof GROQ_MODELS;
