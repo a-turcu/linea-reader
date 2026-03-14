@@ -100,6 +100,53 @@ Even with the idiom-focused prompt, the model still flags:
 - Some French collocations like **"au moment où"**, **"sans compter"**
 - Many Italian expressions underdetected (48% recall)
 
+## Experiment 4: Reverse Detection via English Translation
+
+**Question:** Does detecting idioms in the English translation and mapping back to source words via alignments outperform direct source-language detection?
+
+**Method:** Three-step pipeline:
+1. Translate each source sentence → English (llama-3.3-70b, same prompt as webapp)
+2. Align source ↔ English tokens (gpt-oss-120b, medium reasoning, same prompt as webapp)
+3. Detect idioms in English translation (gpt-oss-120b, medium reasoning)
+4. Map detected English idiom indices back to source indices via alignment pairs
+
+**Cost:** 3 API calls per sentence (translate + align + detect) vs 1 for direct detection.
+
+| Approach | Precision | Recall | F1 | API Calls/Sentence |
+|----------|-----------|--------|-----|-------------------|
+| **Direct (v5, baseline)** | 64.6% | 61.5% | **63.0%** | 1 |
+| **Reverse (English)** | 36.4% | 23.8% | **28.7%** | 3 |
+
+### Per-Language Comparison
+
+| Language | Direct F1 | Reverse F1 | Difference |
+|----------|-----------|------------|------------|
+| Dutch | 63.6% | 20.0% | -43.6pp |
+| French | 65.4% | 40.7% | -24.7pp |
+| Italian | 59.1% | 24.4% | -34.7pp |
+| Spanish | 72.7% | 21.1% | -51.6pp |
+| German | 42.9% | 25.0% | -17.9pp |
+
+### Why Reverse Detection Fails
+
+Three compounding error sources make this approach fundamentally worse:
+
+1. **Translation erases source idioms.** Many source-language idioms translate to compositional English. "wat er over is" → "what's left", "aan elkaar" → "together", "heen en weer" → untranslated (paragraph truncated). The English text simply has no idiom to detect.
+
+2. **Alignment is unreliable for non-compositional phrases.** Even when the English translation preserves the idiom ("lose his temper" for "uit zijn humeur te raken"), word-level alignment between idiomatic expressions is inherently noisy. The mapped source indices often miss words or include wrong ones.
+
+3. **Spurious English idioms inflate false positives.** The LLM detects English expressions ("join in", "quite a bit") that don't correspond to any gold source-language idiom, producing false positives that map to single or wrong source words.
+
+These errors compound multiplicatively: translation must preserve the idiom AND alignment must be correct AND English detection must find it — any failure in the chain means a miss.
+
+### Recommendation: Do Not Use
+
+**The reverse approach is not viable.** It is 3x more expensive (API calls), significantly slower, and produces dramatically worse results (F1 28.7% vs 63.0%) across all languages. Direct source-language detection is superior in every dimension.
+
+### Dataset
+
+The translated+aligned dataset is saved at `results/dataset-gold-translated.json` (133/135 entries, 2 translation failures) for potential reuse in other experiments.
+
 ## Production Recommendations
 
 1. **Use single-sentence mode** — batching is not viable
@@ -113,20 +160,29 @@ Even with the idiom-focused prompt, the model still flags:
 
 ```
 experiments/expression-detection/
-├── types.ts                  # Type definitions
-├── groq.ts                   # Groq API client
-├── tokenizer.ts              # Word tokenizer
-├── epub-extractor.ts         # EPUB text extraction
-├── prompt.ts                 # All prompt versions (v1-v5)
-├── detect-expressions.ts     # Detection + parsing logic
+├── types.ts                   # Type definitions
+├── groq.ts                    # Groq API client
+├── tokenizer.ts               # Word tokenizer
+├── epub-extractor.ts          # EPUB text extraction
+├── prompt.ts                  # Source-language prompt versions (v1-v5)
+├── prompt-reverse.ts          # English idiom detection prompt
+├── detect-expressions.ts      # Detection + parsing logic
 ├── detect-expressions.test.ts # Parser unit tests
-├── mine-sentences.ts         # Sentence extraction + initial detection
-├── evaluate.ts               # Gold set evaluation with metrics
-├── gold-set.json             # 135 annotated sentences, 104 idiom expressions
-└── results/                  # All evaluation reports and predictions
-    ├── eval-single-v5-*.md   # v5 evaluation reports
-    ├── predictions-*.json    # Raw predictions for analysis
-    └── mined-*.json          # Initial sentence mining results
+├── translate.ts               # Translation wrapper (llama-3.3-70b)
+├── translate.test.ts          # Translation parser tests
+├── align.ts                   # Alignment wrapper (gpt-oss-120b)
+├── align.test.ts              # Alignment parser tests
+├── mine-sentences.ts          # Sentence extraction + initial detection
+├── evaluate.ts                # Gold set evaluation (direct detection)
+├── prepare-dataset.ts         # Build translated+aligned dataset
+├── evaluate-reverse.ts        # Reverse detection evaluation
+├── gold-set.json              # 135 annotated sentences, 104 idiom expressions
+└── results/                   # All evaluation reports and predictions
+    ├── eval-single-v5-*.md    # v5 evaluation reports
+    ├── eval-reverse-*.md      # Reverse detection reports
+    ├── dataset-gold-translated.json  # Reusable translated+aligned dataset
+    ├── predictions-*.json     # Raw predictions for analysis
+    └── mined-*.json           # Initial sentence mining results
 ```
 
 ## Design Spec
