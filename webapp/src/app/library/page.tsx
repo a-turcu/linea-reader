@@ -24,50 +24,8 @@ import DuplicateBookDialog from './components/DuplicateBookDialog';
 import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
 import WelcomeModal from './components/WelcomeModal';
+import LibraryGreeting from './components/LibraryGreeting';
 import BookZoomTransition from '@/components/BookZoomTransition';
-
-const GREETINGS_WITH_NAME: [string, string][] = [
-  ['Hey ', ', ready to read?'],
-  ['Welcome back, ', '!'],
-  ['Good to see you, ', '.'],
-  ['Happy reading, ', '!'],
-  ['What are we reading today, ', '?'],
-  ['Pick up where you left off, ', '.'],
-  ['Your books missed you, ', '.'],
-  ['Another chapter awaits, ', '.'],
-  ['Dive back in, ', '.'],
-  ['One more page, ', '?'],
-  ["Let's keep reading, ", '.'],
-  ['New words await, ', '.'],
-  ['Time to read, ', '.'],
-  ['Every page counts, ', '.'],
-  ['The next chapter is calling, ', '.'],
-  ['Every sentence teaches something, ', '.'],
-]
-
-const GREETINGS_GENERIC = [
-  'Ready to read?',
-  'Welcome back!',
-  'Happy reading!',
-  'What are we reading today?',
-  'Pick up where you left off.',
-  'Another chapter awaits.',
-  'Dive back in.',
-  'One more page?',
-  'New words await.',
-  'Time to read.',
-  'Every page counts.',
-  'The next chapter is calling.',
-  'Every sentence teaches something.',
-]
-
-function pickGreeting(name: string | null): React.ReactNode {
-  if (name) {
-    const [before, after] = GREETINGS_WITH_NAME[Math.floor(Math.random() * GREETINGS_WITH_NAME.length)]
-    return <>{before}<span className="text-primary">{name}</span>{after}</>
-  }
-  return GREETINGS_GENERIC[Math.floor(Math.random() * GREETINGS_GENERIC.length)]
-}
 
 function ThemeToggle() {
   const { theme, setTheme } = useSettingsStore();
@@ -96,7 +54,6 @@ function LibraryContent() {
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
-  const [greeting, setGreeting] = useState<React.ReactNode | null>(null);
   const isSyncingRef = useRef(false);
 
   const searchParams = useSearchParams();
@@ -207,16 +164,6 @@ function LibraryContent() {
     getTranslationQuota().then(setQuota).catch(err =>
       console.error('Failed to fetch quota:', err)
     )
-  }, [])
-
-  useEffect(() => {
-    const supabase = createClient()
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) {
-        const name = user.user_metadata?.first_name || user.user_metadata?.full_name?.split(/\s+/)[0] || null
-        setGreeting(pickGreeting(name))
-      }
-    })
   }, [])
 
   // Resume background translation for books that were interrupted (e.g. page refresh)
@@ -739,9 +686,7 @@ function LibraryContent() {
 
       {/* Main content */}
       <main className="container mx-auto p-4">
-        {greeting && (
-          <p className="text-base-content/60 text-lg font-medium mb-4" style={{ fontFamily: 'var(--font-sora), sans-serif' }}>{greeting}</p>
-        )}
+        <LibraryGreeting />
         {books.length > 0 && (
           <div className="relative mb-6 max-w-xs">
             <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/30" />
