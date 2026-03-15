@@ -89,6 +89,7 @@ export default function PageView({
                 <OriginalContent
                   key={flatSentence.globalIdx}
                   flatSentence={flatSentence}
+                  sourceLang={sourceLang}
                 />
               ))}
             </p>
