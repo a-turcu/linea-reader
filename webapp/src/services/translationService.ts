@@ -14,7 +14,7 @@ import type {
   AlignSentencesResponse,
   SentenceForAlignment
 } from '@/types/translation';
-import { convertSimAlignToGroups, normalizeQuotes } from '@/lib/alignmentUtils';
+import { convertSimAlignToGroups, normalizeQuotes, mergeIdiomGroups } from '@/lib/alignmentUtils';
 
 // In production: set NEXT_PUBLIC_API_URL=/api (proxied through Next.js API route to RunPod)
 // In development: defaults to http://localhost:8000 (direct to local server)
@@ -967,13 +967,15 @@ export async function alignTranslations(
     if (para) {
       const sentence = para.sentences[mapping.sentenceIndex];
       // Clone sentence and add alignments
+      const alignmentGroups = convertSimAlignToGroups(
+        alignment.t4t_alignments,
+        sentence.srcTokens,
+        sentence.t4tTokens
+      );
+      const idioms = alignment.idioms ?? [];
       para.sentences[mapping.sentenceIndex] = {
         ...sentence,
-        t4tAlignments: convertSimAlignToGroups(
-          alignment.t4t_alignments,
-          sentence.srcTokens,
-          sentence.t4tTokens
-        )
+        t4tAlignments: mergeIdiomGroups(alignmentGroups, idioms),
       };
     }
   }
