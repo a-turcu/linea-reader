@@ -2,6 +2,7 @@
 
 import React, { useMemo, useCallback } from 'react';
 import { useHoverStore } from '@/store/hoverStore';
+import { useDefinitionStore } from '@/store/definitionStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
 import {
   extractPunctuation,
@@ -16,6 +17,7 @@ interface AlignedSentenceProps {
   sentenceIdx: number;
   side: 'original' | 'translation';
   blurred?: boolean;
+  sourceLang?: string;
 }
 
 function AlignedSentence({
@@ -23,7 +25,8 @@ function AlignedSentence({
   paragraphIdx,
   sentenceIdx,
   side,
-  blurred = false
+  blurred = false,
+  sourceLang,
 }: AlignedSentenceProps) {
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
   const { original, t4t, srcTokens, t4tTokens, t4tAlignments } = sentence;
@@ -181,6 +184,24 @@ function AlignedSentence({
                 className={`cursor-pointer ${highlightClass || hoverClass}`}
                 onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, idx)}
                 onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
+                onClick={() => {
+                  const group = alignmentBySourceIdx.get(idx);
+                  if (!group || !sourceLang) return;
+
+                  const sourceText = group.isIdiom
+                    ? group.sourceWords.map(i => srcTokens[i]).join(' ')
+                    : srcTokens[idx];
+                  const alignedText = group.targetWords.map(i => t4tTokens[i]).join(' ');
+
+                  useDefinitionStore.getState().requestDefinition({
+                    sourceText,
+                    alignedText,
+                    sourceLang,
+                    type: group.isIdiom ? 'expression' : 'word',
+                    sentenceContext: original,
+                    sentenceTranslation: t4t,
+                  });
+                }}
               >
                 {token}
               </span>

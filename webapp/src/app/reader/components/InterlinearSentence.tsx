@@ -2,6 +2,7 @@
 
 import React, { useRef, useState, useLayoutEffect, useEffect, useMemo, useCallback } from 'react';
 import { useHoverStore } from '@/store/hoverStore';
+import { useDefinitionStore } from '@/store/definitionStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
 import {
   extractPunctuation,
@@ -15,9 +16,10 @@ interface InterlinearSentenceProps {
   paragraphIdx: number;
   sentenceIdx: number;
   blurred?: boolean;
+  sourceLang?: string;
 }
 
-function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = false }: InterlinearSentenceProps) {
+function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = false, sourceLang }: InterlinearSentenceProps) {
   const measureRef = useRef<HTMLDivElement>(null);
   const [sourceLineGroups, setSourceLineGroups] = useState<number[][] | null>(null);
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
@@ -288,6 +290,24 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
                     className={`cursor-pointer ${highlightClass || hoverClass}`}
                     onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, srcIdx)}
                     onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
+                    onClick={() => {
+                      const group = alignmentBySourceIdx.get(srcIdx);
+                      if (!group || !sourceLang) return;
+
+                      const sourceText = group.isIdiom
+                        ? group.sourceWords.map(i => srcTokens[i]).join(' ')
+                        : srcTokens[srcIdx];
+                      const alignedText = group.targetWords.map(i => t4tTokens[i]).join(' ');
+
+                      useDefinitionStore.getState().requestDefinition({
+                        sourceText,
+                        alignedText,
+                        sourceLang,
+                        type: group.isIdiom ? 'expression' : 'word',
+                        sentenceContext: original,
+                        sentenceTranslation: t4t,
+                      });
+                    }}
                   >
                     {srcTokens[srcIdx]}
                   </span>

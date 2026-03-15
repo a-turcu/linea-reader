@@ -21,6 +21,7 @@ import PageNavigation from './PageNavigation';
 import TranslationModal from './TranslationModal';
 import TranslationProgress from './TranslationProgress';
 import ReaderTutorial from './ReaderTutorial';
+import DefinitionPanel from './DefinitionPanel';
 import { useAutoHide } from '../hooks/useAutoHide';
 import { useFullscreen } from '../hooks/useFullscreen';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -1114,12 +1115,14 @@ export default function Reader({ bookId }: ReaderProps) {
                 key={currentPage}
                 sentences={currentPageSentences}
                 isLoading={isCurrentPageLoading}
+                sourceLang={book.sourceLanguage}
               />
             ) : (
               <PageView
                 key={currentPage}
                 sentences={currentPageSentences}
                 isLoading={isCurrentPageLoading}
+                sourceLang={book.sourceLanguage}
               />
             )}
           </div>
@@ -1169,6 +1172,9 @@ export default function Reader({ bookId }: ReaderProps) {
         pageTranslationStates={pageTranslationStates}
         onTranslateRange={handleTranslateRange}
       />
+
+      {/* Definition panel */}
+      <DefinitionPanel />
     </div>
   );
 }

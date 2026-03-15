@@ -13,11 +13,13 @@ const SKELETON_WIDTHS = ['w-full', 'w-[92%]', 'w-[78%]', 'w-[95%]', 'w-[85%]', '
 interface InterlinearViewProps {
   sentences: FlattenedSentence[];
   isLoading?: boolean;
+  sourceLang?: string;
 }
 
 export default function InterlinearView({
   sentences,
   isLoading = false,
+  sourceLang,
 }: InterlinearViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
   const { translationHidden } = useReaderStore();
@@ -50,6 +52,7 @@ export default function InterlinearView({
                 key={flatSentence.globalIdx}
                 flatSentence={flatSentence}
                 translationHidden={translationHidden}
+                sourceLang={sourceLang}
               />
             ))}
           </div>
@@ -86,9 +89,11 @@ function groupByParagraph(sentences: FlattenedSentence[]): FlattenedSentence[][]
 const SentenceContent = React.memo(function SentenceContent({
   flatSentence,
   translationHidden,
+  sourceLang,
 }: {
   flatSentence: FlattenedSentence;
   translationHidden: boolean;
+  sourceLang?: string;
 }) {
   const { globalIdx, paragraphIdx, localSentenceIdx, sentence, originalText } = flatSentence;
 
@@ -119,6 +124,7 @@ const SentenceContent = React.memo(function SentenceContent({
           paragraphIdx={paragraphIdx}
           sentenceIdx={localSentenceIdx}
           blurred
+          sourceLang={sourceLang}
         />
       </div>
     );
@@ -131,6 +137,7 @@ const SentenceContent = React.memo(function SentenceContent({
         sentence={sentence}
         paragraphIdx={paragraphIdx}
         sentenceIdx={localSentenceIdx}
+        sourceLang={sourceLang}
       />
     </div>
   );
