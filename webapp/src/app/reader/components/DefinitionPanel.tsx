@@ -96,7 +96,7 @@ function ExpressionContent({ definition }: { definition: ExpressionDefinition })
 }
 
 export default function DefinitionPanel() {
-  const { isOpen, isLoading, error, definition, currentSourceText, closePanel, retryLastRequest } =
+  const { isOpen, isLoading, error, definition, currentSourceText, lastRequest, closePanel, retryLastRequest } =
     useDefinitionStore();
   const reducedMotion = useReducedMotion();
 
@@ -133,9 +133,16 @@ export default function DefinitionPanel() {
       >
         {/* Header */}
         <div className="flex items-center gap-3 px-4 py-3 border-b border-base-300 shrink-0">
-          <h2 className="flex-1 font-semibold text-base-content truncate">
-            {currentSourceText ?? ''}
-          </h2>
+          <div className="flex-1 min-w-0">
+            <h2 className="font-semibold text-base-content truncate">
+              {currentSourceText ?? ''}
+            </h2>
+            {lastRequest?.alignedText && (
+              <p className="text-xs text-base-content/50 truncate">
+                → {lastRequest.alignedText}
+              </p>
+            )}
+          </div>
           <button
             className="btn btn-ghost btn-sm btn-square"
             onClick={closePanel}
