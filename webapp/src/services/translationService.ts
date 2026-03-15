@@ -973,6 +973,18 @@ export async function alignTranslations(
         sentence.t4tTokens
       );
       const idioms = alignment.idioms ?? [];
+      if (idioms.length > 0) {
+        for (const idiom of idioms) {
+          const srcWords = idiom.indices.map(i => sentence.srcTokens[i] ?? '?').join(' ');
+          const tgtIndices = new Set<number>();
+          for (const idx of idiom.indices) {
+            const g = alignmentGroups[idx];
+            if (g) for (const t of g.targetWords) tgtIndices.add(t);
+          }
+          const tgtWords = [...tgtIndices].sort((a, b) => a - b).map(i => sentence.t4tTokens[i] ?? '?').join(' ');
+          console.log(`[idiom] "${srcWords}" (src ${idiom.indices}) → "${tgtWords}" (tgt [${[...tgtIndices].sort((a,b)=>a-b)}])`);
+        }
+      }
       para.sentences[mapping.sentenceIndex] = {
         ...sentence,
         t4tAlignments: mergeIdiomGroups(alignmentGroups, idioms),

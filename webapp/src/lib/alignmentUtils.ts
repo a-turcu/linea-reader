@@ -211,6 +211,8 @@ export function mergeIdiomGroups(
       pairInfo: allPairInfo.size > 0 ? allPairInfo : undefined,
     };
 
+    console.log(`[idiom-merge] src=[${sortedSourceWords}] → tgt=[${sortedTargetWords}] pairInfo=${allPairInfo.size} keys`, mergedGroup);
+
     for (const idx of sortedSourceWords) {
       merged[idx] = mergedGroup;
       assignedGroup.set(idx, mergedGroup);
