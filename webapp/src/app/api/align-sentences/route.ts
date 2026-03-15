@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { translationRateLimit } from '@/lib/rateLimit';
 import { alignSentencesBatch } from '@/lib/translation/llmAlign';
 import { logUsage } from '@/lib/db/usage-actions';
+import { detectIdiomsBatch } from '@/lib/translation/detectIdioms';
 import type {
   AlignSentencesRequest,
   AlignSentencesResponse,
@@ -74,20 +75,27 @@ export async function POST(request: NextRequest) {
   try {
     const startTime = performance.now();
 
-    const results = await alignSentencesBatch(
-      apiKey,
-      sentences.map(s => ({
-        srcTokens: s.src_tokens,
-        tgtTokens: s.tgt_tokens,
-        sourceLang: source_lang,
-      }))
-    );
+    const alignInput = sentences.map(s => ({
+      srcTokens: s.src_tokens,
+      tgtTokens: s.tgt_tokens,
+      sourceLang: source_lang,
+    }));
+
+    const idiomInput = sentences.map(s => ({
+      srcTokens: s.src_tokens,
+      sourceLang: source_lang,
+    }));
+
+    const [results, idiomResults] = await Promise.all([
+      alignSentencesBatch(apiKey, alignInput),
+      detectIdiomsBatch(apiKey, idiomInput),
+    ]);
 
     const totalMs = performance.now() - startTime;
     const avgMs = Math.round(totalMs / sentences.length);
 
     console.log(
-      `LLM alignment done: ${sentences.length} sentences in ${Math.round(totalMs)}ms (${avgMs}ms/sent)${logContext}`
+      `LLM alignment + idiom detection done: ${sentences.length} sentences in ${Math.round(totalMs)}ms (${avgMs}ms/sent)${logContext}`
     );
 
     // Aggregate usage across all sentence alignments
@@ -119,6 +127,7 @@ export async function POST(request: NextRequest) {
       alignments: results.map((r, i) => ({
         original: sentences[i].original,
         t4t_alignments: r.alignment,
+        idioms: idiomResults[i],
       })),
       timing: {
         llm_ms: Math.round(totalMs),

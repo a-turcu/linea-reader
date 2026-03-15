@@ -138,6 +138,91 @@ export function normalizeQuotes(str: string): string {
 const normalizeForMatching = normalizeQuotes;
 
 /**
+ * Merge idiom groups into alignment groups.
+ * For each detected idiom, creates a single merged AlignmentGroup
+ * covering all source words and their union of target words,
+ * overwriting the original per-word groups.
+ */
+export function mergeIdiomGroups(
+  groups: AlignmentGroup[],
+  idioms: { indices: number[] }[],
+): AlignmentGroup[] {
+  if (idioms.length === 0) return groups;
+
+  // Copy the sparse array (don't mutate input)
+  const merged = [...groups];
+
+  // Track which indices have already been merged (for overlapping idioms)
+  const assignedGroup = new Map<number, AlignmentGroup>();
+
+  // Find max groupId for assigning new ids
+  let maxGroupId = 0;
+  for (const g of merged) {
+    if (g && g.groupId > maxGroupId) maxGroupId = g.groupId;
+  }
+
+  for (const idiom of idioms) {
+    // Check if any index in this idiom was already assigned to a merged group
+    let existingGroup: AlignmentGroup | undefined;
+    for (const idx of idiom.indices) {
+      const assigned = assignedGroup.get(idx);
+      if (assigned) {
+        existingGroup = assigned;
+        break;
+      }
+    }
+
+    // Collect all source indices (including existing group's if overlapping)
+    const allSourceIndices = new Set(idiom.indices);
+    if (existingGroup) {
+      for (const idx of existingGroup.sourceWords) {
+        allSourceIndices.add(idx);
+      }
+    }
+
+    // Collect union of target words and pairInfo from all constituent groups
+    const allTargetWords = new Set<number>();
+    const allPairInfo = new Map<string, AlignmentPairInfo>();
+
+    if (existingGroup) {
+      for (const tgt of existingGroup.targetWords) allTargetWords.add(tgt);
+      if (existingGroup.pairInfo) {
+        for (const [k, v] of existingGroup.pairInfo) allPairInfo.set(k, v);
+      }
+    }
+
+    for (const idx of idiom.indices) {
+      const group = merged[idx];
+      if (!group || group === existingGroup) continue;
+      for (const tgt of group.targetWords) allTargetWords.add(tgt);
+      if (group.pairInfo) {
+        for (const [k, v] of group.pairInfo) allPairInfo.set(k, v);
+      }
+    }
+
+    const sortedSourceWords = [...allSourceIndices].sort((a, b) => a - b);
+    const sortedTargetWords = [...allTargetWords].sort((a, b) => a - b);
+
+    const mergedGroup: AlignmentGroup = {
+      sourceWords: sortedSourceWords,
+      targetWords: sortedTargetWords,
+      groupId: existingGroup ? existingGroup.groupId : ++maxGroupId,
+      isIdiom: true,
+      pairInfo: allPairInfo.size > 0 ? allPairInfo : undefined,
+    };
+
+    console.log(`[idiom-merge] src=[${sortedSourceWords}] → tgt=[${sortedTargetWords}] pairInfo=${allPairInfo.size} keys`, mergedGroup);
+
+    for (const idx of sortedSourceWords) {
+      merged[idx] = mergedGroup;
+      assignedGroup.set(idx, mergedGroup);
+    }
+  }
+
+  return merged;
+}
+
+/**
  * Extract punctuation positions from original text
  * Returns punctuation that appears before first token, before each token, and after each token
  *

@@ -1,0 +1,5476 @@
+[
+  {
+    "id": "nl-co-001",
+    "lang": "nl",
+    "source": "“Dan mot je je beurt afwachten,” zei de moeder.",
+    "tokens": [
+      "Dan",
+      "mot",
+      "je",
+      "je",
+      "beurt",
+      "afwachten",
+      "zei",
+      "de",
+      "moeder"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "nl-co-002",
+    "lang": "nl",
+    "source": "“Wel neen!” zei de heer Witse.",
+    "tokens": [
+      "Wel",
+      "neen",
+      "zei",
+      "de",
+      "heer",
+      "Witse"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "Wel neen",
+        "annotation": "idiom: firm refusal"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "Wel neen",
+        "type": "idiom",
+        "meaning": "emphatic refusal: 'well no!'"
+      }
+    ],
+    "raw": "[0,1] Wel neen (idiom: firm refusal)"
+  },
+  {
+    "id": "nl-co-003",
+    "lang": "nl",
+    "source": "“Zie je der hier nogal?” vraagt hij verder.",
+    "tokens": [
+      "Zie",
+      "je",
+      "der",
+      "hier",
+      "nogal",
+      "vraagt",
+      "hij",
+      "verder"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "nl-oo-001",
+    "lang": "nl",
+    "source": "Met een vlammetje hoop ter grootte van een glimworm liep Michiel naar huis. Daar zat zijn moeder op een keukenstoel niks te doen. De commandant had haar niet te woord willen staan.",
+    "tokens": [
+      "Met",
+      "een",
+      "vlammetje",
+      "hoop",
+      "ter",
+      "grootte",
+      "van",
+      "een",
+      "glimworm",
+      "liep",
+      "Michiel",
+      "naar",
+      "huis",
+      "Daar",
+      "zat",
+      "zijn",
+      "moeder",
+      "op",
+      "een",
+      "keukenstoel",
+      "niks",
+      "te",
+      "doen",
+      "De",
+      "commandant",
+      "had",
+      "haar",
+      "niet",
+      "te",
+      "woord",
+      "willen",
+      "staan"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          4,
+          5,
+          6
+        ],
+        "text": "ter grootte van",
+        "annotation": "compound preposition: of the size of"
+      },
+      {
+        "indices": [
+          20,
+          21,
+          22
+        ],
+        "text": "niks te doen",
+        "annotation": "collocation: nothing to do"
+      },
+      {
+        "indices": [
+          28,
+          29,
+          30,
+          31
+        ],
+        "text": "te woord willen staan",
+        "annotation": "idiom: to address someone"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          4,
+          5,
+          6
+        ],
+        "text": "ter grootte van",
+        "type": "phrasal_construction",
+        "meaning": "the size of"
+      },
+      {
+        "indices": [
+          28,
+          29,
+          30,
+          31
+        ],
+        "text": "te woord...staan",
+        "type": "idiom",
+        "meaning": "to speak to someone (te woord staan)"
+      }
+    ],
+    "raw": "[4,5,6] ter grootte van (compound preposition: of the size of)  \n[20,21,22] niks te doen (collocation: nothing to do)  \n[28,29,30,31] te woord willen staan (idiom: to address someone)"
+  },
+  {
+    "id": "nl-oo-003",
+    "lang": "nl",
+    "source": "'Erica heeft niks verraden. Ze is er trouwens pas later bijgekomen.'",
+    "tokens": [
+      "Erica",
+      "heeft",
+      "niks",
+      "verraden",
+      "Ze",
+      "is",
+      "er",
+      "trouwens",
+      "pas",
+      "later",
+      "bijgekomen"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          8,
+          9
+        ],
+        "text": "pas later",
+        "annotation": "collocation: only later"
+      }
+    ],
+    "gold": [],
+    "raw": "[8,9] pas later (collocation: only later)"
+  },
+  {
+    "id": "nl-oo-005",
+    "lang": "nl",
+    "source": "'Weet je dan geeneens dat ze Bertus gisteren weggehaald hebben?'",
+    "tokens": [
+      "Weet",
+      "je",
+      "dan",
+      "geeneens",
+      "dat",
+      "ze",
+      "Bertus",
+      "gisteren",
+      "weggehaald",
+      "hebben"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "nl-oo-006",
+    "lang": "nl",
+    "source": "De commandant begon, al zijn bewondering voor de adel ten spijt, uit zijn humeur te raken.",
+    "tokens": [
+      "De",
+      "commandant",
+      "begon",
+      "al",
+      "zijn",
+      "bewondering",
+      "voor",
+      "de",
+      "adel",
+      "ten",
+      "spijt",
+      "uit",
+      "zijn",
+      "humeur",
+      "te",
+      "raken"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          9,
+          10
+        ],
+        "text": "ten spijt",
+        "annotation": "compound preposition: despite"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          9,
+          10
+        ],
+        "text": "ten spijt",
+        "type": "phrasal_construction",
+        "meaning": "in spite of"
+      },
+      {
+        "indices": [
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "text": "uit zijn humeur te raken",
+        "type": "idiom",
+        "meaning": "to lose one's temper"
+      }
+    ],
+    "raw": "[9,10] ten spijt (compound preposition: despite)"
+  },
+  {
+    "id": "nl-oo-013",
+    "lang": "nl",
+    "source": "Erica ging op een omgekeerde, verroeste emmer zitten. Michiel bleef heen en weer lopen.",
+    "tokens": [
+      "Erica",
+      "ging",
+      "op",
+      "een",
+      "omgekeerde",
+      "verroeste",
+      "emmer",
+      "zitten",
+      "Michiel",
+      "bleef",
+      "heen",
+      "en",
+      "weer",
+      "lopen"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          10,
+          11,
+          12
+        ],
+        "text": "heen en weer",
+        "annotation": "collocation: back and forth"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          10,
+          11,
+          12
+        ],
+        "text": "heen en weer",
+        "type": "collocation",
+        "meaning": "back and forth"
+      }
+    ],
+    "raw": "[10,11,12] heen en weer (collocation: back and forth)"
+  },
+  {
+    "id": "nl-oo-016",
+    "lang": "nl",
+    "source": "Hij haalt de vier stukken brief uit wat er over is van de enveloppe, strijkt ze glad en past ze aan elkaar. Dit staat er:",
+    "tokens": [
+      "Hij",
+      "haalt",
+      "de",
+      "vier",
+      "stukken",
+      "brief",
+      "uit",
+      "wat",
+      "er",
+      "over",
+      "is",
+      "van",
+      "de",
+      "enveloppe",
+      "strijkt",
+      "ze",
+      "glad",
+      "en",
+      "past",
+      "ze",
+      "aan",
+      "elkaar",
+      "Dit",
+      "staat",
+      "er"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          7,
+          8,
+          9,
+          10
+        ],
+        "text": "wat er over is",
+        "annotation": "idiom: what is left"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          7,
+          8,
+          9,
+          10
+        ],
+        "text": "wat er over is",
+        "type": "idiom",
+        "meaning": "what is left"
+      },
+      {
+        "indices": [
+          20,
+          21
+        ],
+        "text": "aan elkaar",
+        "type": "collocation",
+        "meaning": "together"
+      }
+    ],
+    "raw": "[7,8,9,10] wat er over is (idiom: what is left)"
+  },
+  {
+    "id": "nl-oo-023",
+    "lang": "nl",
+    "source": "'Ik heb maar vijf minuten werk hier,' zei Schafter. 'Als je even wacht, rijd ik met je terug.'",
+    "tokens": [
+      "Ik",
+      "heb",
+      "maar",
+      "vijf",
+      "minuten",
+      "werk",
+      "hier",
+      "zei",
+      "Schafter",
+      "Als",
+      "je",
+      "even",
+      "wacht",
+      "rijd",
+      "ik",
+      "met",
+      "je",
+      "terug"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          11,
+          12
+        ],
+        "text": "even wacht",
+        "annotation": "collocation: wait a moment"
+      }
+    ],
+    "gold": [],
+    "raw": "[11,12] even wacht (collocation: wait a moment)"
+  },
+  {
+    "id": "nl-oo-030",
+    "lang": "nl",
+    "source": "Zo waren ze naar de Vlank gemarcheerd. Onderweg hadden ze geen kans gekregen om ervandoor te gaan, omdat een van de bewakers steeds op hen lette. Misschien vermoedde hij iets. Daarom moesten ze met hun ontvluchtingspoging wachten tot ze in het kamp waren. Voorlopig was het gelukt. Voor hoe lang?",
+    "tokens": [
+      "Zo",
+      "waren",
+      "ze",
+      "naar",
+      "de",
+      "Vlank",
+      "gemarcheerd",
+      "Onderweg",
+      "hadden",
+      "ze",
+      "geen",
+      "kans",
+      "gekregen",
+      "om",
+      "ervandoor",
+      "te",
+      "gaan",
+      "omdat",
+      "een",
+      "van",
+      "de",
+      "bewakers",
+      "steeds",
+      "op",
+      "hen",
+      "lette",
+      "Misschien",
+      "vermoedde",
+      "hij",
+      "iets",
+      "Daarom",
+      "moesten",
+      "ze",
+      "met",
+      "hun",
+      "ontvluchtingspoging",
+      "wachten",
+      "tot",
+      "ze",
+      "in",
+      "het",
+      "kamp",
+      "waren",
+      "Voorlopig",
+      "was",
+      "het",
+      "gelukt",
+      "Voor",
+      "hoe",
+      "lang"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          14,
+          15,
+          16
+        ],
+        "text": "ervandoor te gaan",
+        "annotation": "idiom: to run away"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          14,
+          15,
+          16
+        ],
+        "text": "ervandoor te gaan",
+        "type": "idiom",
+        "meaning": "to run away/escape (ervandoor gaan)"
+      }
+    ],
+    "raw": "[14,15,16] ervandoor te gaan (idiom: to run away)"
+  },
+  {
+    "id": "nl-oo-032",
+    "lang": "nl",
+    "source": "'Hij zou je misschien niet geloven. Ik zal proberen het briefje zo te schrijven dat iemand die mij niet kent er niks wijzer van wordt.'",
+    "tokens": [
+      "Hij",
+      "zou",
+      "je",
+      "misschien",
+      "niet",
+      "geloven",
+      "Ik",
+      "zal",
+      "proberen",
+      "het",
+      "briefje",
+      "zo",
+      "te",
+      "schrijven",
+      "dat",
+      "iemand",
+      "die",
+      "mij",
+      "niet",
+      "kent",
+      "er",
+      "niks",
+      "wijzer",
+      "van",
+      "wordt"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          20,
+          21,
+          22,
+          23,
+          24
+        ],
+        "text": "er niks wijzer van wordt",
+        "annotation": "idiom: doesn’t become any wiser"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          20,
+          21,
+          22,
+          23,
+          24
+        ],
+        "text": "er niks wijzer van wordt",
+        "type": "idiom",
+        "meaning": "to be none the wiser"
+      }
+    ],
+    "raw": "[20,21,22,23,24] er niks wijzer van wordt (idiom: doesn’t become any wiser)"
+  },
+  {
+    "id": "nl-oo-036",
+    "lang": "nl",
+    "source": "'Hij probeerde te ontsnappen,' legde Michiel uit.",
+    "tokens": [
+      "Hij",
+      "probeerde",
+      "te",
+      "ontsnappen",
+      "legde",
+      "Michiel",
+      "uit"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "nl-oo-037",
+    "lang": "nl",
+    "source": "'Ben van Hierden. Mijn zogenaamde oom. Al sinds jaar en dag een dikke vriend van mijn ouders. Ik zal hem mijn leven lang niet meer met oom aanspreken.'",
+    "tokens": [
+      "Ben",
+      "van",
+      "Hierden",
+      "Mijn",
+      "zogenaamde",
+      "oom",
+      "Al",
+      "sinds",
+      "jaar",
+      "en",
+      "dag",
+      "een",
+      "dikke",
+      "vriend",
+      "van",
+      "mijn",
+      "ouders",
+      "Ik",
+      "zal",
+      "hem",
+      "mijn",
+      "leven",
+      "lang",
+      "niet",
+      "meer",
+      "met",
+      "oom",
+      "aanspreken"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "text": "Al sinds jaar en dag",
+        "annotation": "collocation: for a long time"
+      },
+      {
+        "indices": [
+          20,
+          21,
+          22
+        ],
+        "text": "mijn leven lang",
+        "annotation": "collocation: for the rest of one’s life"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "text": "Al sinds jaar en dag",
+        "type": "idiom",
+        "meaning": "for a very long time"
+      },
+      {
+        "indices": [
+          20,
+          21,
+          22
+        ],
+        "text": "mijn leven lang",
+        "type": "collocation",
+        "meaning": "for one's whole life"
+      }
+    ],
+    "raw": "[6,7,8,9,10] Al sinds jaar en dag (collocation: for a long time)  \n[20,21,22] mijn leven lang (collocation: for the rest of one’s life)"
+  },
+  {
+    "id": "nl-oo-045",
+    "lang": "nl",
+    "source": "'Mijn vader heeft nu eenmaal altijd het laatste woord,' zei hij.",
+    "tokens": [
+      "Mijn",
+      "vader",
+      "heeft",
+      "nu",
+      "eenmaal",
+      "altijd",
+      "het",
+      "laatste",
+      "woord",
+      "zei",
+      "hij"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          3,
+          4
+        ],
+        "text": "nu eenmaal",
+        "annotation": "collocation: simply/just"
+      },
+      {
+        "indices": [
+          6,
+          7,
+          8
+        ],
+        "text": "het laatste woord",
+        "annotation": "idiom: the final say"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          3,
+          4
+        ],
+        "text": "nu eenmaal",
+        "type": "idiom",
+        "meaning": "just the way things are; inevitably"
+      },
+      {
+        "indices": [
+          6,
+          7,
+          8
+        ],
+        "text": "het laatste woord",
+        "type": "collocation",
+        "meaning": "the last word / the final say"
+      }
+    ],
+    "raw": "[3,4] nu eenmaal (collocation: simply/just)  \n[6,7,8] het laatste woord (idiom: the final say)"
+  },
+  {
+    "id": "nl-oo-047",
+    "lang": "nl",
+    "source": "Michiel liet de knijpkat rusten en lichtte het verduisteringsgordijn op. Een inktzwart gat.",
+    "tokens": [
+      "Michiel",
+      "liet",
+      "de",
+      "knijpkat",
+      "rusten",
+      "en",
+      "lichtte",
+      "het",
+      "verduisteringsgordijn",
+      "op",
+      "Een",
+      "inktzwart",
+      "gat"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "nl-oo-049",
+    "lang": "nl",
+    "source": "'Da's beter dan helder. We kunnen geen vorst gebruiken, ook al heb je twee dekens meegebracht. Houden we het zo?'",
+    "tokens": [
+      "Da's",
+      "beter",
+      "dan",
+      "helder",
+      "We",
+      "kunnen",
+      "geen",
+      "vorst",
+      "gebruiken",
+      "ook",
+      "al",
+      "heb",
+      "je",
+      "twee",
+      "dekens",
+      "meegebracht",
+      "Houden",
+      "we",
+      "het",
+      "zo"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          9,
+          10
+        ],
+        "text": "ook al",
+        "annotation": "compound conjunction: even though"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          9,
+          10
+        ],
+        "text": "ook al",
+        "type": "phrasal_construction",
+        "meaning": "even though"
+      }
+    ],
+    "raw": "[9,10] ook al (compound conjunction: even though)"
+  },
+  {
+    "id": "nl-oo-050",
+    "lang": "nl",
+    "source": "'Donnerwetter,' vloekte de officier. Achter de balustrade van een balkon had hij een glimp gezien van de barones met een geweer. 'Dit kost u het leven,' brulde hij naar boven.",
+    "tokens": [
+      "Donnerwetter",
+      "vloekte",
+      "de",
+      "officier",
+      "Achter",
+      "de",
+      "balustrade",
+      "van",
+      "een",
+      "balkon",
+      "had",
+      "hij",
+      "een",
+      "glimp",
+      "gezien",
+      "van",
+      "de",
+      "barones",
+      "met",
+      "een",
+      "geweer",
+      "Dit",
+      "kost",
+      "u",
+      "het",
+      "leven",
+      "brulde",
+      "hij",
+      "naar",
+      "boven"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          21,
+          22,
+          23,
+          24,
+          25
+        ],
+        "text": "Dit kost u het leven",
+        "type": "idiom",
+        "meaning": "this will cost you your life"
+      }
+    ],
+    "raw": "NONE"
+  },
+  {
+    "id": "nl-hd-002",
+    "lang": "nl",
+    "source": "De rector keek mij aan. Ik zag iets in zijn blik wat ik er nog niet eerder in had gezien: iets neutraals, of eerder iets nietszeggends, iets wat net zo nietszeggend was als zijn visgraatpak. Tegelijkertijd leunde hij weer achterover, maar verder dan de eerste keer.",
+    "tokens": [
+      "De",
+      "rector",
+      "keek",
+      "mij",
+      "aan",
+      "Ik",
+      "zag",
+      "iets",
+      "in",
+      "zijn",
+      "blik",
+      "wat",
+      "ik",
+      "er",
+      "nog",
+      "niet",
+      "eerder",
+      "in",
+      "had",
+      "gezien",
+      "iets",
+      "neutraals",
+      "of",
+      "eerder",
+      "iets",
+      "nietszeggends",
+      "iets",
+      "wat",
+      "net",
+      "zo",
+      "nietszeggend",
+      "was",
+      "als",
+      "zijn",
+      "visgraatpak",
+      "Tegelijkertijd",
+      "leunde",
+      "hij",
+      "weer",
+      "achterover",
+      "maar",
+      "verder",
+      "dan",
+      "de",
+      "eerste",
+      "keer"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          28,
+          29,
+          32
+        ],
+        "text": "net zo...als",
+        "type": "phrasal_construction",
+        "meaning": "just as...as"
+      }
+    ],
+    "raw": "ERROR: Groq API returned empty content"
+  },
+  {
+    "id": "nl-hd-003",
+    "lang": "nl",
+    "source": "'Waarom komt Michel nooit bij zijn moeder op bezoek? Hoe lang ligt Claire er nu al? Dat is toch niet normaal, een zoon die zijn moeder niet zou willen zien.'",
+    "tokens": [
+      "Waarom",
+      "komt",
+      "Michel",
+      "nooit",
+      "bij",
+      "zijn",
+      "moeder",
+      "op",
+      "bezoek",
+      "Hoe",
+      "lang",
+      "ligt",
+      "Claire",
+      "er",
+      "nu",
+      "al",
+      "Dat",
+      "is",
+      "toch",
+      "niet",
+      "normaal",
+      "een",
+      "zoon",
+      "die",
+      "zijn",
+      "moeder",
+      "niet",
+      "zou",
+      "willen",
+      "zien"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          7,
+          8
+        ],
+        "text": "op bezoek",
+        "type": "collocation",
+        "meaning": "on a visit; visiting"
+      }
+    ],
+    "raw": "ERROR: Groq API returned empty content"
+  },
+  {
+    "id": "nl-hd-007",
+    "lang": "nl",
+    "source": "'Ik heb het ook meegemaakt. Toen ik zelf nog voor de klas stond. Het is een heel akelig gevoel. Het slaat het fundament weg onder alles. Onder alles waar je in geloofde. Is dat een beetje wat je nu doormaakt, Paul? Geloof je er nog wel in?'",
+    "tokens": [
+      "Ik",
+      "heb",
+      "het",
+      "ook",
+      "meegemaakt",
+      "Toen",
+      "ik",
+      "zelf",
+      "nog",
+      "voor",
+      "de",
+      "klas",
+      "stond",
+      "Het",
+      "is",
+      "een",
+      "heel",
+      "akelig",
+      "gevoel",
+      "Het",
+      "slaat",
+      "het",
+      "fundament",
+      "weg",
+      "onder",
+      "alles",
+      "Onder",
+      "alles",
+      "waar",
+      "je",
+      "in",
+      "geloofde",
+      "Is",
+      "dat",
+      "een",
+      "beetje",
+      "wat",
+      "je",
+      "nu",
+      "doormaakt",
+      "Paul",
+      "Geloof",
+      "je",
+      "er",
+      "nog",
+      "wel",
+      "in"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          9,
+          10,
+          11,
+          12
+        ],
+        "text": "voor de klas stond",
+        "type": "collocation",
+        "meaning": "to stand in front of the class (be a teacher)"
+      }
+    ],
+    "raw": "ERROR: Groq API returned empty content"
+  },
+  {
+    "id": "nl-hd-009",
+    "lang": "nl",
+    "source": "'Ik weet niet,' zei ze, 'maar ik heb de laatste tijd de indruk dat Michel raar doet. Of niet raar, maar anders dan normaal. Afstandelijk. Vind jij dat ook?'",
+    "tokens": [
+      "Ik",
+      "weet",
+      "niet",
+      "zei",
+      "ze",
+      "maar",
+      "ik",
+      "heb",
+      "de",
+      "laatste",
+      "tijd",
+      "de",
+      "indruk",
+      "dat",
+      "Michel",
+      "raar",
+      "doet",
+      "Of",
+      "niet",
+      "raar",
+      "maar",
+      "anders",
+      "dan",
+      "normaal",
+      "Afstandelijk",
+      "Vind",
+      "jij",
+      "dat",
+      "ook"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          8,
+          9,
+          10
+        ],
+        "text": "de laatste tijd",
+        "annotation": "collocation: recently"
+      },
+      {
+        "indices": [
+          21,
+          22,
+          23
+        ],
+        "text": "anders dan normaal",
+        "annotation": "collocation: unusual"
+      },
+      {
+        "indices": [
+          17,
+          18
+        ],
+        "text": "Of niet",
+        "annotation": "compound conjunction: or not"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          8,
+          9,
+          10
+        ],
+        "text": "de laatste tijd",
+        "type": "collocation",
+        "meaning": "lately"
+      },
+      {
+        "indices": [
+          21,
+          22,
+          23
+        ],
+        "text": "anders dan normaal",
+        "type": "collocation",
+        "meaning": "different from normal; unusual"
+      }
+    ],
+    "raw": "[8,9,10] de laatste tijd (collocation: recently)  \n[21,22,23] anders dan normaal (collocation: unusual)  \n[17,18] Of niet (compound conjunction: or not)"
+  },
+  {
+    "id": "nl-hd-011",
+    "lang": "nl",
+    "source": "Michel keek me ernstig aan; ik had mijn woorden voorzichtig gekozen, omdat ik hem niet nogmaals aan het huilen wilde brengen. Maar zijn ogen waren al bijna droog, hij luisterde aandachtig en knikte toen langzaam met zijn hoofd.",
+    "tokens": [
+      "Michel",
+      "keek",
+      "me",
+      "ernstig",
+      "aan",
+      "ik",
+      "had",
+      "mijn",
+      "woorden",
+      "voorzichtig",
+      "gekozen",
+      "omdat",
+      "ik",
+      "hem",
+      "niet",
+      "nogmaals",
+      "aan",
+      "het",
+      "huilen",
+      "wilde",
+      "brengen",
+      "Maar",
+      "zijn",
+      "ogen",
+      "waren",
+      "al",
+      "bijna",
+      "droog",
+      "hij",
+      "luisterde",
+      "aandachtig",
+      "en",
+      "knikte",
+      "toen",
+      "langzaam",
+      "met",
+      "zijn",
+      "hoofd"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          16,
+          17,
+          18
+        ],
+        "text": "aan het huilen",
+        "type": "phrasal_construction",
+        "meaning": "crying (progressive: aan het + infinitive)"
+      }
+    ],
+    "raw": "ERROR: Groq API returned empty content"
+  },
+  {
+    "id": "nl-hd-015",
+    "lang": "nl",
+    "source": "'Pas veel later verschenen de eerste onaangepaste negers in speelfilms,' zei Claire. 'Negers met baseballpetjes en patserige auto's: gewelddadige negers uit de slechtere buurten. Maar ze waren wel zichzelf. Ze waren in elk geval geen slap aftreksel van de blanken meer.'",
+    "tokens": [
+      "Pas",
+      "veel",
+      "later",
+      "verschenen",
+      "de",
+      "eerste",
+      "onaangepaste",
+      "negers",
+      "in",
+      "speelfilms",
+      "zei",
+      "Claire",
+      "Negers",
+      "met",
+      "baseballpetjes",
+      "en",
+      "patserige",
+      "auto",
+      "s",
+      "gewelddadige",
+      "negers",
+      "uit",
+      "de",
+      "slechtere",
+      "buurten",
+      "Maar",
+      "ze",
+      "waren",
+      "wel",
+      "zichzelf",
+      "Ze",
+      "waren",
+      "in",
+      "elk",
+      "geval",
+      "geen",
+      "slap",
+      "aftreksel",
+      "van",
+      "de",
+      "blanken",
+      "meer"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          32,
+          33,
+          34
+        ],
+        "text": "in elk geval",
+        "annotation": "collocation: in any case"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          32,
+          33,
+          34
+        ],
+        "text": "in elk geval",
+        "type": "idiom",
+        "meaning": "in any case"
+      }
+    ],
+    "raw": "[32,33,34] in elk geval (collocation: in any case)"
+  },
+  {
+    "id": "nl-hd-016",
+    "lang": "nl",
+    "source": "'O, dat is interessant,' zei Claire. 'Je houdt nog opties open. Ik dacht dat het voor jou allemaal al vaststond. Voor ons allemaal.'",
+    "tokens": [
+      "O",
+      "dat",
+      "is",
+      "interessant",
+      "zei",
+      "Claire",
+      "Je",
+      "houdt",
+      "nog",
+      "opties",
+      "open",
+      "Ik",
+      "dacht",
+      "dat",
+      "het",
+      "voor",
+      "jou",
+      "allemaal",
+      "al",
+      "vaststond",
+      "Voor",
+      "ons",
+      "allemaal"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "nl-hd-020",
+    "lang": "nl",
+    "source": "Waarschijnlijk had Serge 'Ik vind het gewoon discriminerend' willen zeggen, maar had hij dit op het nippertje ingeslikt.",
+    "tokens": [
+      "Waarschijnlijk",
+      "had",
+      "Serge",
+      "Ik",
+      "vind",
+      "het",
+      "gewoon",
+      "discriminerend",
+      "willen",
+      "zeggen",
+      "maar",
+      "had",
+      "hij",
+      "dit",
+      "op",
+      "het",
+      "nippertje",
+      "ingeslikt"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          14,
+          15,
+          16
+        ],
+        "text": "op het nippertje",
+        "annotation": "idiom: just in time"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          14,
+          15,
+          16
+        ],
+        "text": "op het nippertje",
+        "type": "idiom",
+        "meaning": "just in the nick of time; barely"
+      }
+    ],
+    "raw": "[14,15,16] op het nippertje (idiom: just in time)"
+  },
+  {
+    "id": "nl-hd-021",
+    "lang": "nl",
+    "source": "'Nee,' zei Babette. 'Dat wil zeggen…' Haar ogen zochten steun bij mijn broer. 'Ik heb haar nog wel gesproken, vanmiddag.'",
+    "tokens": [
+      "Nee",
+      "zei",
+      "Babette",
+      "Dat",
+      "wil",
+      "zeggen",
+      "Haar",
+      "ogen",
+      "zochten",
+      "steun",
+      "bij",
+      "mijn",
+      "broer",
+      "Ik",
+      "heb",
+      "haar",
+      "nog",
+      "wel",
+      "gesproken",
+      "vanmiddag"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          3,
+          4,
+          5
+        ],
+        "text": "Dat wil zeggen",
+        "annotation": "idiom: that means"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          3,
+          4,
+          5
+        ],
+        "text": "Dat wil zeggen",
+        "type": "idiom",
+        "meaning": "that is to say"
+      }
+    ],
+    "raw": "[3,4,5] Dat wil zeggen (idiom: that means)"
+  },
+  {
+    "id": "nl-hd-023",
+    "lang": "nl",
+    "source": "Nadat hij tussen de struiken aan de overzijde uit het zicht was verdwenen, vroeg Claire: 'Hoe lang wist je het al?'",
+    "tokens": [
+      "Nadat",
+      "hij",
+      "tussen",
+      "de",
+      "struiken",
+      "aan",
+      "de",
+      "overzijde",
+      "uit",
+      "het",
+      "zicht",
+      "was",
+      "verdwenen",
+      "vroeg",
+      "Claire",
+      "Hoe",
+      "lang",
+      "wist",
+      "je",
+      "het",
+      "al"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          8,
+          9,
+          10
+        ],
+        "text": "uit het zicht",
+        "type": "collocation",
+        "meaning": "out of sight"
+      }
+    ],
+    "raw": "NONE"
+  },
+  {
+    "id": "nl-hd-025",
+    "lang": "nl",
+    "source": "'Daarom wilde ik ook bij elkaar komen,' zei Serge. 'Om gezamenlijk te bespreken hoe we het gaan doen.'",
+    "tokens": [
+      "Daarom",
+      "wilde",
+      "ik",
+      "ook",
+      "bij",
+      "elkaar",
+      "komen",
+      "zei",
+      "Serge",
+      "Om",
+      "gezamenlijk",
+      "te",
+      "bespreken",
+      "hoe",
+      "we",
+      "het",
+      "gaan",
+      "doen"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          4,
+          5,
+          6
+        ],
+        "text": "bij elkaar komen",
+        "annotation": "collocation: to get together"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          4,
+          5,
+          6
+        ],
+        "text": "bij elkaar komen",
+        "type": "collocation",
+        "meaning": "to come together; to meet"
+      }
+    ],
+    "raw": "[4,5,6] bij elkaar komen (collocation: to get together)"
+  },
+  {
+    "id": "de-004",
+    "lang": "de",
+    "source": "»Sie hat tausendmal recht,« sagte der Vater für sich. Die Mutter, die noch immer nicht genug Atem finden konnte, fing mit einem irrsinnigen Ausdruck der Augen dumpf in die vorgehaltene Hand zu husten an.",
+    "tokens": [
+      "Sie",
+      "hat",
+      "tausendmal",
+      "recht",
+      "sagte",
+      "der",
+      "Vater",
+      "für",
+      "sich",
+      "Die",
+      "Mutter",
+      "die",
+      "noch",
+      "immer",
+      "nicht",
+      "genug",
+      "Atem",
+      "finden",
+      "konnte",
+      "fing",
+      "mit",
+      "einem",
+      "irrsinnigen",
+      "Ausdruck",
+      "der",
+      "Augen",
+      "dumpf",
+      "in",
+      "die",
+      "vorgehaltene",
+      "Hand",
+      "zu",
+      "husten",
+      "an"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          7,
+          8
+        ],
+        "text": "für sich",
+        "type": "collocation",
+        "meaning": "to oneself"
+      },
+      {
+        "indices": [
+          12,
+          13
+        ],
+        "text": "noch immer",
+        "type": "collocation",
+        "meaning": "still"
+      }
+    ],
+    "raw": "ERROR: Groq API returned empty content"
+  },
+  {
+    "id": "de-005",
+    "lang": "de",
+    "source": "COPYRIGHT KURT WOLFF VERLAG • LEIPZIG. 1917",
+    "tokens": [
+      "COPYRIGHT",
+      "KURT",
+      "WOLFF",
+      "VERLAG",
+      "LEIPZIG",
+      "1917"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "de-008",
+    "lang": "de",
+    "source": "Title: Die Verwandlung",
+    "tokens": [
+      "Title",
+      "Die",
+      "Verwandlung"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "de-011",
+    "lang": "de",
+    "source": "»Wenn er uns verstünde,« sagte der Vater halb fragend; die Schwester schüttelte aus dem Weinen heraus heftig die Hand zum Zeichen, daß daran nicht zu denken sei.",
+    "tokens": [
+      "Wenn",
+      "er",
+      "uns",
+      "verstünde",
+      "sagte",
+      "der",
+      "Vater",
+      "halb",
+      "fragend",
+      "die",
+      "Schwester",
+      "schüttelte",
+      "aus",
+      "dem",
+      "Weinen",
+      "heraus",
+      "heftig",
+      "die",
+      "Hand",
+      "zum",
+      "Zeichen",
+      "daß",
+      "daran",
+      "nicht",
+      "zu",
+      "denken",
+      "sei"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          19,
+          20
+        ],
+        "text": "zum Zeichen",
+        "annotation": "collocation: as a sign"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          19,
+          20
+        ],
+        "text": "zum Zeichen",
+        "type": "collocation",
+        "meaning": "as a sign"
+      }
+    ],
+    "raw": "[19,20] zum Zeichen (collocation: as a sign)"
+  },
+  {
+    "id": "de-012",
+    "lang": "de",
+    "source": "»Wenn er uns verstünde,« wiederholte der Vater und nahm durch Schließen der Augen die Überzeugung der Schwester von der Unmöglichkeit dessen in sich auf, »dann wäre vielleicht ein Übereinkommen mit ihm möglich. Aber so –«",
+    "tokens": [
+      "Wenn",
+      "er",
+      "uns",
+      "verstünde",
+      "wiederholte",
+      "der",
+      "Vater",
+      "und",
+      "nahm",
+      "durch",
+      "Schließen",
+      "der",
+      "Augen",
+      "die",
+      "Überzeugung",
+      "der",
+      "Schwester",
+      "von",
+      "der",
+      "Unmöglichkeit",
+      "dessen",
+      "in",
+      "sich",
+      "auf",
+      "dann",
+      "wäre",
+      "vielleicht",
+      "ein",
+      "Übereinkommen",
+      "mit",
+      "ihm",
+      "möglich",
+      "Aber",
+      "so"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "de-013",
+    "lang": "de",
+    "source": "»Kind,« sagte der Vater mitleidig und mit auffallendem Verständnis, »was sollen wir aber tun?«",
+    "tokens": [
+      "Kind",
+      "sagte",
+      "der",
+      "Vater",
+      "mitleidig",
+      "und",
+      "mit",
+      "auffallendem",
+      "Verständnis",
+      "was",
+      "sollen",
+      "wir",
+      "aber",
+      "tun"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "de-014",
+    "lang": "de",
+    "source": "Da öffnete sich die Tür des Schlafzimmers, und Herr Samsa erschien in seiner Livree, an einem Arm seine Frau, am anderen seine Tochter. Alle waren ein wenig verweint; Grete drückte bisweilen ihr Gesicht an den Arm des Vaters.",
+    "tokens": [
+      "Da",
+      "öffnete",
+      "sich",
+      "die",
+      "Tür",
+      "des",
+      "Schlafzimmers",
+      "und",
+      "Herr",
+      "Samsa",
+      "erschien",
+      "in",
+      "seiner",
+      "Livree",
+      "an",
+      "einem",
+      "Arm",
+      "seine",
+      "Frau",
+      "am",
+      "anderen",
+      "seine",
+      "Tochter",
+      "Alle",
+      "waren",
+      "ein",
+      "wenig",
+      "verweint",
+      "Grete",
+      "drückte",
+      "bisweilen",
+      "ihr",
+      "Gesicht",
+      "an",
+      "den",
+      "Arm",
+      "des",
+      "Vaters"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          25,
+          26
+        ],
+        "text": "ein wenig",
+        "type": "collocation",
+        "meaning": "a little"
+      }
+    ],
+    "raw": "NONE"
+  },
+  {
+    "id": "de-015",
+    "lang": "de",
+    "source": "Die Schwester zuckte nur die Achseln zum Zeichen der Ratlosigkeit, die sie nun während des Weinens im Gegensatz zu ihrer früheren Sicherheit ergriffen hatte.",
+    "tokens": [
+      "Die",
+      "Schwester",
+      "zuckte",
+      "nur",
+      "die",
+      "Achseln",
+      "zum",
+      "Zeichen",
+      "der",
+      "Ratlosigkeit",
+      "die",
+      "sie",
+      "nun",
+      "während",
+      "des",
+      "Weinens",
+      "im",
+      "Gegensatz",
+      "zu",
+      "ihrer",
+      "früheren",
+      "Sicherheit",
+      "ergriffen",
+      "hatte"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          2,
+          4,
+          5
+        ],
+        "text": "zuckte die Achseln",
+        "annotation": "idiom: to shrug"
+      },
+      {
+        "indices": [
+          16,
+          17,
+          18
+        ],
+        "text": "im Gegensatz zu",
+        "annotation": "compound preposition: in contrast to"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          16,
+          17,
+          18
+        ],
+        "text": "im Gegensatz zu",
+        "type": "phrasal_construction",
+        "meaning": "in contrast to"
+      },
+      {
+        "indices": [
+          2,
+          4,
+          5
+        ],
+        "text": "zuckte...die Achseln",
+        "type": "collocation",
+        "meaning": "to shrug one's shoulders (die Achseln zucken)"
+      }
+    ],
+    "raw": "[2,4,5] zuckte die Achseln (idiom: to shrug)  \n[16,17,18] im Gegensatz zu (compound preposition: in contrast to)"
+  },
+  {
+    "id": "de-001",
+    "lang": "de",
+    "source": "GEDRUCKT BEI DIETSCH & BRÜCKNER • WEIMAR",
+    "tokens": [
+      "GEDRUCKT",
+      "BEI",
+      "DIETSCH",
+      "BRÜCKNER",
+      "WEIMAR"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "de-003",
+    "lang": "de",
+    "source": "VON FRANZ KAFKA",
+    "tokens": [
+      "VON",
+      "FRANZ",
+      "KAFKA"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "de-006",
+    "lang": "de",
+    "source": "BÜCHEREI »DER JÜNGSTE TAG« BAND 22/23",
+    "tokens": [
+      "BÜCHEREI",
+      "DER",
+      "JÜNGSTE",
+      "TAG",
+      "BAND",
+      "22",
+      "23"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          1,
+          2,
+          3
+        ],
+        "text": "der jüngste Tag",
+        "annotation": "idiom: the final day / day of judgement"
+      }
+    ],
+    "gold": [],
+    "raw": "[1,2,3] der jüngste Tag (idiom: the final day / day of judgement)"
+  },
+  {
+    "id": "de-007",
+    "lang": "de",
+    "source": "KURT WOLFF VERLAG LEIPZIG",
+    "tokens": [
+      "KURT",
+      "WOLFF",
+      "VERLAG",
+      "LEIPZIG"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "de-010",
+    "lang": "de",
+    "source": "Author: Franz Kafka",
+    "tokens": [
+      "Author",
+      "Franz",
+      "Kafka"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-002",
+    "lang": "es",
+    "source": "—¡Yo entraré delante! (exclamó el Alcalde de monterilla). ¡Para algo soy la Autoridad!—Sígueme, 94-5 Toñuelo, y V., sená Frasquita, espérese a la puerta hasta que yo la llame.",
+    "tokens": [
+      "Yo",
+      "entraré",
+      "delante",
+      "exclamó",
+      "el",
+      "Alcalde",
+      "de",
+      "monterilla",
+      "Para",
+      "algo",
+      "soy",
+      "la",
+      "Autoridad",
+      "Sígueme",
+      "94-5",
+      "Toñuelo",
+      "y",
+      "V",
+      "sená",
+      "Frasquita",
+      "espérese",
+      "a",
+      "la",
+      "puerta",
+      "hasta",
+      "que",
+      "yo",
+      "la",
+      "llame"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          24,
+          25
+        ],
+        "text": "hasta que",
+        "annotation": "compound conjunction: until"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          24,
+          25
+        ],
+        "text": "hasta que",
+        "type": "phrasal_construction",
+        "meaning": "until"
+      }
+    ],
+    "raw": "[24,25] hasta que (compound conjunction: until)"
+  },
+  {
+    "id": "es-005",
+    "lang": "es",
+    "source": "—Has pensado muy bien... (contestó el Molinero). 124-10 Pero tú, entretanto, vas a hacerme otro favor, y es dar a los pobres los colchones y ropa de nuestra cama, y ponerla toda de nuevo.—¡Yo no me acuesto donde ha sudado aquel bicho venenoso!",
+    "tokens": [
+      "Has",
+      "pensado",
+      "muy",
+      "bien",
+      "contestó",
+      "el",
+      "Molinero",
+      "124-10",
+      "Pero",
+      "tú",
+      "entretanto",
+      "vas",
+      "a",
+      "hacerme",
+      "otro",
+      "favor",
+      "y",
+      "es",
+      "dar",
+      "a",
+      "los",
+      "pobres",
+      "los",
+      "colchones",
+      "y",
+      "ropa",
+      "de",
+      "nuestra",
+      "cama",
+      "y",
+      "ponerla",
+      "toda",
+      "de",
+      "nuevo",
+      "Yo",
+      "no",
+      "me",
+      "acuesto",
+      "donde",
+      "ha",
+      "sudado",
+      "aquel",
+      "bicho",
+      "venenoso"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          32,
+          33
+        ],
+        "text": "de nuevo",
+        "annotation": "collocation: again"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          32,
+          33
+        ],
+        "text": "de nuevo",
+        "type": "collocation",
+        "meaning": "again; anew"
+      }
+    ],
+    "raw": "[32,33] de nuevo (collocation: again)"
+  },
+  {
+    "id": "es-022",
+    "lang": "es",
+    "source": "morder, v. a., to bite; no se mordió la lengua, 2, 4, was not mealy-mouthed, was not abashed.",
+    "tokens": [
+      "morder",
+      "v",
+      "a",
+      "to",
+      "bite",
+      "no",
+      "se",
+      "mordió",
+      "la",
+      "lengua",
+      "2",
+      "4",
+      "was",
+      "not",
+      "mealy-mouthed",
+      "was",
+      "not",
+      "abashed"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "text": "se mordió la lengua",
+        "annotation": "idiom: to bite one's tongue, i.e., to say something you shouldn't"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "text": "no se mordió la lengua",
+        "type": "idiom",
+        "meaning": "didn't bite one's tongue; spoke freely"
+      }
+    ],
+    "raw": "[6,7,8,9] se mordió la lengua (idiom: to bite one's tongue, i.e., to say something you shouldn't)"
+  },
+  {
+    "id": "es-026",
+    "lang": "es",
+    "source": "—¡No me digas más!... ¡No me digas más!...",
+    "tokens": [
+      "No",
+      "me",
+      "digas",
+      "más",
+      "No",
+      "me",
+      "digas",
+      "más"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1,
+          2
+        ],
+        "text": "No me digas",
+        "annotation": "idiom: expression of surprise, “you don’t say!”"
+      },
+      {
+        "indices": [
+          4,
+          5,
+          6
+        ],
+        "text": "No me digas",
+        "annotation": "idiom: expression of surprise, “you don’t say!”"
+      }
+    ],
+    "gold": [],
+    "raw": "[0,1,2] No me digas (idiom: expression of surprise, “you don’t say!”)  \n[4,5,6] No me digas (idiom: expression of surprise, “you don’t say!”)"
+  },
+  {
+    "id": "es-027",
+    "lang": "es",
+    "source": "—Por último: procure Usía escurrir el bulto antes del amanecer.—Ahora amanece a las seis...",
+    "tokens": [
+      "Por",
+      "último",
+      "procure",
+      "Usía",
+      "escurrir",
+      "el",
+      "bulto",
+      "antes",
+      "del",
+      "amanecer",
+      "Ahora",
+      "amanece",
+      "a",
+      "las",
+      "seis"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "Por último",
+        "annotation": "collocation: finally, lastly"
+      },
+      {
+        "indices": [
+          4,
+          5,
+          6
+        ],
+        "text": "escurrir el bulto",
+        "annotation": "idiom: to dodge responsibility / to pass the buck"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "Por último",
+        "type": "collocation",
+        "meaning": "finally; lastly"
+      },
+      {
+        "indices": [
+          4,
+          5,
+          6
+        ],
+        "text": "escurrir el bulto",
+        "type": "idiom",
+        "meaning": "to dodge responsibility; to slip away"
+      }
+    ],
+    "raw": "[0,1] Por último (collocation: finally, lastly)  \n[4,5,6] escurrir el bulto (idiom: to dodge responsibility / to pass the buck)"
+  },
+  {
+    "id": "es-030",
+    "lang": "es",
+    "source": "—¿Quieres que vaya yo a la ciudad (cuchicheó la navarra), y le dé aviso al Corregidor de lo que nos sucede?... 58-20",
+    "tokens": [
+      "Quieres",
+      "que",
+      "vaya",
+      "yo",
+      "a",
+      "la",
+      "ciudad",
+      "cuchicheó",
+      "la",
+      "navarra",
+      "y",
+      "le",
+      "dé",
+      "aviso",
+      "al",
+      "Corregidor",
+      "de",
+      "lo",
+      "que",
+      "nos",
+      "sucede",
+      "58-20"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          12,
+          13
+        ],
+        "text": "dé aviso",
+        "type": "collocation",
+        "meaning": "to give notice/warning (dar aviso)"
+      }
+    ],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-041",
+    "lang": "es",
+    "source": "debajo de, prep., under, beneath.",
+    "tokens": [
+      "debajo",
+      "de",
+      "prep",
+      "under",
+      "beneath"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "debajo de",
+        "annotation": "compound preposition: under"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "debajo de",
+        "type": "phrasal_construction",
+        "meaning": "under; beneath (compound preposition)"
+      }
+    ],
+    "raw": "[0,1] debajo de (compound preposition: under)"
+  },
+  {
+    "id": "es-044",
+    "lang": "es",
+    "source": "hasta que, conj., until.",
+    "tokens": [
+      "hasta",
+      "que",
+      "conj",
+      "until"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "hasta que",
+        "annotation": "compound preposition/conjunction: until"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "hasta que",
+        "type": "phrasal_construction",
+        "meaning": "until (compound conjunction)"
+      }
+    ],
+    "raw": "[0,1] hasta que (compound preposition/conjunction: until)"
+  },
+  {
+    "id": "es-046",
+    "lang": "es",
+    "source": "Eran las dos de una tarde de Octubre.",
+    "tokens": [
+      "Eran",
+      "las",
+      "dos",
+      "de",
+      "una",
+      "tarde",
+      "de",
+      "Octubre"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-047",
+    "lang": "es",
+    "source": "El loro dio en aquel momento un chillido. 34-20",
+    "tokens": [
+      "El",
+      "loro",
+      "dio",
+      "en",
+      "aquel",
+      "momento",
+      "un",
+      "chillido",
+      "34-20"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          3,
+          4,
+          5
+        ],
+        "text": "en aquel momento",
+        "annotation": "collocation: at that moment"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          3,
+          4,
+          5
+        ],
+        "text": "en aquel momento",
+        "type": "collocation",
+        "meaning": "at that moment"
+      }
+    ],
+    "raw": "[3,4,5] en aquel momento (collocation: at that moment)"
+  },
+  {
+    "id": "es-048",
+    "lang": "es",
+    "source": "—¡Peor que peor! ¡Serán dos niñas!... Hazme el favor de decirme sus nombres.",
+    "tokens": [
+      "Peor",
+      "que",
+      "peor",
+      "Serán",
+      "dos",
+      "niñas",
+      "Hazme",
+      "el",
+      "favor",
+      "de",
+      "decirme",
+      "sus",
+      "nombres"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "text": "Hazme el favor de",
+        "annotation": "idiom: please / do me a favor of"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1,
+          2
+        ],
+        "text": "Peor que peor",
+        "type": "idiom",
+        "meaning": "worse and worse; from bad to worse"
+      },
+      {
+        "indices": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "text": "Hazme el favor de",
+        "type": "idiom",
+        "meaning": "do me the favor of; please"
+      }
+    ],
+    "raw": "[6,7,8,9] Hazme el favor de (idiom: please / do me a favor of)"
+  },
+  {
+    "id": "es-001",
+    "lang": "es",
+    "source": "aconsejar, v. a., to counsel, to advise.",
+    "tokens": [
+      "aconsejar",
+      "v",
+      "a",
+      "to",
+      "counsel",
+      "to",
+      "advise"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-006",
+    "lang": "es",
+    "source": "baile, m., dance.",
+    "tokens": [
+      "baile",
+      "m",
+      "dance"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-008",
+    "lang": "es",
+    "source": "pecado, m., sin.",
+    "tokens": [
+      "pecado",
+      "m",
+      "sin"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-009",
+    "lang": "es",
+    "source": "vulgar, adj., common.",
+    "tokens": [
+      "vulgar",
+      "adj",
+      "common"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-010",
+    "lang": "es",
+    "source": "ronda, f., round, patrol, 51, 11.",
+    "tokens": [
+      "ronda",
+      "f",
+      "round",
+      "patrol",
+      "51",
+      "11"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-011",
+    "lang": "es",
+    "source": "consejo, m., counsel, advice.",
+    "tokens": [
+      "consejo",
+      "m",
+      "counsel",
+      "advice"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-015",
+    "lang": "es",
+    "source": "Francia, f., France.",
+    "tokens": [
+      "Francia",
+      "f",
+      "France"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-019",
+    "lang": "es",
+    "source": "Cleveland, December, 1906.",
+    "tokens": [
+      "Cleveland",
+      "December",
+      "1906"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-028",
+    "lang": "es",
+    "source": "cuarenta, adj. num., forty.",
+    "tokens": [
+      "cuarenta",
+      "adj",
+      "num",
+      "forty"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-034",
+    "lang": "es",
+    "source": "texto, m., text.",
+    "tokens": [
+      "texto",
+      "m",
+      "text"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-036",
+    "lang": "es",
+    "source": "realismo, m., realism.",
+    "tokens": [
+      "realismo",
+      "m",
+      "realism"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-038",
+    "lang": "es",
+    "source": "montaña, f., mountain.",
+    "tokens": [
+      "montaña",
+      "f",
+      "mountain"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-040",
+    "lang": "es",
+    "source": "muerto, ta, adj., dead.",
+    "tokens": [
+      "muerto",
+      "ta",
+      "adj",
+      "dead"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-043",
+    "lang": "es",
+    "source": "tabaco, m., tobacco.",
+    "tokens": [
+      "tabaco",
+      "m",
+      "tobacco"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "it-002",
+    "lang": "it",
+    "source": "«Sì, bravo; dello stufato.»",
+    "tokens": [
+      "Sì",
+      "bravo",
+      "dello",
+      "stufato"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "it-003",
+    "lang": "it",
+    "source": "—Prepotenti! birboni!—pensò Renzo:—questi non sono i superiori. «Via,» disse poi, nascondendo a stento l'agitazione crescente, «via, ditemi chi è.»",
+    "tokens": [
+      "Prepotenti",
+      "birboni",
+      "pensò",
+      "Renzo",
+      "questi",
+      "non",
+      "sono",
+      "i",
+      "superiori",
+      "Via",
+      "disse",
+      "poi",
+      "nascondendo",
+      "a",
+      "stento",
+      "l'agitazione",
+      "crescente",
+      "via",
+      "ditemi",
+      "chi",
+      "è"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          13,
+          14
+        ],
+        "text": "a stento",
+        "annotation": "collocation: barely"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          13,
+          14
+        ],
+        "text": "a stento",
+        "type": "collocation",
+        "meaning": "barely; with difficulty"
+      }
+    ],
+    "raw": "[13,14] a stento (collocation: barely)"
+  },
+  {
+    "id": "it-004",
+    "lang": "it",
+    "source": "«Ho odiato anch'io: io, che t'ho ripreso per un pensiero, per una parola, l'uomo ch'io odiavo cordialmente, che odiavo da gran tempo, io l'ho ucciso.»",
+    "tokens": [
+      "Ho",
+      "odiato",
+      "anch'io",
+      "io",
+      "che",
+      "t'ho",
+      "ripreso",
+      "per",
+      "un",
+      "pensiero",
+      "per",
+      "una",
+      "parola",
+      "l'uomo",
+      "ch'io",
+      "odiavo",
+      "cordialmente",
+      "che",
+      "odiavo",
+      "da",
+      "gran",
+      "tempo",
+      "io",
+      "l'ho",
+      "ucciso"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          19,
+          20,
+          21
+        ],
+        "text": "da gran tempo",
+        "annotation": "collocation: for a long time"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          19,
+          20,
+          21
+        ],
+        "text": "da gran tempo",
+        "type": "collocation",
+        "meaning": "for a long time"
+      }
+    ],
+    "raw": "[19,20,21] da gran tempo (collocation: for a long time)"
+  },
+  {
+    "id": "it-006",
+    "lang": "it",
+    "source": "«A rivederci, Lucia...! e anche lei, dunque, quella buona signora,» disse Renzo, non trovando parole che significassero quello che sentiva.",
+    "tokens": [
+      "A",
+      "rivederci",
+      "Lucia",
+      "e",
+      "anche",
+      "lei",
+      "dunque",
+      "quella",
+      "buona",
+      "signora",
+      "disse",
+      "Renzo",
+      "non",
+      "trovando",
+      "parole",
+      "che",
+      "significassero",
+      "quello",
+      "che",
+      "sentiva"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "A rivederci",
+        "annotation": "idiom: goodbye"
+      },
+      {
+        "indices": [
+          12,
+          13,
+          14
+        ],
+        "text": "non trovando parole",
+        "annotation": "idiom: being at a loss for words"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "A rivederci",
+        "type": "idiom",
+        "meaning": "goodbye"
+      }
+    ],
+    "raw": "[0,1] A rivederci (idiom: goodbye)  \n[12,13,14] non trovando parole (idiom: being at a loss for words)"
+  },
+  {
+    "id": "it-007",
+    "lang": "it",
+    "source": "«Da chi vuol farvi del bene,» rispondeva la vecchia, «da un gran.... Fortunati quelli a cui vuol far del bene. Buon per voi, buon per voi. Non abbiate paura, state allegra, chè m'ha comandato di farvi coraggio. Glielo direte, eh? che v'ho fatto coraggio?»",
+    "tokens": [
+      "Da",
+      "chi",
+      "vuol",
+      "farvi",
+      "del",
+      "bene",
+      "rispondeva",
+      "la",
+      "vecchia",
+      "da",
+      "un",
+      "gran",
+      "Fortunati",
+      "quelli",
+      "a",
+      "cui",
+      "vuol",
+      "far",
+      "del",
+      "bene",
+      "Buon",
+      "per",
+      "voi",
+      "buon",
+      "per",
+      "voi",
+      "Non",
+      "abbiate",
+      "paura",
+      "state",
+      "allegra",
+      "chè",
+      "m'ha",
+      "comandato",
+      "di",
+      "farvi",
+      "coraggio",
+      "Glielo",
+      "direte",
+      "eh",
+      "che",
+      "v'ho",
+      "fatto",
+      "coraggio"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          3,
+          4,
+          5
+        ],
+        "text": "farvi del bene",
+        "type": "collocation",
+        "meaning": "to do you good (fare del bene)"
+      },
+      {
+        "indices": [
+          35,
+          36
+        ],
+        "text": "farvi coraggio",
+        "type": "idiom",
+        "meaning": "to encourage you (fare coraggio)"
+      },
+      {
+        "indices": [
+          41,
+          42,
+          43
+        ],
+        "text": "v'ho fatto coraggio",
+        "type": "idiom",
+        "meaning": "I gave you courage (fare coraggio)"
+      }
+    ],
+    "raw": "NONE"
+  },
+  {
+    "id": "it-008",
+    "lang": "it",
+    "source": "«Scappano, eh? il signor curato e la compagnia,» disse il sarto.",
+    "tokens": [
+      "Scappano",
+      "eh",
+      "il",
+      "signor",
+      "curato",
+      "e",
+      "la",
+      "compagnia",
+      "disse",
+      "il",
+      "sarto"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "it-009",
+    "lang": "it",
+    "source": "«Cosa pensate di fare?»",
+    "tokens": [
+      "Cosa",
+      "pensate",
+      "di",
+      "fare"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "it-010",
+    "lang": "it",
+    "source": "«Se vai domani, vengo anch'io,» disse un terzo; poi un altro, poi un altro.",
+    "tokens": [
+      "Se",
+      "vai",
+      "domani",
+      "vengo",
+      "anch'io",
+      "disse",
+      "un",
+      "terzo",
+      "poi",
+      "un",
+      "altro",
+      "poi",
+      "un",
+      "altro"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "it-013",
+    "lang": "it",
+    "source": "«Per sua bontà.»",
+    "tokens": [
+      "Per",
+      "sua",
+      "bontà"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1,
+          2
+        ],
+        "text": "Per sua bontà",
+        "annotation": "idiom: please / if you would be so kind"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1,
+          2
+        ],
+        "text": "Per sua bontà",
+        "type": "idiom",
+        "meaning": "out of his/her kindness; please (polite formula)"
+      }
+    ],
+    "raw": "[0,1,2] Per sua bontà (idiom: please / if you would be so kind)"
+  },
+  {
+    "id": "it-014",
+    "lang": "it",
+    "source": "«Sarà,» disse il cugino: «ma il padre.... come si chiama il padre?»",
+    "tokens": [
+      "Sarà",
+      "disse",
+      "il",
+      "cugino",
+      "ma",
+      "il",
+      "padre",
+      "come",
+      "si",
+      "chiama",
+      "il",
+      "padre"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          7,
+          8,
+          9
+        ],
+        "text": "come si chiama",
+        "type": "idiom",
+        "meaning": "what is (someone's) name"
+      }
+    ],
+    "raw": "NONE"
+  },
+  {
+    "id": "it-015",
+    "lang": "it",
+    "source": "«Che volete, bravo giovine?»",
+    "tokens": [
+      "Che",
+      "volete",
+      "bravo",
+      "giovine"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "it-016",
+    "lang": "it",
+    "source": "«Dico che costui è un appaltatore di delitti, un disperato, che tiene corrispondenza co' disperati più furiosi, e che può esser mandato....»",
+    "tokens": [
+      "Dico",
+      "che",
+      "costui",
+      "è",
+      "un",
+      "appaltatore",
+      "di",
+      "delitti",
+      "un",
+      "disperato",
+      "che",
+      "tiene",
+      "corrispondenza",
+      "co",
+      "disperati",
+      "più",
+      "furiosi",
+      "e",
+      "che",
+      "può",
+      "esser",
+      "mandato"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          11,
+          12
+        ],
+        "text": "tiene corrispondenza",
+        "annotation": "collocation: to correspond"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          11,
+          12
+        ],
+        "text": "tiene corrispondenza",
+        "type": "collocation",
+        "meaning": "to keep correspondence (tenere corrispondenza)"
+      }
+    ],
+    "raw": "[11,12] tiene corrispondenza (collocation: to correspond)"
+  },
+  {
+    "id": "it-017",
+    "lang": "it",
+    "source": "«Dio sa quant'è che non avete mangiato!»",
+    "tokens": [
+      "Dio",
+      "sa",
+      "quant'è",
+      "che",
+      "non",
+      "avete",
+      "mangiato"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "Dio sa",
+        "annotation": "idiom: only God knows"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "Dio sa",
+        "type": "idiom",
+        "meaning": "God knows"
+      }
+    ],
+    "raw": "[0,1] Dio sa (idiom: only God knows)"
+  },
+  {
+    "id": "it-018",
+    "lang": "it",
+    "source": "«Tornate pure a casa; e abbiate giudizio,» riprese il notaio.",
+    "tokens": [
+      "Tornate",
+      "pure",
+      "a",
+      "casa",
+      "e",
+      "abbiate",
+      "giudizio",
+      "riprese",
+      "il",
+      "notaio"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          5,
+          6
+        ],
+        "text": "abbiate giudizio",
+        "annotation": "idiom: be sensible, use your judgement"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          5,
+          6
+        ],
+        "text": "abbiate giudizio",
+        "type": "idiom",
+        "meaning": "be sensible; use good judgment"
+      }
+    ],
+    "raw": "[5,6] abbiate giudizio (idiom: be sensible, use your judgement)"
+  },
+  {
+    "id": "it-020",
+    "lang": "it",
+    "source": "«Or bene,» gli disse il bravo, all'orecchio, ma in tono solenne di comando, «questo matrimonio non s'ha da fare, nè domani, nè mai.»",
+    "tokens": [
+      "Or",
+      "bene",
+      "gli",
+      "disse",
+      "il",
+      "bravo",
+      "all'orecchio",
+      "ma",
+      "in",
+      "tono",
+      "solenne",
+      "di",
+      "comando",
+      "questo",
+      "matrimonio",
+      "non",
+      "s'ha",
+      "da",
+      "fare",
+      "nè",
+      "domani",
+      "nè",
+      "mai"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "Or bene",
+        "type": "idiom",
+        "meaning": "well then"
+      },
+      {
+        "indices": [
+          15,
+          16,
+          17,
+          18
+        ],
+        "text": "non s'ha da fare",
+        "type": "idiom",
+        "meaning": "must not be done; is not to happen"
+      },
+      {
+        "indices": [
+          19,
+          21
+        ],
+        "text": "nè...nè",
+        "type": "phrasal_construction",
+        "meaning": "neither...nor"
+      }
+    ],
+    "raw": "ERROR: Groq API returned empty content"
+  },
+  {
+    "id": "it-021",
+    "lang": "it",
+    "source": "«Tu vedi laggiù quella carrozza!» le disse il signore.",
+    "tokens": [
+      "Tu",
+      "vedi",
+      "laggiù",
+      "quella",
+      "carrozza",
+      "le",
+      "disse",
+      "il",
+      "signore"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "it-022",
+    "lang": "it",
+    "source": "«Sì, che lo credo.»",
+    "tokens": [
+      "Sì",
+      "che",
+      "lo",
+      "credo"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "it-023",
+    "lang": "it",
+    "source": "«Un po' di luogo,» aggiungeva subito: «vengo per condurlo in prigione, per dargli il giusto gastigo che si merita:» e soggiungeva sottovoce «si es culpable.» Chinandosi poi innanzi verso il cocchiere, gli diceva in fretta: «adelante, Pedro, si puedes.»",
+    "tokens": [
+      "Un",
+      "po",
+      "di",
+      "luogo",
+      "aggiungeva",
+      "subito",
+      "vengo",
+      "per",
+      "condurlo",
+      "in",
+      "prigione",
+      "per",
+      "dargli",
+      "il",
+      "giusto",
+      "gastigo",
+      "che",
+      "si",
+      "merita",
+      "e",
+      "soggiungeva",
+      "sottovoce",
+      "si",
+      "es",
+      "culpable",
+      "Chinandosi",
+      "poi",
+      "innanzi",
+      "verso",
+      "il",
+      "cocchiere",
+      "gli",
+      "diceva",
+      "in",
+      "fretta",
+      "adelante",
+      "Pedro",
+      "si",
+      "puedes"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          33,
+          34
+        ],
+        "text": "in fretta",
+        "annotation": "collocation: quickly"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1,
+          2
+        ],
+        "text": "Un po' di",
+        "type": "collocation",
+        "meaning": "a little of (un po' di)"
+      },
+      {
+        "indices": [
+          33,
+          34
+        ],
+        "text": "in fretta",
+        "type": "collocation",
+        "meaning": "quickly; in a hurry"
+      }
+    ],
+    "raw": "[33,34] in fretta (collocation: quickly)"
+  },
+  {
+    "id": "it-025",
+    "lang": "it",
+    "source": "Lucia diventò rossa, e abbassò la testa.",
+    "tokens": [
+      "Lucia",
+      "diventò",
+      "rossa",
+      "e",
+      "abbassò",
+      "la",
+      "testa"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          4,
+          5,
+          6
+        ],
+        "text": "abbassò la testa",
+        "annotation": "idiom: to lower one’s head, i.e., to feel ashamed"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          4,
+          5,
+          6
+        ],
+        "text": "abbassò la testa",
+        "type": "collocation",
+        "meaning": "lowered her head (abbassare la testa)"
+      }
+    ],
+    "raw": "[4,5,6] abbassò la testa (idiom: to lower one’s head, i.e., to feel ashamed)"
+  },
+  {
+    "id": "it-011",
+    "lang": "it",
+    "source": "«Viene a liberarvi; non è più quello; è diventato buono: sentite che vi chiede perdono?» diceva la buona donna all'orecchio di Lucia.",
+    "tokens": [
+      "Viene",
+      "a",
+      "liberarvi",
+      "non",
+      "è",
+      "più",
+      "quello",
+      "è",
+      "diventato",
+      "buono",
+      "sentite",
+      "che",
+      "vi",
+      "chiede",
+      "perdono",
+      "diceva",
+      "la",
+      "buona",
+      "donna",
+      "all'orecchio",
+      "di",
+      "Lucia"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          3,
+          4,
+          5
+        ],
+        "text": "non è più",
+        "type": "collocation",
+        "meaning": "is no longer"
+      },
+      {
+        "indices": [
+          13,
+          14
+        ],
+        "text": "chiede perdono",
+        "type": "collocation",
+        "meaning": "to ask for forgiveness (chiedere perdono)"
+      }
+    ],
+    "raw": "NONE"
+  },
+  {
+    "id": "it-012",
+    "lang": "it",
+    "source": "«E credete che ci si possa andare per queste belle viottole, senza prender la strada maestra? dove c'è una polvere, una polvere! Tanto tempo che non piove!»",
+    "tokens": [
+      "E",
+      "credete",
+      "che",
+      "ci",
+      "si",
+      "possa",
+      "andare",
+      "per",
+      "queste",
+      "belle",
+      "viottole",
+      "senza",
+      "prender",
+      "la",
+      "strada",
+      "maestra",
+      "dove",
+      "c'è",
+      "una",
+      "polvere",
+      "una",
+      "polvere",
+      "Tanto",
+      "tempo",
+      "che",
+      "non",
+      "piove"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          22,
+          23,
+          24
+        ],
+        "text": "Tanto tempo che",
+        "annotation": "compound conjunction: so long that"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          13,
+          14,
+          15
+        ],
+        "text": "la strada maestra",
+        "type": "collocation",
+        "meaning": "the main road"
+      }
+    ],
+    "raw": "[22,23,24] Tanto tempo che (compound conjunction: so long that)"
+  },
+  {
+    "id": "it-019",
+    "lang": "it",
+    "source": "«Ebbene; prometti che non affronterai, che non provocherai nessuno, che ti lascerai guidar da me.»",
+    "tokens": [
+      "Ebbene",
+      "prometti",
+      "che",
+      "non",
+      "affronterai",
+      "che",
+      "non",
+      "provocherai",
+      "nessuno",
+      "che",
+      "ti",
+      "lascerai",
+      "guidar",
+      "da",
+      "me"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          11,
+          12,
+          13,
+          14
+        ],
+        "text": "lascerai guidar da me",
+        "type": "phrasal_construction",
+        "meaning": "to let oneself be guided by (lasciarsi guidare da)"
+      }
+    ],
+    "raw": "NONE"
+  },
+  {
+    "id": "fr-001",
+    "lang": "fr",
+    "source": "—Nous verrons bien, répondit Fix.",
+    "tokens": [
+      "Nous",
+      "verrons",
+      "bien",
+      "répondit",
+      "Fix"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1,
+          2
+        ],
+        "text": "Nous verrons bien",
+        "annotation": "idiom: “we shall see”"
+      }
+    ],
+    "gold": [],
+    "raw": "[0,1,2] Nous verrons bien (idiom: “we shall see”)"
+  },
+  {
+    "id": "fr-002",
+    "lang": "fr",
+    "source": "Et ayant rencontré Fix, il ne put s'empêcher de le mettre au courant de la situation.",
+    "tokens": [
+      "Et",
+      "ayant",
+      "rencontré",
+      "Fix",
+      "il",
+      "ne",
+      "put",
+      "s'empêcher",
+      "de",
+      "le",
+      "mettre",
+      "au",
+      "courant",
+      "de",
+      "la",
+      "situation"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          10,
+          11,
+          12
+        ],
+        "text": "mettre au courant",
+        "annotation": "idiom: to inform"
+      },
+      {
+        "indices": [
+          11,
+          12
+        ],
+        "text": "au courant",
+        "annotation": "collocation: aware"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          10,
+          11,
+          12
+        ],
+        "text": "mettre au courant",
+        "type": "idiom",
+        "meaning": "to inform; to bring up to date"
+      }
+    ],
+    "raw": "[10,11,12] mettre au courant (idiom: to inform)  \n[11,12] au courant (collocation: aware)"
+  },
+  {
+    "id": "fr-003",
+    "lang": "fr",
+    "source": "«Ah! mon maître! mon maître!",
+    "tokens": [
+      "Ah",
+      "mon",
+      "maître",
+      "mon",
+      "maître"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "fr-007",
+    "lang": "fr",
+    "source": "«Est-ce que vraiment vous vous battriez pour lui?",
+    "tokens": [
+      "Est-ce",
+      "que",
+      "vraiment",
+      "vous",
+      "vous",
+      "battriez",
+      "pour",
+      "lui"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "Est‑ce que",
+        "annotation": "compound conjunction: question marker"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "Est-ce que",
+        "type": "phrasal_construction",
+        "meaning": "question marker (introduces a yes/no question)"
+      }
+    ],
+    "raw": "[0,1] Est‑ce que (compound conjunction: question marker)"
+  },
+  {
+    "id": "fr-008",
+    "lang": "fr",
+    "source": "C'était l'établissement de l'honorable Batulcar, sorte de Barnum américain, directeur d'une troupe de saltimbanques, jongleurs, clowns, acrobates, équilibristes, gymnastes, qui, suivant l'affiche, donnait ses dernières représentations avant de quitter l'empire du Soleil pour les États de l'Union.",
+    "tokens": [
+      "C'était",
+      "l'établissement",
+      "de",
+      "l'honorable",
+      "Batulcar",
+      "sorte",
+      "de",
+      "Barnum",
+      "américain",
+      "directeur",
+      "d'une",
+      "troupe",
+      "de",
+      "saltimbanques",
+      "jongleurs",
+      "clowns",
+      "acrobates",
+      "équilibristes",
+      "gymnastes",
+      "qui",
+      "suivant",
+      "l'affiche",
+      "donnait",
+      "ses",
+      "dernières",
+      "représentations",
+      "avant",
+      "de",
+      "quitter",
+      "l'empire",
+      "du",
+      "Soleil",
+      "pour",
+      "les",
+      "États",
+      "de",
+      "l'Union"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          5,
+          6
+        ],
+        "text": "sorte de",
+        "type": "collocation",
+        "meaning": "kind of; sort of"
+      },
+      {
+        "indices": [
+          26,
+          27
+        ],
+        "text": "avant de",
+        "type": "phrasal_construction",
+        "meaning": "before (+ infinitive)"
+      }
+    ],
+    "raw": "ERROR: Groq API returned empty content"
+  },
+  {
+    "id": "fr-010",
+    "lang": "fr",
+    "source": "Il avait commencé par se dire: «Quelle folie!» et maintenant il répétait: «Pourquoi pas, après tout? C'est une chance, peut-être la seule, et avec de tels abrutis!…»",
+    "tokens": [
+      "Il",
+      "avait",
+      "commencé",
+      "par",
+      "se",
+      "dire",
+      "Quelle",
+      "folie",
+      "et",
+      "maintenant",
+      "il",
+      "répétait",
+      "Pourquoi",
+      "pas",
+      "après",
+      "tout",
+      "C'est",
+      "une",
+      "chance",
+      "peut-être",
+      "la",
+      "seule",
+      "et",
+      "avec",
+      "de",
+      "tels",
+      "abrutis"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          12,
+          13
+        ],
+        "text": "Pourquoi pas",
+        "annotation": "idiom: why not"
+      },
+      {
+        "indices": [
+          14,
+          15
+        ],
+        "text": "après tout",
+        "annotation": "idiom: after all"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          12,
+          13
+        ],
+        "text": "Pourquoi pas",
+        "type": "idiom",
+        "meaning": "why not"
+      },
+      {
+        "indices": [
+          14,
+          15
+        ],
+        "text": "après tout",
+        "type": "idiom",
+        "meaning": "after all"
+      }
+    ],
+    "raw": "[12,13] Pourquoi pas (idiom: why not)  \n[14,15] après tout (idiom: after all)"
+  },
+  {
+    "id": "fr-011",
+    "lang": "fr",
+    "source": "—Non, Sir Francis, cela était prévu.",
+    "tokens": [
+      "Non",
+      "Sir",
+      "Francis",
+      "cela",
+      "était",
+      "prévu"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "fr-012",
+    "lang": "fr",
+    "source": "«Que l'on ne laisse pas baisser les feux, répondit Mr. Fogg. Au contraire. Que l'on charge les soupapes».",
+    "tokens": [
+      "Que",
+      "l'on",
+      "ne",
+      "laisse",
+      "pas",
+      "baisser",
+      "les",
+      "feux",
+      "répondit",
+      "Mr",
+      "Fogg",
+      "Au",
+      "contraire",
+      "Que",
+      "l'on",
+      "charge",
+      "les",
+      "soupapes"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          11,
+          12
+        ],
+        "text": "Au contraire",
+        "annotation": "idiom: on the contrary"
+      },
+      {
+        "indices": [
+          15,
+          16,
+          17
+        ],
+        "text": "charge les soupapes",
+        "annotation": "idiom: to push someone to the limit"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          11,
+          12
+        ],
+        "text": "Au contraire",
+        "type": "phrasal_construction",
+        "meaning": "on the contrary"
+      }
+    ],
+    "raw": "[11,12] Au contraire (idiom: on the contrary)  \n[15,16,17] charge les soupapes (idiom: to push someone to the limit)"
+  },
+  {
+    "id": "fr-014",
+    "lang": "fr",
+    "source": "Mr. Fogg laissa dire sans prononcer une parole. Passepartout, tout honteux, répétait que «ça n'en valait pas la peine»!",
+    "tokens": [
+      "Mr",
+      "Fogg",
+      "laissa",
+      "dire",
+      "sans",
+      "prononcer",
+      "une",
+      "parole",
+      "Passepartout",
+      "tout",
+      "honteux",
+      "répétait",
+      "que",
+      "ça",
+      "n'en",
+      "valait",
+      "pas",
+      "la",
+      "peine"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          13,
+          14,
+          15,
+          16,
+          17,
+          18
+        ],
+        "text": "ça n'en valait pas la peine",
+        "annotation": "idiom: it wasn't worth it"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          14,
+          15,
+          16,
+          17,
+          18
+        ],
+        "text": "n'en valait pas la peine",
+        "type": "idiom",
+        "meaning": "it wasn't worth it (ne pas valoir la peine)"
+      }
+    ],
+    "raw": "[13,14,15,16,17,18] ça n'en valait pas la peine (idiom: it wasn't worth it)"
+  },
+  {
+    "id": "fr-016",
+    "lang": "fr",
+    "source": "—Rien», répondit Passepartout en vidant encore une fois son verre.",
+    "tokens": [
+      "Rien",
+      "répondit",
+      "Passepartout",
+      "en",
+      "vidant",
+      "encore",
+      "une",
+      "fois",
+      "son",
+      "verre"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          5,
+          6,
+          7
+        ],
+        "text": "encore une fois",
+        "annotation": "collocation: once again"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          5,
+          6,
+          7
+        ],
+        "text": "encore une fois",
+        "type": "collocation",
+        "meaning": "once again"
+      }
+    ],
+    "raw": "[5,6,7] encore une fois (collocation: once again)"
+  },
+  {
+    "id": "fr-017",
+    "lang": "fr",
+    "source": "Il y avait plusieurs locomotives de grande vitesse en pression; mais, attendu les exigences du service, le train spécial ne put quitter la gare avant trois heures.",
+    "tokens": [
+      "Il",
+      "y",
+      "avait",
+      "plusieurs",
+      "locomotives",
+      "de",
+      "grande",
+      "vitesse",
+      "en",
+      "pression",
+      "mais",
+      "attendu",
+      "les",
+      "exigences",
+      "du",
+      "service",
+      "le",
+      "train",
+      "spécial",
+      "ne",
+      "put",
+      "quitter",
+      "la",
+      "gare",
+      "avant",
+      "trois",
+      "heures"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1,
+          2
+        ],
+        "text": "Il y avait",
+        "annotation": "idiom: there was"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1,
+          2
+        ],
+        "text": "Il y avait",
+        "type": "idiom",
+        "meaning": "there was/there were"
+      },
+      {
+        "indices": [
+          5,
+          6,
+          7
+        ],
+        "text": "de grande vitesse",
+        "type": "collocation",
+        "meaning": "high-speed"
+      },
+      {
+        "indices": [
+          8,
+          9
+        ],
+        "text": "en pression",
+        "type": "collocation",
+        "meaning": "under pressure; with steam up"
+      }
+    ],
+    "raw": "[0,1,2] Il y avait (idiom: there was)"
+  },
+  {
+    "id": "fr-018",
+    "lang": "fr",
+    "source": "En ce moment, un personnage qui l'observait avec attention s'approcha de lui. C'était l'inspecteur Fix, qui le salua et lui dit:",
+    "tokens": [
+      "En",
+      "ce",
+      "moment",
+      "un",
+      "personnage",
+      "qui",
+      "l'observait",
+      "avec",
+      "attention",
+      "s'approcha",
+      "de",
+      "lui",
+      "C'était",
+      "l'inspecteur",
+      "Fix",
+      "qui",
+      "le",
+      "salua",
+      "et",
+      "lui",
+      "dit"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1,
+          2
+        ],
+        "text": "En ce moment",
+        "annotation": "collocation: at the moment"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1,
+          2
+        ],
+        "text": "En ce moment",
+        "type": "collocation",
+        "meaning": "at this moment"
+      }
+    ],
+    "raw": "[0,1,2] En ce moment (collocation: at the moment)"
+  },
+  {
+    "id": "fr-021",
+    "lang": "fr",
+    "source": "—Avec notre train.»",
+    "tokens": [
+      "Avec",
+      "notre",
+      "train"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "fr-022",
+    "lang": "fr",
+    "source": "«Non! il n'y a pas moyen de passer! Le pont de Medicine-Bow est ébranlé et ne supporterait pas le poids du train.»",
+    "tokens": [
+      "Non",
+      "il",
+      "n'y",
+      "a",
+      "pas",
+      "moyen",
+      "de",
+      "passer",
+      "Le",
+      "pont",
+      "de",
+      "Medicine-Bow",
+      "est",
+      "ébranlé",
+      "et",
+      "ne",
+      "supporterait",
+      "pas",
+      "le",
+      "poids",
+      "du",
+      "train"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "text": "Il n'y a pas moyen de",
+        "annotation": "collocation: there is no way to"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "text": "n'y a pas moyen de",
+        "type": "idiom",
+        "meaning": "there is no way to"
+      }
+    ],
+    "raw": "[1,2,3,4,5,6] Il n'y a pas moyen de (collocation: there is no way to)"
+  },
+  {
+    "id": "fr-023",
+    "lang": "fr",
+    "source": "On comprend bien que le mariage se fit quarante-huit heures plus tard, et Passepartout, superbe, resplendissant, éblouissant, y figura comme témoin de la jeune femme. Ne l'avait-il pas sauvée, et ne lui devait-on pas cet honneur?",
+    "tokens": [
+      "On",
+      "comprend",
+      "bien",
+      "que",
+      "le",
+      "mariage",
+      "se",
+      "fit",
+      "quarante-huit",
+      "heures",
+      "plus",
+      "tard",
+      "et",
+      "Passepartout",
+      "superbe",
+      "resplendissant",
+      "éblouissant",
+      "y",
+      "figura",
+      "comme",
+      "témoin",
+      "de",
+      "la",
+      "jeune",
+      "femme",
+      "Ne",
+      "l'avait-il",
+      "pas",
+      "sauvée",
+      "et",
+      "ne",
+      "lui",
+      "devait-on",
+      "pas",
+      "cet",
+      "honneur"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          10,
+          11
+        ],
+        "text": "plus tard",
+        "type": "collocation",
+        "meaning": "later"
+      }
+    ],
+    "raw": "ERROR: Groq API returned empty content"
+  },
+  {
+    "id": "fr-024",
+    "lang": "fr",
+    "source": "Le restaurant de l'hôtel était confortable. Mr. Fogg et Mrs. Aouda s'installèrent devant une table et furent abondamment servis dans des plats lilliputiens par des Nègres du plus beau noir.",
+    "tokens": [
+      "Le",
+      "restaurant",
+      "de",
+      "l'hôtel",
+      "était",
+      "confortable",
+      "Mr",
+      "Fogg",
+      "et",
+      "Mrs",
+      "Aouda",
+      "s'installèrent",
+      "devant",
+      "une",
+      "table",
+      "et",
+      "furent",
+      "abondamment",
+      "servis",
+      "dans",
+      "des",
+      "plats",
+      "lilliputiens",
+      "par",
+      "des",
+      "Nègres",
+      "du",
+      "plus",
+      "beau",
+      "noir"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "fr-025",
+    "lang": "fr",
+    "source": "—Écumeur de mer!",
+    "tokens": [
+      "Écumeur",
+      "de",
+      "mer"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1,
+          2
+        ],
+        "text": "Écumeur de mer",
+        "annotation": "idiom: sea rover"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1,
+          2
+        ],
+        "text": "Écumeur de mer",
+        "type": "idiom",
+        "meaning": "pirate; sea rover"
+      }
+    ],
+    "raw": "[0,1,2] Écumeur de mer (idiom: sea rover)"
+  },
+  {
+    "id": "fr-026",
+    "lang": "fr",
+    "source": "Phileas Fogg, aussi maître de lui que si cette condamnation ne l'eût pas concerné, n'avait pas même froncé le sourcil. Mais au moment où le greffier appelait une autre cause, il se leva et dit:",
+    "tokens": [
+      "Phileas",
+      "Fogg",
+      "aussi",
+      "maître",
+      "de",
+      "lui",
+      "que",
+      "si",
+      "cette",
+      "condamnation",
+      "ne",
+      "l'eût",
+      "pas",
+      "concerné",
+      "n'avait",
+      "pas",
+      "même",
+      "froncé",
+      "le",
+      "sourcil",
+      "Mais",
+      "au",
+      "moment",
+      "où",
+      "le",
+      "greffier",
+      "appelait",
+      "une",
+      "autre",
+      "cause",
+      "il",
+      "se",
+      "leva",
+      "et",
+      "dit"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          21,
+          22,
+          23
+        ],
+        "text": "au moment où",
+        "annotation": "compound conjunction: at the moment when"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          17,
+          18,
+          19
+        ],
+        "text": "froncé le sourcil",
+        "type": "collocation",
+        "meaning": "to frown (froncer le sourcil)"
+      },
+      {
+        "indices": [
+          21,
+          22,
+          23
+        ],
+        "text": "au moment où",
+        "type": "phrasal_construction",
+        "meaning": "at the moment when"
+      }
+    ],
+    "raw": "[21,22,23] au moment où (compound conjunction: at the moment when)"
+  },
+  {
+    "id": "fr-027",
+    "lang": "fr",
+    "source": "De temps en temps on apercevait la côte à travers les brumes déchirées, mais pas un navire en vue. La Tankadère était seule à tenir la mer.",
+    "tokens": [
+      "De",
+      "temps",
+      "en",
+      "temps",
+      "on",
+      "apercevait",
+      "la",
+      "côte",
+      "à",
+      "travers",
+      "les",
+      "brumes",
+      "déchirées",
+      "mais",
+      "pas",
+      "un",
+      "navire",
+      "en",
+      "vue",
+      "La",
+      "Tankadère",
+      "était",
+      "seule",
+      "à",
+      "tenir",
+      "la",
+      "mer"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "text": "De temps en temps",
+        "annotation": "idiom: from time to time"
+      },
+      {
+        "indices": [
+          8,
+          9
+        ],
+        "text": "à travers",
+        "annotation": "collocation: through"
+      },
+      {
+        "indices": [
+          17,
+          18
+        ],
+        "text": "en vue",
+        "annotation": "collocation: in sight"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "text": "De temps en temps",
+        "type": "idiom",
+        "meaning": "from time to time"
+      },
+      {
+        "indices": [
+          8,
+          9
+        ],
+        "text": "à travers",
+        "type": "phrasal_construction",
+        "meaning": "through (compound preposition)"
+      },
+      {
+        "indices": [
+          17,
+          18
+        ],
+        "text": "en vue",
+        "type": "idiom",
+        "meaning": "in sight"
+      }
+    ],
+    "raw": "[0,1,2,3] De temps en temps (idiom: from time to time)  \n[8,9] à travers (collocation: through)  \n[17,18] en vue (collocation: in sight)"
+  },
+  {
+    "id": "fr-028",
+    "lang": "fr",
+    "source": "—À bord des paquebots, reprit l'inspecteur, vous aviez l'habitude de faire votre whist?",
+    "tokens": [
+      "À",
+      "bord",
+      "des",
+      "paquebots",
+      "reprit",
+      "l'inspecteur",
+      "vous",
+      "aviez",
+      "l'habitude",
+      "de",
+      "faire",
+      "votre",
+      "whist"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1,
+          2
+        ],
+        "text": "À bord des",
+        "annotation": "compound preposition: on board the"
+      },
+      {
+        "indices": [
+          7,
+          8,
+          9
+        ],
+        "text": "aviez l'habitude de",
+        "annotation": "idiom: used to"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "À bord",
+        "type": "phrasal_construction",
+        "meaning": "on board (compound preposition)"
+      },
+      {
+        "indices": [
+          7,
+          8,
+          9
+        ],
+        "text": "aviez l'habitude de",
+        "type": "idiom",
+        "meaning": "used to; were accustomed to (avoir l'habitude de)"
+      }
+    ],
+    "raw": "[0,1,2] À bord des (compound preposition: on board the)  \n[7,8,9] aviez l'habitude de (idiom: used to)"
+  },
+  {
+    "id": "fr-029",
+    "lang": "fr",
+    "source": "Phileas Fogg comprit ce qui se passait dans l'esprit de Mrs. Aouda, et, pour la rassurer, il lui offrit, très froidement d'ailleurs, de la conduire à Hong-Kong, où elle demeurerait jusqu'à ce que cette affaire fût assoupie.",
+    "tokens": [
+      "Phileas",
+      "Fogg",
+      "comprit",
+      "ce",
+      "qui",
+      "se",
+      "passait",
+      "dans",
+      "l'esprit",
+      "de",
+      "Mrs",
+      "Aouda",
+      "et",
+      "pour",
+      "la",
+      "rassurer",
+      "il",
+      "lui",
+      "offrit",
+      "très",
+      "froidement",
+      "d'ailleurs",
+      "de",
+      "la",
+      "conduire",
+      "à",
+      "Hong-Kong",
+      "où",
+      "elle",
+      "demeurerait",
+      "jusqu'à",
+      "ce",
+      "que",
+      "cette",
+      "affaire",
+      "fût",
+      "assoupie"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          30,
+          31,
+          32
+        ],
+        "text": "jusqu'à ce que",
+        "annotation": "compound conjunction: until"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          30,
+          31,
+          32
+        ],
+        "text": "jusqu'à ce que",
+        "type": "phrasal_construction",
+        "meaning": "until (subordinating conjunction)"
+      }
+    ],
+    "raw": "[21] d'ailleurs (idiom: besides, moreover)  \n[30,31,32] jusqu'à ce que (compound conjunction: until)"
+  },
+  {
+    "id": "fr-006",
+    "lang": "fr",
+    "source": "À huit heures, Passepartout avait préparé le modeste sac qui contenait sa garde-robe et celle de son maître; puis, l'esprit encore troublé, il quitta sa chambre, dont il ferma soigneusement la porte, et il rejoignit Mr. Fogg.",
+    "tokens": [
+      "À",
+      "huit",
+      "heures",
+      "Passepartout",
+      "avait",
+      "préparé",
+      "le",
+      "modeste",
+      "sac",
+      "qui",
+      "contenait",
+      "sa",
+      "garde-robe",
+      "et",
+      "celle",
+      "de",
+      "son",
+      "maître",
+      "puis",
+      "l'esprit",
+      "encore",
+      "troublé",
+      "il",
+      "quitta",
+      "sa",
+      "chambre",
+      "dont",
+      "il",
+      "ferma",
+      "soigneusement",
+      "la",
+      "porte",
+      "et",
+      "il",
+      "rejoignit",
+      "Mr",
+      "Fogg"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "fr-009",
+    "lang": "fr",
+    "source": "La brise mollissait sensiblement, mais heureusement la Mer tombait avec elle. La goélette se couvrit de toile. Flèches, voiles d'étais, contre-foc, tout portait, et la mer écumait sous l'étrave.",
+    "tokens": [
+      "La",
+      "brise",
+      "mollissait",
+      "sensiblement",
+      "mais",
+      "heureusement",
+      "la",
+      "Mer",
+      "tombait",
+      "avec",
+      "elle",
+      "La",
+      "goélette",
+      "se",
+      "couvrit",
+      "de",
+      "toile",
+      "Flèches",
+      "voiles",
+      "d'étais",
+      "contre-foc",
+      "tout",
+      "portait",
+      "et",
+      "la",
+      "mer",
+      "écumait",
+      "sous",
+      "l'étrave"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "fr-032",
+    "lang": "fr",
+    "source": "En attendant l'arrivée du Mongolia, deux hommes se promenaient sur le quai au milieu de la foule d'indigènes et d'étrangers qui affluent dans cette ville, naguère une bourgade, à laquelle la grande oeuvre de M. de Lesseps assure un avenir considérable.",
+    "tokens": [
+      "En",
+      "attendant",
+      "l'arrivée",
+      "du",
+      "Mongolia",
+      "deux",
+      "hommes",
+      "se",
+      "promenaient",
+      "sur",
+      "le",
+      "quai",
+      "au",
+      "milieu",
+      "de",
+      "la",
+      "foule",
+      "d'indigènes",
+      "et",
+      "d'étrangers",
+      "qui",
+      "affluent",
+      "dans",
+      "cette",
+      "ville",
+      "naguère",
+      "une",
+      "bourgade",
+      "à",
+      "laquelle",
+      "la",
+      "grande",
+      "oeuvre",
+      "de",
+      "M",
+      "de",
+      "Lesseps",
+      "assure",
+      "un",
+      "avenir",
+      "considérable"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "En attendant",
+        "type": "phrasal_construction",
+        "meaning": "while waiting; in the meantime"
+      },
+      {
+        "indices": [
+          12,
+          13
+        ],
+        "text": "au milieu",
+        "type": "phrasal_construction",
+        "meaning": "in the middle (compound preposition)"
+      }
+    ],
+    "raw": "ERROR: Groq API returned empty content"
+  },
+  {
+    "id": "fr-033",
+    "lang": "fr",
+    "source": "—C'est une plaisanterie!",
+    "tokens": [
+      "C'est",
+      "une",
+      "plaisanterie"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "fr-035",
+    "lang": "fr",
+    "source": "—Non, répondit Mr. Fogg.",
+    "tokens": [
+      "Non",
+      "répondit",
+      "Mr",
+      "Fogg"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "fr-038",
+    "lang": "fr",
+    "source": "Phileas Fogg avait, «sans s'en douter», gagné un jour sur son itinéraire,—et cela uniquement parce qu'il avait fait le tour du monde en allant vers l'est, et il eût, au contraire, perdu ce jour en allant en sens inverse, soit vers l'ouest.",
+    "tokens": [
+      "Phileas",
+      "Fogg",
+      "avait",
+      "sans",
+      "s'en",
+      "douter",
+      "gagné",
+      "un",
+      "jour",
+      "sur",
+      "son",
+      "itinéraire",
+      "et",
+      "cela",
+      "uniquement",
+      "parce",
+      "qu'il",
+      "avait",
+      "fait",
+      "le",
+      "tour",
+      "du",
+      "monde",
+      "en",
+      "allant",
+      "vers",
+      "l'est",
+      "et",
+      "il",
+      "eût",
+      "au",
+      "contraire",
+      "perdu",
+      "ce",
+      "jour",
+      "en",
+      "allant",
+      "en",
+      "sens",
+      "inverse",
+      "soit",
+      "vers",
+      "l'ouest"
+    ],
+    "predicted": [],
+    "gold": [
+      {
+        "indices": [
+          3,
+          4,
+          5
+        ],
+        "text": "sans s'en douter",
+        "type": "idiom",
+        "meaning": "without suspecting/realizing"
+      },
+      {
+        "indices": [
+          19,
+          20,
+          21,
+          22
+        ],
+        "text": "le tour du monde",
+        "type": "collocation",
+        "meaning": "round the world; world tour"
+      },
+      {
+        "indices": [
+          30,
+          31
+        ],
+        "text": "au contraire",
+        "type": "phrasal_construction",
+        "meaning": "on the contrary"
+      }
+    ],
+    "raw": "ERROR: Groq API returned empty content"
+  },
+  {
+    "id": "fr-039",
+    "lang": "fr",
+    "source": "—Non, quand même vous me paieriez deux cents dollars!",
+    "tokens": [
+      "Non",
+      "quand",
+      "même",
+      "vous",
+      "me",
+      "paieriez",
+      "deux",
+      "cents",
+      "dollars"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1,
+          2
+        ],
+        "text": "Non quand même",
+        "annotation": "idiom: “no, not really”"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          1,
+          2
+        ],
+        "text": "quand même",
+        "type": "idiom",
+        "meaning": "even so; all the same"
+      }
+    ],
+    "raw": "[0,1,2] Non quand même (idiom: “no, not really”)"
+  },
+  {
+    "id": "fr-040",
+    "lang": "fr",
+    "source": "—Mais, au moins, qu'ils rendent les souliers!» s'écria Passepartout avec un mouvement de rage.",
+    "tokens": [
+      "Mais",
+      "au",
+      "moins",
+      "qu'ils",
+      "rendent",
+      "les",
+      "souliers",
+      "s'écria",
+      "Passepartout",
+      "avec",
+      "un",
+      "mouvement",
+      "de",
+      "rage"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          1,
+          2
+        ],
+        "text": "au moins",
+        "annotation": "collocation: at least"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          1,
+          2
+        ],
+        "text": "au moins",
+        "type": "collocation",
+        "meaning": "at least"
+      }
+    ],
+    "raw": "[1,2] au moins (collocation: at least)"
+  },
+  {
+    "id": "fr-036",
+    "lang": "fr",
+    "source": "«En voilà qui coûtent cher! murmura-t-il. Plus de mille livres chacun! Sans compter qu'ils me gênent!»",
+    "tokens": [
+      "En",
+      "voilà",
+      "qui",
+      "coûtent",
+      "cher",
+      "murmura-t-il",
+      "Plus",
+      "de",
+      "mille",
+      "livres",
+      "chacun",
+      "Sans",
+      "compter",
+      "qu'ils",
+      "me",
+      "gênent"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "En voilà",
+        "annotation": "idiom: “there you go” / “that’s it”"
+      },
+      {
+        "indices": [
+          11,
+          12
+        ],
+        "text": "Sans compter",
+        "annotation": "idiom: “not counting” / “besides”, often used as “not to mention that”"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          3,
+          4
+        ],
+        "text": "coûtent cher",
+        "type": "collocation",
+        "meaning": "to cost dearly"
+      },
+      {
+        "indices": [
+          11,
+          12
+        ],
+        "text": "Sans compter",
+        "type": "phrasal_construction",
+        "meaning": "not to mention; without counting"
+      }
+    ],
+    "raw": "[0,1] En voilà (idiom: “there you go” / “that’s it”)  \n[11,12] Sans compter (idiom: “not counting” / “besides”, often used as “not to mention that”)"
+  },
+  {
+    "id": "it-026",
+    "lang": "it",
+    "source": "«Lucia! v'ho trovata! vi trovo! siete proprio voi! siete viva!» esclamò Renzo, avanzandosi, tutto tremante.",
+    "tokens": [
+      "Lucia",
+      "v'ho",
+      "trovata",
+      "vi",
+      "trovo",
+      "siete",
+      "proprio",
+      "voi",
+      "siete",
+      "viva",
+      "esclamò",
+      "Renzo",
+      "avanzandosi",
+      "tutto",
+      "tremante"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "it-028",
+    "lang": "it",
+    "source": "«Ho inteso,» disse il garzone, andandosene.",
+    "tokens": [
+      "Ho",
+      "inteso",
+      "disse",
+      "il",
+      "garzone",
+      "andandosene"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "it-029",
+    "lang": "it",
+    "source": "Il poeta, nauseato d'un simile schiamazzo, si chiude coi suoi pensieri e coi suoi libri, e medita.",
+    "tokens": [
+      "Il",
+      "poeta",
+      "nauseato",
+      "d'un",
+      "simile",
+      "schiamazzo",
+      "si",
+      "chiude",
+      "coi",
+      "suoi",
+      "pensieri",
+      "e",
+      "coi",
+      "suoi",
+      "libri",
+      "e",
+      "medita"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "ERROR: Groq API returned empty content"
+  },
+  {
+    "id": "it-030",
+    "lang": "it",
+    "source": "«Me lo promettete?» disse Renzo, con una voce e con un viso divenuto, tutt'a un tratto, più umano.",
+    "tokens": [
+      "Me",
+      "lo",
+      "promettete",
+      "disse",
+      "Renzo",
+      "con",
+      "una",
+      "voce",
+      "e",
+      "con",
+      "un",
+      "viso",
+      "divenuto",
+      "tutt'a",
+      "un",
+      "tratto",
+      "più",
+      "umano"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          13,
+          14,
+          15
+        ],
+        "text": "tutt'a un tratto",
+        "annotation": "idiom: all of a sudden"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          13,
+          14,
+          15
+        ],
+        "text": "tutt'a un tratto",
+        "type": "idiom",
+        "meaning": "all of a sudden"
+      }
+    ],
+    "raw": "[13,14,15] tutt'a un tratto (idiom: all of a sudden)"
+  },
+  {
+    "id": "it-035",
+    "lang": "it",
+    "source": "«Se lo sa! Anzi questo è quel che gli mette più il diavolo addosso.»",
+    "tokens": [
+      "Se",
+      "lo",
+      "sa",
+      "Anzi",
+      "questo",
+      "è",
+      "quel",
+      "che",
+      "gli",
+      "mette",
+      "più",
+      "il",
+      "diavolo",
+      "addosso"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          9,
+          11,
+          12,
+          13
+        ],
+        "text": "mette il diavolo addosso",
+        "annotation": "idiom: to blame someone"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          9,
+          11,
+          12,
+          13
+        ],
+        "text": "mette il diavolo addosso",
+        "type": "idiom",
+        "meaning": "drives someone mad; causes trouble"
+      }
+    ],
+    "raw": "[9,11,12,13] mette il diavolo addosso (idiom: to blame someone)"
+  },
+  {
+    "id": "it-039",
+    "lang": "it",
+    "source": "«Oh povera me! Ma perchè è andato via così all'improvviso?»",
+    "tokens": [
+      "Oh",
+      "povera",
+      "me",
+      "Ma",
+      "perchè",
+      "è",
+      "andato",
+      "via",
+      "così",
+      "all'improvviso"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          8,
+          9
+        ],
+        "text": "così all'improvviso",
+        "annotation": "collocation: suddenly"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          6,
+          7
+        ],
+        "text": "andato via",
+        "type": "collocation",
+        "meaning": "went away (andare via)"
+      },
+      {
+        "indices": [
+          8,
+          9
+        ],
+        "text": "così all'improvviso",
+        "type": "collocation",
+        "meaning": "so suddenly"
+      }
+    ],
+    "raw": "[8,9] così all'improvviso (collocation: suddenly)"
+  },
+  {
+    "id": "it-040",
+    "lang": "it",
+    "source": "«Ma come sei conciato!»",
+    "tokens": [
+      "Ma",
+      "come",
+      "sei",
+      "conciato"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "text": "Ma come sei conciato",
+        "annotation": "idiom: exclamation expressing surprise at someone's behavior, “what a character you are!”"
+      }
+    ],
+    "gold": [],
+    "raw": "[0,1,2,3] Ma come sei conciato (idiom: exclamation expressing surprise at someone's behavior, “what a character you are!”)"
+  },
+  {
+    "id": "it-043",
+    "lang": "it",
+    "source": "Così detto, si mosse; e don Abbondio gli andò dietro.",
+    "tokens": [
+      "Così",
+      "detto",
+      "si",
+      "mosse",
+      "e",
+      "don",
+      "Abbondio",
+      "gli",
+      "andò",
+      "dietro"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "Così detto",
+        "annotation": "collocation: so‑called"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          0,
+          1
+        ],
+        "text": "Così detto",
+        "type": "phrasal_construction",
+        "meaning": "having said that; with that said"
+      }
+    ],
+    "raw": "[0,1] Così detto (collocation: so‑called)"
+  },
+  {
+    "id": "it-037",
+    "lang": "it",
+    "source": "«Bene, benissimo,» disse il conte Attilio, al quale parve cosa molto garbata il far decidere un punto di cavalleria da un cappuccino; mentre il podestà, più infervorato di cuore nella questione, si chetava a stento, e con un certo viso, che pareva volesse dire: ragazzate.",
+    "tokens": [
+      "Bene",
+      "benissimo",
+      "disse",
+      "il",
+      "conte",
+      "Attilio",
+      "al",
+      "quale",
+      "parve",
+      "cosa",
+      "molto",
+      "garbata",
+      "il",
+      "far",
+      "decidere",
+      "un",
+      "punto",
+      "di",
+      "cavalleria",
+      "da",
+      "un",
+      "cappuccino",
+      "mentre",
+      "il",
+      "podestà",
+      "più",
+      "infervorato",
+      "di",
+      "cuore",
+      "nella",
+      "questione",
+      "si",
+      "chetava",
+      "a",
+      "stento",
+      "e",
+      "con",
+      "un",
+      "certo",
+      "viso",
+      "che",
+      "pareva",
+      "volesse",
+      "dire",
+      "ragazzate"
+    ],
+    "predicted": [
+      {
+        "indices": [
+          33,
+          34
+        ],
+        "text": "a stento",
+        "annotation": "idiom: barely"
+      }
+    ],
+    "gold": [
+      {
+        "indices": [
+          33,
+          34
+        ],
+        "text": "a stento",
+        "type": "collocation",
+        "meaning": "barely; with difficulty"
+      }
+    ],
+    "raw": "[33,34] a stento (idiom: barely)"
+  },
+  {
+    "id": "de-002",
+    "lang": "de",
+    "source": "Release date: August 21, 2007 [eBook #22367] Most recently updated: December 29, 2017",
+    "tokens": [
+      "Release",
+      "date",
+      "August",
+      "21",
+      "2007",
+      "eBook",
+      "22367",
+      "Most",
+      "recently",
+      "updated",
+      "December",
+      "29",
+      "2017"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "de-009",
+    "lang": "de",
+    "source": "Credits: Produced by Jana Srna, Alexander Bauer and the Online Distributed Proofreading Team at http://www.pgdp.net",
+    "tokens": [
+      "Credits",
+      "Produced",
+      "by",
+      "Jana",
+      "Srna",
+      "Alexander",
+      "Bauer",
+      "and",
+      "the",
+      "Online",
+      "Distributed",
+      "Proofreading",
+      "Team",
+      "at",
+      "http",
+      "www",
+      "pgdp",
+      "net"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-050",
+    "lang": "es",
+    "source": "dirección, f., direction; destination; address; con — a, 65, 16, 85, 29, 124, 2, etc., towards, in the direction of.",
+    "tokens": [
+      "dirección",
+      "f",
+      "direction",
+      "destination",
+      "address",
+      "con",
+      "a",
+      "65",
+      "16",
+      "85",
+      "29",
+      "124",
+      "2",
+      "etc",
+      "towards",
+      "in",
+      "the",
+      "direction",
+      "of"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-049",
+    "lang": "es",
+    "source": "sentado, da, adj., seated, sitting, 35, 15, etc.",
+    "tokens": [
+      "sentado",
+      "da",
+      "adj",
+      "seated",
+      "sitting",
+      "35",
+      "15",
+      "etc"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-045",
+    "lang": "es",
+    "source": "despegar, v. a., to part, to open, (of the lips), 62, 20.",
+    "tokens": [
+      "despegar",
+      "v",
+      "a",
+      "to",
+      "part",
+      "to",
+      "open",
+      "of",
+      "the",
+      "lips",
+      "62",
+      "20"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "es-039",
+    "lang": "es",
+    "source": "almuerzo, m., breakfast, luncheon, 81, 1; see note to 8, 5.",
+    "tokens": [
+      "almuerzo",
+      "m",
+      "breakfast",
+      "luncheon",
+      "81",
+      "1",
+      "see",
+      "note",
+      "to",
+      "8",
+      "5"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  },
+  {
+    "id": "nl-oo-008",
+    "lang": "nl",
+    "source": "'Ja,' zei Michiel aarzelend.",
+    "tokens": [
+      "Ja",
+      "zei",
+      "Michiel",
+      "aarzelend"
+    ],
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
+  }
+]

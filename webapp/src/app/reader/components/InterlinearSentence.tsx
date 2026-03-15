@@ -68,6 +68,14 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
       return 'strong';
     }
 
+    // Check if another source word in the same group is hovered (idiom grouping)
+    if (hoveredSource?.key === key) {
+      const hoveredGroup = alignmentBySourceIdx.get(hoveredSource.wordIdx);
+      if (hoveredGroup && hoveredGroup.sourceWords.includes(srcIdx)) {
+        return 'strong';
+      }
+    }
+
     // Check if a target word in the same alignment group is hovered
     if (hoveredTarget?.key === key) {
       const hoveredTargetGroup = alignmentByTargetIdx.get(hoveredTarget.wordIdx);
