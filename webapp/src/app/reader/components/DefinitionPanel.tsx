@@ -17,7 +17,31 @@ function ShimmerBlock() {
   );
 }
 
-function ExamplesSection({ examples }: { examples: { source: string; translation: string }[] }) {
+/** Highlight occurrences of `word` in `text` (case-insensitive) */
+function HighlightText({ text, word }: { text: string; word?: string }) {
+  if (!word) return <>{text}</>;
+
+  const regex = new RegExp(`(${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+  const parts = text.split(regex);
+
+  if (parts.length === 1) return <>{text}</>;
+
+  return (
+    <>
+      {parts.map((part, i) =>
+        regex.test(part) ? (
+          <span key={i} className="font-semibold not-italic text-primary">
+            {part}
+          </span>
+        ) : (
+          <span key={i}>{part}</span>
+        )
+      )}
+    </>
+  );
+}
+
+function ExamplesSection({ examples, highlight }: { examples: { source: string; translation: string }[]; highlight?: string }) {
   if (examples.length === 0) return null;
   return (
     <div>
@@ -27,7 +51,9 @@ function ExamplesSection({ examples }: { examples: { source: string; translation
       <ul className="space-y-3">
         {examples.map((ex, i) => (
           <li key={i}>
-            <p className="italic text-base-content">{ex.source}</p>
+            <p className="italic text-base-content">
+              <HighlightText text={ex.source} word={highlight} />
+            </p>
             <p className="text-sm text-base-content/60 mt-0.5">{ex.translation}</p>
           </li>
         ))}
@@ -36,7 +62,7 @@ function ExamplesSection({ examples }: { examples: { source: string; translation
   );
 }
 
-function WordContent({ definition }: { definition: WordDefinition }) {
+function WordContent({ definition, sourceText }: { definition: WordDefinition; sourceText?: string }) {
   return (
     <div className="space-y-5">
       {definition.partOfSpeech && (
@@ -51,7 +77,7 @@ function WordContent({ definition }: { definition: WordDefinition }) {
         </div>
       )}
 
-      <ExamplesSection examples={definition.examples} />
+      <ExamplesSection examples={definition.examples} highlight={sourceText} />
 
       {definition.synonyms.length > 0 && (
         <div>
@@ -67,7 +93,7 @@ function WordContent({ definition }: { definition: WordDefinition }) {
   );
 }
 
-function ExpressionContent({ definition }: { definition: ExpressionDefinition }) {
+function ExpressionContent({ definition, sourceText }: { definition: ExpressionDefinition; sourceText?: string }) {
   return (
     <div className="space-y-5">
       {definition.meaning && (
@@ -79,7 +105,7 @@ function ExpressionContent({ definition }: { definition: ExpressionDefinition })
         </div>
       )}
 
-      <ExamplesSection examples={definition.examples} />
+      <ExamplesSection examples={definition.examples} highlight={sourceText} />
 
       {definition.similarExpressions.length > 0 && (
         <div>
@@ -192,9 +218,9 @@ export default function DefinitionPanel() {
                 ${isLoading ? 'opacity-0' : 'opacity-100'}`}
             >
               {definition.type === 'word' ? (
-                <WordContent definition={definition} />
+                <WordContent definition={definition} sourceText={currentSourceText ?? undefined} />
               ) : (
-                <ExpressionContent definition={definition} />
+                <ExpressionContent definition={definition} sourceText={currentSourceText ?? undefined} />
               )}
             </div>
           )}
