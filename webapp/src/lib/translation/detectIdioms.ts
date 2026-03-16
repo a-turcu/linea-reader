@@ -166,6 +166,97 @@ async function callGroqIdiomDetection(
   throw lastError ?? new Error('Groq idiom detection failed after retries');
 }
 
+// ── Verification ──
+
+const VERIFY_SYSTEM_PROMPT = `You are a linguistic expert helping language learners. Given a sentence and a highlighted phrase, determine if a learner would need to know this phrase as a unit to understand its meaning.
+
+Answer YES if any of these apply:
+- The phrase is an idiom whose meaning cannot be guessed from the individual words (e.g. "op het nippertje" = just in time)
+- The phrase is a fixed expression or set phrase that must be learned as a unit (e.g. "de temps en temps" = from time to time)
+- The phrase is a compound preposition or conjunction (e.g. "jusqu'à ce que" = until, "debajo de" = under)
+- The phrase has a figurative or non-literal meaning (e.g. "Dit kost u het leven" = this will cost you your life)
+
+Answer NO only if the phrase is fully compositional — a learner who knows each word individually would immediately understand the combined meaning with no ambiguity (e.g. "la grande maison" = the big house, "opened the door").
+
+Answer YES or NO, then explain in one sentence.`;
+
+/** Verify a single idiom candidate. Returns true if it should be kept. */
+async function verifyIdiomCandidate(
+  apiKey: string,
+  srcTokens: string[],
+  sourceLang: string,
+  candidateIndices: number[],
+  translation?: string,
+): Promise<boolean> {
+  const source = srcTokens.join(' ');
+  const phraseText = candidateIndices.map(i => srcTokens[i]).join(' ');
+
+  let userPrompt = `Source (${sourceLang}): ${source}`;
+  if (translation) {
+    userPrompt += `\nTranslation (en): ${translation}`;
+  }
+  userPrompt += `\nPhrase: "${phraseText}" [tokens ${candidateIndices.join(',')}]`;
+  userPrompt += `\n\nIs this an idiom?`;
+
+  let lastError: Error | null = null;
+
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    if (attempt > 0) {
+      const baseDelay = Math.min(BASE_DELAY_MS * Math.pow(2, attempt - 1), MAX_DELAY_MS);
+      const jitter = baseDelay * 0.2 * Math.random();
+      await new Promise(resolve => setTimeout(resolve, baseDelay + jitter));
+    }
+
+    const resp = await fetch(GROQ_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        messages: [
+          { role: 'system', content: VERIFY_SYSTEM_PROMPT },
+          { role: 'user', content: userPrompt },
+        ],
+        temperature: 0.0,
+        max_completion_tokens: 4096,
+        reasoning_effort: 'medium',
+      }),
+    });
+
+    if (resp.ok) {
+      const data = await resp.json();
+      const content = data.choices?.[0]?.message?.content?.trim() ?? '';
+      const firstWord = content.split(/\s+/)[0]?.toUpperCase().replace(/[^A-Z]/g, '');
+      return firstWord !== 'NO'; // fail-open: YES or unparseable → keep
+    }
+
+    const status = resp.status;
+    const errBody = await resp.text().catch(() => '');
+
+    if (status === 429 || status >= 500) {
+      lastError = new Error(`Groq ${status}: ${errBody.slice(0, 200)}`);
+      const retryAfter = resp.headers.get('retry-after');
+      if (retryAfter && attempt < MAX_RETRIES) {
+        const retryMs = parseInt(retryAfter, 10) * 1000;
+        if (!isNaN(retryMs) && retryMs > 0 && retryMs <= MAX_DELAY_MS) {
+          await new Promise(resolve => setTimeout(resolve, retryMs));
+        }
+      }
+      continue;
+    }
+
+    // Non-retryable error: fail-open
+    console.error(`Idiom verify error ${status}: ${errBody.slice(0, 100)}`);
+    return true;
+  }
+
+  // All retries exhausted: fail-open
+  console.error(`Idiom verify failed after retries: ${lastError?.message}`);
+  return true;
+}
+
 // ── Public API ──
 
 export interface IdiomDetectionInput {
@@ -174,13 +265,29 @@ export interface IdiomDetectionInput {
   translation?: string;
 }
 
-/** Detect idioms in a single sentence */
+/** Detect idioms in a single sentence, with verification pass */
 export async function detectIdioms(
   apiKey: string,
   input: IdiomDetectionInput,
 ): Promise<{ indices: number[] }[]> {
   const raw = await callGroqIdiomDetection(apiKey, input.srcTokens, input.sourceLang, input.translation);
-  return parseIdiomResponse(raw);
+  const candidates = parseIdiomResponse(raw);
+
+  if (candidates.length === 0) return [];
+
+  // Verify each candidate concurrently
+  const verifyResults = await Promise.allSettled(
+    candidates.map(c =>
+      verifyIdiomCandidate(apiKey, input.srcTokens, input.sourceLang, c.indices, input.translation)
+    )
+  );
+
+  return candidates.filter((_, i) => {
+    const result = verifyResults[i];
+    if (result.status === 'fulfilled') return result.value;
+    // Verification failed: fail-open
+    return true;
+  });
 }
 
 /** Detect idioms in multiple sentences concurrently */
