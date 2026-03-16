@@ -168,13 +168,50 @@ These errors compound multiplicatively: translation must preserve the idiom AND 
 
 The translated+aligned dataset is saved at `results/dataset-gold-translated.json` (133/135 entries, 2 translation failures) for potential reuse in other experiments.
 
+## Experiment 5: Prompt Improvements (v6/v6t)
+
+**Question:** Can targeted negative examples, boundary guidance, and English translation context improve detection quality?
+
+**Changes:**
+- **v6 prompt:** v5 base + 5 negative few-shot examples (compositional verb+object, adjective+noun, regular infinitive, literal calque, boundary over-inclusion) + boundary guidance ("do not include subject pronouns, articles")
+- **v6t prompt:** v6 + English translation provided as context in user message, with instruction to detect idioms in source only
+- **Relaxed matching:** Predictions that are supersets of gold with at most 2 extra tokens count as matches (captures boundary mismatches like "ça n'en valait pas la peine" vs gold "n'en valait pas la peine")
+
+All runs: gpt-oss-120b, medium reasoning, single-sentence mode.
+
+### Summary
+
+| Prompt | Strict P | Strict R | Strict F1 | Relaxed P | Relaxed R | Relaxed F1 |
+|--------|----------|----------|-----------|-----------|-----------|------------|
+| v5 (baseline) | 64.4% | 62.5% | 63.4% | 70.3% | 68.3% | 69.3% |
+| **v6** | **74.4%** | 61.5% | 67.4% | **77.9%** | 64.4% | 70.5% |
+| **v6t** | 71.6% | **67.3%** | **69.4%** | 74.7% | **70.3%** | **72.4%** |
+
+Note: v6t evaluated on 133/135 sentences (101 gold expressions) due to 2 missing translations from the Experiment 4 dataset. v5 and v6 used the full 135 sentences (104 gold expressions).
+
+### Key Learnings
+
+1. **Negative examples dramatically improve precision.** v6 precision jumped +10pp (64.4% → 74.4%) with only 1pp recall loss. The model stopped flagging compositional verb+objects and adjective+noun pairs.
+
+2. **Translation context improves recall.** v6t recall is +5.8pp over v6 (67.3% vs 61.5%), presumably because the English translation helps the model understand sentence meaning and identify non-compositional phrases. However, it slightly reduces precision vs v6 (71.6% vs 74.4%).
+
+3. **v6t has the best F1.** At 69.4% strict / 72.4% relaxed, v6t is the overall winner. The recall boost from translation context outweighs the small precision cost.
+
+4. **v6 has the best precision.** If precision is the sole concern, v6 at 74.4% strict / 77.9% relaxed is the better choice.
+
+5. **Relaxed matching recovers ~6 boundary mismatches** across all runs. The gap between strict and relaxed is consistent (~6pp F1), confirming that boundary over-inclusion is a systematic issue worth addressing in the evaluation.
+
+### Recommendation
+
+**Use v6t for production** — best F1 (69.4%), good precision (71.6%), and the translation is already available from the translation pipeline (no extra API call needed). If latency/cost of passing the translation is a concern, v6 is a strong fallback with higher precision.
+
 ## Production Recommendations
 
 1. **Use single-sentence mode** — batching is not viable
-2. **Use v5 prompt** with "idiom" framing and multilingual examples
-3. **Reasoning effort: none** (or medium if budget allows — marginal gain)
-4. **Model: gpt-oss-120b** on Groq — fast, cheap, adequate quality
-5. **Accept ~65% precision / ~62% recall** — false positives are mostly borderline collocations (annoying but not confusing); false negatives mean some idioms won't be grouped (invisible to user)
+2. **Use v6t prompt** with negative examples, boundary guidance, and English translation context (or v6 without translation for higher precision)
+3. **Reasoning effort: medium** — marginal gain over none, but meaningful for precision
+4. **Model: gpt-oss-120b** on Groq — fast, cheap, best quality for this task
+5. **Expected quality: ~72% precision / ~67% recall (F1 ~69%)** with v6t — false positives are mostly borderline collocations; false negatives mean some idioms won't be grouped (invisible to user)
 6. **Run in parallel with alignment** to avoid added latency
 
 ## Files
@@ -182,10 +219,10 @@ The translated+aligned dataset is saved at `results/dataset-gold-translated.json
 ```
 experiments/expression-detection/
 ├── types.ts                   # Type definitions
-├── groq.ts                    # Groq API client
+├── llm.ts                     # Multi-provider LLM client (Groq, OpenAI, Gemini)
 ├── tokenizer.ts               # Word tokenizer
 ├── epub-extractor.ts          # EPUB text extraction
-├── prompt.ts                  # Source-language prompt versions (v1-v5)
+├── prompt.ts                  # Source-language prompt versions (v1-v6t)
 ├── prompt-reverse.ts          # English idiom detection prompt
 ├── detect-expressions.ts      # Detection + parsing logic
 ├── detect-expressions.test.ts # Parser unit tests
