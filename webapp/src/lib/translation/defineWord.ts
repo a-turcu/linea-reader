@@ -22,12 +22,14 @@ const WORD_SYSTEM = `You are a language learning assistant. A learner is reading
 Your job: provide structured information that helps them understand and remember this word.
 
 Rules:
+- LEMMA: The dictionary form of the word — infinitive for verbs, singular nominative for nouns, masculine singular for adjectives. If the word is already in its dictionary form, repeat it as-is.
 - PART_OF_SPEECH: Use the standard abbreviation (noun, verb, adj, adv, particle, prep, conj, det, pron)
 - NOTE: ONLY include this line when the aligned translation is actively misleading or the word means something substantially different from what the alignment suggests. Examples where NOTE is needed: a dialectal spelling the learner won't recognize, a word whose aligned translation only captures one facet of a much broader meaning, or a false cognate. Do NOT add a NOTE for compound words, diminutives, cognates, or any case where the aligned translation is a reasonable equivalent — even if you could say something mildly interesting about the word.
 - EXAMPLES: Two short, natural example sentences in the source language with English translations. Use the EXACT word form the learner encountered (not the standard/dictionary form). Use different contexts than the original sentence. Do not use bold or other formatting in examples.
 - SYNONYMS: 2-3 synonyms in the SOURCE language (not English). Never include the word itself as a synonym.
 
 Format your response EXACTLY as (omit the NOTE line entirely if not needed):
+LEMMA: [dictionary form]
 PART_OF_SPEECH: [part of speech]
 NOTE: [only if alignment is misleading]
 EXAMPLE_1: [source language sentence] ||| [English translation]
@@ -39,11 +41,13 @@ const EXPRESSION_SYSTEM = `You are a language learning assistant. A learner is r
 Your job: explain the figurative/idiomatic meaning and help them recognize this expression in the future.
 
 Rules:
+- CANONICAL_FORM: The expression in its base/dictionary form — verbs in infinitive, nouns in singular. For example, "waaide met alle winden mee" → "meewaaien met alle winden".
 - MEANING: Explain the figurative meaning clearly. Include whether it's positive/negative/neutral and in what contexts it's typically used. Keep it to 2-3 sentences.
 - EXAMPLES: Two natural example sentences in the source language with English translations. Show the expression used naturally — conjugate or adjust the expression to fit the sentence grammar. Do not use bold, asterisks, or other formatting in examples.
 - SIMILAR: 2 similar expressions or idioms in English that convey the same idea. These should be actual idioms or set phrases, not just literal translations.
 
 Format your response EXACTLY as:
+CANONICAL_FORM: [base/dictionary form of the expression]
 MEANING: [figurative definition, connotation, when to use it]
 EXAMPLE_1: [source language sentence] ||| [English translation]
 EXAMPLE_2: [source language sentence] ||| [English translation]
@@ -70,6 +74,7 @@ function parseExampleLine(line: string): { source: string; translation: string }
 export function parseWordResponse(raw: string): WordDefinition {
   const lines = raw.split('\n');
 
+  let lemma: string | null = null;
   let partOfSpeech = '';
   let note: string | null = null;
   const examples: { source: string; translation: string }[] = [];
@@ -77,13 +82,16 @@ export function parseWordResponse(raw: string): WordDefinition {
 
   // We need to handle multiline NOTE (though not expected for words, be safe)
   // Strategy: find known field lines; NOTE ends at the next known field.
-  const KNOWN_FIELDS = /^(PART_OF_SPEECH|NOTE|EXAMPLE_\d+|SYNONYMS):/;
+  const KNOWN_FIELDS = /^(LEMMA|PART_OF_SPEECH|NOTE|EXAMPLE_\d+|SYNONYMS):/;
 
   let i = 0;
   while (i < lines.length) {
     const line = lines[i].trim();
 
-    if (line.startsWith('PART_OF_SPEECH:')) {
+    if (line.startsWith('LEMMA:')) {
+      lemma = line.slice('LEMMA:'.length).trim() || null;
+      i++;
+    } else if (line.startsWith('PART_OF_SPEECH:')) {
       partOfSpeech = line.slice('PART_OF_SPEECH:'.length).trim();
       i++;
     } else if (line.startsWith('NOTE:')) {
@@ -115,6 +123,7 @@ export function parseWordResponse(raw: string): WordDefinition {
 
   return {
     type: 'word',
+    lemma,
     partOfSpeech,
     note,
     examples,
@@ -125,17 +134,21 @@ export function parseWordResponse(raw: string): WordDefinition {
 export function parseExpressionResponse(raw: string): ExpressionDefinition {
   const lines = raw.split('\n');
 
+  let canonicalForm: string | null = null;
   let meaning = '';
   const examples: { source: string; translation: string }[] = [];
   let similarExpressions: string[] = [];
 
-  const KNOWN_FIELDS = /^(MEANING|EXAMPLE_\d+|SIMILAR):/;
+  const KNOWN_FIELDS = /^(CANONICAL_FORM|MEANING|EXAMPLE_\d+|SIMILAR):/;
 
   let i = 0;
   while (i < lines.length) {
     const line = lines[i].trim();
 
-    if (line.startsWith('MEANING:')) {
+    if (line.startsWith('CANONICAL_FORM:')) {
+      canonicalForm = line.slice('CANONICAL_FORM:'.length).trim() || null;
+      i++;
+    } else if (line.startsWith('MEANING:')) {
       const meaningLines = [line.slice('MEANING:'.length).trim()];
       i++;
       // Collect continuation lines until the next known field
@@ -164,6 +177,7 @@ export function parseExpressionResponse(raw: string): ExpressionDefinition {
 
   return {
     type: 'expression',
+    canonicalForm,
     meaning,
     examples,
     similarExpressions,

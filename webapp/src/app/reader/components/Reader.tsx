@@ -26,6 +26,7 @@ import { useAutoHide } from '../hooks/useAutoHide';
 import { useFullscreen } from '../hooks/useFullscreen';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useOnboardingStore } from '@/store/onboardingStore';
+import { useDefinitionStore } from '@/store/definitionStore';
 
 interface ReaderProps {
   bookId: string;
@@ -531,6 +532,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
     setCurrentPage(newPage);
     savePageProgress(newPage);
+    useDefinitionStore.getState().clearLookedUpWords();
   }, [pages.length, savePageProgress]);
 
   const toggleSidebar = useCallback(() => {

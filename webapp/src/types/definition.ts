@@ -14,6 +14,7 @@ export interface DefinitionExample {
 
 export interface WordDefinition {
   type: 'word';
+  lemma: string | null;
   partOfSpeech: string;
   note: string | null;
   examples: DefinitionExample[];
@@ -22,6 +23,7 @@ export interface WordDefinition {
 
 export interface ExpressionDefinition {
   type: 'expression';
+  canonicalForm: string | null;
   meaning: string;
   examples: DefinitionExample[];
   similarExpressions: string[];

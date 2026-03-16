@@ -2,6 +2,12 @@ import { create } from 'zustand';
 import type { Definition, DefineRequest } from '@/types/definition';
 import { fetchDefinition } from '@/services/definitionService';
 
+export interface WordLocation {
+  paragraphIdx: number;
+  sentenceIdx: number;
+  tokenIndices: number[];
+}
+
 interface DefinitionState {
   isOpen: boolean;
   isLoading: boolean;
@@ -9,10 +15,15 @@ interface DefinitionState {
   definition: Definition | null;
   currentSourceText: string | null;
   lastRequest: DefineRequest | null;
+  /** The word currently shown in the panel */
+  activeWordLocation: WordLocation | null;
+  /** All words looked up on this page (persists until page change) */
+  lookedUpWords: WordLocation[];
 
-  requestDefinition: (request: DefineRequest) => void;
+  requestDefinition: (request: DefineRequest, location?: WordLocation) => void;
   retryLastRequest: () => void;
   closePanel: () => void;
+  clearLookedUpWords: () => void;
 }
 
 let abortController: AbortController | null = null;
@@ -24,8 +35,10 @@ export const useDefinitionStore = create<DefinitionState>()((set, get) => ({
   definition: null,
   currentSourceText: null,
   lastRequest: null,
+  activeWordLocation: null,
+  lookedUpWords: [],
 
-  requestDefinition: (request: DefineRequest) => {
+  requestDefinition: (request: DefineRequest, location?: WordLocation) => {
     if (abortController) abortController.abort();
     abortController = new AbortController();
 
@@ -33,12 +46,15 @@ export const useDefinitionStore = create<DefinitionState>()((set, get) => ({
 
     // Toggle: clicking same word closes the panel
     if (get().isOpen && get().currentSourceText === sourceText) {
-      set({ isOpen: false, isLoading: false, error: null, definition: null, currentSourceText: null, lastRequest: null });
+      set({ isOpen: false, isLoading: false, error: null, definition: null, currentSourceText: null, lastRequest: null, activeWordLocation: null });
       return;
     }
 
+    // Add to looked-up words list (deduplicate by location)
+    const newLookedUp = location ? addUnique(get().lookedUpWords, location) : get().lookedUpWords;
+
     // Keep previous definition visible during loading (enables crossfade)
-    set({ isOpen: true, isLoading: true, error: null, currentSourceText: sourceText, lastRequest: request });
+    set({ isOpen: true, isLoading: true, error: null, currentSourceText: sourceText, lastRequest: request, activeWordLocation: location ?? null, lookedUpWords: newLookedUp });
 
     fetchDefinition(request, abortController.signal)
       .then(definition => {
@@ -68,6 +84,21 @@ export const useDefinitionStore = create<DefinitionState>()((set, get) => ({
 
   closePanel: () => {
     if (abortController) abortController.abort();
-    set({ isOpen: false, isLoading: false, error: null, definition: null, currentSourceText: null, lastRequest: null });
+    set({ isOpen: false, isLoading: false, error: null, definition: null, currentSourceText: null, lastRequest: null, activeWordLocation: null });
+  },
+
+  clearLookedUpWords: () => {
+    set({ lookedUpWords: [] });
   },
 }));
+
+/** Add a WordLocation to the list if not already present (by paragraph+sentence+tokens match) */
+function addUnique(list: WordLocation[], loc: WordLocation): WordLocation[] {
+  const exists = list.some(
+    l => l.paragraphIdx === loc.paragraphIdx
+      && l.sentenceIdx === loc.sentenceIdx
+      && l.tokenIndices.length === loc.tokenIndices.length
+      && l.tokenIndices.every((t, i) => t === loc.tokenIndices[i])
+  );
+  return exists ? list : [...list, loc];
+}
