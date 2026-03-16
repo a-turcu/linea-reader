@@ -96,15 +96,17 @@ async function runSingle(
   model: ModelKey,
   promptVersion: string = 'v5',
   reasoning: ReasoningEffort = 'none',
+  translations?: Map<string, string>,
 ): Promise<PredictionEntry[]> {
   const predictions: PredictionEntry[] = [];
 
   for (let i = 0; i < goldEntries.length; i++) {
     const entry = goldEntries[i];
     process.stdout.write(`  Single ${i + 1}/${goldEntries.length}...\r`);
+    const translation = translations?.get(entry.id);
 
     try {
-      const { expressions, raw } = await detectSingle(entry.tokens, entry.lang, model, promptVersion as any, reasoning);
+      const { expressions, raw } = await detectSingle(entry.tokens, entry.lang, model, promptVersion as any, reasoning, translation);
       predictions.push({
         id: entry.id,
         lang: entry.lang,
@@ -119,7 +121,7 @@ async function runSingle(
       if (err.message.includes('429')) {
         await new Promise(r => setTimeout(r, 30000));
         try {
-          const { expressions, raw } = await detectSingle(entry.tokens, entry.lang, model, promptVersion as any, reasoning);
+          const { expressions, raw } = await detectSingle(entry.tokens, entry.lang, model, promptVersion as any, reasoning, translation);
           predictions.push({
             id: entry.id,
             lang: entry.lang,
@@ -320,11 +322,29 @@ async function main() {
   console.log(`Gold set: ${goldEntries.length} entries`);
   console.log(`Mode: ${mode}, Model: ${model}, Prompt: ${promptVersion}, Reasoning: ${reasoning}`);
 
+  // Load translations for v6t
+  let translations: Map<string, string> | undefined;
+  if (promptVersion === 'v6t') {
+    const translatedPath = join(__dirname, 'results', 'dataset-gold-translated.json');
+    try {
+      const translated = JSON.parse(readFileSync(translatedPath, 'utf-8'));
+      translations = new Map(translated.map((e: any) => [e.id, e.translation]));
+      const before = goldEntries.length;
+      goldEntries = goldEntries.filter(e => translations!.has(e.id));
+      if (goldEntries.length < before) {
+        console.log(`v6t: skipped ${before - goldEntries.length} entries without translations (${goldEntries.length} remaining)`);
+      }
+    } catch {
+      console.error(`Translation dataset not found at ${translatedPath}. Required for v6t.`);
+      process.exit(1);
+    }
+  }
+
   mkdirSync(RESULTS_DIR, { recursive: true });
 
   let predictions: PredictionEntry[];
   if (mode === 'single') {
-    predictions = await runSingle(goldEntries, model, promptVersion, reasoning);
+    predictions = await runSingle(goldEntries, model, promptVersion, reasoning, translations);
   } else if (mode.startsWith('batch-')) {
     const batchSize = parseInt(mode.split('-')[1], 10);
     predictions = await runBatched(goldEntries, batchSize, model);
@@ -346,7 +366,11 @@ async function main() {
   console.log(`\n=== ${label.toUpperCase()} RESULTS ===`);
   console.log(`Precision: ${(overall.precision * 100).toFixed(1)}%`);
   console.log(`Recall: ${(overall.recall * 100).toFixed(1)}%`);
+  const f1Summary = overall.precision + overall.recall > 0
+    ? 2 * overall.precision * overall.recall / (overall.precision + overall.recall) : 0;
+  console.log(`F1: ${(f1Summary * 100).toFixed(1)}%`);
   console.log(`Exact matches: ${overall.exactMatches}/${overall.totalGold}`);
+  console.log(`Relaxed — P: ${(overall.relaxedPrecision * 100).toFixed(1)}% R: ${(overall.relaxedRecall * 100).toFixed(1)}% F1: ${(overall.relaxedF1 * 100).toFixed(1)}%`);
 
   // Write predictions JSON for further analysis
   const predsPath = join(RESULTS_DIR, `predictions-${label}-${model}.json`);
