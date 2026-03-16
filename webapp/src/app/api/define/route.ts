@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase/server';
 import { translationRateLimit } from '@/lib/rateLimit';
 import { defineWord, defineExpression } from '@/lib/translation/defineWord';
 import { logUsage } from '@/lib/db/usage-actions';
+import { lemmatize } from '@/lib/lemmatize';
+import { getCachedDefinition, cacheDefinition } from '@/lib/definitionCache';
 import type { DefineRequest } from '@/types/definition';
 
 export const maxDuration = 60;
@@ -67,14 +69,40 @@ export async function POST(request: NextRequest) {
   console.log(`LLM define: ${type} "${sourceText}" [${sourceLang}]`);
 
   try {
-    const result = type === 'word'
-      ? await defineWord(apiKey, sourceText, alignedText, sourceLang, sentenceContext, sentenceTranslation)
-      : await defineExpression(apiKey, sourceText, alignedText, sourceLang, sentenceContext, sentenceTranslation);
+    // Expressions are not cached
+    if (type === 'expression') {
+      const result = await defineExpression(apiKey, sourceText, alignedText, sourceLang, sentenceContext, sentenceTranslation);
 
-    // Log usage (fire-and-forget)
+      logUsage(user.id, 'define', result.usage, user.email).catch(err =>
+        console.error('Failed to log usage:', err)
+      );
+
+      return NextResponse.json(result.definition);
+    }
+
+    // Word: check cache first
+    const lemma = await lemmatize(sourceText, sourceLang);
+
+    const cached = await getCachedDefinition(lemma, alignedText, sourceLang);
+    if (cached) {
+      console.log(`Definition cache hit: "${sourceText}" → lemma "${lemma}"`);
+      return NextResponse.json(cached);
+    }
+
+    // Cache miss → call LLM
+    const result = await defineWord(apiKey, sourceText, alignedText, sourceLang, sentenceContext, sentenceTranslation);
+
     logUsage(user.id, 'define', result.usage, user.email).catch(err =>
       console.error('Failed to log usage:', err)
     );
+
+    // Cache if no note (note indicates unusual alignment, not universally cacheable)
+    if (result.definition.note === null) {
+      const cacheLemma = result.definition.lemma?.toLowerCase() ?? lemma;
+      cacheDefinition(cacheLemma, alignedText, sourceLang, result.definition).catch(err =>
+        console.error('Failed to cache definition:', err)
+      );
+    }
 
     return NextResponse.json(result.definition);
   } catch (error) {
