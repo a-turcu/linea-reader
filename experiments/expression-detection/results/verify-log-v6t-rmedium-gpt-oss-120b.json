@@ -1,0 +1,572 @@
+[
+  {
+    "id": "nl-oo-001",
+    "phrase": "ter grootte van",
+    "keep": true,
+    "reason": "YES – “ter grootte van” is a fixed, somewhat idiomatic compound preposition meaning “of the size of,” which cannot be inferred from the individual words without learning the set phrase."
+  },
+  {
+    "id": "nl-oo-001",
+    "phrase": "niks te doen",
+    "keep": false,
+    "reason": "NO – “niks te doen” is simply the literal combination of “niks” (nothing) and “te doen” (to do), meaning “to do nothing,” which can be understood from the individual words."
+  },
+  {
+    "id": "nl-oo-001",
+    "phrase": "te woord willen staan",
+    "keep": true,
+    "reason": "YES – “te woord staan” is a fixed Dutch expression meaning “to be addressed/to answer someone,” and its meaning isn’t transparent from the literal words “woord” (word) and “staan” (stand)."
+  },
+  {
+    "id": "nl-oo-003",
+    "phrase": "pas later",
+    "keep": false,
+    "reason": "NO – “pas later” is compositional: “pas” means “only/just” and “later” means “later”, so the phrase simply means “only later” and can be understood from the individual words."
+  },
+  {
+    "id": "nl-oo-006",
+    "phrase": "ten spijt",
+    "keep": true,
+    "reason": "YES – “ten spijt” is a fixed prepositional phrase meaning “despite” or “in spite of,” whose idiomatic meaning cannot be inferred directly from the literal words “ten” (to) and “spijt” (regret)."
+  },
+  {
+    "id": "nl-oo-006",
+    "phrase": "uit zijn humeur te raken",
+    "keep": true,
+    "reason": "YES – “uit zijn humeur raken” is a fixed idiomatic expression meaning “to lose one’s temper,” and its figurative sense cannot be deduced directly from the literal meanings of the individual words."
+  },
+  {
+    "id": "nl-oo-013",
+    "phrase": "heen en weer",
+    "keep": true,
+    "reason": "YES – “heen en weer” is a fixed idiomatic expression meaning “back and forth” that cannot be deduced directly from the literal meanings of “heen” (to go) and “weer” (again)."
+  },
+  {
+    "id": "nl-oo-016",
+    "phrase": "wat er over is",
+    "keep": false,
+    "reason": "NO – “wat er over is” is a regular, compositional construction meaning “what is left / what remains”; its meaning can be inferred from the individual words without needing to learn it as a fixed idiom."
+  },
+  {
+    "id": "nl-oo-016",
+    "phrase": "aan elkaar",
+    "keep": false,
+    "reason": "NO – “aan elkaar” is just the preposition “aan” plus the pronoun “elkaar” meaning “to each other/together”, a fully compositional phrase that can be understood from its parts."
+  },
+  {
+    "id": "nl-oo-030",
+    "phrase": "geen kans",
+    "keep": false,
+    "reason": "NO – “geen kans” is simply the literal combination of “geen” (no) and “kans” (chance), so a learner who knows each word would understand the meaning without needing to learn it as a fixed idiom."
+  },
+  {
+    "id": "nl-oo-030",
+    "phrase": "ervandoor te gaan",
+    "keep": true,
+    "reason": "YES – “ervandoor gaan” is a fixed idiomatic expression meaning “to run away / escape,” and its meaning cannot be deduced simply from the literal meanings of “ervan,” “door,” and “gaan.”"
+  },
+  {
+    "id": "nl-oo-032",
+    "phrase": "er niks wijzer van wordt",
+    "keep": true,
+    "reason": "YES – “er niks wijzer van wordt” is a fixed Dutch construction (“er wijzer van worden”) meaning “to become any wiser about something,” and its negated form must be learned as a unit rather than inferred purely from the individual words."
+  },
+  {
+    "id": "nl-oo-037",
+    "phrase": "Al sinds jaar en dag",
+    "keep": true,
+    "reason": "YES – “al sinds jaar en dag” is a fixed idiomatic expression meaning “for a very long time”, and its meaning cannot be deduced simply from the literal meanings of the individual words."
+  },
+  {
+    "id": "nl-oo-037",
+    "phrase": "mijn leven lang",
+    "keep": false,
+    "reason": "NO – “mijn leven lang” is literally “my life long” and a learner who knows *mijn* “my”, *leven* “life”, and *lang* “long” can infer the meaning “for the whole of my life” without needing a special idiomatic definition."
+  },
+  {
+    "id": "nl-oo-045",
+    "phrase": "eenmaal altijd",
+    "keep": false,
+    "reason": "NO – “eenmaal altijd” is not a set idiom; its meaning (“always, simply”) can be inferred from the individual words “eenmaal” (here used as an intensifier) and “altijd”."
+  },
+  {
+    "id": "nl-oo-045",
+    "phrase": "het laatste woord",
+    "keep": true,
+    "reason": "YES – “het laatste woord” is an idiomatic fixed expression meaning “the final say” in a discussion, which cannot be deduced just from the literal meanings of “last” and “word”."
+  },
+  {
+    "id": "nl-oo-049",
+    "phrase": "ook al",
+    "keep": true,
+    "reason": "YES – “ook al” is a fixed compound conjunction meaning “even if/although,” whose meaning cannot be inferred from the literal senses of “ook” and “al” and must be learned as a unit."
+  },
+  {
+    "id": "nl-oo-050",
+    "phrase": "Dit kost u het leven",
+    "keep": true,
+    "reason": "YES – although the words are literal, the phrase is used figuratively to mean “this will kill you,” so its meaning must be learned as a set expression."
+  },
+  {
+    "id": "nl-hd-003",
+    "phrase": "op bezoek",
+    "keep": true,
+    "reason": "YES – “op bezoek” is a fixed prepositional phrase meaning “to visit” (as in “op bezoek komen”), and its idiomatic sense isn’t directly inferable from the literal meanings of “op” and “bezoek” alone."
+  },
+  {
+    "id": "nl-hd-003",
+    "phrase": "er nu al",
+    "keep": true,
+    "reason": "YES – “er nu al” is a fixed adverbial expression meaning “already/by now” whose meaning isn’t obvious from the literal meanings of the individual words and must be learned as a unit."
+  },
+  {
+    "id": "nl-hd-003",
+    "phrase": "dat is toch niet normaal",
+    "keep": false,
+    "reason": "NO – the phrase is fully compositional; each word’s meaning (“that is after all not normal”) combines directly to convey the literal sense without requiring idiomatic knowledge."
+  },
+  {
+    "id": "nl-hd-007",
+    "phrase": "onder alles",
+    "keep": false,
+    "reason": "NO – “onder alles” is just the literal combination of “onder” (under) and “alles” (everything); its meaning can be inferred directly from the individual words."
+  },
+  {
+    "id": "nl-hd-007",
+    "phrase": "Onder alles",
+    "keep": true,
+    "reason": "YES – “onder alles” is a fixed idiomatic expression meaning “above all / most importantly”, which cannot be inferred from the literal meanings of “onder” (under) and “alles” (everything)."
+  },
+  {
+    "id": "nl-hd-007",
+    "phrase": "een beetje",
+    "keep": false,
+    "reason": "NO – “een beetje” is simply the literal combination of “een” (a) and “beetje” (bit/little), meaning “a little” or “somewhat,” and its meaning is clear from the individual words."
+  },
+  {
+    "id": "nl-hd-009",
+    "phrase": "de laatste tijd",
+    "keep": true,
+    "reason": "YES – “de laatste tijd” is a fixed expression meaning “lately/recently” whose meaning cannot be deduced simply from “the last time” and must be learned as a unit."
+  },
+  {
+    "id": "nl-hd-009",
+    "phrase": "anders dan normaal",
+    "keep": false,
+    "reason": "NO – “anders dan normaal” is a fully compositional phrase (“different than normal”) whose meaning can be deduced directly from the meanings of *anders*, *dan* and *normaal*."
+  },
+  {
+    "id": "nl-hd-015",
+    "phrase": "in elk geval",
+    "keep": true,
+    "reason": "YES – “in elk geval” is a fixed idiomatic expression meaning “anyway / in any case” whose meaning isn’t directly deduced from the literal words, so learners must learn it as a unit."
+  },
+  {
+    "id": "nl-hd-016",
+    "phrase": "opties open houden",
+    "keep": false,
+    "reason": "NO – “houdt opties open” is a literal, compositional construction meaning “keeps options open,” and its meaning can be inferred directly from the individual words."
+  },
+  {
+    "id": "nl-hd-020",
+    "phrase": "op het nippertje",
+    "keep": true,
+    "reason": "YES – “op het nippertje” is a Dutch idiom meaning “just in time/at the last moment,” and its meaning cannot be inferred from the literal meanings of the individual words."
+  },
+  {
+    "id": "nl-hd-021",
+    "phrase": "Dat wil zeggen",
+    "keep": true,
+    "reason": "YES – “dat wil zeggen” is a fixed Dutch expression meaning “that is to say / i.e.” whose idiomatic sense isn’t directly inferable from the literal meanings of “dat”, “wil” and “zeggen”."
+  },
+  {
+    "id": "nl-hd-023",
+    "phrase": "uit het zicht",
+    "keep": false,
+    "reason": "NO – “uit het zicht” is a literal, compositional phrase meaning “out of sight” (out of the view), and its meaning can be deduced from the individual words “uit” (out of) and “het zicht” (the sight/view)."
+  },
+  {
+    "id": "nl-hd-025",
+    "phrase": "bij elkaar komen",
+    "keep": false,
+    "reason": "NO – “bij elkaar komen” is literally “to come together” and its meaning (“to get together, meet”) can be deduced from the individual words without needing to learn it as a non‑literal idiom."
+  },
+  {
+    "id": "de-004",
+    "phrase": "tausendmal recht",
+    "keep": true,
+    "reason": "YES – “tausendmal recht” is a fixed, idiomatic way to say “absolutely right,” and its emphatic meaning must be learned as a set phrase rather than inferred directly from the literal words."
+  },
+  {
+    "id": "de-011",
+    "phrase": "aus ... heraus",
+    "keep": false,
+    "reason": "NO – “aus … heraus” is a transparent two‑part preposition meaning “out of …”, so a learner who knows “aus” (out of) and “heraus” (outward) can infer the meaning without memorising it as an idiom."
+  },
+  {
+    "id": "de-011",
+    "phrase": "zum Zeichen",
+    "keep": false,
+    "reason": "NO – “zum Zeichen” is a literal prepositional phrase meaning “as a sign” (zu + dem + Zeichen), whose meaning can be deduced from the individual words without needing to learn it as an idiom."
+  },
+  {
+    "id": "de-011",
+    "phrase": "nicht zu denken",
+    "keep": false,
+    "reason": "NO – “nicht zu denken” is simply the negation “not to think” (the infinitive “zu denken” with “nicht”), whose meaning is transparent from the individual words."
+  },
+  {
+    "id": "de-015",
+    "phrase": "zum Zeichen",
+    "keep": false,
+    "reason": "NO – “zum Zeichen” is a literal prepositional phrase (“as a sign/of a sign”) whose meaning follows directly from the words “zu + dem” and “Zeichen,” so it does not need to be learned as an idiom."
+  },
+  {
+    "id": "de-015",
+    "phrase": "im Gegensatz zu",
+    "keep": true,
+    "reason": "YES – “im Gegensatz zu” is a fixed, compound prepositional phrase meaning “in contrast to” that must be learned as a unit rather than inferred from the individual words alone."
+  },
+  {
+    "id": "es-002",
+    "phrase": "hasta que",
+    "keep": true,
+    "reason": "YES – “hasta que” is a fixed compound conjunction meaning “until”; its meaning isn’t deducible just from “hasta” + “que” without learning the pair as a unit."
+  },
+  {
+    "id": "es-005",
+    "phrase": "de nuevo",
+    "keep": true,
+    "reason": "YES – “de nuevo” is a fixed adverbial phrase meaning “again”; its meaning (“again”) is not deducible from the literal words “de” (of) + “nuevo” (new), so it must be learned as a unit."
+  },
+  {
+    "id": "es-022",
+    "phrase": "se mordió la lengua",
+    "keep": true,
+    "reason": "YES – “se mordió la lengua” is an idiomatic expression meaning “to keep quiet / to hold one’s tongue,” a figurative sense that cannot be deduced from the literal words alone."
+  },
+  {
+    "id": "es-026",
+    "phrase": "No me digas más",
+    "keep": false,
+    "reason": "NO – “No me digas más” is a fully compositional sentence: each word’s literal meaning (“don’t tell me more”) combines directly to give the overall sense, so it does not need to be learned as a fixed idiom."
+  },
+  {
+    "id": "es-026",
+    "phrase": "No me digas más",
+    "keep": false,
+    "reason": "NO – the phrase is compositional: each word (“no” = not, “me” = to me, “digas” = you say/tell, “más” = more) combines directly to mean “don’t tell me any more,” so its meaning can be inferred from the individual words."
+  },
+  {
+    "id": "es-027",
+    "phrase": "Por último",
+    "keep": true,
+    "reason": "YES — “por último” functions as a fixed adverbial expression meaning “finally/lastly,” and its meaning cannot be deduced compositionally from “por” + “último,” so it must be learned as a unit."
+  },
+  {
+    "id": "es-027",
+    "phrase": "escurrir el bulto",
+    "keep": true,
+    "reason": "YES – “escurrir el bulto” is an idiomatic expression meaning “to dodge responsibility / get out of the way,” and its meaning cannot be inferred from the literal senses of *escurrir* (“to squeeze out”) and *bulto* (“lump”)."
+  },
+  {
+    "id": "es-041",
+    "phrase": "debajo de",
+    "keep": true,
+    "reason": "YES – “debajo de” is a compound preposition in Spanish that functions as a single lexical unit meaning “under/beneath,” and its meaning isn’t deducible by simply combining the literal meanings of “debajo” and “de.”"
+  },
+  {
+    "id": "es-044",
+    "phrase": "hasta que",
+    "keep": true,
+    "reason": "YES – “hasta que” is a fixed compound conjunction meaning “until,” and its function cannot be inferred just from the literal meanings of “hasta” (“up to”) and “que” (“that”)."
+  },
+  {
+    "id": "es-048",
+    "phrase": "Hazme el favor de",
+    "keep": true,
+    "reason": "YES — “Hazme el favor de …” is a fixed, idiomatic request phrase whose meaning (“please …”) cannot be deduced from the literal meanings of the individual words, so it must be learned as a unit."
+  },
+  {
+    "id": "it-003",
+    "phrase": "a stento",
+    "keep": true,
+    "reason": "YES – “a stento” is a fixed idiomatic expression meaning “barely” or “with great difficulty,” and its meaning cannot be deduced from the literal meanings of “a” and “stento” alone."
+  },
+  {
+    "id": "it-004",
+    "phrase": "da gran tempo",
+    "keep": false,
+    "reason": "NO – “da gran tempo” is literally “da” (for/since) + “gran” (great/large) + “tempo” (time), so a learner who knows the words can infer the meaning “for a long time” without needing to treat it as a special idiom."
+  },
+  {
+    "id": "it-006",
+    "phrase": "A rivederci",
+    "keep": true,
+    "reason": "YES – “a rivederci” is a conventional farewell expression (“good‑bye, see you again”) that functions as a set phrase rather than a fully compositional literal construction."
+  },
+  {
+    "id": "it-016",
+    "phrase": "tiene corrispondenza con",
+    "keep": false,
+    "reason": "NO – “tiene corrispondenza con” is a literal, compositional expression meaning “keeps correspondence with,” whose meaning can be deduced from the individual words."
+  },
+  {
+    "id": "it-017",
+    "phrase": "Dio sa",
+    "keep": false,
+    "reason": "NO – “Dio sa” is simply the literal combination of “Dio” (God) and “sa” (knows), so a learner who knows each word can understand its meaning without needing to treat it as a fixed idiom."
+  },
+  {
+    "id": "it-020",
+    "phrase": "Or bene",
+    "keep": true,
+    "reason": "YES – “or bene” is a set discourse marker meaning “well then” that functions as a fixed expression rather than a fully compositional combination of “or” (now/then) and “bene” (well)."
+  },
+  {
+    "id": "it-020",
+    "phrase": "nè ... nè",
+    "keep": true,
+    "reason": "YES – “nè … nè” is the fixed correlative conjunction meaning “neither … nor …”, a compound conjunction that must be learned as a unit rather than inferred from the individual words."
+  },
+  {
+    "id": "it-023",
+    "phrase": "Un po di",
+    "keep": false,
+    "reason": "NO – “un po’ di” is simply the literal combination of “un” (a), “po’” (little) and “di” (of), meaning “a little bit of,” and its meaning is transparent from the individual words."
+  },
+  {
+    "id": "it-023",
+    "phrase": "in fretta",
+    "keep": false,
+    "reason": "NO – “in fretta” is a straightforward compositional phrase meaning “quickly” or “in a hurry,” which can be understood from the literal meanings of the preposition “in” and the noun “fretta.”"
+  },
+  {
+    "id": "it-011",
+    "phrase": "chiede perdono",
+    "keep": false,
+    "reason": "NO – “chiede perdono” is simply the literal combination of the verb “chiedere” (to ask) and the noun “perdono” (forgiveness), so a learner who knows each word can understand the meaning without needing to treat it as a fixed idiom."
+  },
+  {
+    "id": "it-011",
+    "phrase": "all'orecchio di",
+    "keep": false,
+    "reason": "NO – “all’orecchio di” is just the preposition a + the article il combined with the noun orecchio and the genitive di, meaning “to/into the ear of”; its meaning is fully compositional."
+  },
+  {
+    "id": "it-012",
+    "phrase": "tanto tempo che",
+    "keep": false,
+    "reason": "NO – “tanto tempo che” is compositional: a learner who knows *tanto* (“so/very”), *tempo* (“time”) and *che* (“that”) can infer the meaning “so long that…” without needing to treat it as a fixed idiom."
+  },
+  {
+    "id": "fr-001",
+    "phrase": "verrons bien",
+    "keep": true,
+    "reason": "YES – “verrons bien” is a fixed, idiomatic way of saying “we’ll see (what happens)”, and its meaning (“time will tell”) cannot be deduced directly from the literal words “we will see well”."
+  },
+  {
+    "id": "fr-002",
+    "phrase": "mettre au courant",
+    "keep": true,
+    "reason": "YES – “mettre au courant” is a fixed idiomatic expression meaning “to inform / bring someone up to date,” and its meaning cannot be deduced from the literal meanings of the individual words."
+  },
+  {
+    "id": "fr-008",
+    "phrase": "sorte de",
+    "keep": false,
+    "reason": "NO – “sorte de” is a literal, compositional phrase meaning “kind of” that can be understood from the meanings of “sorte” (kind) and “de” (of) without needing to learn it as a fixed idiom."
+  },
+  {
+    "id": "fr-008",
+    "phrase": "suivant l'affiche",
+    "keep": false,
+    "reason": "NO – “suivant l’affiche” is a literal, compositional phrase meaning “according to the poster,” and its meaning can be inferred directly from the meanings of “suivant” (following/according to) and “l’affiche” (the poster)."
+  },
+  {
+    "id": "fr-008",
+    "phrase": "avant de",
+    "keep": true,
+    "reason": "YES – “avant de” is a fixed compound preposition meaning “before (doing something)”, which must be learned as a unit rather than inferred from the individual words alone."
+  },
+  {
+    "id": "fr-010",
+    "phrase": "Pourquoi pas",
+    "keep": false,
+    "reason": "NO – “pourquoi pas” is literally “why not”, so a learner who knows the meanings of *pourquoi* (“why”) and *pas* (“not”) can infer its meaning without needing to memorize it as a special idiom."
+  },
+  {
+    "id": "fr-010",
+    "phrase": "après tout",
+    "keep": true,
+    "reason": "YES – “après tout” is a fixed idiomatic expression meaning “after all” that cannot be inferred simply from the literal meanings of “après” (after) and “tout” (everything)."
+  },
+  {
+    "id": "fr-012",
+    "phrase": "Au contraire",
+    "keep": true,
+    "reason": "YES – “au contraire” is a fixed discourse expression meaning “on the contrary,” and its use as a single unit to signal contradiction must be learned rather than inferred compositionally."
+  },
+  {
+    "id": "fr-014",
+    "phrase": "n'en valait pas la peine",
+    "keep": true,
+    "reason": "YES – “n’en valait pas la peine” is a fixed idiomatic expression meaning “it wasn’t worth it,” and its meaning (especially the use of the pronoun en) cannot be inferred simply by translating each word literally."
+  },
+  {
+    "id": "fr-016",
+    "phrase": "encore une fois",
+    "keep": false,
+    "reason": "NO – “encore une fois” is literally “again/once more” and its meaning follows directly from the words “encore” (again) and “une fois” (one time), so a learner can infer it compositionally."
+  },
+  {
+    "id": "fr-017",
+    "phrase": "Il y avait",
+    "keep": true,
+    "reason": "YES – “Il y avait” is a fixed impersonal construction meaning “there was/there were” that cannot be inferred simply from the literal meanings of “il” and “avait” and must be learned as a unit."
+  },
+  {
+    "id": "fr-017",
+    "phrase": "de grande vitesse",
+    "keep": false,
+    "reason": "NO – “de grande vitesse” is a straightforward descriptive phrase meaning “of high speed,” whose meaning can be inferred directly from the individual words without needing to learn it as a fixed idiom."
+  },
+  {
+    "id": "fr-018",
+    "phrase": "en ce moment",
+    "keep": false,
+    "reason": "NO – “en ce moment” is literally “in this moment,” and a learner who knows the meanings of *en*, *ce* and *moment* can directly infer that it means “at this moment” or “right now.”"
+  },
+  {
+    "id": "fr-022",
+    "phrase": "n'y a pas moyen de",
+    "keep": true,
+    "reason": "YES – “il n’y a pas moyen de” is a fixed, idiomatic construction meaning “there is no way to,” and its overall sense isn’t deducible just from the literal meanings of the individual words."
+  },
+  {
+    "id": "fr-023",
+    "phrase": "plus tard",
+    "keep": false,
+    "reason": "NO – “plus tard” is a straightforward adverb meaning “later”; its meaning is directly derived from the literal sense of “plus” (more) + “tard” (late), so a learner who knows the two words can understand it without memorizing it as a fixed idiom."
+  },
+  {
+    "id": "fr-026",
+    "phrase": "au moment où",
+    "keep": true,
+    "reason": "YES – “au moment où” is a fixed temporal conjunction (a compound preposition) meaning “at the moment when,” which must be learned as a unit rather than inferred purely from the individual words."
+  },
+  {
+    "id": "fr-027",
+    "phrase": "De temps en temps",
+    "keep": true,
+    "reason": "YES – “de temps en temps” is a fixed French expression meaning “from time to time” that cannot be deduced simply by combining the literal meanings of the individual words."
+  },
+  {
+    "id": "fr-027",
+    "phrase": "à travers",
+    "keep": true,
+    "reason": "YES – “à travers” is a compound preposition meaning “through”; its meaning isn’t directly inferable from “à” and “travers” taken separately, so it must be learned as a unit."
+  },
+  {
+    "id": "fr-027",
+    "phrase": "en vue",
+    "keep": false,
+    "reason": "NO – “en vue” is just the literal prepositional phrase “in view” (i.e., “in sight”), whose meaning can be inferred directly from the words “en” (in) and “vue” (view)."
+  },
+  {
+    "id": "fr-028",
+    "phrase": "À bord des",
+    "keep": true,
+    "reason": "YES – “à bord de” (here “à bord des”) is a fixed prepositional expression meaning “on board,” whose meaning isn’t directly inferable from the individual words and must be learned as a unit."
+  },
+  {
+    "id": "fr-029",
+    "phrase": "jusqu'à ce que",
+    "keep": true,
+    "reason": "YES – “jusqu’à ce que” is a compound conjunction that functions as a single unit meaning “until (something happens)”, and its meaning cannot be deduced simply by adding the literal meanings of the individual words."
+  },
+  {
+    "id": "fr-032",
+    "phrase": "En attendant",
+    "keep": false,
+    "reason": "NO – “en attendant” is a regular compositional phrase meaning “while waiting” (en = while/during + the participle attendant), so a learner who knows the individual words can infer its meaning without needing to memorize it as a fixed idiom."
+  },
+  {
+    "id": "fr-032",
+    "phrase": "au milieu de",
+    "keep": true,
+    "reason": "YES – “au milieu de” is a fixed compound preposition meaning “in the middle of,” which must be learned as a unit rather than inferred from each word separately."
+  },
+  {
+    "id": "fr-038",
+    "phrase": "sans s'en douter",
+    "keep": true,
+    "reason": "YES – “sans s’en douter” is an idiomatic fixed expression meaning “without realizing it,” and its meaning cannot be inferred directly from the literal meanings of the individual words."
+  },
+  {
+    "id": "fr-038",
+    "phrase": "au contraire",
+    "keep": true,
+    "reason": "YES – “au contraire” is a fixed French expression meaning “on the contrary” and its idiomatic, non‑literal sense must be learned as a unit rather than inferred from the literal words."
+  },
+  {
+    "id": "fr-039",
+    "phrase": "quand même",
+    "keep": true,
+    "reason": "YES – “quand même” is an idiomatic fixed expression meaning “anyway / still / in any case,” whose meaning cannot be deduced from the literal words “quand” (when) and “même” (same)."
+  },
+  {
+    "id": "fr-040",
+    "phrase": "au moins",
+    "keep": true,
+    "reason": "YES – “au moins” is a fixed expression meaning “at least” that cannot be deduced from the literal meanings of “au” (“to the”) and “moins” (“less”), so it must be learned as a unit."
+  },
+  {
+    "id": "fr-036",
+    "phrase": "En voilà",
+    "keep": true,
+    "reason": "YES – “En voilà” is a fixed, idiomatic construction used to point out or present something (“there’s/there are…”) whose meaning isn’t directly deducible from the literal meanings of “en” and “voilà”."
+  },
+  {
+    "id": "fr-036",
+    "phrase": "Sans compter",
+    "keep": true,
+    "reason": "YES – “sans compter” functions as a fixed expression meaning “not to mention / apart from that”, a meaning that isn’t directly obvious from the literal words “without counting”."
+  },
+  {
+    "id": "it-030",
+    "phrase": "tutt'a un tratto",
+    "keep": true,
+    "reason": "YES – “tutt’a un tratto” is a fixed idiomatic expression meaning “all of a sudden” that cannot be reliably inferred from the literal meanings of the individual words and must be learned as a unit."
+  },
+  {
+    "id": "it-035",
+    "phrase": "mette il diavolo addosso",
+    "keep": true,
+    "reason": "YES – “mettere il diavolo addosso (a qualcuno)” is an idiomatic, figurative expression meaning “to get on someone’s nerves / to irritate someone,” whose meaning cannot be deduced from the literal words “mettere” (to put), “il diavolo” (the devil) and “addosso” (on)."
+  },
+  {
+    "id": "it-040",
+    "phrase": "come sei conciato",
+    "keep": true,
+    "reason": "YES – “come sei conciato” is an idiomatic, fixed expression meaning “what a state you’re in,” and its meaning can’t be inferred simply by combining the literal senses of “come sei” (how are you) and “conciato.”"
+  },
+  {
+    "id": "it-043",
+    "phrase": "Così detto",
+    "keep": true,
+    "reason": "YES – “così detto” functions as a fixed expression meaning “so‑called” or “as mentioned,” and its idiomatic sense isn’t directly inferable from the literal meanings of “così” and “detto” alone."
+  },
+  {
+    "id": "it-037",
+    "phrase": "a stento",
+    "keep": true,
+    "reason": "YES – “a stento” is a fixed idiomatic expression meaning “barely” or “with difficulty,” and its meaning cannot be deduced simply from the literal words “a” + “stento.”"
+  },
+  {
+    "id": "it-037",
+    "phrase": "volesse dire",
+    "keep": false,
+    "reason": "NO – “volesse dire” is simply the imperfect subjunctive of “volere” plus the infinitive “dire” (“would mean/to seem to say”), a fully compositional verb phrase that can be understood from the meanings of its individual words."
+  }
+]

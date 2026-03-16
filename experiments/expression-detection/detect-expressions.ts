@@ -1,4 +1,4 @@
-import { callGroq, type ModelKey, type ReasoningEffort } from './groq';
+import { callLLM, type ModelKey, type ReasoningEffort } from './llm';
 import { buildSinglePrompt, buildBatchedPrompt, type PromptVersion } from './prompt';
 import type { ExpressionGroup, DetectionResult } from './types';
 
@@ -57,9 +57,10 @@ export async function detectSingle(
   model: ModelKey = 'gpt-oss-120b',
   promptVersion: PromptVersion = 'v5',
   reasoning: ReasoningEffort = 'none',
+  translation?: string,
 ): Promise<{ expressions: ExpressionGroup[]; raw: string }> {
-  const { system, user } = buildSinglePrompt(tokens, lang, promptVersion);
-  const resp = await callGroq(system, user, model, reasoning);
+  const { system, user } = buildSinglePrompt(tokens, lang, promptVersion, translation);
+  const resp = await callLLM(system, user, model, reasoning);
   const expressions = parseDetectionOutput(resp.content);
   return { expressions, raw: resp.content };
 }
@@ -70,7 +71,7 @@ export async function detectBatch(
   model: ModelKey = 'gpt-oss-120b',
 ): Promise<{ expressions: ExpressionGroup[][]; raw: string }> {
   const { system, user } = buildBatchedPrompt(sentences);
-  const resp = await callGroq(system, user, model);
+  const resp = await callLLM(system, user, model);
   const expressions = parseBatchedOutput(resp.content, sentences.length);
   return { expressions, raw: resp.content };
 }

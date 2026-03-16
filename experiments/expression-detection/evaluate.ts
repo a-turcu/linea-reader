@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { detectSingle, detectBatch } from './detect-expressions';
 import type { GoldEntry, ExpressionGroup, EvalMetrics } from './types';
-import type { ModelKey, ReasoningEffort } from './groq';
+import type { ModelKey, ReasoningEffort } from './llm';
 
 const GOLD_PATH = join(__dirname, 'gold-set.json');
 const RESULTS_DIR = join(__dirname, 'results');
@@ -55,6 +55,27 @@ function computeMetrics(predictions: PredictionEntry[]): EvalMetrics {
     }
   }
 
+  // Relaxed matching: count predictions that are supersets of gold with at most 2 extra tokens
+  let relaxedMatches = exactMatches;
+  for (const entry of predictions) {
+    for (const pred of entry.predicted) {
+      // Skip if already an exact match
+      if (entry.gold.some(g => setsEqual(pred.indices, g.indices))) continue;
+      // Check if it's a close superset of any gold expression
+      const closeOverMatch = entry.gold.some(g =>
+        isSuperset(pred.indices, g.indices) &&
+        pred.indices.length > g.indices.length &&
+        pred.indices.length - g.indices.length <= 2
+      );
+      if (closeOverMatch) relaxedMatches++;
+    }
+  }
+
+  const relaxedPrecision = totalPredicted > 0 ? relaxedMatches / totalPredicted : 0;
+  const relaxedRecall = totalGold > 0 ? relaxedMatches / totalGold : 0;
+  const relaxedF1 = relaxedPrecision + relaxedRecall > 0
+    ? 2 * relaxedPrecision * relaxedRecall / (relaxedPrecision + relaxedRecall) : 0;
+
   return {
     precision: totalPredicted > 0 ? exactMatches / totalPredicted : 0,
     recall: totalGold > 0 ? exactMatches / totalGold : 0,
@@ -63,6 +84,10 @@ function computeMetrics(predictions: PredictionEntry[]): EvalMetrics {
     totalGold,
     partialOverDetections,
     partialUnderDetections,
+    relaxedMatches,
+    relaxedPrecision,
+    relaxedRecall,
+    relaxedF1,
   };
 }
 
@@ -71,15 +96,17 @@ async function runSingle(
   model: ModelKey,
   promptVersion: string = 'v5',
   reasoning: ReasoningEffort = 'none',
+  translations?: Map<string, string>,
 ): Promise<PredictionEntry[]> {
   const predictions: PredictionEntry[] = [];
 
   for (let i = 0; i < goldEntries.length; i++) {
     const entry = goldEntries[i];
     process.stdout.write(`  Single ${i + 1}/${goldEntries.length}...\r`);
+    const translation = translations?.get(entry.id);
 
     try {
-      const { expressions, raw } = await detectSingle(entry.tokens, entry.lang, model, promptVersion as any, reasoning);
+      const { expressions, raw } = await detectSingle(entry.tokens, entry.lang, model, promptVersion as any, reasoning, translation);
       predictions.push({
         id: entry.id,
         lang: entry.lang,
@@ -94,7 +121,7 @@ async function runSingle(
       if (err.message.includes('429')) {
         await new Promise(r => setTimeout(r, 30000));
         try {
-          const { expressions, raw } = await detectSingle(entry.tokens, entry.lang, model, promptVersion as any, reasoning);
+          const { expressions, raw } = await detectSingle(entry.tokens, entry.lang, model, promptVersion as any, reasoning, translation);
           predictions.push({
             id: entry.id,
             lang: entry.lang,
@@ -211,6 +238,12 @@ function formatReport(
   lines.push(`- Recall: ${(overall.recall * 100).toFixed(1)}% (${overall.exactMatches}/${overall.totalGold})`);
   lines.push(`- Over-detections (partial): ${overall.partialOverDetections}`);
   lines.push(`- Under-detections (partial): ${overall.partialUnderDetections}`);
+  const f1 = overall.precision + overall.recall > 0
+    ? 2 * overall.precision * overall.recall / (overall.precision + overall.recall) : 0;
+  lines.push(`- F1: ${(f1 * 100).toFixed(1)}%`);
+  lines.push(`- Relaxed Precision: ${(overall.relaxedPrecision * 100).toFixed(1)}% (${overall.relaxedMatches}/${overall.totalPredicted})`);
+  lines.push(`- Relaxed Recall: ${(overall.relaxedRecall * 100).toFixed(1)}% (${overall.relaxedMatches}/${overall.totalGold})`);
+  lines.push(`- Relaxed F1: ${(overall.relaxedF1 * 100).toFixed(1)}%`);
 
   // Per-language breakdown
   const langs = [...new Set(predictions.map(p => p.lang))].sort();
@@ -222,6 +255,12 @@ function formatReport(
     lines.push(`- Precision: ${(langMetrics.precision * 100).toFixed(1)}% (${langMetrics.exactMatches}/${langMetrics.totalPredicted})`);
     lines.push(`- Recall: ${(langMetrics.recall * 100).toFixed(1)}% (${langMetrics.exactMatches}/${langMetrics.totalGold})`);
     lines.push(`- Sentences: ${langPreds.length}`);
+    const langF1 = langMetrics.precision + langMetrics.recall > 0
+      ? 2 * langMetrics.precision * langMetrics.recall / (langMetrics.precision + langMetrics.recall) : 0;
+    lines.push(`- F1: ${(langF1 * 100).toFixed(1)}%`);
+    lines.push(`- Relaxed Precision: ${(langMetrics.relaxedPrecision * 100).toFixed(1)}%`);
+    lines.push(`- Relaxed Recall: ${(langMetrics.relaxedRecall * 100).toFixed(1)}%`);
+    lines.push(`- Relaxed F1: ${(langMetrics.relaxedF1 * 100).toFixed(1)}%`);
   }
 
   // Detailed log
@@ -283,11 +322,29 @@ async function main() {
   console.log(`Gold set: ${goldEntries.length} entries`);
   console.log(`Mode: ${mode}, Model: ${model}, Prompt: ${promptVersion}, Reasoning: ${reasoning}`);
 
+  // Load translations for v6t
+  let translations: Map<string, string> | undefined;
+  if (promptVersion === 'v6t') {
+    const translatedPath = join(__dirname, 'results', 'dataset-gold-translated.json');
+    try {
+      const translated = JSON.parse(readFileSync(translatedPath, 'utf-8'));
+      translations = new Map(translated.map((e: any) => [e.id, e.translation]));
+      const before = goldEntries.length;
+      goldEntries = goldEntries.filter(e => translations!.has(e.id));
+      if (goldEntries.length < before) {
+        console.log(`v6t: skipped ${before - goldEntries.length} entries without translations (${goldEntries.length} remaining)`);
+      }
+    } catch {
+      console.error(`Translation dataset not found at ${translatedPath}. Required for v6t.`);
+      process.exit(1);
+    }
+  }
+
   mkdirSync(RESULTS_DIR, { recursive: true });
 
   let predictions: PredictionEntry[];
   if (mode === 'single') {
-    predictions = await runSingle(goldEntries, model, promptVersion, reasoning);
+    predictions = await runSingle(goldEntries, model, promptVersion, reasoning, translations);
   } else if (mode.startsWith('batch-')) {
     const batchSize = parseInt(mode.split('-')[1], 10);
     predictions = await runBatched(goldEntries, batchSize, model);
@@ -309,7 +366,11 @@ async function main() {
   console.log(`\n=== ${label.toUpperCase()} RESULTS ===`);
   console.log(`Precision: ${(overall.precision * 100).toFixed(1)}%`);
   console.log(`Recall: ${(overall.recall * 100).toFixed(1)}%`);
+  const f1Summary = overall.precision + overall.recall > 0
+    ? 2 * overall.precision * overall.recall / (overall.precision + overall.recall) : 0;
+  console.log(`F1: ${(f1Summary * 100).toFixed(1)}%`);
   console.log(`Exact matches: ${overall.exactMatches}/${overall.totalGold}`);
+  console.log(`Relaxed — P: ${(overall.relaxedPrecision * 100).toFixed(1)}% R: ${(overall.relaxedRecall * 100).toFixed(1)}% F1: ${(overall.relaxedF1 * 100).toFixed(1)}%`);
 
   // Write predictions JSON for further analysis
   const predsPath = join(RESULTS_DIR, `predictions-${label}-${model}.json`);

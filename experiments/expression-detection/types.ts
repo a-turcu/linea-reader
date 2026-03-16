@@ -40,6 +40,10 @@ export interface EvalMetrics {
   totalGold: number;
   partialOverDetections: number;
   partialUnderDetections: number;
+  relaxedMatches: number;
+  relaxedPrecision: number;
+  relaxedRecall: number;
+  relaxedF1: number;
 }
 
 /** A sentence extracted from an EPUB */
