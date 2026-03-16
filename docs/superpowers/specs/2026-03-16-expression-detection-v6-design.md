@@ -53,10 +53,14 @@ Translation (en): He had saved it in any case.
 
 ## Code Changes
 
+### `types.ts`
+- Extend `EvalMetrics` with: `relaxedMatches`, `relaxedPrecision`, `relaxedRecall`, `relaxedF1`
+
 ### `prompt.ts`
+- Extend `PromptVersion` union type: add `'v6' | 'v6t'`
 - Add `v6` prompt version: v5 base + boundary guidance + negative examples
 - Add `v6t` prompt version: v6 + translation context instruction
-- `buildSinglePrompt` gains optional `translation?: string` parameter, used only by v6t to append translation line to user message
+- `buildSinglePrompt` gains optional `translation?: string` parameter, used only by v6t to append translation line to user message. Ignored for all other versions.
 
 ### `detect-expressions.ts`
 - `detectSingle` gains optional `translation?: string` parameter, passed through to `buildSinglePrompt`
@@ -64,7 +68,7 @@ Translation (en): He had saved it in any case.
 ### `evaluate.ts`
 - `computeMetrics()` adds relaxed matching: new fields `relaxedMatches`, `relaxedPrecision`, `relaxedRecall`, `relaxedF1`
 - `formatReport()` reports both strict and relaxed metrics
-- For v6t runs: load translations from `dataset-gold-translated.json` and pass to `detectSingle`
+- For v6t runs: load translations from `dataset-gold-translated.json`, build lookup by entry id, and pass to `detectSingle`. Skip entries with no translation (2 entries); report evaluated count as 133 and note the different denominator in the report header.
 - New CLI flag: `--prompt=v6` or `--prompt=v6t`
 
 ## Experiment Plan
@@ -73,7 +77,7 @@ All runs use gpt-oss-120b, medium reasoning, single-sentence mode.
 
 | Run | Prompt | Translation | Purpose |
 |-----|--------|-------------|---------|
-| 1 | v5 | no | Re-run baseline with relaxed eval for comparable numbers |
+| 1 | v5 | no | Re-evaluate existing predictions with relaxed metrics (no new inference) |
 | 2 | v6 | no | Isolate effect of negative examples + boundary guidance |
 | 3 | v6t | yes | Test added value of translation context |
 
