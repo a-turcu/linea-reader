@@ -77,7 +77,7 @@ Source (nl): 0:Hij 1:had 2:het 3:boek 4:al 5:gelezen 6:en 7:keek 8:naar 9:de 10:
 
 NONE`;
 
-export type PromptVersion = 'v1' | 'v2' | 'v3' | 'v4' | 'v5' | 'v6' | 'v6t';
+export type PromptVersion = 'v1' | 'v2' | 'v3' | 'v4' | 'v5' | 'v6' | 'v6t' | 'v7';
 
 const BOUNDARY_GUIDANCE = `\nInclude only the core idiom tokens. Do not include subject pronouns (il, ça, je), articles, or surrounding words that are not part of the fixed expression itself.`;
 
@@ -114,6 +114,10 @@ const TRANSLATION_CONTEXT_INSTRUCTION = `\nA translation is provided for context
 
 const SYSTEM_PROMPT_V6T = SYSTEM_PROMPT + TRANSLATION_CONTEXT_INSTRUCTION + BOUNDARY_GUIDANCE + SINGLE_EXAMPLE + NEGATIVE_EXAMPLES;
 
+const SELF_VERIFY_INSTRUCTION = `\nBefore reporting a phrase, ask yourself: would a language learner who knows each word individually already understand the combined meaning? If yes, do NOT report it. Only report phrases where the meaning as a unit is different from or not obvious from the parts. For example, "la grande maison" (the big house) is obvious from parts — skip it. But "op het nippertje" (just in time) is not guessable from "op", "het", "nippertje" — report it.`;
+
+const SYSTEM_PROMPT_V7 = SYSTEM_PROMPT + TRANSLATION_CONTEXT_INSTRUCTION + SELF_VERIFY_INSTRUCTION + BOUNDARY_GUIDANCE + SINGLE_EXAMPLE + NEGATIVE_EXAMPLES;
+
 export function buildSinglePrompt(
   tokens: string[],
   lang: string,
@@ -128,6 +132,16 @@ export function buildSinglePrompt(
     return {
       system: SYSTEM_PROMPT_V1 + SINGLE_EXAMPLE_V1,
       user: `Identify multi-word expressions in this sentence.\nSource (${lang}): ${indexed}`,
+    };
+  }
+  if (version === 'v7') {
+    let userMsg = `Identify idioms in this sentence.\nSource (${lang}): ${indexed}`;
+    if (translation) {
+      userMsg += `\nTranslation (en): ${translation}`;
+    }
+    return {
+      system: SYSTEM_PROMPT_V7,
+      user: userMsg,
     };
   }
   if (version === 'v6t') {
