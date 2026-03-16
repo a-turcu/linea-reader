@@ -5,9 +5,10 @@ const MAX_RETRIES = 5;
 const BASE_DELAY_MS = 500;
 const MAX_DELAY_MS = 16_000;
 
-// v5 prompt from experiments/expression-detection/prompt.ts
-// Note: uses language codes (nl, it, de, fr, es) in the user prompt, matching what was tested
+// v6t prompt from experiments/expression-detection/prompt.ts
+// Includes: boundary guidance, negative examples, translation context support
 const SYSTEM_PROMPT = `You are a linguistic analysis tool. Given a sentence with indexed tokens, identify idioms and fixed multi-word units whose meaning is not obvious from the individual words.
+A translation is provided for context to help you understand the sentence. Detect idioms in the SOURCE sentence only. Do not detect idioms in the translation.
 
 Types to detect:
 - Idioms and fixed phrases ("op het nippertje", "non vedo l'ora", "Il y avait", "escurrir el bulto", "er niks wijzer van wordt")
@@ -15,6 +16,7 @@ Types to detect:
 - Compound prepositions/conjunctions ("ten spijt", "ter grootte van", "ook al", "hasta que", "debajo de", "jusqu'à ce que")
 
 Do NOT detect: compound tenses (had gelezen, avait vu), regular preposition phrases (in de kamer), adjective+noun pairs (grote ogen), verb+preposition (kijkt naar), or separable verbs (bel...op, fing...an).
+Include only the core idiom tokens. Do not include subject pronouns (il, ça, je), articles, or surrounding words that are not part of the fixed expression itself.
 
 Rules:
 - Output one idiom per line
@@ -50,7 +52,32 @@ Source (es): 0:Por 1:ultimo 2:se 3:mordio 4:la 5:lengua 6:debajo 7:de 8:la 9:mes
 Example — no idioms:
 Source (nl): 0:Hij 1:had 2:het 3:boek 4:al 5:gelezen 6:en 7:keek 8:naar 9:de 10:kast
 
-NONE`;
+NONE
+
+Example — not an idiom:
+Source (nl): 0:Hij 1:trok 2:zijn 3:jas 4:aan 5:en 6:ging 7:naar 8:buiten
+
+NONE (zijn jas aantrekken = regular verb + object, compositional meaning)
+
+Example — not an idiom:
+Source (fr): 0:Elle 1:a 2:acheté 3:la 4:grande 5:maison 6:près 7:du 8:lac
+
+NONE (la grande maison = adjective + noun, literal meaning)
+
+Example — not an idiom:
+Source (nl): 0:Er 1:was 2:veel 3:te 4:vertellen 5:over 6:de 7:reis
+
+NONE (veel te vertellen = regular infinitive construction, compositional)
+
+Example — not an idiom:
+Source (it): 0:Maria 1:ha 2:aperto 3:la 4:porta 5:e 6:è 7:entrata
+
+NONE (aperto la porta = opened the door, literal meaning)
+
+Example — correct boundary (do not include subject pronoun):
+Source (fr): 0:Il 1:pensait 2:que 3:ça 4:ne 5:valait 6:pas 7:la 8:peine 9:de 10:continuer
+
+[4,5,6,7,8] ne valait pas la peine (idiom: not worth it)`;
 
 const LINE_PATTERN = /^\[([^\]]+)\]\s+(.+?)\s+\((.+)\)\s*$/;
 
@@ -76,9 +103,13 @@ async function callGroqIdiomDetection(
   apiKey: string,
   srcTokens: string[],
   sourceLang: string,
+  translation?: string,
 ): Promise<string> {
   const indexed = srcTokens.map((t, i) => `${i}:${t}`).join(' ');
-  const userPrompt = `Identify idioms in this sentence.\nSource (${sourceLang}): ${indexed}`;
+  let userPrompt = `Identify idioms in this sentence.\nSource (${sourceLang}): ${indexed}`;
+  if (translation) {
+    userPrompt += `\nTranslation (en): ${translation}`;
+  }
 
   let lastError: Error | null = null;
 
@@ -140,6 +171,7 @@ async function callGroqIdiomDetection(
 export interface IdiomDetectionInput {
   srcTokens: string[];
   sourceLang: string;
+  translation?: string;
 }
 
 /** Detect idioms in a single sentence */
@@ -147,7 +179,7 @@ export async function detectIdioms(
   apiKey: string,
   input: IdiomDetectionInput,
 ): Promise<{ indices: number[] }[]> {
-  const raw = await callGroqIdiomDetection(apiKey, input.srcTokens, input.sourceLang);
+  const raw = await callGroqIdiomDetection(apiKey, input.srcTokens, input.sourceLang, input.translation);
   return parseIdiomResponse(raw);
 }
 

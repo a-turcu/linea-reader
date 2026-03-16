@@ -82,6 +82,7 @@ export async function POST(request: NextRequest) {
     const idiomInput = sentences.map(s => ({
       srcTokens: s.src_tokens,
       sourceLang: source_lang,
+      translation: s.translation,
     }));
 
     const [results, idiomResults] = await Promise.all([
