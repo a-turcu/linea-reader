@@ -20,19 +20,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // Rate limit
-  const { success, remaining, reset } = await translationRateLimit.limit(user.id);
-  if (!success) {
-    return NextResponse.json(
-      { error: 'Rate limit exceeded. Try again later.' },
-      {
-        status: 429,
-        headers: {
-          'X-RateLimit-Remaining': remaining.toString(),
-          'X-RateLimit-Reset': reset.toString(),
-        },
-      }
-    );
+  // Rate limit (skip gracefully if Redis is unavailable)
+  try {
+    const { success, remaining, reset } = await translationRateLimit.limit(user.id);
+    if (!success) {
+      return NextResponse.json(
+        { error: 'Rate limit exceeded. Try again later.' },
+        {
+          status: 429,
+          headers: {
+            'X-RateLimit-Remaining': remaining.toString(),
+            'X-RateLimit-Reset': reset.toString(),
+          },
+        }
+      );
+    }
+  } catch (err) {
+    console.error('Rate limit check failed, proceeding without:', err);
   }
 
   let body: AlignSentencesRequest;

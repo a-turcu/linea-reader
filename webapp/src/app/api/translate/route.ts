@@ -16,24 +16,39 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // Rate limit
-  const { success, remaining, reset } = await translationRateLimit.limit(user.id);
-  if (!success) {
-    return NextResponse.json(
-      { error: 'Rate limit exceeded. Try again later.' },
-      {
-        status: 429,
-        headers: {
-          'X-RateLimit-Remaining': remaining.toString(),
-          'X-RateLimit-Reset': reset.toString(),
-        },
-      }
-    );
+  // Rate limit (skip gracefully if Redis is unavailable)
+  try {
+    const { success, remaining, reset } = await translationRateLimit.limit(user.id);
+    if (!success) {
+      return NextResponse.json(
+        { error: 'Rate limit exceeded. Try again later.' },
+        {
+          status: 429,
+          headers: {
+            'X-RateLimit-Remaining': remaining.toString(),
+            'X-RateLimit-Reset': reset.toString(),
+          },
+        }
+      );
+    }
+  } catch (err) {
+    console.error('Rate limit check failed, proceeding without:', err);
   }
 
-  // Quota check
-  const isPro = await hasActiveSubscription(user.id);
-  const quota = await checkQuota(user.id, isPro);
+  // Quota check (skip gracefully if Redis is unavailable)
+  let isPro = false;
+  try {
+    isPro = await hasActiveSubscription(user.id);
+  } catch {
+    // proceed without subscription check
+  }
+  let quota: { allowed: boolean; used: number; limit: number; remaining: number };
+  try {
+    quota = await checkQuota(user.id, isPro);
+  } catch (err) {
+    console.error('Quota check failed, proceeding without:', err);
+    quota = { allowed: true, used: 0, limit: Infinity, remaining: Infinity };
+  }
   if (!quota.allowed) {
     return NextResponse.json(
       {
