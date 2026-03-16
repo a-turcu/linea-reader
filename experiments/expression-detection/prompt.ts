@@ -77,9 +77,49 @@ Source (nl): 0:Hij 1:had 2:het 3:boek 4:al 5:gelezen 6:en 7:keek 8:naar 9:de 10:
 
 NONE`;
 
-export type PromptVersion = 'v1' | 'v2' | 'v3' | 'v4' | 'v5';
+export type PromptVersion = 'v1' | 'v2' | 'v3' | 'v4' | 'v5' | 'v6' | 'v6t';
 
-export function buildSinglePrompt(tokens: string[], lang: string, version: PromptVersion = 'v5'): {
+const BOUNDARY_GUIDANCE = `\nInclude only the core idiom tokens. Do not include subject pronouns (il, ça, je), articles, or surrounding words that are not part of the fixed expression itself.`;
+
+const NEGATIVE_EXAMPLES = `
+
+Example — not an idiom:
+Source (nl): 0:Hij 1:trok 2:zijn 3:jas 4:aan 5:en 6:ging 7:naar 8:buiten
+
+NONE (zijn jas aantrekken = regular verb + object, compositional meaning)
+
+Example — not an idiom:
+Source (fr): 0:Elle 1:a 2:acheté 3:la 4:grande 5:maison 6:près 7:du 8:lac
+
+NONE (la grande maison = adjective + noun, literal meaning)
+
+Example — not an idiom:
+Source (nl): 0:Er 1:was 2:veel 3:te 4:vertellen 5:over 6:de 7:reis
+
+NONE (veel te vertellen = regular infinitive construction, compositional)
+
+Example — not an idiom:
+Source (it): 0:Maria 1:ha 2:aperto 3:la 4:porta 5:e 6:è 7:entrata
+
+NONE (aperto la porta = opened the door, literal meaning)
+
+Example — correct boundary (do not include subject pronoun):
+Source (fr): 0:Il 1:pensait 2:que 3:ça 4:ne 5:valait 6:pas 7:la 8:peine 9:de 10:continuer
+
+[4,5,6,7,8] ne valait pas la peine (idiom: not worth it)`;
+
+const SYSTEM_PROMPT_V6 = SYSTEM_PROMPT + BOUNDARY_GUIDANCE + SINGLE_EXAMPLE + NEGATIVE_EXAMPLES;
+
+const TRANSLATION_CONTEXT_INSTRUCTION = `\nA translation is provided for context to help you understand the sentence. Detect idioms in the SOURCE sentence only. Do not detect idioms in the translation.`;
+
+const SYSTEM_PROMPT_V6T = SYSTEM_PROMPT + TRANSLATION_CONTEXT_INSTRUCTION + BOUNDARY_GUIDANCE + SINGLE_EXAMPLE + NEGATIVE_EXAMPLES;
+
+export function buildSinglePrompt(
+  tokens: string[],
+  lang: string,
+  version: PromptVersion = 'v5',
+  translation?: string,
+): {
   system: string;
   user: string;
 } {
@@ -90,6 +130,23 @@ export function buildSinglePrompt(tokens: string[], lang: string, version: Promp
       user: `Identify multi-word expressions in this sentence.\nSource (${lang}): ${indexed}`,
     };
   }
+  if (version === 'v6t') {
+    let userMsg = `Identify idioms in this sentence.\nSource (${lang}): ${indexed}`;
+    if (translation) {
+      userMsg += `\nTranslation (en): ${translation}`;
+    }
+    return {
+      system: SYSTEM_PROMPT_V6T,
+      user: userMsg,
+    };
+  }
+  if (version === 'v6') {
+    return {
+      system: SYSTEM_PROMPT_V6,
+      user: `Identify idioms in this sentence.\nSource (${lang}): ${indexed}`,
+    };
+  }
+  // v2-v5 all use the same prompt
   return {
     system: SYSTEM_PROMPT + SINGLE_EXAMPLE,
     user: `Identify idioms in this sentence.\nSource (${lang}): ${indexed}`,
