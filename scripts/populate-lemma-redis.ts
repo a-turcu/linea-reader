@@ -15,7 +15,11 @@ const redis = new Redis({
   token: process.env.UPSTASH_REDIS_REST_TOKEN!,
 });
 
-const LANGUAGES = ['nl', 'it', 'fr', 'de', 'es'] as const;
+const ALL_LANGUAGES = ['nl', 'it', 'fr', 'de', 'es'] as const;
+// Pass language codes as args to upload only those, e.g.: npx tsx script.ts fr de es
+const LANGUAGES = process.argv.length > 2
+  ? process.argv.slice(2).filter(l => (ALL_LANGUAGES as readonly string[]).includes(l))
+  : [...ALL_LANGUAGES];
 const BASE_URL = 'https://raw.githubusercontent.com/explosion/spacy-lookups-data/master/spacy_lookups_data/data';
 
 async function populateLanguage(lang: string) {
@@ -35,9 +39,13 @@ async function populateLanguage(lang: string) {
   for (let i = 0; i < entries.length; i += BATCH_SIZE) {
     const batch = entries.slice(i, i + BATCH_SIZE);
     const fields: Record<string, string> = {};
-    for (const [inflected, lemma] of batch) {
+    for (const [inflected, value] of batch) {
+      // spaCy dicts use either strings ("lopen") or arrays (["avoir"])
+      const lemma = Array.isArray(value) ? value[0] : value;
+      if (typeof lemma !== 'string') continue;
       fields[inflected.toLowerCase()] = lemma.toLowerCase();
     }
+    if (Object.keys(fields).length === 0) continue;
     await redis.hset(`lemma:${lang}`, fields);
 
     if ((i / BATCH_SIZE) % 10 === 0) {
