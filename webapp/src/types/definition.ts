@@ -1,6 +1,6 @@
 export interface DefineRequest {
   sourceText: string;
-  alignedText: string;
+  alignedText: string | null;
   sourceLang: string;
   type: 'word' | 'expression';
   sentenceContext: string;
@@ -15,6 +15,7 @@ export interface DefinitionExample {
 export interface WordDefinition {
   type: 'word';
   lemma: string | null;
+  translation: string | null;
   partOfSpeech: string;
   note: string | null;
   examples: DefinitionExample[];

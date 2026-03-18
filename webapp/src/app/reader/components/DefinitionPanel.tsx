@@ -198,9 +198,9 @@ export default function DefinitionPanel() {
             <h2 className="text-xl font-bold text-base-content truncate">
               {displayTitle}
             </h2>
-            {lastRequest?.alignedText && (
+            {(lastRequest?.alignedText || (definition?.type === 'word' && definition.translation)) && (
               <p className="text-sm text-base-content/50 truncate mt-0.5">
-                {currentSourceText} &rarr; {lastRequest.alignedText}
+                {currentSourceText} &rarr; {lastRequest?.alignedText ?? (definition?.type === 'word' ? definition.translation : '')}
               </p>
             )}
           </div>

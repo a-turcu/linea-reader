@@ -296,25 +296,27 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
                     onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, srcIdx)}
                     onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
                     onClick={() => {
+                      if (!sourceLang) return;
                       const group = alignmentBySourceIdx.get(srcIdx);
-                      if (!group || !sourceLang) return;
 
-                      const sourceText = group.isIdiom
+                      const sourceText = group?.isIdiom
                         ? group.sourceWords.map(i => srcTokens[i]).join(' ')
                         : srcTokens[srcIdx];
-                      const alignedText = group.targetWords.map(i => t4tTokens[i]).join(' ');
+                      const alignedText = group
+                        ? group.targetWords.map(i => t4tTokens[i]).join(' ')
+                        : null;
 
                       useDefinitionStore.getState().requestDefinition({
                         sourceText,
                         alignedText,
                         sourceLang,
-                        type: group.isIdiom ? 'expression' : 'word',
+                        type: group?.isIdiom ? 'expression' : 'word',
                         sentenceContext: original,
                         sentenceTranslation: t4t,
                       }, {
                         paragraphIdx,
                         sentenceIdx,
-                        tokenIndices: group.isIdiom ? group.sourceWords : [srcIdx],
+                        tokenIndices: group?.isIdiom ? group.sourceWords : [srcIdx],
                       });
                     }}
                   >

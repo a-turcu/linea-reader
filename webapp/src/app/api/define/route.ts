@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { translationRateLimit } from '@/lib/rateLimit';
-import { defineWord, defineExpression } from '@/lib/translation/defineWord';
+import { defineWord, defineUnalignedWord, defineExpression } from '@/lib/translation/defineWord';
 import { logUsage } from '@/lib/db/usage-actions';
 import { lemmatize } from '@/lib/lemmatize';
 import { getCachedDefinition, cacheDefinition } from '@/lib/definitionCache';
@@ -48,9 +48,9 @@ export async function POST(request: NextRequest) {
 
   const { sourceText, alignedText, sourceLang, type, sentenceContext, sentenceTranslation } = body;
 
-  if (!sourceText || !alignedText || !sourceLang || !type || !sentenceContext || !sentenceTranslation) {
+  if (!sourceText || !sourceLang || !type || !sentenceContext || !sentenceTranslation) {
     return NextResponse.json(
-      { error: 'Missing required fields: sourceText, alignedText, sourceLang, type, sentenceContext, sentenceTranslation' },
+      { error: 'Missing required fields: sourceText, sourceLang, type, sentenceContext, sentenceTranslation' },
       { status: 400 }
     );
   }
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
   try {
     // Expressions are not cached
     if (type === 'expression') {
-      const result = await defineExpression(apiKey, sourceText, alignedText, sourceLang, sentenceContext, sentenceTranslation);
+      const result = await defineExpression(apiKey, sourceText, alignedText!, sourceLang, sentenceContext, sentenceTranslation);
 
       logUsage(user.id, 'define', result.usage, user.email).catch(err =>
         console.error('Failed to log usage:', err)
@@ -84,7 +84,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(result.definition);
     }
 
-    // Word: check cache first
+    // Unaligned word — no cache, use dedicated prompt
+    if (!alignedText) {
+      const result = await defineUnalignedWord(apiKey, sourceText, sourceLang, sentenceContext, sentenceTranslation);
+
+      logUsage(user.id, 'define', result.usage, user.email).catch(err =>
+        console.error('Failed to log usage:', err)
+      );
+
+      return NextResponse.json(result.definition);
+    }
+
+    // Aligned word: check cache first
     const lemma = await lemmatize(sourceText, sourceLang);
 
     const cached = await getCachedDefinition(lemma, alignedText, sourceLang);

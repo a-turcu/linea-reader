@@ -190,25 +190,27 @@ function AlignedSentence({
                 onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, idx)}
                 onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
                 onClick={() => {
+                  if (!sourceLang) return;
                   const group = alignmentBySourceIdx.get(idx);
-                  if (!group || !sourceLang) return;
 
-                  const sourceText = group.isIdiom
+                  const sourceText = group?.isIdiom
                     ? group.sourceWords.map(i => srcTokens[i]).join(' ')
                     : srcTokens[idx];
-                  const alignedText = group.targetWords.map(i => t4tTokens[i]).join(' ');
+                  const alignedText = group
+                    ? group.targetWords.map(i => t4tTokens[i]).join(' ')
+                    : null;
 
                   useDefinitionStore.getState().requestDefinition({
                     sourceText,
                     alignedText,
                     sourceLang,
-                    type: group.isIdiom ? 'expression' : 'word',
+                    type: group?.isIdiom ? 'expression' : 'word',
                     sentenceContext: original,
                     sentenceTranslation: t4t,
                   }, {
                     paragraphIdx,
                     sentenceIdx,
-                    tokenIndices: group.isIdiom ? group.sourceWords : [idx],
+                    tokenIndices: group?.isIdiom ? group.sourceWords : [idx],
                   });
                 }}
               >

@@ -36,6 +36,27 @@ EXAMPLE_1: [source language sentence] ||| [English translation]
 EXAMPLE_2: [source language sentence] ||| [English translation]
 SYNONYMS: [word1], [word2], [word3]`;
 
+const UNALIGNED_WORD_SYSTEM = `You are a language learning assistant. A learner is reading a text and clicked on a word to learn more about it. This word has no word-level alignment to the English translation — this typically happens with function words (articles, prepositions, particles, conjunctions), words absorbed into other translations, or words with no direct English equivalent.
+
+Your job: provide structured information that helps them understand this word, including a brief translation and why it wasn't aligned.
+
+Rules:
+- LEMMA: The dictionary form of the word — infinitive for verbs, singular nominative for nouns, masculine singular for adjectives. If the word is already in its dictionary form, repeat it as-is.
+- TRANSLATION: A brief English translation or equivalent (1-3 words).
+- PART_OF_SPEECH: Use the standard abbreviation (noun, verb, adj, adv, particle, prep, conj, det, pron)
+- NOTE: Briefly explain why this word has no alignment. Common reasons: it's a function word with no direct English equivalent, it was absorbed into the translation of an adjacent word, or the source language expresses something that English handles differently (e.g. separable verb prefixes, grammatical particles). Keep it to 1-2 sentences.
+- EXAMPLES: Two short, natural example sentences in the source language with English translations. Use the EXACT word form the learner encountered. Use different contexts than the original sentence. Do not use bold or other formatting in examples.
+- SYNONYMS: 2-3 synonyms in the SOURCE language (not English). Never include the word itself as a synonym.
+
+Format your response EXACTLY as:
+LEMMA: [dictionary form]
+TRANSLATION: [brief English equivalent]
+PART_OF_SPEECH: [part of speech]
+NOTE: [why this word has no alignment]
+EXAMPLE_1: [source language sentence] ||| [English translation]
+EXAMPLE_2: [source language sentence] ||| [English translation]
+SYNONYMS: [word1], [word2], [word3]`;
+
 const EXPRESSION_SYSTEM = `You are a language learning assistant. A learner is reading a text and clicked on a multi-word expression. They can see the individual word alignments, but the expression's meaning is not obvious from those individual translations.
 
 Your job: explain the figurative/idiomatic meaning and help them recognize this expression in the future.
@@ -75,6 +96,7 @@ export function parseWordResponse(raw: string): WordDefinition {
   const lines = raw.split('\n');
 
   let lemma: string | null = null;
+  let translation: string | null = null;
   let partOfSpeech = '';
   let note: string | null = null;
   const examples: { source: string; translation: string }[] = [];
@@ -82,7 +104,7 @@ export function parseWordResponse(raw: string): WordDefinition {
 
   // We need to handle multiline NOTE (though not expected for words, be safe)
   // Strategy: find known field lines; NOTE ends at the next known field.
-  const KNOWN_FIELDS = /^(LEMMA|PART_OF_SPEECH|NOTE|EXAMPLE_\d+|SYNONYMS):/;
+  const KNOWN_FIELDS = /^(LEMMA|TRANSLATION|PART_OF_SPEECH|NOTE|EXAMPLE_\d+|SYNONYMS):/;
 
   let i = 0;
   while (i < lines.length) {
@@ -90,6 +112,9 @@ export function parseWordResponse(raw: string): WordDefinition {
 
     if (line.startsWith('LEMMA:')) {
       lemma = line.slice('LEMMA:'.length).trim() || null;
+      i++;
+    } else if (line.startsWith('TRANSLATION:')) {
+      translation = line.slice('TRANSLATION:'.length).trim() || null;
       i++;
     } else if (line.startsWith('PART_OF_SPEECH:')) {
       partOfSpeech = line.slice('PART_OF_SPEECH:'.length).trim();
@@ -124,6 +149,7 @@ export function parseWordResponse(raw: string): WordDefinition {
   return {
     type: 'word',
     lemma,
+    translation,
     partOfSpeech,
     note,
     examples,
@@ -277,6 +303,26 @@ Translation: "${sentenceTranslation}"
 Language: ${sourceLang}`;
 
   const { content, usage } = await callGroq(apiKey, WORD_SYSTEM, userPrompt);
+  const definition = parseWordResponse(content);
+  return { definition, usage };
+}
+
+/**
+ * Generate a structured definition for a word with no alignment.
+ */
+export async function defineUnalignedWord(
+  apiKey: string,
+  sourceText: string,
+  sourceLang: string,
+  sentenceContext: string,
+  sentenceTranslation: string,
+): Promise<{ definition: WordDefinition; usage: GroqUsage }> {
+  const userPrompt = `Word: "${sourceText}"
+Sentence: "${sentenceContext}"
+Translation: "${sentenceTranslation}"
+Language: ${sourceLang}`;
+
+  const { content, usage } = await callGroq(apiKey, UNALIGNED_WORD_SYSTEM, userPrompt);
   const definition = parseWordResponse(content);
   return { definition, usage };
 }

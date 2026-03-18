@@ -18,6 +18,7 @@ import { getCachedDefinition, cacheDefinition } from '../definitionCache';
 const sampleDef: WordDefinition = {
   type: 'word',
   lemma: 'lopen',
+  translation: null,
   partOfSpeech: 'verb',
   note: null,
   examples: [

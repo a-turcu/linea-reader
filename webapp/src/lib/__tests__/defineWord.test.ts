@@ -14,6 +14,7 @@ SYNONYMS: dient te, verplicht zijn`
     expect(result).toEqual({
       type: 'word',
       lemma: 'moeten',
+      translation: null,
       partOfSpeech: 'verb',
       note: '"mot" is a dialectal form of "moet".',
       examples: [
@@ -46,9 +47,28 @@ EXAMPLE_2: Wat gezellig! ||| How cozy!`
 
     const result = parseWordResponse(raw)
     expect(result.lemma).toBeNull()
+    expect(result.translation).toBeNull()
     expect(result.partOfSpeech).toBe('adj')
     expect(result.examples).toHaveLength(2)
     expect(result.synonyms).toEqual([])
+  })
+
+  it('parses unaligned word response with TRANSLATION field', () => {
+    const raw = `LEMMA: er
+TRANSLATION: there
+PART_OF_SPEECH: adv
+NOTE: "er" is an expletive pronoun with no direct English equivalent. It was absorbed into the English translation of the verb phrase.
+EXAMPLE_1: Er staan veel bomen in het park. ||| There are many trees in the park.
+EXAMPLE_2: Er is niemand thuis. ||| There is nobody home.
+SYNONYMS: daar, hier`
+
+    const result = parseWordResponse(raw)
+    expect(result.lemma).toBe('er')
+    expect(result.translation).toBe('there')
+    expect(result.partOfSpeech).toBe('adv')
+    expect(result.note).toContain('expletive pronoun')
+    expect(result.examples).toHaveLength(2)
+    expect(result.synonyms).toEqual(['daar', 'hier'])
   })
 
   it('handles LLM markdown formatting in examples', () => {
