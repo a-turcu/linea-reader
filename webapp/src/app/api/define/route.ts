@@ -4,7 +4,7 @@ import { translationRateLimit } from '@/lib/rateLimit';
 import { defineWord, defineUnalignedWord, defineExpression } from '@/lib/translation/defineWord';
 import { logUsage } from '@/lib/db/usage-actions';
 import { lemmatize } from '@/lib/lemmatize';
-import { getCachedDefinition, cacheDefinition } from '@/lib/definitionCache';
+import { getCachedDefinition, cacheDefinition, getCachedExpressionDefinition, cacheExpressionDefinition } from '@/lib/definitionCache';
 import type { DefineRequest } from '@/types/definition';
 
 export const maxDuration = 60;
@@ -73,12 +73,21 @@ export async function POST(request: NextRequest) {
   console.log(`LLM define: ${type} "${sourceText}" [${sourceLang}]`);
 
   try {
-    // Expressions are not cached
     if (type === 'expression') {
+      const cached = await getCachedExpressionDefinition(sourceText, sourceLang);
+      if (cached) {
+        console.log(`Expression cache hit: "${sourceText}" [${sourceLang}]`);
+        return NextResponse.json(cached);
+      }
+
       const result = await defineExpression(apiKey, sourceText, alignedText!, sourceLang, sentenceContext, sentenceTranslation);
 
       logUsage(user.id, 'define', result.usage, user.email).catch(err =>
         console.error('Failed to log usage:', err)
+      );
+
+      cacheExpressionDefinition(sourceText, sourceLang, result.definition).catch(err =>
+        console.error('Failed to cache expression definition:', err)
       );
 
       return NextResponse.json(result.definition);
