@@ -770,11 +770,21 @@ export default function Reader({ bookId }: ReaderProps) {
     // Block if a translation is already in progress
     if (translatingPagesRef.current.size > 0) return;
 
-    // Translate pages sequentially to avoid overwhelming the server
-    for (const pageIdx of pagesToTranslate) {
+    // Translate pages sequentially. First page runs at full speed;
+    // subsequent pages are paced to avoid hitting Groq's 250K tokens/minute
+    // limit on gpt-oss-120b (~37K tokens/page with caching).
+    const TPM_PACING_DELAY_MS = 6_000;
+
+    for (let i = 0; i < pagesToTranslate.length; i++) {
       // Check if still mounted
       if (!content || !book) break;
 
+      // Pace after the first page
+      if (i > 0) {
+        await new Promise(r => setTimeout(r, TPM_PACING_DELAY_MS));
+      }
+
+      const pageIdx = pagesToTranslate[i];
       await translatePageContent(pageIdx, pageTranslationStates.get(pageIdx) === 'partial');
     }
   }, [content, book, pageTranslationStates, translatePageContent]);
