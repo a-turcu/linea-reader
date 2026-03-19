@@ -1,6 +1,6 @@
 # Interlinear Reader - Beta Tester Feedback
 
-Thank you for testing Interlinear Reader! Your feedback will help us build a better reading experience for language learners. This should take about 5 minutes.
+Thank you for testing Interlinear Reader! Your feedback will help me build a better reading experience for language learners. This should take about 5 minutes.
 
 ---
 
@@ -21,6 +21,8 @@ Thank you for testing Interlinear Reader! Your feedback will help us build a bet
 
    _Your answer:_
 
+4. **Where do you find text to read in your target language? (e.g. books, web pages, etc.)**
+     _Your answer:_
 ---
 
 ## First Impressions
@@ -40,8 +42,6 @@ Thank you for testing Interlinear Reader! Your feedback will help us build a bet
 6. **Which view mode did you prefer?**
    - [ ] Side-by-side (source left, translation right)
    - [ ] Interlinear (translation beneath source text)
-   - [ ] Overlay (press W or Shift to show translations)
-   - [ ] I didn't try multiple modes
 
 7. **How useful were the word-level alignments (colored highlights when hovering)?**
 
@@ -81,11 +81,6 @@ Thank you for testing Interlinear Reader! Your feedback will help us build a bet
     - [ ] Yes, but I didn't find it useful
     - [ ] No, I didn't try it
 
-13. **Did you try the translation overlay (W key or hold Shift)?**
-    - [ ] Yes, and it was useful
-    - [ ] Yes, but I didn't find it useful
-    - [ ] No, I didn't try it
-
 14. **Did you use the table of contents sidebar?**
     - [ ] Yes, regularly
     - [ ] Once or twice
@@ -93,27 +88,48 @@ Thank you for testing Interlinear Reader! Your feedback will help us build a bet
 
 ---
 
+## Bugs & Issues
+
+15. **Did you encounter any bugs or errors while using the app?**
+    - [ ] No, everything worked smoothly
+    - [ ] Yes (please describe below)
+
+    _Your answer:_
+
+16. **Did any translations seem missing or incomplete?**
+    - [ ] No
+    - [ ] Yes — some sentences weren't translated
+    - [ ] Yes — some pages failed to translate entirely
+
+17. **Did you see any error messages or warnings?**
+    - [ ] No
+    - [ ] Yes (please describe what it said and when it appeared)
+
+    _Your answer:_
+
+---
+
 ## Overall
 
-15. **What did you like most about Interlinear Reader?**
+18. **What did you like most about Interlinear Reader?**
 
     _Your answer:_
 
-16. **What frustrated you or needs improvement?**
+19. **What frustrated you or needs improvement?**
 
     _Your answer:_
 
-17. **Would you continue using this app for language learning?**
+20. **Would you continue using this app for language learning?**
     - [ ] Definitely not
     - [ ] Probably not
     - [ ] Maybe
     - [ ] Probably yes
     - [ ] Definitely yes
 
-18. **How likely are you to recommend it to someone learning a language?** (1-10)
+21. **How likely are you to recommend it to someone learning a language?** (1-10)
 
     ___
 
-19. **Any other comments or suggestions?**
+22. **Any other comments or suggestions?**
 
     _Your answer:_
