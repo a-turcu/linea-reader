@@ -19,12 +19,23 @@ Interlinear Reader exists as both a **Next.js webapp** (primary) and a **Chrome 
 
 The application uses:
 - **Groq LLM (Llama 3.3-70B)**: Sentence splitting and translation (via Vercel functions)
-- **Groq LLM (gpt-oss-120b)**: LLM-based word alignment (replaces SimAlign)
+- **Groq LLM (gpt-oss-120b)**: LLM-based word alignment, expression/idiom detection, and word definitions
 - **Supabase**: Authentication, PostgreSQL database, and file storage
 - **Lemon Squeezy**: Subscription/payment processing
-- **Upstash Redis**: Rate limiting and monthly quota tracking
-- **PostHog**: Privacy-friendly analytics
+- **Upstash Redis**: Rate limiting, monthly quota tracking, and definition caching
+- **PostHog**: Privacy-friendly analytics and beta usage tracking
 - **Sentry**: Error monitoring
+
+### Groq Paid Tier Limits
+
+We use Groq's paid tier. Current rate limits for the models we use:
+
+| Model | Requests/min | Requests/day | Tokens/min | Tokens/day |
+|-------|-------------|-------------|------------|------------|
+| llama-3.3-70b-versatile | 1,000 | 500K | 300K | No limit |
+| openai/gpt-oss-120b | 1,000 | 500K | 250K | No limit |
+
+TPM pacing is implemented in batch translation to stay within these limits.
 
 ## Architecture
 
@@ -133,11 +144,16 @@ Translation and alignment run as **Vercel functions** (serverless), using Groq L
 3. Response parsed and matched back to original paragraphs
 4. Tokens extracted using Unicode-aware tokenizer (`lib/translation/tokenizer.ts`)
 5. Word alignment via Groq (gpt-oss-120b) LLM calls, or skipped for fast-path translation
-6. Results returned with tokens and alignment data (or null for fast-path)
+6. Expression/idiom detection via two-pass LLM pipeline (detection + verification) during alignment
+7. Results returned with tokens, alignment data, and expression groups (or null for fast-path)
 
 **Learner-friendly prompt**: Translations mirror source structure and prefer cognates, making it easier for learners to see how the two languages correspond. Idioms are still translated as proper equivalents (not word-by-word).
 
 **Two-phase translation**: Translation and alignment run as separate steps — fast LLM translation first, then alignment added later via `/api/align-sentences`. This gives users immediate readable text without waiting for alignment.
+
+**Word definitions**: Click any word in the reader to see LLM-generated definitions with examples, synonyms, and usage context. Supports single words and multi-word expressions/idioms. Definitions are cached in Redis by lemma to avoid redundant LLM calls.
+
+**Expression detection**: Two-pass LLM pipeline detects idiomatic expressions during alignment — first pass identifies candidates, second pass verifies to reduce false positives. Detected idiom groups are merged into alignment data and highlighted distinctly in the reader.
 
 **Smart Translation Skipping**: When translating a range of pages, the system skips:
 - Pages that are already fully translated ('complete' state)
@@ -201,7 +217,7 @@ This prevents redundant API calls when re-translating partially completed conten
 
 | File | Purpose |
 |------|---------|
-| `translationService.ts` | API client: `translatePage()`, `translatePageFast()`, `alignTranslations()`, `detectContentStart()` |
+| `translationService.ts` | API client: `translatePage()`, `translatePageFast()`, `alignTranslations()`, `detectContentStart()`, `defineWord()` |
 
 ### State Management (store/)
 
@@ -247,6 +263,8 @@ This prevents redundant API calls when re-translating partially completed conten
 | `groqTranslate.ts` | Groq LLM translation with sentence splitting and response parsing |
 | `llmAlign.ts` | LLM-based word alignment using Groq gpt-oss-120b with retry logic |
 | `detectContentStart.ts` | Front-matter detection via LLM + deterministic TOC matching |
+| `detectIdioms.ts` | Two-pass LLM pipeline for idiom/expression detection with verification |
+| `defineWord.ts` | LLM-generated word and expression definitions |
 | `tokenizer.ts` | Unicode-aware word tokenizer |
 
 ### Supabase Integration (lib/supabase/)
@@ -350,7 +368,11 @@ Translate text using Groq LLM (includes sentence splitting). Auth required, rate
 
 ### POST /api/align-sentences
 
-Add LLM-based word alignments to already-translated sentences. Uses Groq gpt-oss-120b with retry + exponential backoff on rate limits.
+Add LLM-based word alignments to already-translated sentences. Uses Groq gpt-oss-120b with retry + exponential backoff on rate limits. Also runs expression/idiom detection.
+
+### POST /api/define
+
+Generate word or expression definitions via LLM. Accepts a word, its sentence context, and alignment info. Returns structured definition with examples, synonyms, and usage. Results are cached in Redis by lemma.
 
 ### POST /api/detect-content-start
 
@@ -377,6 +399,11 @@ LLM-based front-matter detection — analyzes first paragraphs and TOC to find w
 - **Subscriptions**: Free tier (50 pages/month) and Pro tier (unlimited) via Lemon Squeezy
 - **Rate Limiting**: Per-user and per-IP rate limits via Upstash Redis
 - **Cloud Sync**: Book metadata and reading progress synced to PostgreSQL
+- **Word Definitions**: Click any word for LLM-generated definitions with examples and synonyms, cached in Redis
+- **Expression/Idiom Detection**: Two-pass LLM pipeline detects and highlights idiomatic expressions during alignment
+- **Beta Analytics**: Session duration, pages read, translation visibility, view mode usage, batch sizes, LLM cost tracking
+- **Password Reset**: Full password reset flow via Supabase Auth
+- **TPM Pacing**: Batch translation paces requests to stay within Groq rate limits
 
 ## Deployment
 
@@ -397,6 +424,10 @@ Cloud infrastructure:
 - Dutch → English (primary)
 - Italian → English
 - Infrastructure for: German, French, Spanish
+
+## Coding Conventions
+
+- **Red/Green TDD for new features**: Write a failing test first (Red), then write the minimum code to make it pass (Green), then refactor. Always run existing tests before writing new code to understand what's already covered. This avoids overgenerating code — only write what's needed to pass tests.
 
 ## Git Conventions
 
