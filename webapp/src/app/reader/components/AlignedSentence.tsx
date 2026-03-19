@@ -2,6 +2,7 @@
 
 import React, { useMemo, useCallback } from 'react';
 import { useHoverStore } from '@/store/hoverStore';
+import { useDefinitionStore } from '@/store/definitionStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
 import {
   extractPunctuation,
@@ -16,6 +17,7 @@ interface AlignedSentenceProps {
   sentenceIdx: number;
   side: 'original' | 'translation';
   blurred?: boolean;
+  sourceLang?: string;
 }
 
 function AlignedSentence({
@@ -23,9 +25,11 @@ function AlignedSentence({
   paragraphIdx,
   sentenceIdx,
   side,
-  blurred = false
+  blurred = false,
+  sourceLang,
 }: AlignedSentenceProps) {
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
+  const lookedUpWords = useDefinitionStore(s => s.lookedUpWords);
   const { original, t4t, srcTokens, t4tTokens, t4tAlignments } = sentence;
 
   // Extract punctuation from original texts to restore in display
@@ -87,6 +91,14 @@ function AlignedSentence({
     // Direct hover on this word = always strong
     if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) {
       return 'strong';
+    }
+
+    // Check if another source word in the same group is hovered (idiom grouping)
+    if (hoveredSource?.key === key) {
+      const hoveredGroup = alignmentBySourceIdx.get(hoveredSource.wordIdx);
+      if (hoveredGroup && hoveredGroup.sourceWords.includes(srcIdx)) {
+        return 'strong';
+      }
     }
 
     // Check if a target word in the same alignment group is hovered
@@ -166,13 +178,41 @@ function AlignedSentence({
           const hasAlignment = alignmentBySourceIdx.has(idx);
           // Grey hover for words with no alignment, normal hover for aligned words
           const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-base-content/10 rounded-sm';
+          const isLookedUp = lookedUpWords.some(
+            l => l.paragraphIdx === paragraphIdx && l.sentenceIdx === sentenceIdx && l.tokenIndices.includes(idx)
+          );
+          const lookedUpClass = isLookedUp ? 'underline decoration-dotted decoration-2 decoration-primary underline-offset-4' : '';
           return (
             <span key={idx}>
               {punctBefore}
               <span
-                className={`cursor-pointer ${highlightClass || hoverClass}`}
+                className={`cursor-pointer ${lookedUpClass} ${highlightClass || hoverClass}`}
                 onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, idx)}
                 onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
+                onClick={() => {
+                  if (!sourceLang) return;
+                  const group = alignmentBySourceIdx.get(idx);
+
+                  const sourceText = group?.isIdiom
+                    ? group.sourceWords.map(i => srcTokens[i]).join(' ')
+                    : srcTokens[idx];
+                  const alignedText = group
+                    ? group.targetWords.map(i => t4tTokens[i]).join(' ')
+                    : null;
+
+                  useDefinitionStore.getState().requestDefinition({
+                    sourceText,
+                    alignedText,
+                    sourceLang,
+                    type: group?.isIdiom ? 'expression' : 'word',
+                    sentenceContext: original,
+                    sentenceTranslation: t4t,
+                  }, {
+                    paragraphIdx,
+                    sentenceIdx,
+                    tokenIndices: group?.isIdiom ? group.sourceWords : [idx],
+                  });
+                }}
               >
                 {token}
               </span>

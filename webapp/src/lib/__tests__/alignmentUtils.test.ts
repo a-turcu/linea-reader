@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, test } from 'vitest'
 import {
   getHighlightIntensity,
   getHighlightClass,
@@ -6,8 +6,9 @@ import {
   checkConsecutive,
   normalizeQuotes,
   extractPunctuation,
+  mergeIdiomGroups,
 } from '../alignmentUtils'
-import type { RawAlignment } from '@/types/translation'
+import type { RawAlignment, AlignmentGroup } from '@/types/translation'
 
 describe('getHighlightIntensity', () => {
   it('returns strong for confident alignments', () => {
@@ -140,3 +141,92 @@ describe('extractPunctuation', () => {
     expect(result.afterTokens).toHaveLength(0)
   })
 })
+
+function makeGroup(srcIdx: number, targetWords: number[], groupId: number): AlignmentGroup {
+  return {
+    sourceWords: [srcIdx],
+    targetWords,
+    groupId,
+    pairInfo: new Map([
+      [`${srcIdx}-${targetWords[0]}`, { score: 0.9, gap: 0.1, confident: true }],
+    ]),
+  };
+}
+
+describe('mergeIdiomGroups', () => {
+  test('merges two source words into one idiom group', () => {
+    const groups: AlignmentGroup[] = [];
+    groups[1] = makeGroup(1, [2], 0);
+    groups[4] = makeGroup(4, [5], 1);
+
+    const result = mergeIdiomGroups(groups, [{ indices: [1, 4] }]);
+
+    expect(result[1]).toBe(result[4]); // Same object reference
+    expect(result[1].sourceWords).toEqual([1, 4]);
+    expect(result[1].targetWords).toEqual([2, 5]);
+    expect(result[1].isIdiom).toBe(true);
+  });
+
+  test('handles idiom word with no alignment group', () => {
+    const groups: AlignmentGroup[] = [];
+    groups[1] = makeGroup(1, [2], 0);
+    // groups[4] is undefined (no alignment)
+
+    const result = mergeIdiomGroups(groups, [{ indices: [1, 4] }]);
+
+    expect(result[1]).toBe(result[4]);
+    expect(result[1].sourceWords).toEqual([1, 4]);
+    expect(result[1].targetWords).toEqual([2]); // Only from groups[1]
+    expect(result[1].isIdiom).toBe(true);
+  });
+
+  test('returns groups unchanged when no idioms', () => {
+    const groups: AlignmentGroup[] = [];
+    groups[0] = makeGroup(0, [0], 0);
+    groups[1] = makeGroup(1, [1], 1);
+
+    const result = mergeIdiomGroups(groups, []);
+
+    expect(result[0]).toBe(groups[0]); // Same reference (untouched)
+    expect(result[1]).toBe(groups[1]);
+  });
+
+  test('merges pairInfo from constituent groups', () => {
+    const groups: AlignmentGroup[] = [];
+    groups[1] = makeGroup(1, [2], 0);
+    groups[4] = makeGroup(4, [5], 1);
+
+    const result = mergeIdiomGroups(groups, [{ indices: [1, 4] }]);
+
+    expect(result[1].pairInfo?.has('1-2')).toBe(true);
+    expect(result[1].pairInfo?.has('4-5')).toBe(true);
+  });
+
+  test('handles overlapping idioms by merging into one group', () => {
+    const groups: AlignmentGroup[] = [];
+    groups[1] = makeGroup(1, [2], 0);
+    groups[2] = makeGroup(2, [3], 1);
+    groups[3] = makeGroup(3, [4], 2);
+
+    const result = mergeIdiomGroups(groups, [
+      { indices: [1, 2] },
+      { indices: [2, 3] },
+    ]);
+
+    expect(result[1]).toBe(result[2]);
+    expect(result[2]).toBe(result[3]);
+    expect(result[1].sourceWords).toEqual([1, 2, 3]);
+    expect(result[1].targetWords).toEqual([2, 3, 4]);
+    expect(result[1].isIdiom).toBe(true);
+  });
+
+  test('deduplicates target words in merged group', () => {
+    const groups: AlignmentGroup[] = [];
+    groups[1] = makeGroup(1, [5, 6], 0);
+    groups[4] = makeGroup(4, [5, 7], 1); // shares target 5
+
+    const result = mergeIdiomGroups(groups, [{ indices: [1, 4] }]);
+
+    expect(result[1].targetWords).toEqual([5, 6, 7]); // deduplicated, sorted
+  });
+});

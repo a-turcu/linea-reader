@@ -2,6 +2,7 @@
 
 import React, { useRef, useState, useLayoutEffect, useEffect, useMemo, useCallback } from 'react';
 import { useHoverStore } from '@/store/hoverStore';
+import { useDefinitionStore } from '@/store/definitionStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
 import {
   extractPunctuation,
@@ -15,12 +16,14 @@ interface InterlinearSentenceProps {
   paragraphIdx: number;
   sentenceIdx: number;
   blurred?: boolean;
+  sourceLang?: string;
 }
 
-function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = false }: InterlinearSentenceProps) {
+function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = false, sourceLang }: InterlinearSentenceProps) {
   const measureRef = useRef<HTMLDivElement>(null);
   const [sourceLineGroups, setSourceLineGroups] = useState<number[][] | null>(null);
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
+  const lookedUpWords = useDefinitionStore(s => s.lookedUpWords);
 
   const { srcTokens, t4tTokens, t4tAlignments, original, t4t } = sentence;
   const key = `${paragraphIdx}-${sentenceIdx}`;
@@ -66,6 +69,14 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
     // Direct hover on this word = always strong
     if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) {
       return 'strong';
+    }
+
+    // Check if another source word in the same group is hovered (idiom grouping)
+    if (hoveredSource?.key === key) {
+      const hoveredGroup = alignmentBySourceIdx.get(hoveredSource.wordIdx);
+      if (hoveredGroup && hoveredGroup.sourceWords.includes(srcIdx)) {
+        return 'strong';
+      }
     }
 
     // Check if a target word in the same alignment group is hovered
@@ -273,13 +284,41 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
               const highlightClass = getHighlightClass(intensity);
               const hasAlignment = alignmentBySourceIdx.has(srcIdx);
               const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-base-content/10 rounded-sm';
+              const isLookedUp = lookedUpWords.some(
+                l => l.paragraphIdx === paragraphIdx && l.sentenceIdx === sentenceIdx && l.tokenIndices.includes(srcIdx)
+              );
+              const lookedUpClass = isLookedUp ? 'underline decoration-dotted decoration-2 decoration-primary underline-offset-4' : '';
               return (
                 <span key={srcIdx}>
                   {punctBefore}
                   <span
-                    className={`cursor-pointer ${highlightClass || hoverClass}`}
+                    className={`cursor-pointer ${lookedUpClass} ${highlightClass || hoverClass}`}
                     onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, srcIdx)}
                     onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
+                    onClick={() => {
+                      if (!sourceLang) return;
+                      const group = alignmentBySourceIdx.get(srcIdx);
+
+                      const sourceText = group?.isIdiom
+                        ? group.sourceWords.map(i => srcTokens[i]).join(' ')
+                        : srcTokens[srcIdx];
+                      const alignedText = group
+                        ? group.targetWords.map(i => t4tTokens[i]).join(' ')
+                        : null;
+
+                      useDefinitionStore.getState().requestDefinition({
+                        sourceText,
+                        alignedText,
+                        sourceLang,
+                        type: group?.isIdiom ? 'expression' : 'word',
+                        sentenceContext: original,
+                        sentenceTranslation: t4t,
+                      }, {
+                        paragraphIdx,
+                        sentenceIdx,
+                        tokenIndices: group?.isIdiom ? group.sourceWords : [srcIdx],
+                      });
+                    }}
                   >
                     {srcTokens[srcIdx]}
                   </span>

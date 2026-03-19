@@ -10,11 +10,13 @@ import ShimmerLines from './ShimmerLines';
 interface PageViewProps {
   sentences: FlattenedSentence[];
   isLoading?: boolean;
+  sourceLang?: string;
 }
 
 export default function PageView({
   sentences,
   isLoading = false,
+  sourceLang,
 }: PageViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
   const { translationHidden } = useReaderStore();
@@ -52,6 +54,7 @@ export default function PageView({
                   <OriginalContent
                     key={flatSentence.globalIdx}
                     flatSentence={flatSentence}
+                    sourceLang={sourceLang}
                   />
                 ))}
               </p>
@@ -86,6 +89,7 @@ export default function PageView({
                 <OriginalContent
                   key={flatSentence.globalIdx}
                   flatSentence={flatSentence}
+                  sourceLang={sourceLang}
                 />
               ))}
             </p>
@@ -140,8 +144,10 @@ function groupByParagraph(sentences: FlattenedSentence[]): FlattenedSentence[][]
 // Render original side content
 const OriginalContent = React.memo(function OriginalContent({
   flatSentence,
+  sourceLang,
 }: {
   flatSentence: FlattenedSentence;
+  sourceLang?: string;
 }) {
   const { globalIdx, paragraphIdx, localSentenceIdx, sentence, originalText } = flatSentence;
 
@@ -160,6 +166,7 @@ const OriginalContent = React.memo(function OriginalContent({
         paragraphIdx={paragraphIdx}
         sentenceIdx={localSentenceIdx}
         side="original"
+        sourceLang={sourceLang}
       />{' '}
     </span>
   );

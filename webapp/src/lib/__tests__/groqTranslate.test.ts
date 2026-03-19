@@ -246,7 +246,7 @@ describe('callGroqTranslate retry', () => {
     // Advance timers past all backoff delays
     await vi.runAllTimersAsync()
     const result = await promise
-    expect(result).toBe('1. Hallo. ||| Hello.')
+    expect(result.content).toBe('1. Hallo. ||| Hello.')
     expect(callCount).toBe(3)
   })
 

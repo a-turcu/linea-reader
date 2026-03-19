@@ -33,6 +33,7 @@ export interface AlignmentGroup {
   // Key format: "srcIdx-tgtIdx"
   // Optional for backward compat with old cached data
   pairInfo?: Map<string, AlignmentPairInfo>;
+  isIdiom?: boolean;  // True if group was created by idiom detection
 }
 
 // Graded alignment pair with gap-based confidence
@@ -108,6 +109,7 @@ export interface AlignSentencesRequest {
 export interface AlignedSentenceResult {
   original: string;
   t4t_alignments: RawAlignment;
+  idioms?: { indices: number[] }[];  // Detected idiom source token groups
 }
 
 export interface AlignSentencesResponse {
