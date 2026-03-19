@@ -2,7 +2,7 @@ import { Redis } from '@upstash/redis'
 
 // Free tier limit (for future use when tester period ends)
 // export const FREE_MONTHLY_LIMIT = 50
-export const TESTER_MONTHLY_LIMIT = 200
+export const TESTER_MONTHLY_LIMIT = 100
 export const DEFAULT_MONTHLY_LIMIT = TESTER_MONTHLY_LIMIT
 const QUOTA_TTL_SECONDS = 45 * 24 * 60 * 60 // 45 days
 

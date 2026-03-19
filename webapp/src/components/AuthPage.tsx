@@ -28,7 +28,6 @@ function AuthContent({ initialMode }: { initialMode: Mode }) {
   const [signupPassword, setSignupPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [inviteCode, setInviteCode] = useState('')
-  const [signupSuccess, setSignupSuccess] = useState(false)
 
   // Forgot password state
   const [forgotEmail, setForgotEmail] = useState('')
@@ -99,8 +98,8 @@ function AuthContent({ initialMode }: { initialMode: Mode }) {
       return
     }
 
-    setSignupSuccess(true)
     setLoading(false)
+    router.push(`/signup/confirm?email=${encodeURIComponent(signupEmail)}`)
   }
 
   const handleForgotPassword = async (e: React.FormEvent) => {
@@ -121,28 +120,6 @@ function AuthContent({ initialMode }: { initialMode: Mode }) {
 
     setResetSent(true)
     setLoading(false)
-  }
-
-  if (signupSuccess) {
-    return (
-      <div className="min-h-screen bg-base-100 flex items-center justify-center p-4">
-        <div className="card bg-base-200 w-full max-w-sm shadow-xl" style={{ animation: 'fadeIn 0.4s ease-out' }}>
-          <div className="card-body text-center">
-            <div className="flex justify-center mb-2">
-              <Logo variant="full" height={48} />
-            </div>
-            <h2 className="card-title text-xl justify-center mb-2">Check Your Email</h2>
-            <p className="text-base-content/60">
-              We sent a confirmation link to <strong>{signupEmail}</strong>.
-              Click the link to activate your account.
-            </p>
-            <button onClick={() => { setSignupSuccess(false); switchMode('login') }} className="btn btn-ghost mt-4">
-              Back to Login
-            </button>
-          </div>
-        </div>
-      </div>
-    )
   }
 
   return (

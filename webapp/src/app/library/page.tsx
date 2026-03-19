@@ -6,7 +6,7 @@ import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon, FiSearch } from 'react-ico
 import { useSettingsStore, SUPPORTED_LANGUAGES } from '@/store/settingsStore';
 import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
-import { storageService } from '@/lib/db';
+import { storageService, clearAllLocalData, ensureLocalDataBelongsToUser } from '@/lib/db';
 import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
 import { translatePage, alignTranslations, warmupServer, waitForServer, detectContentStart } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
@@ -50,7 +50,6 @@ function LibraryContent() {
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
   const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean } | null>(null);
-  const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
@@ -68,23 +67,31 @@ function LibraryContent() {
     }
   }, [searchParams]);
 
-  // Load books: merge local IndexedDB with server-side book list
+  // Load books: sync local IndexedDB with server, then show library
   useEffect(() => {
     warmupServer();
     async function loadBooks() {
       try {
-        // Load local books first (fast)
-        const localBooks = await storageService.getAllBooks();
-        setBooks(localBooks);
-        setIsLoading(false);
+        // Ensure local cache belongs to the current user
+        const supabase = createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          await ensureLocalDataBelongsToUser(user.id);
+        }
 
-        // Sync from server in background (guard against StrictMode double-fire)
-        if (isSyncingRef.current) return;
+        // Load local books
+        const localBooks = await storageService.getAllBooks();
+
+        // Sync from server (guard against StrictMode double-fire)
+        if (isSyncingRef.current) {
+          setBooks(localBooks);
+          setIsLoading(false);
+          return;
+        }
         isSyncingRef.current = true;
 
         // Phase 1: Push local books to server (ensure-synced)
-        const freshLocalBooks = await storageService.getAllBooks();
-        const localBooksForSync = freshLocalBooks.map(b => ({
+        const localBooksForSync = localBooks.map(b => ({
           id: b.id,
           title: b.title,
           author: b.author,
@@ -102,16 +109,13 @@ function LibraryContent() {
         ]);
 
         // Phase 2: Pull server books missing locally
-        const localIds = new Set(freshLocalBooks.map(b => b.id));
-        const localHashes = new Set(freshLocalBooks.map(b => b.hash).filter(Boolean));
+        const localIds = new Set(localBooks.map(b => b.id));
+        const localHashes = new Set(localBooks.map(b => b.hash).filter(Boolean));
         const missingBooks = serverBooks.filter(sb =>
           !localIds.has(sb.bookId) && (!sb.hash || !localHashes.has(sb.hash))
         );
 
-        if (missingBooks.length === 0) return;
-
-        let synced = 0;
-        setSyncStatus(`Syncing books...`);
+        const allBooks = [...localBooks];
 
         for (const sb of missingBooks) {
           try {
@@ -119,6 +123,11 @@ function LibraryContent() {
             const content = await downloadBookContentFromStorage(sb.hash);
             if (!content) continue;
 
+            // Ensure content bookId matches the synced book's ID
+            const typedContent = content as BookContent;
+            typedContent.bookId = sb.bookId;
+
+            const totalPages = calculatePages(typedContent.paragraphs).length;
             const book: Book = {
               id: sb.bookId,
               title: sb.title ?? 'Untitled',
@@ -127,38 +136,40 @@ function LibraryContent() {
               targetLanguage: sb.targetLanguage ?? 'en',
               createdAt: Date.now(),
               updatedAt: Date.now(),
-              progress: 0,
               paragraphCount: sb.paragraphCount ?? 0,
               lastPage: sb.lastPage ?? 0,
+              progress: totalPages > 1 ? Math.min((sb.lastPage ?? 0) / (totalPages - 1), 1) : 0,
               format: (sb.format as 'epub' | 'txt') ?? 'txt',
               coverImageUrl: sb.coverUrl ?? undefined,
               hash: sb.hash ?? undefined,
               translationHidden: sb.translationHidden ?? undefined,
             };
 
-            // Ensure content bookId matches the synced book's ID
-            // (may differ if server resolved a different canonical ID via hash dedup)
-            const typedContent = content as BookContent;
-            typedContent.bookId = sb.bookId;
-
             await storageService.saveBook(book);
             await storageService.saveBookContent(typedContent);
-            addBook(book);
-            synced++;
-            setSyncStatus(`Synced ${synced} book${synced > 1 ? 's' : ''}...`);
+            allBooks.push(book);
           } catch (err) {
             console.error(`Failed to sync book ${sb.bookId}:`, err);
           }
         }
-        setSyncStatus(null);
+
+        // Show all books at once (local + synced) after sync completes
+        setBooks(allBooks);
       } catch (error) {
         console.error('Failed to load books:', error);
+        // Fallback: show whatever local books we have
+        try {
+          const localBooks = await storageService.getAllBooks();
+          setBooks(localBooks);
+        } catch {
+          // Nothing we can do
+        }
       } finally {
         setIsLoading(false);
       }
     }
     loadBooks();
-  }, [setBooks, addBook]);
+  }, [setBooks]);
 
   useEffect(() => {
     getTranslationQuota().then(setQuota).catch(err =>
@@ -721,11 +732,11 @@ function LibraryContent() {
         />
       </main>
 
-      {/* Floating status pill (sync, processing, or background translation) */}
+      {/* Floating status pill (processing or background translation) */}
       {(() => {
         const processingEntry = Array.from(processingStatus.entries())[0];
         const backgroundEntry = Array.from(backgroundStatus.entries())[0];
-        const statusText = processingEntry?.[1] ?? backgroundEntry?.[1] ?? syncStatus;
+        const statusText = processingEntry?.[1] ?? backgroundEntry?.[1];
         if (!statusText) return null;
         return (
           <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-300/90 backdrop-blur-sm shadow-md text-xs text-base-content/70">
@@ -763,6 +774,7 @@ function LibraryContent() {
         isOpen={isSignOutOpen}
         onClose={() => setIsSignOutOpen(false)}
         onConfirm={async () => {
+          await clearAllLocalData()
           const supabase = createClient()
           await supabase.auth.signOut()
           router.push('/login')
