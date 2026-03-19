@@ -147,7 +147,11 @@ async function callGroqAlignment(
     if (resp.ok) {
       const data = await resp.json();
       const content = data.choices?.[0]?.message?.content;
-      if (!content) throw new Error('Groq returned empty content');
+      if (!content) {
+        // Treat empty content as retryable — Groq occasionally returns 200 with no content
+        lastError = new Error('Groq returned empty content');
+        continue;
+      }
       const usage: GroqUsage = {
         promptTokens: data.usage?.prompt_tokens ?? 0,
         completionTokens: data.usage?.completion_tokens ?? 0,
