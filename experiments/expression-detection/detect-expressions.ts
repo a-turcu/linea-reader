@@ -1,6 +1,12 @@
-import { callLLM, type ModelKey, type ReasoningEffort } from './llm';
+import { callLLM, type ModelKey, type ReasoningEffort, type LLMResponse } from './llm';
 import { buildSinglePrompt, buildBatchedPrompt, type PromptVersion } from './prompt';
 import type { ExpressionGroup, DetectionResult } from './types';
+
+export interface TokenUsage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+}
 
 /** Parse LLM output for a single sentence into ExpressionGroups */
 export function parseDetectionOutput(raw: string): ExpressionGroup[] {
@@ -58,11 +64,11 @@ export async function detectSingle(
   promptVersion: PromptVersion = 'v5',
   reasoning: ReasoningEffort = 'none',
   translation?: string,
-): Promise<{ expressions: ExpressionGroup[]; raw: string }> {
+): Promise<{ expressions: ExpressionGroup[]; raw: string; usage: TokenUsage }> {
   const { system, user } = buildSinglePrompt(tokens, lang, promptVersion, translation);
   const resp = await callLLM(system, user, model, reasoning);
   const expressions = parseDetectionOutput(resp.content);
-  return { expressions, raw: resp.content };
+  return { expressions, raw: resp.content, usage: resp.usage };
 }
 
 /** Detect expressions in a batch of sentences */

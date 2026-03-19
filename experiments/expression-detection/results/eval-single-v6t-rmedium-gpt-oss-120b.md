@@ -1,63 +1,63 @@
 # Expression Detection Evaluation: single-v6t-rmedium
 
-Date: 2026-03-16T17:38:57.418Z
+Date: 2026-03-19T10:22:21.069Z
 
 ## Overall Metrics
-- Precision: 71.6% (68/95)
-- Recall: 67.3% (68/101)
-- Over-detections (partial): 3
-- Under-detections (partial): 1
-- F1: 69.4%
-- Relaxed Precision: 74.7% (71/95)
-- Relaxed Recall: 70.3% (71/101)
-- Relaxed F1: 72.4%
+- Precision: 58.6% (51/87)
+- Recall: 71.8% (51/71)
+- Over-detections (partial): 4
+- Under-detections (partial): 3
+- F1: 64.6%
+- Relaxed Precision: 63.2% (55/87)
+- Relaxed Recall: 77.5% (55/71)
+- Relaxed F1: 69.6%
 
 ## Per-Language Metrics
 
 ### DE
-- Precision: 33.3% (2/6)
-- Recall: 33.3% (2/6)
+- Precision: 20.0% (1/5)
+- Recall: 100.0% (1/1)
 - Sentences: 15
 - F1: 33.3%
-- Relaxed Precision: 33.3%
-- Relaxed Recall: 33.3%
+- Relaxed Precision: 20.0%
+- Relaxed Recall: 100.0%
 - Relaxed F1: 33.3%
 
 ### ES
 - Precision: 70.0% (7/10)
-- Recall: 63.6% (7/11)
+- Recall: 77.8% (7/9)
 - Sentences: 29
-- F1: 66.7%
+- F1: 73.7%
 - Relaxed Precision: 70.0%
-- Relaxed Recall: 63.6%
-- Relaxed F1: 66.7%
+- Relaxed Recall: 77.8%
+- Relaxed F1: 73.7%
 
 ### FR
-- Precision: 82.8% (24/29)
-- Recall: 72.7% (24/33)
+- Precision: 69.0% (20/29)
+- Recall: 76.9% (20/26)
 - Sentences: 30
-- F1: 77.4%
-- Relaxed Precision: 89.7%
-- Relaxed Recall: 78.8%
-- Relaxed F1: 83.9%
+- F1: 72.7%
+- Relaxed Precision: 75.9%
+- Relaxed Recall: 84.6%
+- Relaxed F1: 80.0%
 
 ### IT
-- Precision: 72.2% (13/18)
-- Recall: 54.2% (13/24)
+- Precision: 58.8% (10/17)
+- Recall: 71.4% (10/14)
 - Sentences: 29
-- F1: 61.9%
-- Relaxed Precision: 77.8%
-- Relaxed Recall: 58.3%
-- Relaxed F1: 66.7%
+- F1: 64.5%
+- Relaxed Precision: 58.8%
+- Relaxed Recall: 71.4%
+- Relaxed F1: 64.5%
 
 ### NL
-- Precision: 68.8% (22/32)
-- Recall: 81.5% (22/27)
+- Precision: 50.0% (13/26)
+- Recall: 61.9% (13/21)
 - Sentences: 30
-- F1: 74.6%
-- Relaxed Precision: 68.8%
-- Relaxed Recall: 81.5%
-- Relaxed F1: 74.6%
+- F1: 55.3%
+- Relaxed Precision: 57.7%
+- Relaxed Recall: 71.4%
+- Relaxed F1: 63.8%
 
 ## Detailed Log
 
@@ -91,14 +91,15 @@ Gold:
 Predicted:
   [4,5,6] ter grootte van (compound preposition: of the size of) — MATCH
   [20,21,22] niks te doen (collocation: nothing to do) — MISS
-  [28,29,30,31] te woord willen staan (idiom: to address someone) — MATCH
+  [27,28,29,30,31] niet te woord willen staan (idiom: to refuse to speak to) — MISS
+Missed:
+  [28,29,30,31] te woord...staan (idiom: to speak to someone (te woord staan))
 
 ### nl-oo-003 (nl)
 Source: 'Erica heeft niks verraden. Ze is er trouwens pas later bijgekomen.'
 Tokens: Erica heeft niks verraden Ze is er trouwens pas later bijgekomen
 Gold: (none)
-Predicted:
-  [8,9] pas later (collocation: only later) — MISS
+Predicted: (none)
 
 ### nl-oo-005 (nl)
 Source: 'Weet je dan geeneens dat ze Bertus gisteren weggehaald hebben?'
@@ -113,8 +114,10 @@ Gold:
   [9,10] ten spijt (phrasal_construction: in spite of)
   [11,12,13,14,15] uit zijn humeur te raken (idiom: to lose one's temper)
 Predicted:
-  [9,10] ten spijt (idiom: despite) — MATCH
-  [11,12,13,14,15] uit zijn humeur te raken (idiom: lose one's temper) — MATCH
+  [9,10,11] ten spijt uit (idiom: out of spite) — MISS
+Missed:
+  [9,10] ten spijt (phrasal_construction: in spite of)
+  [11,12,13,14,15] uit zijn humeur te raken (idiom: to lose one's temper)
 
 ### nl-oo-013 (nl)
 Source: Erica ging op een omgekeerde, verroeste emmer zitten. Michiel bleef heen en weer lopen.
@@ -129,10 +132,9 @@ Source: Hij haalt de vier stukken brief uit wat er over is van de enveloppe, str
 Tokens: Hij haalt de vier stukken brief uit wat er over is van de enveloppe strijkt ze glad en past ze aan elkaar Dit staat er
 Gold:
   [7,8,9,10] wat er over is (idiom: what is left)
-  [20,21] aan elkaar (collocation: together)
 Predicted:
   [7,8,9,10] wat er over is (idiom: what’s left) — MATCH
-  [20,21] aan elkaar (compound preposition: together) — MATCH
+  [20,21] aan elkaar (compound preposition: together) — MISS
 
 ### nl-oo-023 (nl)
 Source: 'Ik heb maar vijf minuten werk hier,' zei Schafter. 'Als je even wacht, rijd ik met je terug.'
@@ -145,9 +147,9 @@ Source: Zo waren ze naar de Vlank gemarcheerd. Onderweg hadden ze geen kans gekr
 Tokens: Zo waren ze naar de Vlank gemarcheerd Onderweg hadden ze geen kans gekregen om ervandoor te gaan omdat een van de bewakers steeds op hen lette Misschien vermoedde hij iets Daarom moesten ze met hun ontvluchtingspoging wachten tot ze in het kamp waren Voorlopig was het gelukt Voor hoe lang
 Gold:
   [14,15,16] ervandoor te gaan (idiom: to run away/escape (ervandoor gaan))
-Predicted:
-  [10,11] geen kans (idiom: no way) — MISS
-  [14,15,16] ervandoor te gaan (idiom: to get away) — MATCH
+Predicted: (none)
+Missed:
+  [14,15,16] ervandoor te gaan (idiom: to run away/escape (ervandoor gaan))
 
 ### nl-oo-032 (nl)
 Source: 'Hij zou je misschien niet geloven. Ik zal proberen het briefje zo te schrijven dat iemand die mij niet kent er niks wijzer van wordt.'
@@ -168,10 +170,8 @@ Source: 'Ben van Hierden. Mijn zogenaamde oom. Al sinds jaar en dag een dikke vr
 Tokens: Ben van Hierden Mijn zogenaamde oom Al sinds jaar en dag een dikke vriend van mijn ouders Ik zal hem mijn leven lang niet meer met oom aanspreken
 Gold:
   [6,7,8,9,10] Al sinds jaar en dag (idiom: for a very long time)
-  [20,21,22] mijn leven lang (collocation: for one's whole life)
 Predicted:
-  [6,7,8,9,10] Al sinds jaar en dag (idiom: for years and years / for a long time) — MATCH
-  [20,21,22] mijn leven lang (idiom: for the rest of one's life) — MATCH
+  [6,7,8,9,10] Al sinds jaar en dag (idiom: for years on end) — MATCH
 
 ### nl-oo-045 (nl)
 Source: 'Mijn vader heeft nu eenmaal altijd het laatste woord,' zei hij.
@@ -180,10 +180,8 @@ Gold:
   [3,4] nu eenmaal (idiom: just the way things are; inevitably)
   [6,7,8] het laatste woord (collocation: the last word / the final say)
 Predicted:
-  [4,5] eenmaal altijd (idiom: once and for all) — MISS
+  [3,4] nu eenmaal (collocation: indeed/actually) — MATCH
   [6,7,8] het laatste woord (idiom: the final say) — MATCH
-Missed:
-  [3,4] nu eenmaal (idiom: just the way things are; inevitably)
 
 ### nl-oo-047 (nl)
 Source: Michiel liet de knijpkat rusten en lichtte het verduisteringsgordijn op. Een inktzwart gat.
@@ -197,7 +195,7 @@ Tokens: Da's beter dan helder We kunnen geen vorst gebruiken ook al heb je twee 
 Gold:
   [9,10] ook al (phrasal_construction: even though)
 Predicted:
-  [9,10] ook al (collocation: even though) — MATCH
+  [9,10] ook al (compound conjunction: even though) — MATCH
 
 ### nl-oo-050 (nl)
 Source: 'Donnerwetter,' vloekte de officier. Achter de balustrade van een balkon had hij een glimp gezien van de barones met een geweer. 'Dit kost u het leven,' brulde hij naar boven.
@@ -212,7 +210,9 @@ Source: De rector keek mij aan. Ik zag iets in zijn blik wat ik er nog niet eerd
 Tokens: De rector keek mij aan Ik zag iets in zijn blik wat ik er nog niet eerder in had gezien iets neutraals of eerder iets nietszeggends iets wat net zo nietszeggend was als zijn visgraatpak Tegelijkertijd leunde hij weer achterover maar verder dan de eerste keer
 Gold:
   [28,29,32] net zo...als (phrasal_construction: just as...as)
-Predicted: (none)
+Predicted:
+  [14,15,16] nog niet eerder (collocation: not before) — MISS
+  [28,29] net zo (collocation: just as) — MISS
 Missed:
   [28,29,32] net zo...als (phrasal_construction: just as...as)
 
@@ -221,32 +221,27 @@ Source: 'Waarom komt Michel nooit bij zijn moeder op bezoek? Hoe lang ligt Clair
 Tokens: Waarom komt Michel nooit bij zijn moeder op bezoek Hoe lang ligt Claire er nu al Dat is toch niet normaal een zoon die zijn moeder niet zou willen zien
 Gold:
   [7,8] op bezoek (collocation: on a visit; visiting)
-Predicted:
-  [7,8] op bezoek (collocation: to visit) — MATCH
-  [13,14,15] er nu al (idiom: already) — MISS
-  [16,17,18,19,20] dat is toch niet normaal (idiom: that's not normal) — MISS
+Predicted: (none)
+Missed:
+  [7,8] op bezoek (collocation: on a visit; visiting)
 
 ### nl-hd-007 (nl)
 Source: 'Ik heb het ook meegemaakt. Toen ik zelf nog voor de klas stond. Het is een heel akelig gevoel. Het slaat het fundament weg onder alles. Onder alles waar je in geloofde. Is dat een beetje wat je nu doormaakt, Paul? Geloof je er nog wel in?'
 Tokens: Ik heb het ook meegemaakt Toen ik zelf nog voor de klas stond Het is een heel akelig gevoel Het slaat het fundament weg onder alles Onder alles waar je in geloofde Is dat een beetje wat je nu doormaakt Paul Geloof je er nog wel in
-Gold:
-  [9,10,11,12] voor de klas stond (collocation: to stand in front of the class (be a teacher))
+Gold: (none)
 Predicted:
+  [34,35] een beetje (collocation: a little) — MISS
   [24,25] onder alles (collocation: above all) — MISS
   [26,27] Onder alles (collocation: above all) — MISS
-  [34,35] een beetje (collocation: a little) — MISS
-Missed:
-  [9,10,11,12] voor de klas stond (collocation: to stand in front of the class (be a teacher))
 
 ### nl-hd-009 (nl)
 Source: 'Ik weet niet,' zei ze, 'maar ik heb de laatste tijd de indruk dat Michel raar doet. Of niet raar, maar anders dan normaal. Afstandelijk. Vind jij dat ook?'
 Tokens: Ik weet niet zei ze maar ik heb de laatste tijd de indruk dat Michel raar doet Of niet raar maar anders dan normaal Afstandelijk Vind jij dat ook
 Gold:
   [8,9,10] de laatste tijd (collocation: lately)
-  [21,22,23] anders dan normaal (collocation: different from normal; unusual)
 Predicted:
   [8,9,10] de laatste tijd (collocation: lately) — MATCH
-  [21,22,23] anders dan normaal (collocation: unusual) — MATCH
+  [21,22,23] anders dan normaal (collocation: unusual) — MISS
 
 ### nl-hd-011 (nl)
 Source: Michel keek me ernstig aan; ik had mijn woorden voorzichtig gekozen, omdat ik hem niet nogmaals aan het huilen wilde brengen. Maar zijn ogen waren al bijna droog, hij luisterde aandachtig en knikte toen langzaam met zijn hoofd.
@@ -270,7 +265,7 @@ Source: 'O, dat is interessant,' zei Claire. 'Je houdt nog opties open. Ik dacht
 Tokens: O dat is interessant zei Claire Je houdt nog opties open Ik dacht dat het voor jou allemaal al vaststond Voor ons allemaal
 Gold: (none)
 Predicted:
-  [7,9,10] opties open houden (idiom: keep options open) — MISS
+  [7,8,9,10] houdt nog opties open (idiom: keep options open) — MISS
 
 ### nl-hd-020 (nl)
 Source: Waarschijnlijk had Serge 'Ik vind het gewoon discriminerend' willen zeggen, maar had hij dit op het nippertje ingeslikt.
@@ -291,30 +286,23 @@ Predicted:
 ### nl-hd-023 (nl)
 Source: Nadat hij tussen de struiken aan de overzijde uit het zicht was verdwenen, vroeg Claire: 'Hoe lang wist je het al?'
 Tokens: Nadat hij tussen de struiken aan de overzijde uit het zicht was verdwenen vroeg Claire Hoe lang wist je het al
-Gold:
-  [8,9,10] uit het zicht (collocation: out of sight)
+Gold: (none)
 Predicted:
-  [8,9,10] uit het zicht (idiom: out of sight) — MATCH
+  [8,9,10] uit het zicht (collocation: out of sight) — MISS
 
 ### nl-hd-025 (nl)
 Source: 'Daarom wilde ik ook bij elkaar komen,' zei Serge. 'Om gezamenlijk te bespreken hoe we het gaan doen.'
 Tokens: Daarom wilde ik ook bij elkaar komen zei Serge Om gezamenlijk te bespreken hoe we het gaan doen
-Gold:
-  [4,5,6] bij elkaar komen (collocation: to come together; to meet)
+Gold: (none)
 Predicted:
-  [4,5,6] bij elkaar komen (idiom: to get together) — MATCH
+  [4,5,6] bij elkaar komen (idiom: to get together) — MISS
 
 ### de-004 (de)
 Source: »Sie hat tausendmal recht,« sagte der Vater für sich. Die Mutter, die noch immer nicht genug Atem finden konnte, fing mit einem irrsinnigen Ausdruck der Augen dumpf in die vorgehaltene Hand zu husten an.
 Tokens: Sie hat tausendmal recht sagte der Vater für sich Die Mutter die noch immer nicht genug Atem finden konnte fing mit einem irrsinnigen Ausdruck der Augen dumpf in die vorgehaltene Hand zu husten an
-Gold:
-  [7,8] für sich (collocation: to oneself)
-  [12,13] noch immer (collocation: still)
+Gold: (none)
 Predicted:
   [2,3] tausendmal recht (idiom: absolutely right) — MISS
-Missed:
-  [7,8] für sich (collocation: to oneself)
-  [12,13] noch immer (collocation: still)
 
 ### de-005 (de)
 Source: COPYRIGHT KURT WOLFF VERLAG • LEIPZIG. 1917
@@ -331,12 +319,9 @@ Predicted: (none)
 ### de-011 (de)
 Source: »Wenn er uns verstünde,« sagte der Vater halb fragend; die Schwester schüttelte aus dem Weinen heraus heftig die Hand zum Zeichen, daß daran nicht zu denken sei.
 Tokens: Wenn er uns verstünde sagte der Vater halb fragend die Schwester schüttelte aus dem Weinen heraus heftig die Hand zum Zeichen daß daran nicht zu denken sei
-Gold:
-  [19,20] zum Zeichen (collocation: as a sign)
+Gold: (none)
 Predicted:
-  [12,15] aus ... heraus (compound preposition: out of) — MISS
-  [19,20] zum Zeichen (collocation: as a sign) — MATCH
-  [23,24,25] nicht zu denken (idiom: unthinkable) — MISS
+  [19,20] zum Zeichen (collocation: as a sign) — MISS
 
 ### de-012 (de)
 Source: »Wenn er uns verstünde,« wiederholte der Vater und nahm durch Schließen der Augen die Überzeugung der Schwester von der Unmöglichkeit dessen in sich auf, »dann wäre vielleicht ein Übereinkommen mit ihm möglich. Aber so –«
@@ -353,23 +338,18 @@ Predicted: (none)
 ### de-014 (de)
 Source: Da öffnete sich die Tür des Schlafzimmers, und Herr Samsa erschien in seiner Livree, an einem Arm seine Frau, am anderen seine Tochter. Alle waren ein wenig verweint; Grete drückte bisweilen ihr Gesicht an den Arm des Vaters.
 Tokens: Da öffnete sich die Tür des Schlafzimmers und Herr Samsa erschien in seiner Livree an einem Arm seine Frau am anderen seine Tochter Alle waren ein wenig verweint Grete drückte bisweilen ihr Gesicht an den Arm des Vaters
-Gold:
-  [25,26] ein wenig (collocation: a little)
-Predicted: (none)
-Missed:
-  [25,26] ein wenig (collocation: a little)
+Gold: (none)
+Predicted:
+  [25,26] ein wenig (collocation: a little) — MISS
 
 ### de-015 (de)
 Source: Die Schwester zuckte nur die Achseln zum Zeichen der Ratlosigkeit, die sie nun während des Weinens im Gegensatz zu ihrer früheren Sicherheit ergriffen hatte.
 Tokens: Die Schwester zuckte nur die Achseln zum Zeichen der Ratlosigkeit die sie nun während des Weinens im Gegensatz zu ihrer früheren Sicherheit ergriffen hatte
 Gold:
   [16,17,18] im Gegensatz zu (phrasal_construction: in contrast to)
-  [2,4,5] zuckte...die Achseln (collocation: to shrug one's shoulders (die Achseln zucken))
 Predicted:
   [6,7] zum Zeichen (collocation: as a sign) — MISS
   [16,17,18] im Gegensatz zu (compound preposition: in contrast to) — MATCH
-Missed:
-  [2,4,5] zuckte...die Achseln (collocation: to shrug one's shoulders (die Achseln zucken))
 
 ### de-001 (de)
 Source: GEDRUCKT BEI DIETSCH & BRÜCKNER • WEIMAR
@@ -432,8 +412,8 @@ Source: —¡No me digas más!... ¡No me digas más!...
 Tokens: No me digas más No me digas más
 Gold: (none)
 Predicted:
-  [0,1,2,3] No me digas más (idiom: stop telling me, don’t say any more) — MISS
-  [4,5,6,7] No me digas más (idiom: stop telling me, don’t say any more) — MISS
+  [0,1,2,3] No me digas más (idiom: don’t tell me any more) — MISS
+  [4,5,6,7] No me digas más (idiom: don’t tell me any more) — MISS
 
 ### es-027 (es)
 Source: —Por último: procure Usía escurrir el bulto antes del amanecer.—Ahora amanece a las seis...
@@ -448,11 +428,8 @@ Predicted:
 ### es-030 (es)
 Source: —¿Quieres que vaya yo a la ciudad (cuchicheó la navarra), y le dé aviso al Corregidor de lo que nos sucede?... 58-20
 Tokens: Quieres que vaya yo a la ciudad cuchicheó la navarra y le dé aviso al Corregidor de lo que nos sucede 58-20
-Gold:
-  [12,13] dé aviso (collocation: to give notice/warning (dar aviso))
+Gold: (none)
 Predicted: (none)
-Missed:
-  [12,13] dé aviso (collocation: to give notice/warning (dar aviso))
 
 ### es-041 (es)
 Source: debajo de, prep., under, beneath.
@@ -479,11 +456,8 @@ Predicted: (none)
 ### es-047 (es)
 Source: El loro dio en aquel momento un chillido. 34-20
 Tokens: El loro dio en aquel momento un chillido 34-20
-Gold:
-  [3,4,5] en aquel momento (collocation: at that moment)
+Gold: (none)
 Predicted: (none)
-Missed:
-  [3,4,5] en aquel momento (collocation: at that moment)
 
 ### es-048 (es)
 Source: —¡Peor que peor! ¡Serán dos niñas!... Hazme el favor de decirme sus nombres.
@@ -608,7 +582,7 @@ Tokens: A rivederci Lucia e anche lei dunque quella buona signora disse Renzo no
 Gold:
   [0,1] A rivederci (idiom: goodbye)
 Predicted:
-  [0,1] A rivederci (idiom: goodbye / see you again) — MATCH
+  [0,1] A rivederci (idiom: goodbye) — MATCH
 
 ### it-008 (it)
 Source: «Scappano, eh? il signor curato e la compagnia,» disse il sarto.
@@ -631,20 +605,14 @@ Predicted: (none)
 ### it-013 (it)
 Source: «Per sua bontà.»
 Tokens: Per sua bontà
-Gold:
-  [0,1,2] Per sua bontà (idiom: out of his/her kindness; please (polite formula))
+Gold: (none)
 Predicted: (none)
-Missed:
-  [0,1,2] Per sua bontà (idiom: out of his/her kindness; please (polite formula))
 
 ### it-014 (it)
 Source: «Sarà,» disse il cugino: «ma il padre.... come si chiama il padre?»
 Tokens: Sarà disse il cugino ma il padre come si chiama il padre
-Gold:
-  [7,8,9] come si chiama (idiom: what is (someone's) name)
+Gold: (none)
 Predicted: (none)
-Missed:
-  [7,8,9] come si chiama (idiom: what is (someone's) name)
 
 ### it-015 (it)
 Source: «Che volete, bravo giovine?»
@@ -655,12 +623,8 @@ Predicted: (none)
 ### it-016 (it)
 Source: «Dico che costui è un appaltatore di delitti, un disperato, che tiene corrispondenza co' disperati più furiosi, e che può esser mandato....»
 Tokens: Dico che costui è un appaltatore di delitti un disperato che tiene corrispondenza co disperati più furiosi e che può esser mandato
-Gold:
-  [11,12] tiene corrispondenza (collocation: to keep correspondence (tenere corrispondenza))
-Predicted:
-  [11,12,13] tiene corrispondenza con (idiom: corresponds with) — MISS
-Missed:
-  [11,12] tiene corrispondenza (collocation: to keep correspondence (tenere corrispondenza))
+Gold: (none)
+Predicted: (none)
 
 ### it-017 (it)
 Source: «Dio sa quant'è che non avete mangiato!»
@@ -688,7 +652,7 @@ Gold:
   [19,21] nè...nè (phrasal_construction: neither...nor)
 Predicted:
   [0,1] Or bene (idiom: well then) — MATCH
-  [19,21] nè ... nè (compound conjunction: neither … nor) — MATCH
+  [19,21] nè nè (compound conjunction: neither … nor …) — MATCH
 Missed:
   [15,16,17,18] non s'ha da fare (idiom: must not be done; is not to happen)
 
@@ -711,39 +675,28 @@ Gold:
   [0,1,2] Un po' di (collocation: a little of (un po' di))
   [33,34] in fretta (collocation: quickly; in a hurry)
 Predicted:
-  [0,1,2] Un po di (collocation: a little) — MATCH
+  [0,1,2] Un po di (collocation: a little bit) — MATCH
   [33,34] in fretta (collocation: quickly) — MATCH
 
 ### it-025 (it)
 Source: Lucia diventò rossa, e abbassò la testa.
 Tokens: Lucia diventò rossa e abbassò la testa
-Gold:
-  [4,5,6] abbassò la testa (collocation: lowered her head (abbassare la testa))
+Gold: (none)
 Predicted: (none)
-Missed:
-  [4,5,6] abbassò la testa (collocation: lowered her head (abbassare la testa))
 
 ### it-011 (it)
 Source: «Viene a liberarvi; non è più quello; è diventato buono: sentite che vi chiede perdono?» diceva la buona donna all'orecchio di Lucia.
 Tokens: Viene a liberarvi non è più quello è diventato buono sentite che vi chiede perdono diceva la buona donna all'orecchio di Lucia
-Gold:
-  [3,4,5] non è più (collocation: is no longer)
-  [13,14] chiede perdono (collocation: to ask for forgiveness (chiedere perdono))
+Gold: (none)
 Predicted:
-  [13,14] chiede perdono (idiom: ask forgiveness) — MATCH
-  [19,20] all'orecchio di (compound preposition: into the ear of) — MISS
-Missed:
-  [3,4,5] non è più (collocation: is no longer)
+  [3,4,5] non è più (idiom: no longer) — MISS
 
 ### it-012 (it)
 Source: «E credete che ci si possa andare per queste belle viottole, senza prender la strada maestra? dove c'è una polvere, una polvere! Tanto tempo che non piove!»
 Tokens: E credete che ci si possa andare per queste belle viottole senza prender la strada maestra dove c'è una polvere una polvere Tanto tempo che non piove
-Gold:
-  [13,14,15] la strada maestra (collocation: the main road)
+Gold: (none)
 Predicted:
-  [22,23,24] tanto tempo che (collocation: so long that) — MISS
-Missed:
-  [13,14,15] la strada maestra (collocation: the main road)
+  [22,23,24] tanto tempo che (compound conjunction: for a long time) — MISS
 
 ### it-019 (it)
 Source: «Ebbene; prometti che non affronterai, che non provocherai nessuno, che ti lascerai guidar da me.»
@@ -759,7 +712,7 @@ Source: —Nous verrons bien, répondit Fix.
 Tokens: Nous verrons bien répondit Fix
 Gold: (none)
 Predicted:
-  [1,2] verrons bien (idiom: we'll see) — MISS
+  [0,1,2] Nous verrons bien (idiom: we'll see) — MISS
 
 ### fr-002 (fr)
 Source: Et ayant rencontré Fix, il ne put s'empêcher de le mettre au courant de la situation.
@@ -767,7 +720,7 @@ Tokens: Et ayant rencontré Fix il ne put s'empêcher de le mettre au courant de
 Gold:
   [10,11,12] mettre au courant (idiom: to inform; to bring up to date)
 Predicted:
-  [10,11,12] mettre au courant (idiom: to inform) — MATCH
+  [10,11,12] mettre au courant (idiom: to inform / bring up to date) — MATCH
 
 ### fr-003 (fr)
 Source: «Ah! mon maître! mon maître!
@@ -791,9 +744,9 @@ Gold:
   [5,6] sorte de (collocation: kind of; sort of)
   [26,27] avant de (phrasal_construction: before (+ infinitive))
 Predicted:
-  [5,6] sorte de (collocation: kind of) — MATCH
-  [20,21] suivant l'affiche (idiom: according to the poster) — MISS
   [26,27] avant de (compound preposition: before) — MATCH
+Missed:
+  [5,6] sorte de (collocation: kind of; sort of)
 
 ### fr-010 (fr)
 Source: Il avait commencé par se dire: «Quelle folie!» et maintenant il répétait: «Pourquoi pas, après tout? C'est une chance, peut-être la seule, et avec de tels abrutis!…»
@@ -833,28 +786,22 @@ Tokens: Rien répondit Passepartout en vidant encore une fois son verre
 Gold:
   [5,6,7] encore une fois (collocation: once again)
 Predicted:
-  [5,6,7] encore une fois (collocation: once again) — MATCH
+  [5,6,7] encore une fois (collocation: again) — MATCH
 
 ### fr-017 (fr)
 Source: Il y avait plusieurs locomotives de grande vitesse en pression; mais, attendu les exigences du service, le train spécial ne put quitter la gare avant trois heures.
 Tokens: Il y avait plusieurs locomotives de grande vitesse en pression mais attendu les exigences du service le train spécial ne put quitter la gare avant trois heures
 Gold:
   [0,1,2] Il y avait (idiom: there was/there were)
-  [5,6,7] de grande vitesse (collocation: high-speed)
-  [8,9] en pression (collocation: under pressure; with steam up)
 Predicted:
-  [0,1,2] Il y avait (idiom: there were) — MATCH
-  [5,6,7] de grande vitesse (collocation: high‑speed) — MATCH
-Missed:
-  [8,9] en pression (collocation: under pressure; with steam up)
+  [0,1,2] Il y avait (idiom: there was) — MATCH
 
 ### fr-018 (fr)
 Source: En ce moment, un personnage qui l'observait avec attention s'approcha de lui. C'était l'inspecteur Fix, qui le salua et lui dit:
 Tokens: En ce moment un personnage qui l'observait avec attention s'approcha de lui C'était l'inspecteur Fix qui le salua et lui dit
-Gold:
-  [0,1,2] En ce moment (collocation: at this moment)
+Gold: (none)
 Predicted:
-  [0,1,2] en ce moment (collocation: at this moment) — MATCH
+  [0,1,2] En ce moment (collocation: at this moment) — MISS
 
 ### fr-021 (fr)
 Source: —Avec notre train.»
@@ -868,15 +815,14 @@ Tokens: Non il n'y a pas moyen de passer Le pont de Medicine-Bow est ébranlé e
 Gold:
   [2,3,4,5,6] n'y a pas moyen de (idiom: there is no way to)
 Predicted:
-  [2,3,4,5,6] n'y a pas moyen de (idiom: there is no way to) — MATCH
+  [2,3,4,5,6] n'y a pas moyen de (idiom: there’s no way to) — MATCH
 
 ### fr-023 (fr)
 Source: On comprend bien que le mariage se fit quarante-huit heures plus tard, et Passepartout, superbe, resplendissant, éblouissant, y figura comme témoin de la jeune femme. Ne l'avait-il pas sauvée, et ne lui devait-on pas cet honneur?
 Tokens: On comprend bien que le mariage se fit quarante-huit heures plus tard et Passepartout superbe resplendissant éblouissant y figura comme témoin de la jeune femme Ne l'avait-il pas sauvée et ne lui devait-on pas cet honneur
-Gold:
-  [10,11] plus tard (collocation: later)
+Gold: (none)
 Predicted:
-  [10,11] plus tard (collocation: later) — MATCH
+  [10,11] plus tard (collocation: later) — MISS
 
 ### fr-024 (fr)
 Source: Le restaurant de l'hôtel était confortable. Mr. Fogg et Mrs. Aouda s'installèrent devant une table et furent abondamment servis dans des plats lilliputiens par des Nègres du plus beau noir.
@@ -897,12 +843,9 @@ Missed:
 Source: Phileas Fogg, aussi maître de lui que si cette condamnation ne l'eût pas concerné, n'avait pas même froncé le sourcil. Mais au moment où le greffier appelait une autre cause, il se leva et dit:
 Tokens: Phileas Fogg aussi maître de lui que si cette condamnation ne l'eût pas concerné n'avait pas même froncé le sourcil Mais au moment où le greffier appelait une autre cause il se leva et dit
 Gold:
-  [17,18,19] froncé le sourcil (collocation: to frown (froncer le sourcil))
   [21,22,23] au moment où (phrasal_construction: at the moment when)
 Predicted:
-  [21,22,23] au moment où (compound conjunction: at the moment when) — MATCH
-Missed:
-  [17,18,19] froncé le sourcil (collocation: to frown (froncer le sourcil))
+  [21,22,23] au moment où (collocation: at the moment when) — MATCH
 
 ### fr-027 (fr)
 Source: De temps en temps on apercevait la côte à travers les brumes déchirées, mais pas un navire en vue. La Tankadère était seule à tenir la mer.
@@ -914,7 +857,7 @@ Gold:
 Predicted:
   [0,1,2,3] De temps en temps (collocation: from time to time) — MATCH
   [8,9] à travers (compound preposition: through) — MATCH
-  [17,18] en vue (collocation: in sight) — MATCH
+  [17,18] en vue (idiom: in sight) — MATCH
 
 ### fr-028 (fr)
 Source: —À bord des paquebots, reprit l'inspecteur, vous aviez l'habitude de faire votre whist?
@@ -924,6 +867,7 @@ Gold:
   [7,8,9] aviez l'habitude de (idiom: used to; were accustomed to (avoir l'habitude de))
 Predicted:
   [0,1,2] À bord des (compound preposition: on board) — MISS
+  [8,9] l'habitude de (collocation: to be accustomed to) — MISS
 Missed:
   [0,1] À bord (phrasal_construction: on board (compound preposition))
   [7,8,9] aviez l'habitude de (idiom: used to; were accustomed to (avoir l'habitude de))
@@ -955,7 +899,7 @@ Gold:
   [0,1] En attendant (phrasal_construction: while waiting; in the meantime)
   [12,13] au milieu (phrasal_construction: in the middle (compound preposition))
 Predicted:
-  [0,1] En attendant (idiom: while waiting) — MATCH
+  [0,1] en attendant (idiom: while waiting) — MATCH
   [12,13,14] au milieu de (collocation: in the middle of) — MISS
 Missed:
   [12,13] au milieu (phrasal_construction: in the middle (compound preposition))
@@ -977,13 +921,12 @@ Source: Phileas Fogg avait, «sans s'en douter», gagné un jour sur son itinér
 Tokens: Phileas Fogg avait sans s'en douter gagné un jour sur son itinéraire et cela uniquement parce qu'il avait fait le tour du monde en allant vers l'est et il eût au contraire perdu ce jour en allant en sens inverse soit vers l'ouest
 Gold:
   [3,4,5] sans s'en douter (idiom: without suspecting/realizing)
-  [19,20,21,22] le tour du monde (collocation: round the world; world tour)
   [30,31] au contraire (phrasal_construction: on the contrary)
 Predicted:
   [3,4,5] sans s'en douter (idiom: without realizing it) — MATCH
+  [20,21,22] tour du monde (collocation: around the world) — MISS
   [30,31] au contraire (idiom: on the contrary) — MATCH
-Missed:
-  [19,20,21,22] le tour du monde (collocation: round the world; world tour)
+  [37,38,39] en sens inverse (collocation: in reverse) — MISS
 
 ### fr-039 (fr)
 Source: —Non, quand même vous me paieriez deux cents dollars!
@@ -1005,13 +948,10 @@ Predicted:
 Source: «En voilà qui coûtent cher! murmura-t-il. Plus de mille livres chacun! Sans compter qu'ils me gênent!»
 Tokens: En voilà qui coûtent cher murmura-t-il Plus de mille livres chacun Sans compter qu'ils me gênent
 Gold:
-  [3,4] coûtent cher (collocation: to cost dearly)
   [11,12] Sans compter (phrasal_construction: not to mention; without counting)
 Predicted:
-  [0,1] En voilà (idiom: “there you go”, “look at that”) — MISS
-  [11,12] Sans compter (idiom: “not to mention”) — MATCH
-Missed:
-  [3,4] coûtent cher (collocation: to cost dearly)
+  [0,1] En voilà (idiom: there you go / look at that) — MISS
+  [11,12] Sans compter (idiom: not to mention) — MATCH
 
 ### it-028 (it)
 Source: «Ho inteso,» disse il garzone, andandosene.
@@ -1044,28 +984,24 @@ Predicted:
 ### it-039 (it)
 Source: «Oh povera me! Ma perchè è andato via così all'improvviso?»
 Tokens: Oh povera me Ma perchè è andato via così all'improvviso
-Gold:
-  [6,7] andato via (collocation: went away (andare via))
-  [8,9] così all'improvviso (collocation: so suddenly)
-Predicted: (none)
-Missed:
-  [6,7] andato via (collocation: went away (andare via))
-  [8,9] così all'improvviso (collocation: so suddenly)
+Gold: (none)
+Predicted:
+  [1,2] povera me (idiom: “poor me” – expressing self‑pity) — MISS
+  [8,9] così all'improvviso (collocation: “so suddenly”) — MISS
 
 ### it-040 (it)
 Source: «Ma come sei conciato!»
 Tokens: Ma come sei conciato
 Gold: (none)
 Predicted:
-  [1,2,3] come sei conciato (idiom: what a state you're in) — MISS
+  [0,1,2,3] ma come sei conciato (idiom: expressing astonishment at someone's condition) — MISS
 
 ### it-043 (it)
 Source: Così detto, si mosse; e don Abbondio gli andò dietro.
 Tokens: Così detto si mosse e don Abbondio gli andò dietro
-Gold:
-  [0,1] Così detto (phrasal_construction: having said that; with that said)
+Gold: (none)
 Predicted:
-  [0,1] Così detto (idiom: so‑called) — MATCH
+  [0,1] Così detto (idiom: so‑called) — MISS
 
 ### it-037 (it)
 Source: «Bene, benissimo,» disse il conte Attilio, al quale parve cosa molto garbata il far decidere un punto di cavalleria da un cappuccino; mentre il podestà, più infervorato di cuore nella questione, si chetava a stento, e con un certo viso, che pareva volesse dire: ragazzate.
@@ -1073,8 +1009,9 @@ Tokens: Bene benissimo disse il conte Attilio al quale parve cosa molto garbata 
 Gold:
   [33,34] a stento (collocation: barely; with difficulty)
 Predicted:
-  [33,34] a stento (collocation: barely) — MATCH
-  [42,43] volesse dire (idiom: to mean) — MISS
+  [34,35] a stento (collocation: barely) — MISS
+Missed:
+  [33,34] a stento (collocation: barely; with difficulty)
 
 ### de-002 (de)
 Source: Release date: August 21, 2007 [eBook #22367] Most recently updated: December 29, 2017
