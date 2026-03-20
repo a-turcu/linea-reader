@@ -114,7 +114,7 @@ interface ReaderState {
 export const useReaderStore = create<ReaderState>()((set, get) => ({
   bookId: null,
   paragraphs: [],
-  translationHidden: false,
+  translationHidden: true,
   viewMode: 'interlinear',
   isLoading: false,
   currentPage: 0,

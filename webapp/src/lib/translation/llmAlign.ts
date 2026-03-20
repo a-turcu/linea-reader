@@ -21,6 +21,12 @@ const MAX_DELAY_MS = 8_000;
 /** Max sentences aligned concurrently to avoid flooding Groq with 429s. */
 const CONCURRENCY_LIMIT = 5;
 
+/**
+ * Max source tokens per alignment call.  Longer sentences are chunked and
+ * each chunk is aligned independently, then results are merged.
+ */
+const MAX_ALIGN_TOKENS = 60;
+
 /** Retries for the validation pass (empty-content recovery). */
 const VALIDATION_RETRIES = 2;
 
@@ -237,25 +243,66 @@ export interface AlignmentResult {
 
 /**
  * Align a single sentence pair using LLM.
+ * Long sentences (> MAX_ALIGN_TOKENS source tokens) are split into chunks,
+ * each chunk aligned independently, then results merged with adjusted indices.
  */
 export async function alignSentence(
   apiKey: string,
   sentence: SentenceToAlign,
 ): Promise<AlignmentResult> {
+  const { srcTokens, tgtTokens, sourceLang } = sentence;
+
+  // Short sentence — single call
+  if (srcTokens.length <= MAX_ALIGN_TOKENS) {
+    const start = performance.now();
+    const { content, usage } = await callGroqAlignment(apiKey, srcTokens, tgtTokens, sourceLang);
+    const pairs = parseAlignmentResponse(content, srcTokens.length, tgtTokens.length);
+    return { alignment: pairsToRawAlignment(pairs), durationMs: performance.now() - start, usage };
+  }
+
+  // Long sentence — chunk and merge
   const start = performance.now();
+  const allPairs: AlignmentPair[] = [];
+  const totalUsage: GroqUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, model: MODEL };
 
-  const { content, usage } = await callGroqAlignment(
-    apiKey,
-    sentence.srcTokens,
-    sentence.tgtTokens,
-    sentence.sourceLang,
-  );
+  const numChunks = Math.ceil(srcTokens.length / MAX_ALIGN_TOKENS);
 
-  const pairs = parseAlignmentResponse(content, sentence.srcTokens.length, sentence.tgtTokens.length);
-  const alignment = pairsToRawAlignment(pairs);
-  const durationMs = performance.now() - start;
+  for (let c = 0; c < numChunks; c++) {
+    const srcStart = c * MAX_ALIGN_TOKENS;
+    const srcEnd = Math.min(srcStart + MAX_ALIGN_TOKENS, srcTokens.length);
+    const srcChunk = srcTokens.slice(srcStart, srcEnd);
 
-  return { alignment, durationMs, usage };
+    // Proportional target range
+    const tgtStart = Math.round((srcStart / srcTokens.length) * tgtTokens.length);
+    const tgtEnd = Math.round((srcEnd / srcTokens.length) * tgtTokens.length);
+    const tgtChunk = tgtTokens.slice(tgtStart, tgtEnd);
+
+    if (srcChunk.length === 0 || tgtChunk.length === 0) continue;
+
+    try {
+      const { content, usage } = await callGroqAlignment(apiKey, srcChunk, tgtChunk, sourceLang);
+      const chunkPairs = parseAlignmentResponse(content, srcChunk.length, tgtChunk.length);
+
+      // Offset indices back to original positions
+      for (const p of chunkPairs) {
+        allPairs.push({ src: p.src + srcStart, tgt: p.tgt + tgtStart });
+      }
+
+      totalUsage.promptTokens += usage.promptTokens;
+      totalUsage.completionTokens += usage.completionTokens;
+      totalUsage.totalTokens += usage.totalTokens;
+      totalUsage.model = usage.model;
+    } catch (error) {
+      // Log but continue with remaining chunks — partial alignment is better than none
+      console.warn(`Alignment chunk ${c + 1}/${numChunks} failed:`, error instanceof Error ? error.message : error);
+    }
+  }
+
+  return {
+    alignment: pairsToRawAlignment(allPairs),
+    durationMs: performance.now() - start,
+    usage: totalUsage,
+  };
 }
 
 /**
