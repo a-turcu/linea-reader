@@ -53,11 +53,28 @@ function LibraryContent() {
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
+  const [languageFilter, setLanguageFilter] = useState<string>('all');
+  const [filterAnimKey, setFilterAnimKey] = useState(0);
+  const [langDropdownOpen, setLangDropdownOpen] = useState(false);
+  const langDropdownRef = useRef<HTMLDivElement>(null);
   const isSyncingRef = useRef(false);
 
   const searchParams = useSearchParams();
   const [animateEntrance, setAnimateEntrance] = useState(false);
   const [zoomingBook, setZoomingBook] = useState<{ book: Book; rect: DOMRect; coverUrl?: string } | null>(null);
+
+  // Close language dropdown on click outside
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (langDropdownRef.current && !langDropdownRef.current.contains(e.target as Node)) {
+        setLangDropdownOpen(false);
+      }
+    }
+    if (langDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => document.removeEventListener('mousedown', handleClickOutside);
+    }
+  }, [langDropdownOpen]);
 
   // Detect ?fresh=1 param for post-login entrance animation
   useEffect(() => {
@@ -300,7 +317,7 @@ function LibraryContent() {
   };
 
   // Number of pages to translate on initial import
-  const INITIAL_PAGES_TO_TRANSLATE = 5;
+  const INITIAL_PAGES_TO_TRANSLATE = 1;
 
   const updateStatus = (bookId: string, status: string) => {
     setProcessingStatus(prev => new Map(prev).set(bookId, status));
@@ -369,7 +386,7 @@ function LibraryContent() {
     console.log(`[Background] Starting translation for "${book.title}"...`);
 
     // Wait for server to be ready before translating (handles cold starts)
-    updateStatus(book.id, 'Warming up server...');
+    updateStatus(book.id, 'Preparing book...');
     const serverReady = await waitForServer();
     if (!serverReady) {
       console.warn(`[Background] Server not ready, skipping initial translation for "${book.title}"`);
@@ -383,7 +400,7 @@ function LibraryContent() {
     console.log(`[Background] Book has ${pages.length} pages, translating pages ${startPage + 1}–${endPage}`);
 
     // First page: translate + align while locked
-    updateStatus(book.id, 'Translating first page...');
+    updateStatus(book.id, 'Preparing book...');
     try {
       await translateAndAlignPage(book, paragraphs, pages, startPage);
     } catch (error) {
@@ -577,7 +594,7 @@ function LibraryContent() {
           // Detect content start for EPUB files
           let contentStartPage = 0;
           if (isEpub && paragraphs.length >= 10) {
-            updateStatus(book.id, 'Detecting content start...');
+            updateStatus(book.id, 'Preparing book...');
             try {
               const tocLabels: string[] = [];
               function flattenToc(items: TOCItem[]) {
@@ -628,6 +645,8 @@ function LibraryContent() {
 
           // Translate + align first pages (clears card lock after first page)
           await startBackgroundTranslation(book, paragraphs, contentStartPage);
+        } catch (error) {
+          console.error('[Import] Post-import work failed:', error);
         } finally {
           // Clear persisted processing flag
           book.processing = false;
@@ -699,36 +718,84 @@ function LibraryContent() {
       <main className="container mx-auto p-4">
         <LibraryGreeting />
         {books.length > 0 && (
-          <div className="relative mb-6 max-w-xs">
-            <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/30" />
-            <input
-              type="text"
-              placeholder="Search books..."
-              className="w-full py-2 pl-10 pr-4 rounded-full bg-base-200 border border-base-content/8 text-sm text-base-content placeholder:text-base-content/30 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+          <div className="flex items-center gap-2 mb-6">
+            <div className="relative max-w-xs flex-1">
+              <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/30" />
+              <input
+                type="text"
+                placeholder="Search books..."
+                className="w-full py-2 pl-10 pr-4 rounded-full bg-base-200 border border-base-content/8 text-sm text-base-content placeholder:text-base-content/30 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            {(() => {
+              const langs = [...new Set(books.map(b => b.sourceLanguage))];
+              if (langs.length <= 1) return null;
+              const selectedLang = SUPPORTED_LANGUAGES.find(l => l.code === languageFilter);
+              return (
+                <div className="relative" ref={langDropdownRef}>
+                  <button
+                    type="button"
+                    className="flex items-center gap-2 py-2 pl-4 pr-3 rounded-full bg-base-200 border border-base-content/8 text-sm text-base-content focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all cursor-pointer"
+                    onClick={() => setLangDropdownOpen(!langDropdownOpen)}
+                  >
+                    {selectedLang ? (
+                      <span className={`fi fi-${selectedLang.flagCode}`} />
+                    ) : (
+                      <span className="w-4 h-3 rounded-sm bg-base-content/15" />
+                    )}
+                    <span>{selectedLang ? selectedLang.name : 'All languages'}</span>
+                    <svg className={`w-3.5 h-3.5 text-base-content/40 transition-transform ${langDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
+                  </button>
+                  {langDropdownOpen && (
+                    <div className="absolute top-full left-0 mt-1 py-1 bg-base-200 border border-base-content/8 rounded-xl shadow-lg z-20 min-w-full">
+                      <button
+                        className={`flex items-center gap-2 w-full px-4 py-2 text-sm text-left hover:bg-base-content/5 transition-colors ${languageFilter === 'all' ? 'text-primary font-medium' : 'text-base-content'}`}
+                        onClick={() => { setLanguageFilter('all'); setFilterAnimKey(k => k + 1); setLangDropdownOpen(false); }}
+                      >
+                        <span className="w-4 h-3 rounded-sm bg-base-content/15" />
+                        All languages
+                      </button>
+                      {langs.map(code => {
+                        const lang = SUPPORTED_LANGUAGES.find(l => l.code === code);
+                        return (
+                          <button
+                            key={code}
+                            className={`flex items-center gap-2 w-full px-4 py-2 text-sm text-left hover:bg-base-content/5 transition-colors ${languageFilter === code ? 'text-primary font-medium' : 'text-base-content'}`}
+                            onClick={() => { setLanguageFilter(code); setFilterAnimKey(k => k + 1); setLangDropdownOpen(false); }}
+                          >
+                            {lang && <span className={`fi fi-${lang.flagCode}`} />}
+                            {lang ? lang.name : code.toUpperCase()}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         )}
         <BookGrid
-          animate={animateEntrance}
-          books={searchQuery.trim()
-            ? books.filter((b) => {
-                const q = searchQuery.toLowerCase();
-                const langName = SUPPORTED_LANGUAGES.find(l => l.code === b.sourceLanguage)?.name.toLowerCase() ?? '';
-                return (
-                  b.title.toLowerCase().includes(q) ||
-                  (b.author?.toLowerCase().includes(q) ?? false) ||
-                  b.sourceLanguage.toLowerCase().includes(q) ||
-                  langName.includes(q)
-                );
-              })
-            : books
-          }
+          key={filterAnimKey}
+          animate={animateEntrance || filterAnimKey > 0}
+          books={books.filter((b) => {
+            if (languageFilter !== 'all' && b.sourceLanguage !== languageFilter) return false;
+            if (!searchQuery.trim()) return true;
+            const q = searchQuery.toLowerCase();
+            const langName = SUPPORTED_LANGUAGES.find(l => l.code === b.sourceLanguage)?.name.toLowerCase() ?? '';
+            return (
+              b.title.toLowerCase().includes(q) ||
+              (b.author?.toLowerCase().includes(q) ?? false) ||
+              b.sourceLanguage.toLowerCase().includes(q) ||
+              langName.includes(q)
+            );
+          })}
           onOpenBook={handleOpenBook}
           onDeleteBook={handleDeleteBook}
           processingStatus={processingStatus}
-          isSearchResult={searchQuery.trim().length > 0}
+          isSearchResult={searchQuery.trim().length > 0 || languageFilter !== 'all'}
         />
       </main>
 

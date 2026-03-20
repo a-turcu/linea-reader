@@ -115,7 +115,7 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
   bookId: null,
   paragraphs: [],
   translationHidden: false,
-  viewMode: 'side-by-side',
+  viewMode: 'interlinear',
   isLoading: false,
   currentPage: 0,
   pageCount: 0,

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { translationRateLimit } from '@/lib/rateLimit';
 import { alignSentencesBatch } from '@/lib/translation/llmAlign';
 import { logUsage } from '@/lib/db/usage-actions';
 import { detectIdiomsBatch } from '@/lib/translation/detectIdioms';
@@ -20,24 +19,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // Rate limit (skip gracefully if Redis is unavailable)
-  try {
-    const { success, remaining, reset } = await translationRateLimit.limit(user.id);
-    if (!success) {
-      return NextResponse.json(
-        { error: 'Rate limit exceeded. Try again later.' },
-        {
-          status: 429,
-          headers: {
-            'X-RateLimit-Remaining': remaining.toString(),
-            'X-RateLimit-Reset': reset.toString(),
-          },
-        }
-      );
-    }
-  } catch (err) {
-    console.error('Rate limit check failed, proceeding without:', err);
-  }
+  // No pre-request rate limiting — Groq's own 429s + retry logic in
+  // alignSentencesBatch handle throttling. Concurrency is capped there too.
 
   let body: AlignSentencesRequest;
   try {
@@ -73,9 +56,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const logContext = book_title ? ` [${book_title} p${page_number}]` : '';
-  console.log(`LLM alignment: ${sentences.length} sentences${logContext}`);
-
   try {
     const startTime = performance.now();
 
@@ -98,10 +78,6 @@ export async function POST(request: NextRequest) {
 
     const totalMs = performance.now() - startTime;
     const avgMs = Math.round(totalMs / sentences.length);
-
-    console.log(
-      `LLM alignment + idiom detection done: ${sentences.length} sentences in ${Math.round(totalMs)}ms (${avgMs}ms/sent)${logContext}`
-    );
 
     // Aggregate usage across all sentence alignments
     const aggregatedUsage: GroqUsage = results.reduce(

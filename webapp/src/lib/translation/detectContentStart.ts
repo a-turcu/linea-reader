@@ -48,50 +48,7 @@ export interface DetectContentStartResponse {
 }
 
 /**
- * Normalize text for fuzzy matching: lowercase, trim, strip leading/trailing
- * punctuation and quotes.
- */
-function normalize(text: string): string {
-  return text
-    .toLowerCase()
-    .trim()
-    .replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, '');
-}
-
-/**
- * Try to deterministically match the first heading paragraph that corresponds
- * to a TOC label. This avoids LLM hallucinations for books with well-structured
- * TOCs and heading elements.
- */
-function tryDeterministicMatch(
-  paragraphs: ContentParagraph[],
-  tocLabels: string[]
-): DetectContentStartResponse | null {
-  if (tocLabels.length === 0 || paragraphs.length === 0) return null;
-
-  const normalizedToc = tocLabels.map(normalize).filter(l => l.length > 0);
-  if (normalizedToc.length === 0) return null;
-
-  // Find the first heading whose text matches a TOC label
-  for (const p of paragraphs) {
-    if (p.element_type !== 'heading' && p.element_type !== 'title') continue;
-    const norm = normalize(p.text);
-    if (norm.length === 0) continue;
-
-    for (const tocNorm of normalizedToc) {
-      if (norm === tocNorm || tocNorm.includes(norm) || norm.includes(tocNorm)) {
-        console.log(`[ContentStart] Deterministic match: paragraph ${p.index} "${p.text}" ↔ TOC "${tocLabels[normalizedToc.indexOf(tocNorm)]}"`);
-        return { content_start_index: p.index, label: p.text };
-      }
-    }
-  }
-
-  return null;
-}
-
-/**
  * Call Groq LLM to detect where main content begins in a book.
- * First tries deterministic TOC matching; falls back to LLM.
  * Returns index 0 with empty label on any failure (graceful fallback).
  */
 export async function detectContentStartWithGroq(
@@ -101,12 +58,6 @@ export async function detectContentStartWithGroq(
 
   if (!request.paragraphs.length) {
     return defaultResponse;
-  }
-
-  // Try deterministic matching first (fast, no API call)
-  const deterministicResult = tryDeterministicMatch(request.paragraphs, request.toc_labels);
-  if (deterministicResult) {
-    return deterministicResult;
   }
 
   const apiKey = process.env.GROQ_API_KEY;

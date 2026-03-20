@@ -281,7 +281,7 @@ async function extractContent(
             doc = parser.parseFromString(html, 'text/html');
           }
         } catch (e) {
-          console.warn('[EPUB] render() failed:', e);
+          console.warn('[EPUB] render() failed:', e instanceof Error ? e.message : (e as Record<string, unknown>)?.message ?? e);
         }
       }
 
@@ -291,7 +291,7 @@ async function extractContent(
           doc = await sectionAny.load(book.load.bind(book));
           console.log('[EPUB] Got doc from load():', doc);
         } catch (e) {
-          console.warn('[EPUB] load() failed:', e);
+          console.warn('[EPUB] load() failed:', e instanceof Error ? e.message : (e as Record<string, unknown>)?.message ?? e);
         }
       }
 
@@ -319,7 +319,7 @@ async function extractContent(
         sectionAny.unload();
       }
     } catch (error) {
-      console.warn(`[EPUB] Failed to load section ${i + 1}:`, error);
+      console.warn(`[EPUB] Failed to load section ${i + 1}:`, error instanceof Error ? error.message : (error as Record<string, unknown>)?.message ?? error);
     }
   }
 
