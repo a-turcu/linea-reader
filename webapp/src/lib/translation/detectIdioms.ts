@@ -1,4 +1,5 @@
-const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const LLM_BASE = process.env.GROQ_API_URL || 'https://api.groq.com/openai/v1';
+const LLM_URL = `${LLM_BASE}/chat/completions`;
 const MODEL = 'openai/gpt-oss-120b';
 
 const MAX_RETRIES = 5;
@@ -120,7 +121,7 @@ async function callGroqIdiomDetection(
       await new Promise(resolve => setTimeout(resolve, baseDelay + jitter));
     }
 
-    const resp = await fetch(GROQ_URL, {
+    const resp = await fetch(LLM_URL, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${apiKey}`,
@@ -207,7 +208,7 @@ async function verifyIdiomCandidate(
       await new Promise(resolve => setTimeout(resolve, baseDelay + jitter));
     }
 
-    const resp = await fetch(GROQ_URL, {
+    const resp = await fetch(LLM_URL, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${apiKey}`,

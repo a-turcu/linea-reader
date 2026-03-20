@@ -15,6 +15,13 @@
       "when": 1773327602238,
       "tag": "0001_nifty_namor",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1773923399398,
+      "tag": "0002_translation_visible_by_default",
+      "breakpoints": true
     }
   ]
 }

@@ -64,6 +64,34 @@ class ReaderDatabase extends Dexie {
 
 export const db = new ReaderDatabase();
 
+/**
+ * Clear all local data (IndexedDB + localStorage).
+ * Called on sign-out so the next user doesn't see stale books.
+ */
+export async function clearAllLocalData(): Promise<void> {
+  await db.delete();
+  // Re-open so the DB is usable if needed before page reload
+  await db.open();
+  // Clear persisted Zustand stores
+  localStorage.removeItem('library-storage');
+  localStorage.removeItem('onboarding-storage');
+  // Clear the stored user ID
+  localStorage.removeItem('reader-local-user-id');
+}
+
+/**
+ * Check if the local cache belongs to the given user.
+ * If not, clear it so stale data from another user isn't shown.
+ */
+export async function ensureLocalDataBelongsToUser(userId: string): Promise<void> {
+  const storedUserId = localStorage.getItem('reader-local-user-id');
+  if (storedUserId && storedUserId !== userId) {
+    console.log('[DB] Local data belongs to a different user, clearing...');
+    await clearAllLocalData();
+  }
+  localStorage.setItem('reader-local-user-id', userId);
+}
+
 // Storage service functions
 export const storageService = {
   // Books

@@ -114,8 +114,10 @@ interface ReaderState {
 export const useReaderStore = create<ReaderState>()((set, get) => ({
   bookId: null,
   paragraphs: [],
-  translationHidden: false,
-  viewMode: 'side-by-side',
+  translationHidden: typeof window !== 'undefined'
+    ? (localStorage.getItem('translationHidden') ?? 'true') === 'true'
+    : true,
+  viewMode: 'interlinear',
   isLoading: false,
   currentPage: 0,
   pageCount: 0,
@@ -128,11 +130,16 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
 
   setParagraphs: (paragraphs) => set({ paragraphs }),
 
-  toggleTranslationHidden: () => set((state) => ({
-    translationHidden: !state.translationHidden
-  })),
+  toggleTranslationHidden: () => set((state) => {
+    const next = !state.translationHidden;
+    localStorage.setItem('translationHidden', String(next));
+    return { translationHidden: next };
+  }),
 
-  setTranslationHidden: (hidden) => set({ translationHidden: hidden }),
+  setTranslationHidden: (hidden) => {
+    localStorage.setItem('translationHidden', String(hidden));
+    set({ translationHidden: hidden });
+  },
 
   setViewMode: (mode) => set({ viewMode: mode }),
 

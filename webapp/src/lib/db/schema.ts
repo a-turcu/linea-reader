@@ -19,7 +19,7 @@ export const userBooks = pgTable('user_books', {
   userId: uuid('user_id').notNull(),
   bookId: text('book_id').notNull().references(() => books.id, { onDelete: 'cascade' }),
   lastPage: integer('last_page').default(0),
-  translationHidden: boolean('translation_hidden').default(true),
+  translationHidden: boolean('translation_hidden').default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [

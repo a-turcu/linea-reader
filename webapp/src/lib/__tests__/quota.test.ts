@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { TESTER_MONTHLY_LIMIT, DEFAULT_MONTHLY_LIMIT, getQuotaKey } from '../quota'
+import { FREE_MONTHLY_LIMIT, DEFAULT_MONTHLY_LIMIT, getQuotaKey } from '../quota'
 
 describe('quota', () => {
-  it('has a tester limit of 200 pages', () => {
-    expect(TESTER_MONTHLY_LIMIT).toBe(200)
-    expect(DEFAULT_MONTHLY_LIMIT).toBe(TESTER_MONTHLY_LIMIT)
+  it('has a free tier limit of 50 pages', () => {
+    expect(FREE_MONTHLY_LIMIT).toBe(50)
+    expect(DEFAULT_MONTHLY_LIMIT).toBe(FREE_MONTHLY_LIMIT)
   })
 
   it('generates correct quota key format', () => {

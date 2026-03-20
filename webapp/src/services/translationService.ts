@@ -495,6 +495,36 @@ function findSentenceInText(
     }
   }
 
+  // 7. Strip inline page/line references (OCR artifacts like "5-15", "6-20").
+  // The LLM may drop these from the source text, causing exact match failure.
+  const stripRefs = (s: string) => s.replace(/\s+\d{1,3}-\d{1,3}(?=\s|$)/g, '').replace(/  +/g, ' ');
+  const refsStrippedNormalized = stripRefs(normalized);
+  const refsStrippedText = stripRefs(text);
+  if (refsStrippedNormalized !== normalized || refsStrippedText !== text) {
+    pos = refsStrippedText.indexOf(refsStrippedNormalized, fromPos);
+    if (pos === -1) {
+      pos = refsStrippedText.indexOf(refsStrippedNormalized);
+    }
+    if (pos !== -1) {
+      // Map position back: walk original text to find corresponding position.
+      // Since we only removed whitespace+digits, we can scan for the first word.
+      const firstWord = refsStrippedNormalized.split(/\s+/)[0];
+      if (firstWord) {
+        const approxPos = text.indexOf(firstWord, Math.max(0, fromPos));
+        if (approxPos !== -1) {
+          // Find the end by locating the last word
+          const words = refsStrippedNormalized.split(/\s+/).filter(w => w.length > 0);
+          const lastWord = words[words.length - 1];
+          const lastWordPos = text.indexOf(lastWord, approxPos);
+          if (lastWordPos !== -1) {
+            const matchEnd = lastWordPos + lastWord.length;
+            return { pos: approxPos, matchedLen: matchEnd - approxPos, strippedTrailingChars: 0 };
+          }
+        }
+      }
+    }
+  }
+
   return { pos: -1, matchedLen: 0, strippedTrailingChars: 0 };
 }
 

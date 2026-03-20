@@ -1,9 +1,10 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { CallBackProps, Step } from 'react-joyride';
 import { useOnboardingStore } from '@/store/onboardingStore';
+import { useSettingsStore } from '@/store/settingsStore';
 
 const Joyride = dynamic(() => import('react-joyride'), { ssr: false });
 
@@ -18,6 +19,12 @@ const TUTORIAL_STEPS: Step[] = [
     target: '[data-tutorial="view-mode"]',
     content: 'Switch between side-by-side and interlinear layouts. Interlinear places translations directly below each line.',
     disableBeacon: true,
+  },
+  {
+    target: '[data-tutorial="text-content"]',
+    content: 'Click on any word to see its definition, part of speech, and examples. Click on expressions or idioms to understand what they mean.',
+    disableBeacon: true,
+    placement: 'center',
   },
   {
     target: '[data-tutorial="translation-toggle"]',
@@ -47,8 +54,15 @@ const TUTORIAL_STEPS: Step[] = [
   },
 ];
 
+function getOklch(varName: string, fallback: string): string {
+  if (typeof window === 'undefined') return fallback;
+  const val = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+  return val ? `oklch(${val})` : fallback;
+}
+
 export default function ReaderTutorial() {
   const { readerTutorialRunning, stopReaderTutorial } = useOnboardingStore();
+  const theme = useSettingsStore(s => s.theme);
 
   const handleCallback = useCallback((data: CallBackProps) => {
     const { status, action } = data;
@@ -56,6 +70,19 @@ export default function ReaderTutorial() {
       stopReaderTutorial();
     }
   }, [stopReaderTutorial]);
+
+  // Re-read CSS vars when theme changes
+  const joyrideStyles = useMemo(() => ({
+    options: {
+      primaryColor: getOklch('--p', '#6419E6'),
+      backgroundColor: getOklch('--b2', '#ffffff'),
+      textColor: getOklch('--bc', '#1f2937'),
+      arrowColor: getOklch('--b2', '#ffffff'),
+      overlayColor: 'rgba(0, 0, 0, 0.5)',
+      zIndex: 10000,
+    },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [theme]);
 
   if (!readerTutorialRunning) return null;
 
@@ -68,16 +95,7 @@ export default function ReaderTutorial() {
       showProgress
       disableScrolling
       callback={handleCallback}
-      styles={{
-        options: {
-          primaryColor: typeof window !== 'undefined'
-            ? getComputedStyle(document.documentElement).getPropertyValue('--p')
-              ? `oklch(${getComputedStyle(document.documentElement).getPropertyValue('--p').trim()})`
-              : '#6419E6'
-            : '#6419E6',
-          zIndex: 10000,
-        },
-      }}
+      styles={joyrideStyles}
       locale={{
         back: 'Back',
         close: 'Close',

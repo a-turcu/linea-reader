@@ -5,7 +5,7 @@ import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
 import InterlinearSentence from './InterlinearSentence';
-import ShimmerLines from './ShimmerLines';
+
 
 /** Varying widths for skeleton translation placeholders */
 const SKELETON_WIDTHS = ['w-full', 'w-[92%]', 'w-[78%]', 'w-[95%]', 'w-[85%]', 'w-[70%]'];
@@ -42,22 +42,19 @@ export default function InterlinearView({
 
   return (
     <div className="h-full" style={baseStyle}>
-      {isLoading ? (
-        <ShimmerLines paragraphCount={8} linesPerParagraph={3} />
-      ) : (
-        paragraphs.map((para, paraIdx) => (
-          <div key={paraIdx} className="mb-6">
-            {para.map((flatSentence) => (
-              <SentenceContent
-                key={flatSentence.globalIdx}
-                flatSentence={flatSentence}
-                translationHidden={translationHidden}
-                sourceLang={sourceLang}
-              />
-            ))}
-          </div>
-        ))
-      )}
+      {paragraphs.map((para, paraIdx) => (
+        <div key={paraIdx} className="mb-6">
+          {para.map((flatSentence) => (
+            <SentenceContent
+              key={flatSentence.globalIdx}
+              flatSentence={flatSentence}
+              translationHidden={translationHidden}
+              sourceLang={sourceLang}
+              isLoading={isLoading}
+            />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -90,10 +87,12 @@ const SentenceContent = React.memo(function SentenceContent({
   flatSentence,
   translationHidden,
   sourceLang,
+  isLoading = false,
 }: {
   flatSentence: FlattenedSentence;
   translationHidden: boolean;
   sourceLang?: string;
+  isLoading?: boolean;
 }) {
   const { globalIdx, paragraphIdx, localSentenceIdx, sentence, originalText } = flatSentence;
 
@@ -107,7 +106,7 @@ const SentenceContent = React.memo(function SentenceContent({
           return (
             <div key={i} className="mb-1">
               <div>{chunk}</div>
-              <div className={`h-[0.7em] bg-base-300/50 rounded mt-1 ${widthClass}`} />
+              <div className={`h-[0.7em] bg-base-300/50 rounded mt-1 ${widthClass} ${isLoading ? 'animate-pulse' : ''}`} />
             </div>
           );
         })}

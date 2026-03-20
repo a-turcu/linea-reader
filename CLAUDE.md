@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Mission
 
-Interlinear Reader helps language learners assimilate vocabulary through extensive reading. Think of it as **subtitles for reading** — translations and word alignments let users start reading real texts earlier in their learning journey, building vocabulary naturally through context.
+Linea helps language learners assimilate vocabulary through extensive reading. Think of it as **subtitles for reading** — translations and word alignments let users start reading real texts earlier in their learning journey, building vocabulary naturally through context.
 
 **Our goals:**
 - Get learners reading real texts faster and more confidently after starting a new language
@@ -15,7 +15,7 @@ Interlinear Reader helps language learners assimilate vocabulary through extensi
 
 ## Project Overview
 
-Interlinear Reader exists as both a **Next.js webapp** (primary) and a **Chrome extension** (secondary). Currently supports Dutch and Italian to English translation.
+Linea (readlinea.com) exists as both a **Next.js webapp** (primary) and a **Chrome extension** (secondary). Currently supports Dutch, Italian, French, German, and Spanish to English translation.
 
 The application uses:
 - **Groq LLM (Llama 3.3-70B)**: Sentence splitting and translation (via Vercel functions)
@@ -421,9 +421,11 @@ Cloud infrastructure:
 
 ## Language Support
 
-- Dutch → English (primary)
+- Dutch → English
 - Italian → English
-- Infrastructure for: German, French, Spanish
+- French → English
+- German → English
+- Spanish → English
 
 ## Coding Conventions
 
