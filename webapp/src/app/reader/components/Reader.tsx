@@ -222,8 +222,7 @@ export default function Reader({ bookId }: ReaderProps) {
             }
           }
 
-          // Restore translation hidden state
-          setTranslationHidden(bookData.translationHidden ?? false);
+          // translationHidden is persisted globally via localStorage (not per-book)
 
           // Initialize translation states based on cached translations
           const states = new Map<number, PageTranslationState>();
