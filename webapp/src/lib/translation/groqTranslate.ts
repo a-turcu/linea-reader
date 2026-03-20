@@ -38,17 +38,22 @@ Priorities (in order):
 4. Natural English — the result should still read as correct, understandable English
 
 Specific rules:
-- Preserve source text exactly
+- Preserve source text exactly, even if it contains typos, OCR errors, or stray numbers — do NOT comment on errors, just translate
 - Idioms and fixed expressions: translate to their English equivalent, NOT word-by-word
 - Word order: follow the source order when English grammar permits, but never produce ungrammatical English
 - Keep dialogue with its attribution as one sentence
 - Abbreviations (Dr., Prof., etc.) are not sentence boundaries
 - Use straight quotes (' and ") in translations
 - Translate faithfully including profanity and slang
+- NEVER add notes, comments, or explanations — output ONLY numbered lines
 
-Format:
-1. [source] ||| [translation]
-2. [source] ||| [translation]`;
+Format (you MUST use this exact format with ||| as delimiter):
+1. [source sentence in original language] ||| [English translation]
+2. [source sentence in original language] ||| [English translation]
+
+Example (Spanish→English):
+1. —¿Dónde estamos? —preguntó el viajero. ||| —Where are we? —asked the traveler.
+2. El tren se detuvo en la estación. ||| The train stopped at the station.`;
 
 const MAX_RETRIES = 5;
 const BASE_DELAY_MS = 500;
@@ -63,13 +68,52 @@ interface ParsedSentence {
 }
 
 /**
+ * Normalize a raw LLM response where `|||` may be split across lines.
+ * Joins lines around `|||` so each source/translation pair is on one line.
+ *
+ * Handles patterns like:
+ *   source\n|||\ntranslation
+ *   source |||\ntranslation
+ *   source\n||| translation
+ */
+function normalizeDelimiterLines(raw: string): string {
+  const lines = raw.split('\n');
+  const merged: string[] = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+
+    if (trimmed === '|||') {
+      // Standalone `|||` — join previous line + ||| + next line
+      const prev = merged.length > 0 ? merged.pop()! : '';
+      const next = i + 1 < lines.length ? lines[++i].trim() : '';
+      merged.push(`${prev} ||| ${next}`);
+    } else if (trimmed.endsWith('|||')) {
+      // Line ends with `|||` — join with next line
+      const next = i + 1 < lines.length ? lines[++i].trim() : '';
+      merged.push(`${trimmed} ${next}`);
+    } else if (trimmed.startsWith('|||')) {
+      // Line starts with `|||` — join with previous line
+      const prev = merged.length > 0 ? merged.pop()! : '';
+      merged.push(`${prev} ${trimmed}`);
+    } else {
+      merged.push(lines[i]);
+    }
+  }
+
+  return merged.join('\n');
+}
+
+/**
  * Parse the LLM's pipe-delimited response into sentence pairs.
+ * Normalizes split `|||` delimiters before parsing.
  */
 export function parseTranslationResponse(raw: string): ParsedSentence[] {
   if (!raw.trim()) return [];
 
+  const normalized = normalizeDelimiterLines(raw);
   const results: ParsedSentence[] = [];
-  for (const line of raw.split('\n')) {
+  for (const line of normalized.split('\n')) {
     const match = line.match(LINE_PATTERN);
     if (match) {
       results.push({
@@ -84,8 +128,18 @@ export function parseTranslationResponse(raw: string): ParsedSentence[] {
 }
 
 /**
+ * Strip inline page/line reference numbers commonly inserted by OCR.
+ * Patterns like "5-15", "6-20" that appear between whitespace in scanned books.
+ * Also collapses resulting double-spaces.
+ */
+function stripInlineRefs(text: string): string {
+  return text.replace(/\s+\d{1,3}-\d{1,3}(?=\s|$)/g, '').replace(/  +/g, ' ');
+}
+
+/**
  * Map parsed sentences back to their source paragraphs using text matching.
  * Normalizes quotes for matching (LLM may normalize curly→straight).
+ * Falls back to stripped-reference matching when exact match fails (OCR texts).
  */
 export function mapSentencesToParagraphs(
   sentences: ParsedSentence[],
@@ -112,13 +166,16 @@ export function mapSentencesToParagraphs(
     if (i < normalizedParas.length - 1) combined += '\n\n';
   }
 
+  const matched = new Set<number>();
   let searchPos = 0;
-  for (const sent of sentences) {
+  for (let i = 0; i < sentences.length; i++) {
+    const sent = sentences[i];
     const normalizedOriginal = normalizeQuotes(sent.original);
     const normalizedTranslation = normalizeQuotes(sent.translation);
     const pos = combined.indexOf(normalizedOriginal, searchPos);
     if (pos === -1) continue;
 
+    matched.add(i);
     searchPos = pos + normalizedOriginal.length;
 
     // Find containing paragraph
@@ -132,6 +189,37 @@ export function mapSentencesToParagraphs(
           t4tAlignments: null,
         });
         break;
+      }
+    }
+  }
+
+  // Fallback: for unmatched sentences, try matching with inline references stripped.
+  // OCR'd books often have page-line markers (e.g. "5-15") that the LLM may drop.
+  if (matched.size < sentences.length) {
+    for (let i = 0; i < sentences.length; i++) {
+      if (matched.has(i)) continue;
+
+      const sent = sentences[i];
+      const normalizedOriginal = normalizeQuotes(sent.original);
+      const normalizedTranslation = normalizeQuotes(sent.translation);
+      const cleanedOriginal = stripInlineRefs(normalizedOriginal);
+
+      if (!cleanedOriginal.trim()) continue;
+
+      // Check each paragraph individually
+      for (const para of normalizedParas) {
+        const cleanedPara = stripInlineRefs(para.text);
+        if (cleanedPara.includes(cleanedOriginal)) {
+          result.get(para.index)!.sentences.push({
+            original: normalizedOriginal,
+            t4t: normalizedTranslation,
+            srcTokens: tokenize(normalizedOriginal),
+            t4tTokens: tokenize(normalizedTranslation),
+            t4tAlignments: null,
+          });
+          matched.add(i);
+          break;
+        }
       }
     }
   }
@@ -180,7 +268,7 @@ export async function callGroqTranslate(
         model: 'llama-3.3-70b-versatile',
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: `Translate this ${langName} to ${targetName}:\n\n${text}` },
+          { role: 'user', content: `Translate this ${langName} to ${targetName}. Use the numbered format: 1. [source] ||| [translation]\n\n${text}` },
         ],
         temperature: 0.1,
         max_completion_tokens: 8192,
@@ -240,9 +328,27 @@ export function findUncoveredText(
   let searchPos = 0;
   for (const original of matchedOriginals) {
     const normalizedOrig = normalizeQuotes(original);
-    const idx = normalizedPara.indexOf(normalizedOrig, searchPos);
+    let idx = normalizedPara.indexOf(normalizedOrig, searchPos);
+
+    // Fallback: try matching with inline page/line references stripped
+    if (idx === -1) {
+      const strippedPara = stripInlineRefs(normalizedPara);
+      const strippedOrig = stripInlineRefs(normalizedOrig);
+      const strippedIdx = strippedPara.indexOf(strippedOrig, 0);
+      if (strippedIdx !== -1) {
+        // Approximate: find the first word of the original in the paragraph
+        const firstWord = normalizedOrig.split(/\s+/)[0];
+        if (firstWord) {
+          idx = normalizedPara.indexOf(firstWord, searchPos);
+        }
+      }
+    }
+
     if (idx !== -1) {
-      for (let i = idx; i < idx + normalizedOrig.length; i++) {
+      // Cover from matched position through enough characters to account for inline refs
+      const coverEnd = Math.min(normalizedPara.length,
+        idx + normalizedOrig.length + 30); // Extra buffer for stripped refs
+      for (let i = idx; i < coverEnd; i++) {
         covered[i] = true;
       }
       searchPos = idx + normalizedOrig.length;
@@ -313,16 +419,30 @@ export async function translateWithGroq(
   const paragraphTexts = text.split('\n\n').filter(p => p.trim());
   const paragraphs = paragraphTexts.map((text, i) => ({ index: i, text }));
 
-  // Call Groq
+  // Call Groq with retry on unparseable responses
   const llmStart = performance.now();
-  const { content: rawResponse, usage } = await callGroqTranslate(text, sourceLang, targetLang);
-  const llmMs = performance.now() - llmStart;
+  let rawResponse: string;
+  let usage: GroqUsage;
+  let parsed: ParsedSentence[];
 
-  // Parse response
-  const parsed = parseTranslationResponse(rawResponse);
-  if (parsed.length === 0) {
-    throw new Error('Translation response could not be parsed');
+  const PARSE_RETRIES = 2;
+  for (let attempt = 0; ; attempt++) {
+    const result = await callGroqTranslate(text, sourceLang, targetLang);
+    rawResponse = result.content;
+    usage = result.usage;
+    parsed = parseTranslationResponse(rawResponse);
+
+    if (parsed.length > 0) break;
+
+    if (attempt >= PARSE_RETRIES) {
+      throw new Error('Translation response could not be parsed after retries');
+    }
+    console.warn(`Translation parse attempt ${attempt + 1} yielded 0 sentences, retrying...`);
+    const delay = BASE_DELAY_MS * Math.pow(2, attempt);
+    await new Promise(resolve => setTimeout(resolve, delay));
   }
+
+  const llmMs = performance.now() - llmStart;
 
   // Map to paragraphs
   const mapped = mapSentencesToParagraphs(parsed, paragraphs);
@@ -338,9 +458,14 @@ export async function translateWithGroq(
 
     for (const gap of gaps) {
       const retried = await retrySentenceTranslation(gap, sourceLang, targetLang);
-      // Validate: the retried sentence must actually be found within the gap text
-      const retriedCoversGap = retried !== null &&
-        normalizeQuotes(gap).includes(normalizeQuotes(retried.original));
+      // Validate: the retried sentence must actually be found within the gap text.
+      // Also try with inline references stripped (LLM may drop OCR page-line numbers).
+      const normalizedGap = normalizeQuotes(gap);
+      const normalizedRetried = retried ? normalizeQuotes(retried.original) : '';
+      const retriedCoversGap = retried !== null && (
+        normalizedGap.includes(normalizedRetried) ||
+        stripInlineRefs(normalizedGap).includes(stripInlineRefs(normalizedRetried))
+      );
       if (retriedCoversGap && retried) {
         paraData.sentences.push({
           original: retried.original,

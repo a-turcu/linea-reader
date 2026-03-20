@@ -904,16 +904,40 @@ export default function Reader({ bookId }: ReaderProps) {
       const translation = translations.get(paraIdx);
 
       if (translation && translation.sentences.length > 0) {
-        translation.sentences.forEach((sentence, localSentenceIdx) => {
+        // Safety net: check if the translated sentences cover enough of the paragraph.
+        // When the LLM strips OCR artifacts (inline page/line numbers), some sentences
+        // may fail to match back to the paragraph. If we only render matched sentences,
+        // the unmatched portions silently disappear. Detect low coverage and fall back
+        // to showing the full paragraph text with a placeholder.
+        const coveredChars = translation.sentences.reduce(
+          (sum, s) => sum + s.original.length, 0
+        );
+        const paraLength = paragraph.originalText.length;
+        const coverageOk = coveredChars >= paraLength * 0.5 || paraLength < 50;
+
+        if (coverageOk) {
+          translation.sentences.forEach((sentence, localSentenceIdx) => {
+            result.push({
+              globalIdx: globalIdx++,
+              paragraphIdx: paraIdx,
+              localSentenceIdx,
+              sentence,
+              isFirstInParagraph: localSentenceIdx === 0,
+              isLastInParagraph: localSentenceIdx === translation.sentences.length - 1,
+            });
+          });
+        } else {
+          // Low coverage — show full paragraph text to prevent text loss
           result.push({
             globalIdx: globalIdx++,
             paragraphIdx: paraIdx,
-            localSentenceIdx,
-            sentence,
-            isFirstInParagraph: localSentenceIdx === 0,
-            isLastInParagraph: localSentenceIdx === translation.sentences.length - 1,
+            localSentenceIdx: 0,
+            sentence: null,
+            originalText: paragraph.originalText,
+            isFirstInParagraph: true,
+            isLastInParagraph: true,
           });
-        });
+        }
       } else {
         // No translation yet - create placeholder
         result.push({
@@ -1040,7 +1064,7 @@ export default function Reader({ bookId }: ReaderProps) {
         >
           <div className="flex items-center gap-3 px-5 py-2.5 rounded-full bg-base-300/88 backdrop-blur-lg border border-base-content/8 shadow-lg">
             <span className="text-sm text-base-content/75 whitespace-nowrap">
-              Content starts on page {contentStartPage + 1}
+              You might be looking at the preface. First chapter starts on page {contentStartPage + 1}
             </span>
             <button
               className="px-4 py-1.5 rounded-full bg-accent text-accent-content text-xs font-medium whitespace-nowrap hover:brightness-110 transition-all"
@@ -1114,7 +1138,7 @@ export default function Reader({ bookId }: ReaderProps) {
       )}
 
       {/* Main content area - fills entire screen, padded to clear auto-hide toolbars */}
-      <main className="absolute inset-0 pl-8 pr-0 pt-14 pb-14 overflow-y-auto overflow-x-hidden">
+      <main data-tutorial="text-content" className="absolute inset-0 pl-8 pr-0 pt-14 pb-14 overflow-y-auto overflow-x-hidden">
         <div className={`${renderedViewMode === 'interlinear' ? 'max-w-3xl' : 'max-w-6xl'} mx-auto pr-8 transition-[max-width] duration-300 ease-in-out`}>
           <div
             style={{
