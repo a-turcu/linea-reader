@@ -13,7 +13,8 @@ import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent } from '@/lib/analytics';
-import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, deleteBookStorageData, dismissDefaultBookByBookId, ensureBooksSynced, updateBookContentStartIndex } from '@/lib/db/actions';
+import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, deleteBookStorageData, dismissDefaultBookByBookId, ensureBooksSynced, updateBookContentStartIndex, getUserPreferences } from '@/lib/db/actions';
+import { useOnboardingStore } from '@/store/onboardingStore';
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph, TOCItem } from '@/types/book';
 import Logo from '@/components/Logo';
@@ -121,11 +122,17 @@ function LibraryContent() {
           lastPage: b.lastPage,
         }));
 
-        const [, serverBooks] = await Promise.all([
+        const [, serverBooks,, serverPrefs] = await Promise.all([
           ensureBooksSynced(localBooksForSync),
           getUserBooks(),
           seedDefaultBooksForUser(),
+          getUserPreferences(),
         ]);
+
+        // Hydrate onboarding state from server
+        if (serverPrefs) {
+          useOnboardingStore.getState().hydrateFromServer(serverPrefs);
+        }
 
         // Phase 2: Merge server metadata into existing local books
         const localById = new Map(localBooks.map(b => [b.id, b]));

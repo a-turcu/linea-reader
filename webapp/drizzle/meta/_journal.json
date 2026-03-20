@@ -29,6 +29,13 @@
       "when": 1774000979800,
       "tag": "0003_pretty_goblin_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1774002044203,
+      "tag": "0004_complex_pepper_potts",
+      "breakpoints": true
     }
   ]
 }

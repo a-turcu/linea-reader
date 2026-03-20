@@ -27,6 +27,15 @@ export const userBooks = pgTable('user_books', {
   primaryKey({ columns: [table.userId, table.bookId] }),
 ])
 
+// Per-user preferences (onboarding state, etc.)
+export const userPreferences = pgTable('user_preferences', {
+  userId: uuid('user_id').primaryKey(),
+  welcomeModalSeen: boolean('welcome_modal_seen').default(false).notNull(),
+  readerTutorialSeen: boolean('reader_tutorial_seen').default(false).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
 // TODO: Track what paragraphs have been translated for a book.
 // Will be used for cross-user translation caching (if user B translates
 // a paragraph that user A already translated, serve from cache).

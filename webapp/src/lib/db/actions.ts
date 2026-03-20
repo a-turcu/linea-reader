@@ -1,7 +1,7 @@
 'use server'
 
 import { db } from './drizzle'
-import { books, userBooks, defaultBooks, dismissedDefaultBooks, subscriptions, usageLogs } from './schema'
+import { books, userBooks, defaultBooks, dismissedDefaultBooks, subscriptions, usageLogs, userPreferences } from './schema'
 import { eq, and, sql } from 'drizzle-orm'
 import { createClient } from '@/lib/supabase/server'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
@@ -243,6 +243,7 @@ export async function deleteAccount() {
   // Delete all user data from database
   await db.delete(dismissedDefaultBooks).where(eq(dismissedDefaultBooks.userId, user.id))
   await db.delete(userBooks).where(eq(userBooks.userId, user.id))
+  await db.delete(userPreferences).where(eq(userPreferences.userId, user.id))
   await db.delete(subscriptions).where(eq(subscriptions.userId, user.id))
   await db.delete(usageLogs).where(eq(usageLogs.userId, user.id))
 
@@ -405,4 +406,39 @@ export async function deleteBookStorageData(bookId: string, bookHash: string) {
     deleteBookContent(user.id, bookHash),
     deleteBookTranslations(user.id, bookId),
   ])
+}
+
+/**
+ * Get user onboarding preferences (creates row with defaults if missing).
+ */
+export async function getUserPreferences() {
+  const user = await getAuthenticatedUser()
+
+  const [existing] = await db.select()
+    .from(userPreferences)
+    .where(eq(userPreferences.userId, user.id))
+
+  if (existing) return existing
+
+  // Create default row for new user
+  const [created] = await db.insert(userPreferences)
+    .values({ userId: user.id })
+    .onConflictDoNothing()
+    .returning()
+
+  return created ?? { welcomeModalSeen: false, readerTutorialSeen: false }
+}
+
+/**
+ * Mark welcome modal or reader tutorial as seen.
+ */
+export async function updateUserPreference(key: 'welcomeModalSeen' | 'readerTutorialSeen', value: boolean) {
+  const user = await getAuthenticatedUser()
+
+  await db.insert(userPreferences)
+    .values({ userId: user.id, [key]: value })
+    .onConflictDoUpdate({
+      target: userPreferences.userId,
+      set: { [key]: value, updatedAt: new Date() },
+    })
 }
