@@ -117,7 +117,7 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
   translationHidden: typeof window !== 'undefined'
     ? (localStorage.getItem('translationHidden') ?? 'true') === 'true'
     : true,
-  viewMode: 'interlinear',
+  viewMode: 'side-by-side',
   isLoading: false,
   currentPage: 0,
   pageCount: 0,

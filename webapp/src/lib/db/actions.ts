@@ -426,13 +426,13 @@ export async function getUserPreferences() {
     .onConflictDoNothing()
     .returning()
 
-  return created ?? { welcomeModalSeen: false, readerTutorialSeen: false }
+  return created ?? { readerTutorialSeen: false }
 }
 
 /**
  * Mark welcome modal or reader tutorial as seen.
  */
-export async function updateUserPreference(key: 'welcomeModalSeen' | 'readerTutorialSeen', value: boolean) {
+export async function updateUserPreference(key: 'readerTutorialSeen', value: boolean) {
   const user = await getAuthenticatedUser()
 
   await db.insert(userPreferences)

@@ -177,13 +177,13 @@ export default function Reader({ bookId }: ReaderProps) {
     }
   }, [viewMode]);
 
-  // Auto-start tutorial on first book open
+  // Auto-start tutorial on first book open (wait until content has loaded so DOM targets exist)
   useEffect(() => {
-    if (!readerTutorialSeen) {
+    if (!readerTutorialSeen && !isLoading && book) {
       const timer = setTimeout(() => startReaderTutorial(), 500);
       return () => clearTimeout(timer);
     }
-  }, [readerTutorialSeen, startReaderTutorial]);
+  }, [readerTutorialSeen, isLoading, book, startReaderTutorial]);
 
   // Load book data (downloads content from cloud if not cached locally)
   useEffect(() => {

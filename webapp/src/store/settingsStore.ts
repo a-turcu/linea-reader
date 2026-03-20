@@ -62,7 +62,7 @@ export const useSettingsStore = create<SettingsState>()(
       fontSize: FONT_SIZE_LIMITS.DEFAULT,
       lineHeight: LINE_HEIGHT_LIMITS.DEFAULT,
       fontFamily: 'serif',
-      theme: 'system',
+      theme: 'light',
       autoTranslate: true,
       preloadPages: 2,
 

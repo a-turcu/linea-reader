@@ -24,7 +24,6 @@ import DeleteConfirmDialog from './components/DeleteConfirmDialog';
 import DuplicateBookDialog from './components/DuplicateBookDialog';
 import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
-import WelcomeModal from './components/WelcomeModal';
 import LibraryGreeting from './components/LibraryGreeting';
 import BookZoomTransition from '@/components/BookZoomTransition';
 
@@ -900,8 +899,6 @@ function LibraryContent() {
         }}
       />
 
-      {/* Welcome modal for first-time users */}
-      <WelcomeModal />
 
       {/* Book zoom transition overlay */}
       {zoomingBook && (
