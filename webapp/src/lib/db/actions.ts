@@ -72,6 +72,7 @@ export async function ensureBooksSynced(localBooks: Array<{
   format: string
   paragraphCount?: number
   contentStartIndex?: number
+  lastPage?: number
 }>) {
   const user = await getAuthenticatedUser()
 
@@ -99,7 +100,7 @@ export async function ensureBooksSynced(localBooks: Array<{
       if (existing.length > 0) {
         serverBookId = existing[0].id
         // Backfill contentStartIndex if local has it but server doesn't
-        if (bookData.contentStartIndex && !existing[0].contentStartIndex) {
+        if (bookData.contentStartIndex != null && existing[0].contentStartIndex == null) {
           await db.update(books)
             .set({ contentStartIndex: bookData.contentStartIndex })
             .where(eq(books.id, serverBookId))
@@ -107,11 +108,15 @@ export async function ensureBooksSynced(localBooks: Array<{
       }
     }
 
-    // Create user-book association
+    // Create or update user-book association (push lastPage if local is ahead)
     await db.insert(userBooks).values({
       userId: user.id,
       bookId: serverBookId,
-    }).onConflictDoNothing()
+      lastPage: bookData.lastPage ?? 0,
+    }).onConflictDoUpdate({
+      target: [userBooks.userId, userBooks.bookId],
+      set: { lastPage: sql`GREATEST(${userBooks.lastPage}, ${bookData.lastPage ?? 0})` },
+    })
   }
 }
 

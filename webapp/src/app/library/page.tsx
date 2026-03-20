@@ -118,6 +118,7 @@ function LibraryContent() {
           format: b.format ?? 'txt',
           paragraphCount: b.paragraphCount,
           contentStartIndex: b.contentStartIndex,
+          lastPage: b.lastPage,
         }));
 
         const [, serverBooks] = await Promise.all([
@@ -126,7 +127,41 @@ function LibraryContent() {
           seedDefaultBooksForUser(),
         ]);
 
-        // Phase 2: Pull server book metadata missing locally (content downloaded lazily on open)
+        // Phase 2: Merge server metadata into existing local books
+        const localById = new Map(localBooks.map(b => [b.id, b]));
+        const localByHash = new Map(localBooks.filter(b => b.hash).map(b => [b.hash!, b]));
+
+        for (const sb of serverBooks) {
+          const localBook = localById.get(sb.bookId) || (sb.hash ? localByHash.get(sb.hash) : undefined);
+          if (!localBook) continue;
+
+          const updates: Partial<Book> = {};
+
+          // Take higher lastPage (user may have progressed on another device)
+          if ((sb.lastPage ?? 0) > (localBook.lastPage ?? 0)) {
+            updates.lastPage = sb.lastPage ?? 0;
+            const estimatedPages = Math.max(1, Math.ceil((localBook.paragraphCount || sb.paragraphCount || 0) / 12));
+            updates.progress = estimatedPages > 1 ? Math.min(updates.lastPage / (estimatedPages - 1), 1) : 0;
+          }
+
+          // Prefer non-null contentStartIndex
+          if (sb.contentStartIndex != null && localBook.contentStartIndex == null) {
+            updates.contentStartIndex = sb.contentStartIndex;
+          }
+
+          // Take server coverUrl if local is missing
+          if (sb.coverUrl && !localBook.coverImageUrl) {
+            updates.coverImageUrl = sb.coverUrl;
+          }
+
+          if (Object.keys(updates).length > 0) {
+            const merged = { ...localBook, ...updates, updatedAt: Date.now() };
+            await storageService.saveBook(merged);
+            updateBook(localBook.id, updates);
+          }
+        }
+
+        // Phase 3: Add server books missing locally (content downloaded lazily on open)
         const localIds = new Set(localBooks.map(b => b.id));
         const localHashes = new Set(localBooks.map(b => b.hash).filter(Boolean));
         const missingBooks = serverBooks.filter(sb =>
