@@ -1,15 +1,67 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { alignSentencesBatch } from '@/lib/translation/llmAlign';
-import { logUsage } from '@/lib/db/usage-actions';
 import { detectIdiomsBatch } from '@/lib/translation/detectIdioms';
 import type {
   AlignSentencesRequest,
   AlignSentencesResponse,
-  GroqUsage,
+  RawAlignment,
 } from '@/types/translation';
 
+const HETZNER_SERVER_URL = process.env.HETZNER_SERVER_URL || 'http://204.168.162.105';
+const ALIGN_MAX_RETRIES = 2;
+const ALIGN_RETRY_DELAY_MS = 1000;
+
 export const maxDuration = 300;
+
+interface HetznerAlignResponse {
+  alignments: { original: string; t4t_alignments: RawAlignment }[];
+  timing?: { alignment_ms: number; total_ms: number };
+}
+
+async function fetchAlignments(
+  sentences: AlignSentencesRequest['sentences'],
+  source_lang: string,
+  book_title?: string,
+  page_number?: number,
+): Promise<HetznerAlignResponse | null> {
+  const body = JSON.stringify({
+    sentences: sentences.map(s => ({
+      original: s.original,
+      translation: s.translation,
+      src_tokens: s.src_tokens,
+      tgt_tokens: s.tgt_tokens,
+    })),
+    source_lang,
+    target_lang: 'en',
+    book_title,
+    page_number,
+  });
+
+  for (let attempt = 0; attempt <= ALIGN_MAX_RETRIES; attempt++) {
+    if (attempt > 0) {
+      await new Promise(resolve => setTimeout(resolve, ALIGN_RETRY_DELAY_MS));
+    }
+
+    try {
+      const resp = await fetch(`${HETZNER_SERVER_URL}/align-sentences`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+      });
+
+      if (resp.ok) {
+        return await resp.json() as HetznerAlignResponse;
+      }
+
+      const errText = await resp.text().catch(() => '');
+      console.error(`Alignment server error (attempt ${attempt + 1}): ${resp.status} ${errText.slice(0, 200)}`);
+    } catch (error) {
+      console.error(`Alignment server unreachable (attempt ${attempt + 1}):`, error instanceof Error ? error.message : error);
+    }
+  }
+
+  return null;
+}
 
 export async function POST(request: NextRequest) {
   // Auth check
@@ -18,9 +70,6 @@ export async function POST(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-
-  // No pre-request rate limiting — Groq's own 429s + retry logic in
-  // alignSentencesBatch handle throttling. Concurrency is capped there too.
 
   let body: AlignSentencesRequest;
   try {
@@ -59,70 +108,39 @@ export async function POST(request: NextRequest) {
   try {
     const startTime = performance.now();
 
-    const alignInput = sentences.map(s => ({
-      srcTokens: s.src_tokens,
-      tgtTokens: s.tgt_tokens,
-      sourceLang: source_lang,
-    }));
+    // SimAlign alignment via Hetzner server (with retry)
+    const alignPromise = fetchAlignments(sentences, source_lang, book_title, page_number);
 
-    const idiomInput = sentences.map(s => ({
+    // LLM idiom detection (still via Groq)
+    const idiomPromise = detectIdiomsBatch(apiKey, sentences.map(s => ({
       srcTokens: s.src_tokens,
       sourceLang: source_lang,
       translation: s.translation,
-    }));
+    })));
 
-    const [results, idiomResults] = await Promise.all([
-      alignSentencesBatch(apiKey, alignInput),
-      detectIdiomsBatch(apiKey, idiomInput),
-    ]);
+    const [alignData, idiomResults] = await Promise.all([alignPromise, idiomPromise]);
 
     const totalMs = performance.now() - startTime;
-    const avgMs = Math.round(totalMs / sentences.length);
-
-    // Aggregate usage across all sentence alignments
-    const aggregatedUsage: GroqUsage = results.reduce(
-      (acc, r) => ({
-        promptTokens: acc.promptTokens + r.usage.promptTokens,
-        completionTokens: acc.completionTokens + r.usage.completionTokens,
-        totalTokens: acc.totalTokens + r.usage.totalTokens,
-        model: r.usage.model,
-      }),
-      { promptTokens: 0, completionTokens: 0, totalTokens: 0, model: '' }
-    );
-
-    // Log aggregated usage (fire-and-forget)
-    if (aggregatedUsage.totalTokens > 0) {
-      logUsage(user.id, 'align', aggregatedUsage, user.email).catch(err =>
-        console.error('Failed to log usage:', err)
-      );
-    }
-
-    const allWarnings: string[] = [];
-    for (const r of results) {
-      if (r.warnings) {
-        allWarnings.push(...r.warnings);
-      }
-    }
 
     const response: AlignSentencesResponse = {
-      alignments: results.map((r, i) => ({
-        original: sentences[i].original,
-        t4t_alignments: r.alignment,
+      alignments: sentences.map((s, i) => ({
+        original: s.original,
+        t4t_alignments: alignData?.alignments[i]?.t4t_alignments ?? { fwd: [], primary: [], graded: [] },
         idioms: idiomResults[i],
       })),
       timing: {
-        llm_ms: Math.round(totalMs),
-        alignment_ms: Math.round(totalMs),
+        llm_ms: 0,
+        alignment_ms: alignData?.timing?.alignment_ms ?? 0,
         sentence_split_ms: 0,
         total_ms: Math.round(totalMs),
       },
-      ...(allWarnings.length > 0 ? { warnings: allWarnings } : {}),
+      ...(!alignData ? { warnings: ['Alignment server unavailable — returning translations without word alignments'] } : {}),
     };
 
     return NextResponse.json(response);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
-    console.error('LLM alignment error:', message);
+    console.error('Alignment error:', message);
     return NextResponse.json(
       { error: `Alignment failed: ${message}` },
       { status: 502 }

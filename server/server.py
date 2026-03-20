@@ -124,6 +124,10 @@ def get_aligner():
 async def lifespan(app: FastAPI):
     global aligner
 
+    # Pre-load SimAlign (LaBSE) model
+    print("Pre-loading SimAlign model...", flush=True)
+    get_aligner()
+
     # Pre-load common spaCy models
     print("Pre-loading spaCy models...", flush=True)
     for lang in ["nl", "en"]:
