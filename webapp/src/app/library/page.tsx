@@ -839,6 +839,10 @@ function LibraryContent() {
               b.sourceLanguage.toLowerCase().includes(q) ||
               langName.includes(q)
             );
+          }).sort((a, b) => {
+            const langA = SUPPORTED_LANGUAGES.find(l => l.code === a.sourceLanguage)?.name ?? a.sourceLanguage;
+            const langB = SUPPORTED_LANGUAGES.find(l => l.code === b.sourceLanguage)?.name ?? b.sourceLanguage;
+            return langA.localeCompare(langB);
           })}
           onOpenBook={handleOpenBook}
           onDeleteBook={handleDeleteBook}
