@@ -807,8 +807,9 @@ export default function Reader({ bookId }: ReaderProps) {
 
     // Translate pages sequentially. First page runs at full speed;
     // subsequent pages are paced to avoid hitting Groq's 250K tokens/minute
-    // limit on gpt-oss-120b (~37K tokens/page with caching).
-    const TPM_PACING_DELAY_MS = 6_000;
+    // limit on gpt-oss-120b (~38K tokens/page for idiom detection/verification).
+    // Alignment moved to Hetzner (no longer uses Groq TPM).
+    const TPM_PACING_DELAY_MS = 3_500;
 
     for (let i = 0; i < pagesToTranslate.length; i++) {
       // Check if still mounted
