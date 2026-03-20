@@ -58,6 +58,7 @@ function LibraryContent() {
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const langDropdownRef = useRef<HTMLDivElement>(null);
   const isSyncingRef = useRef(false);
+  const [syncStatus, setSyncStatus] = useState<string | null>(null);
 
   const searchParams = useSearchParams();
   const [animateEntrance, setAnimateEntrance] = useState(false);
@@ -108,6 +109,7 @@ function LibraryContent() {
         isSyncingRef.current = true;
 
         // Phase 1: Push local books to server (ensure-synced)
+        setSyncStatus('Syncing library...');
         const localBooksForSync = localBooks.map(b => ({
           id: b.id,
           title: b.title,
@@ -134,11 +136,21 @@ function LibraryContent() {
 
         const allBooks = [...localBooks];
 
+        if (missingBooks.length > 0) {
+          setSyncStatus(`Downloading ${missingBooks.length} book${missingBooks.length > 1 ? 's' : ''} from cloud...`);
+        }
+
         for (const sb of missingBooks) {
           try {
-            if (!sb.hash) continue;
+            if (!sb.hash) {
+              await removeUserBook(sb.bookId, sb.hash ?? undefined).catch(() => {});
+              continue;
+            }
             const content = await downloadBookContentFromStorage(sb.hash);
-            if (!content) continue;
+            if (!content) {
+              await removeUserBook(sb.bookId, sb.hash).catch(() => {});
+              continue;
+            }
 
             // Ensure content bookId matches the synced book's ID
             const typedContent = content as BookContent;
@@ -171,6 +183,7 @@ function LibraryContent() {
         }
 
         // Show all books at once (local + synced) after sync completes
+        setSyncStatus(null);
         setBooks(allBooks);
       } catch (error) {
         console.error('Failed to load books:', error);
@@ -182,6 +195,7 @@ function LibraryContent() {
           // Nothing we can do
         }
       } finally {
+        setSyncStatus(null);
         setIsLoading(false);
       }
     }
@@ -673,6 +687,12 @@ function LibraryContent() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <span className="loading loading-spinner loading-lg"></span>
+        {syncStatus && (
+          <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-300/90 backdrop-blur-sm shadow-md text-xs text-base-content/70">
+            <span className="loading loading-spinner loading-xs"></span>
+            <span>{syncStatus}</span>
+          </div>
+        )}
       </div>
     );
   }
@@ -803,7 +823,7 @@ function LibraryContent() {
       {(() => {
         const processingEntry = Array.from(processingStatus.entries())[0];
         const backgroundEntry = Array.from(backgroundStatus.entries())[0];
-        const statusText = processingEntry?.[1] ?? backgroundEntry?.[1];
+        const statusText = processingEntry?.[1] ?? backgroundEntry?.[1] ?? syncStatus;
         if (!statusText) return null;
         return (
           <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-300/90 backdrop-blur-sm shadow-md text-xs text-base-content/70">
