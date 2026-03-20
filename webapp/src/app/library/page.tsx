@@ -13,7 +13,7 @@ import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent } from '@/lib/analytics';
-import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, deleteBookStorageData, dismissDefaultBookByBookId, ensureBooksSynced } from '@/lib/db/actions';
+import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, deleteBookStorageData, dismissDefaultBookByBookId, ensureBooksSynced, updateBookContentStartIndex } from '@/lib/db/actions';
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph, TOCItem } from '@/types/book';
 import Logo from '@/components/Logo';
@@ -117,6 +117,7 @@ function LibraryContent() {
           hash: b.hash,
           format: b.format ?? 'txt',
           paragraphCount: b.paragraphCount,
+          contentStartIndex: b.contentStartIndex,
         }));
 
         const [, serverBooks] = await Promise.all([
@@ -155,6 +156,7 @@ function LibraryContent() {
               format: (sb.format as 'epub' | 'txt') ?? 'txt',
               coverImageUrl: sb.coverUrl ?? undefined,
               hash: sb.hash ?? undefined,
+              contentStartIndex: sb.contentStartIndex ?? undefined,
               translationHidden: sb.translationHidden ?? undefined,
             };
 
@@ -624,6 +626,9 @@ function LibraryContent() {
                 book.contentStartIndex = result.contentStartIndex;
                 await storageService.saveBook(book);
                 updateBook(book.id, { contentStartIndex: result.contentStartIndex });
+                updateBookContentStartIndex(book.id, result.contentStartIndex).catch(err =>
+                  console.error('Failed to sync contentStartIndex:', err)
+                );
 
                 const allPages = calculatePages(paragraphs);
                 contentStartPage = allPages.findIndex(

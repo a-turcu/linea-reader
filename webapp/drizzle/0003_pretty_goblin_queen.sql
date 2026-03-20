@@ -1,0 +1,1 @@
+ALTER TABLE "books" ADD COLUMN "content_start_index" integer;

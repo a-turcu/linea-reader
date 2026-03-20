@@ -22,6 +22,7 @@ export async function syncBookToServer(bookData: {
   hash?: string
   format: string
   paragraphCount?: number
+  contentStartIndex?: number
 }) {
   const user = await getAuthenticatedUser()
 
@@ -35,6 +36,7 @@ export async function syncBookToServer(bookData: {
     hash: bookData.hash,
     format: bookData.format,
     paragraphCount: bookData.paragraphCount,
+    contentStartIndex: bookData.contentStartIndex,
   }).onConflictDoNothing()
 
   // Resolve the actual book ID (may differ if hash matched an existing book)
@@ -69,6 +71,7 @@ export async function ensureBooksSynced(localBooks: Array<{
   hash?: string
   format: string
   paragraphCount?: number
+  contentStartIndex?: number
 }>) {
   const user = await getAuthenticatedUser()
 
@@ -83,17 +86,24 @@ export async function ensureBooksSynced(localBooks: Array<{
       hash: bookData.hash,
       format: bookData.format,
       paragraphCount: bookData.paragraphCount,
+      contentStartIndex: bookData.contentStartIndex,
     }).onConflictDoNothing()
 
     // Resolve actual book ID (hash dedup may map to different ID)
     let serverBookId = bookData.id
     if (bookData.hash) {
-      const existing = await db.select({ id: books.id })
+      const existing = await db.select({ id: books.id, contentStartIndex: books.contentStartIndex })
         .from(books)
         .where(eq(books.hash, bookData.hash))
         .limit(1)
       if (existing.length > 0) {
         serverBookId = existing[0].id
+        // Backfill contentStartIndex if local has it but server doesn't
+        if (bookData.contentStartIndex && !existing[0].contentStartIndex) {
+          await db.update(books)
+            .set({ contentStartIndex: bookData.contentStartIndex })
+            .where(eq(books.id, serverBookId))
+        }
       }
     }
 
@@ -129,6 +139,7 @@ export async function getUserBooks() {
     targetLanguage: books.targetLanguage,
     format: books.format,
     paragraphCount: books.paragraphCount,
+    contentStartIndex: books.contentStartIndex,
     hash: books.hash,
     coverUrl: books.coverUrl,
     addedAt: userBooks.createdAt,
@@ -181,6 +192,12 @@ export async function removeUserBook(bookId: string, bookHash?: string) {
 export async function updateBookCoverUrl(bookId: string, coverUrl: string) {
   await db.update(books)
     .set({ coverUrl })
+    .where(eq(books.id, bookId))
+}
+
+export async function updateBookContentStartIndex(bookId: string, contentStartIndex: number) {
+  await db.update(books)
+    .set({ contentStartIndex })
     .where(eq(books.id, bookId))
 }
 

@@ -10,6 +10,7 @@ export const books = pgTable('books', {
   hash: text('hash').unique(),
   format: text('format').notNull(), // 'epub' | 'txt'
   paragraphCount: integer('paragraph_count'),
+  contentStartIndex: integer('content_start_index'),
   coverUrl: text('cover_url'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
