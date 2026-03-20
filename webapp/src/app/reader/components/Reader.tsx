@@ -8,7 +8,7 @@ import { useReaderStore } from '@/store/readerStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { translatePage, translatePageFast, alignTranslations, warmupServer } from '@/services/translationService';
 import { storageService, reconstituteMaps } from '@/lib/db';
-import { updateReadingProgress, downloadTranslationsFromStorage, syncTranslationsToStorage } from '@/lib/db/actions';
+import { updateReadingProgress, downloadBookContentFromStorage, downloadTranslationsFromStorage, syncTranslationsToStorage } from '@/lib/db/actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
 import { buildTocMapping, type TOCMapping } from '@/lib/tocMapping';
 import { trackEvent } from '@/lib/analytics';
@@ -109,6 +109,8 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Debounce timer for saving last page
   const savePageTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const currentPageRef = useRef(0);
+  const pagesLengthRef = useRef(0);
 
 
   // Track paragraph indices translated in this session but not yet synced to Storage
@@ -183,17 +185,29 @@ export default function Reader({ bookId }: ReaderProps) {
     }
   }, [readerTutorialSeen, startReaderTutorial]);
 
-  // Load book data
+  // Load book data (downloads content from cloud if not cached locally)
   useEffect(() => {
     warmupServer();
     async function loadBook() {
       setIsLoading(true);
       try {
-        const [bookData, contentData, cachedTranslations] = await Promise.all([
+        const [bookData, localContent, cachedTranslations] = await Promise.all([
           storageService.getBook(bookId),
           storageService.getBookContent(bookId),
           storageService.getAllTranslationsForBook(bookId)
         ]);
+
+        // Download content from cloud if not cached locally
+        let contentData = localContent;
+        if (bookData && !contentData && bookData.hash) {
+          const cloudContent = await downloadBookContentFromStorage(bookData.hash);
+          if (cloudContent) {
+            const typed = cloudContent as BookContent;
+            typed.bookId = bookId;
+            await storageService.saveBookContent(typed);
+            contentData = typed;
+          }
+        }
 
         if (bookData && contentData) {
           setBook(bookData);
@@ -203,11 +217,23 @@ export default function Reader({ bookId }: ReaderProps) {
           // Calculate pages
           const calculatedPages = calculatePages(contentData.paragraphs);
           setPages(calculatedPages);
+          pagesLengthRef.current = calculatedPages.length;
 
           // Restore last page or start at 0
           const lastPage = bookData.lastPage ?? 0;
           const validPage = Math.min(lastPage, calculatedPages.length - 1);
-          setCurrentPage(Math.max(0, validPage));
+          const startPage = Math.max(0, validPage);
+          setCurrentPage(startPage);
+          currentPageRef.current = startPage;
+
+          // Recalculate accurate progress now that we have real page count
+          const accurateProgress = calculatedPages.length > 1
+            ? Math.min(startPage / (calculatedPages.length - 1), 1)
+            : 0;
+          if (Math.abs((bookData.progress ?? 0) - accurateProgress) > 0.01) {
+            storageService.updateLastPage(bookId, startPage, accurateProgress);
+            useLibraryStore.getState().updateBook(bookId, { progress: accurateProgress });
+          }
 
           // Show skip-to-content banner when viewing front matter pages
           if (bookData.contentStartIndex && bookData.contentStartIndex > 0) {
@@ -530,6 +556,7 @@ export default function Reader({ bookId }: ReaderProps) {
     if (newPage < 0 || newPage >= pages.length) return;
 
     setCurrentPage(newPage);
+    currentPageRef.current = newPage;
     savePageProgress(newPage);
     useDefinitionStore.getState().clearLookedUpWords();
   }, [pages.length, savePageProgress]);
@@ -620,11 +647,20 @@ export default function Reader({ bookId }: ReaderProps) {
     };
   }, [bookId]);
 
-  // Cleanup save timer and sync translations on unmount
+  // Flush pending saves and sync translations on unmount
   useEffect(() => {
     return () => {
+      // Flush debounced page save if pending
       if (savePageTimerRef.current) {
         clearTimeout(savePageTimerRef.current);
+        const page = currentPageRef.current;
+        const total = pagesLengthRef.current;
+        const progress = total > 1 ? Math.min(page / (total - 1), 1) : 0;
+        storageService.updateLastPage(bookId, page, progress);
+        useLibraryStore.getState().updateBook(bookId, { progress, lastPage: page });
+        updateReadingProgress(bookId, page).catch(err =>
+          console.error('Failed to sync reading progress on close:', err)
+        );
       }
 
       // Sync unsynced translations to Storage on close

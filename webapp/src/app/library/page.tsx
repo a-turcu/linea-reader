@@ -13,7 +13,7 @@ import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent } from '@/lib/analytics';
-import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, downloadBookContentFromStorage, deleteBookStorageData, dismissDefaultBookByBookId, ensureBooksSynced } from '@/lib/db/actions';
+import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, deleteBookStorageData, dismissDefaultBookByBookId, ensureBooksSynced } from '@/lib/db/actions';
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph, TOCItem } from '@/types/book';
 import Logo from '@/components/Logo';
@@ -85,7 +85,7 @@ function LibraryContent() {
     }
   }, [searchParams]);
 
-  // Load books: sync local IndexedDB with server, then show library
+  // Load books: show local books immediately, then sync missing books from server one by one
   useEffect(() => {
     warmupServer();
     async function loadBooks() {
@@ -97,15 +97,13 @@ function LibraryContent() {
           await ensureLocalDataBelongsToUser(user.id);
         }
 
-        // Load local books
+        // Load local books and show them immediately
         const localBooks = await storageService.getAllBooks();
+        setBooks(localBooks);
+        setIsLoading(false);
 
         // Sync from server (guard against StrictMode double-fire)
-        if (isSyncingRef.current) {
-          setBooks(localBooks);
-          setIsLoading(false);
-          return;
-        }
+        if (isSyncingRef.current) return;
         isSyncingRef.current = true;
 
         // Phase 1: Push local books to server (ensure-synced)
@@ -127,18 +125,12 @@ function LibraryContent() {
           seedDefaultBooksForUser(),
         ]);
 
-        // Phase 2: Pull server books missing locally
+        // Phase 2: Pull server book metadata missing locally (content downloaded lazily on open)
         const localIds = new Set(localBooks.map(b => b.id));
         const localHashes = new Set(localBooks.map(b => b.hash).filter(Boolean));
         const missingBooks = serverBooks.filter(sb =>
           !localIds.has(sb.bookId) && (!sb.hash || !localHashes.has(sb.hash))
         );
-
-        const allBooks = [...localBooks];
-
-        if (missingBooks.length > 0) {
-          setSyncStatus(`Downloading ${missingBooks.length} book${missingBooks.length > 1 ? 's' : ''} from cloud...`);
-        }
 
         for (const sb of missingBooks) {
           try {
@@ -146,17 +138,9 @@ function LibraryContent() {
               await removeUserBook(sb.bookId, sb.hash ?? undefined).catch(() => {});
               continue;
             }
-            const content = await downloadBookContentFromStorage(sb.hash);
-            if (!content) {
-              await removeUserBook(sb.bookId, sb.hash).catch(() => {});
-              continue;
-            }
 
-            // Ensure content bookId matches the synced book's ID
-            const typedContent = content as BookContent;
-            typedContent.bookId = sb.bookId;
-
-            const totalPages = calculatePages(typedContent.paragraphs).length;
+            // Estimate progress without downloading content
+            const estimatedTotalPages = Math.max(1, Math.ceil((sb.paragraphCount ?? 0) / 12));
             const book: Book = {
               id: sb.bookId,
               title: sb.title ?? 'Untitled',
@@ -167,7 +151,7 @@ function LibraryContent() {
               updatedAt: Date.now(),
               paragraphCount: sb.paragraphCount ?? 0,
               lastPage: sb.lastPage ?? 0,
-              progress: totalPages > 1 ? Math.min((sb.lastPage ?? 0) / (totalPages - 1), 1) : 0,
+              progress: estimatedTotalPages > 1 ? Math.min((sb.lastPage ?? 0) / (estimatedTotalPages - 1), 1) : 0,
               format: (sb.format as 'epub' | 'txt') ?? 'txt',
               coverImageUrl: sb.coverUrl ?? undefined,
               hash: sb.hash ?? undefined,
@@ -175,16 +159,13 @@ function LibraryContent() {
             };
 
             await storageService.saveBook(book);
-            await storageService.saveBookContent(typedContent);
-            allBooks.push(book);
+            addBook(book);
           } catch (err) {
             console.error(`Failed to sync book ${sb.bookId}:`, err);
           }
         }
 
-        // Show all books at once (local + synced) after sync completes
         setSyncStatus(null);
-        setBooks(allBooks);
       } catch (error) {
         console.error('Failed to load books:', error);
         // Fallback: show whatever local books we have
@@ -200,7 +181,7 @@ function LibraryContent() {
       }
     }
     loadBooks();
-  }, [setBooks]);
+  }, [setBooks, addBook]);
 
   useEffect(() => {
     getTranslationQuota().then(setQuota).catch(err =>
