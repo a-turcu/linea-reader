@@ -73,8 +73,12 @@ async function main() {
   const gold: GoldEntry[] = JSON.parse(readFileSync(GOLD_PATH, 'utf-8'));
   const goldMap = new Map(gold.map(e => [e.id, e]));
 
-  // Load existing v6t predictions
-  const predsPath = join(RESULTS_DIR, 'predictions-single-v6t-rmedium-gpt-oss-120b.json');
+  // Load existing predictions (configurable via --predictions= or default)
+  const predsArg = process.argv.find(a => a.startsWith('--predictions='))?.split('=')[1];
+  const predsPath = predsArg
+    ? join(RESULTS_DIR, predsArg)
+    : join(RESULTS_DIR, 'predictions-single-v6t-rmedium-gpt-oss-120b.json');
+  console.log(`Loading predictions from: ${predsPath}`);
   const preds: PredictionEntry[] = JSON.parse(readFileSync(predsPath, 'utf-8'));
 
   // Load translations
@@ -170,7 +174,8 @@ async function main() {
 
   // Save verification log
   mkdirSync(RESULTS_DIR, { recursive: true });
-  const logPath = join(RESULTS_DIR, 'verify-log-v6t-rmedium-gpt-oss-120b.json');
+  const sourceLabel = predsArg?.replace('predictions-', '').replace('.json', '') || 'v6t-rmedium-gpt-oss-120b';
+  const logPath = join(RESULTS_DIR, `verify-log-${sourceLabel}.json`);
   writeFileSync(logPath, JSON.stringify(verifyLog, null, 2));
 
   // Save detailed report
@@ -210,7 +215,7 @@ async function main() {
     }
   }
 
-  const reportPath = join(RESULTS_DIR, 'eval-verify-v6t-rmedium-gpt-oss-120b.md');
+  const reportPath = join(RESULTS_DIR, `eval-verify-${sourceLabel}.md`);
   writeFileSync(reportPath, reportLines.join('\n'));
   console.log(`\nReport: ${reportPath}`);
   console.log(`Log: ${logPath}`);

@@ -121,13 +121,14 @@
       },
       {
         "indices": [
+          27,
           28,
           29,
           30,
           31
         ],
-        "text": "te woord willen staan",
-        "annotation": "idiom: to address someone"
+        "text": "niet te woord willen staan",
+        "annotation": "idiom: to refuse to speak to"
       }
     ],
     "gold": [
@@ -153,7 +154,7 @@
         "meaning": "to speak to someone (te woord staan)"
       }
     ],
-    "raw": "[4,5,6] ter grootte van (compound preposition: of the size of)  \n[20,21,22] niks te doen (collocation: nothing to do)  \n[28,29,30,31] te woord willen staan (idiom: to address someone)"
+    "raw": "[4,5,6] ter grootte van (compound preposition: of the size of)  \n[20,21,22] niks te doen (collocation: nothing to do)  \n[27,28,29,30,31] niet te woord willen staan (idiom: to refuse to speak to)"
   },
   {
     "id": "nl-oo-003",
@@ -172,18 +173,9 @@
       "later",
       "bijgekomen"
     ],
-    "predicted": [
-      {
-        "indices": [
-          8,
-          9
-        ],
-        "text": "pas later",
-        "annotation": "collocation: only later"
-      }
-    ],
+    "predicted": [],
     "gold": [],
-    "raw": "[8,9] pas later (collocation: only later)"
+    "raw": "NONE"
   },
   {
     "id": "nl-oo-005",
@@ -231,21 +223,11 @@
       {
         "indices": [
           9,
-          10
+          10,
+          11
         ],
-        "text": "ten spijt",
-        "annotation": "idiom: despite"
-      },
-      {
-        "indices": [
-          11,
-          12,
-          13,
-          14,
-          15
-        ],
-        "text": "uit zijn humeur te raken",
-        "annotation": "idiom: lose one's temper"
+        "text": "ten spijt uit",
+        "annotation": "idiom: out of spite"
       }
     ],
     "gold": [
@@ -271,7 +253,7 @@
         "meaning": "to lose one's temper"
       }
     ],
-    "raw": "[9,10] ten spijt (idiom: despite)  \n[11,12,13,14,15] uit zijn humeur te raken (idiom: lose one's temper)"
+    "raw": "[9,10,11] ten spijt uit (idiom: out of spite)"
   },
   {
     "id": "nl-oo-013",
@@ -380,15 +362,6 @@
         "text": "wat er over is",
         "type": "idiom",
         "meaning": "what is left"
-      },
-      {
-        "indices": [
-          20,
-          21
-        ],
-        "text": "aan elkaar",
-        "type": "collocation",
-        "meaning": "together"
       }
     ],
     "raw": "[7,8,9,10] wat er over is (idiom: what’s left)  \n[20,21] aan elkaar (compound preposition: together)"
@@ -477,25 +450,7 @@
       "hoe",
       "lang"
     ],
-    "predicted": [
-      {
-        "indices": [
-          10,
-          11
-        ],
-        "text": "geen kans",
-        "annotation": "idiom: no way"
-      },
-      {
-        "indices": [
-          14,
-          15,
-          16
-        ],
-        "text": "ervandoor te gaan",
-        "annotation": "idiom: to get away"
-      }
-    ],
+    "predicted": [],
     "gold": [
       {
         "indices": [
@@ -508,7 +463,7 @@
         "meaning": "to run away/escape (ervandoor gaan)"
       }
     ],
-    "raw": "[10,11] geen kans (idiom: no way)  \n[14,15,16] ervandoor te gaan (idiom: to get away)"
+    "raw": "NONE"
   },
   {
     "id": "nl-oo-032",
@@ -631,16 +586,7 @@
           10
         ],
         "text": "Al sinds jaar en dag",
-        "annotation": "idiom: for years and years / for a long time"
-      },
-      {
-        "indices": [
-          20,
-          21,
-          22
-        ],
-        "text": "mijn leven lang",
-        "annotation": "idiom: for the rest of one's life"
+        "annotation": "idiom: for years on end"
       }
     ],
     "gold": [
@@ -655,19 +601,9 @@
         "text": "Al sinds jaar en dag",
         "type": "idiom",
         "meaning": "for a very long time"
-      },
-      {
-        "indices": [
-          20,
-          21,
-          22
-        ],
-        "text": "mijn leven lang",
-        "type": "collocation",
-        "meaning": "for one's whole life"
       }
     ],
-    "raw": "[6,7,8,9,10] Al sinds jaar en dag (idiom: for years and years / for a long time)  \n[20,21,22] mijn leven lang (idiom: for the rest of one's life)"
+    "raw": "[6,7,8,9,10] Al sinds jaar en dag (idiom: for years on end)"
   },
   {
     "id": "nl-oo-045",
@@ -689,11 +625,11 @@
     "predicted": [
       {
         "indices": [
-          4,
-          5
+          3,
+          4
         ],
-        "text": "eenmaal altijd",
-        "annotation": "idiom: once and for all"
+        "text": "nu eenmaal",
+        "annotation": "collocation: indeed/actually"
       },
       {
         "indices": [
@@ -726,7 +662,7 @@
         "meaning": "the last word / the final say"
       }
     ],
-    "raw": "[4,5] eenmaal altijd (idiom: once and for all)  \n[6,7,8] het laatste woord (idiom: the final say)"
+    "raw": "[3,4] nu eenmaal (collocation: indeed/actually)  \n[6,7,8] het laatste woord (idiom: the final say)"
   },
   {
     "id": "nl-oo-047",
@@ -784,7 +720,7 @@
           10
         ],
         "text": "ook al",
-        "annotation": "collocation: even though"
+        "annotation": "compound conjunction: even though"
       }
     ],
     "gold": [
@@ -798,7 +734,7 @@
         "meaning": "even though"
       }
     ],
-    "raw": "[9,10] ook al (collocation: even though)"
+    "raw": "[9,10] ook al (compound conjunction: even though)"
   },
   {
     "id": "nl-oo-050",
@@ -917,7 +853,25 @@
       "eerste",
       "keer"
     ],
-    "predicted": [],
+    "predicted": [
+      {
+        "indices": [
+          14,
+          15,
+          16
+        ],
+        "text": "nog niet eerder",
+        "annotation": "collocation: not before"
+      },
+      {
+        "indices": [
+          28,
+          29
+        ],
+        "text": "net zo",
+        "annotation": "collocation: just as"
+      }
+    ],
     "gold": [
       {
         "indices": [
@@ -930,7 +884,7 @@
         "meaning": "just as...as"
       }
     ],
-    "raw": "NONE"
+    "raw": "[14,15,16] nog niet eerder (collocation: not before)  \n[28,29] net zo (collocation: just as)"
   },
   {
     "id": "nl-hd-003",
@@ -968,36 +922,7 @@
       "willen",
       "zien"
     ],
-    "predicted": [
-      {
-        "indices": [
-          7,
-          8
-        ],
-        "text": "op bezoek",
-        "annotation": "collocation: to visit"
-      },
-      {
-        "indices": [
-          13,
-          14,
-          15
-        ],
-        "text": "er nu al",
-        "annotation": "idiom: already"
-      },
-      {
-        "indices": [
-          16,
-          17,
-          18,
-          19,
-          20
-        ],
-        "text": "dat is toch niet normaal",
-        "annotation": "idiom: that's not normal"
-      }
-    ],
+    "predicted": [],
     "gold": [
       {
         "indices": [
@@ -1009,7 +934,7 @@
         "meaning": "on a visit; visiting"
       }
     ],
-    "raw": "[7,8] op bezoek (collocation: to visit)  \n[13,14,15] er nu al (idiom: already)  \n[16,17,18,19,20] dat is toch niet normaal (idiom: that's not normal)"
+    "raw": "NONE"
   },
   {
     "id": "nl-hd-007",
@@ -1067,6 +992,14 @@
     "predicted": [
       {
         "indices": [
+          34,
+          35
+        ],
+        "text": "een beetje",
+        "annotation": "collocation: a little"
+      },
+      {
+        "indices": [
           24,
           25
         ],
@@ -1080,30 +1013,10 @@
         ],
         "text": "Onder alles",
         "annotation": "collocation: above all"
-      },
-      {
-        "indices": [
-          34,
-          35
-        ],
-        "text": "een beetje",
-        "annotation": "collocation: a little"
       }
     ],
-    "gold": [
-      {
-        "indices": [
-          9,
-          10,
-          11,
-          12
-        ],
-        "text": "voor de klas stond",
-        "type": "collocation",
-        "meaning": "to stand in front of the class (be a teacher)"
-      }
-    ],
-    "raw": "[24,25] onder alles (collocation: above all)  \n[26,27] Onder alles (collocation: above all)  \n[34,35] een beetje (collocation: a little)"
+    "gold": [],
+    "raw": "[34,35] een beetje (collocation: a little)  \n[24,25] onder alles (collocation: above all)  \n[26,27] Onder alles (collocation: above all)"
   },
   {
     "id": "nl-hd-009",
@@ -1170,16 +1083,6 @@
         "text": "de laatste tijd",
         "type": "collocation",
         "meaning": "lately"
-      },
-      {
-        "indices": [
-          21,
-          22,
-          23
-        ],
-        "text": "anders dan normaal",
-        "type": "collocation",
-        "meaning": "different from normal; unusual"
       }
     ],
     "raw": "[8,9,10] de laatste tijd (collocation: lately)  \n[21,22,23] anders dan normaal (collocation: unusual)"
@@ -1349,15 +1252,16 @@
       {
         "indices": [
           7,
+          8,
           9,
           10
         ],
-        "text": "opties open houden",
+        "text": "houdt nog opties open",
         "annotation": "idiom: keep options open"
       }
     ],
     "gold": [],
-    "raw": "[7,9,10] opties open houden (idiom: keep options open)"
+    "raw": "[7,8,9,10] houdt nog opties open (idiom: keep options open)"
   },
   {
     "id": "nl-hd-020",
@@ -1494,22 +1398,11 @@
           10
         ],
         "text": "uit het zicht",
-        "annotation": "idiom: out of sight"
+        "annotation": "collocation: out of sight"
       }
     ],
-    "gold": [
-      {
-        "indices": [
-          8,
-          9,
-          10
-        ],
-        "text": "uit het zicht",
-        "type": "collocation",
-        "meaning": "out of sight"
-      }
-    ],
-    "raw": "[8,9,10] uit het zicht (idiom: out of sight)"
+    "gold": [],
+    "raw": "[8,9,10] uit het zicht (collocation: out of sight)"
   },
   {
     "id": "nl-hd-025",
@@ -1546,18 +1439,7 @@
         "annotation": "idiom: to get together"
       }
     ],
-    "gold": [
-      {
-        "indices": [
-          4,
-          5,
-          6
-        ],
-        "text": "bij elkaar komen",
-        "type": "collocation",
-        "meaning": "to come together; to meet"
-      }
-    ],
+    "gold": [],
     "raw": "[4,5,6] bij elkaar komen (idiom: to get together)"
   },
   {
@@ -1610,26 +1492,7 @@
         "annotation": "idiom: absolutely right"
       }
     ],
-    "gold": [
-      {
-        "indices": [
-          7,
-          8
-        ],
-        "text": "für sich",
-        "type": "collocation",
-        "meaning": "to oneself"
-      },
-      {
-        "indices": [
-          12,
-          13
-        ],
-        "text": "noch immer",
-        "type": "collocation",
-        "meaning": "still"
-      }
-    ],
+    "gold": [],
     "raw": "[2,3] tausendmal recht (idiom: absolutely right)"
   },
   {
@@ -1697,42 +1560,15 @@
     "predicted": [
       {
         "indices": [
-          12,
-          15
-        ],
-        "text": "aus ... heraus",
-        "annotation": "compound preposition: out of"
-      },
-      {
-        "indices": [
           19,
           20
         ],
         "text": "zum Zeichen",
         "annotation": "collocation: as a sign"
-      },
-      {
-        "indices": [
-          23,
-          24,
-          25
-        ],
-        "text": "nicht zu denken",
-        "annotation": "idiom: unthinkable"
       }
     ],
-    "gold": [
-      {
-        "indices": [
-          19,
-          20
-        ],
-        "text": "zum Zeichen",
-        "type": "collocation",
-        "meaning": "as a sign"
-      }
-    ],
-    "raw": "[12,15] aus ... heraus (compound preposition: out of)  \n[19,20] zum Zeichen (collocation: as a sign)  \n[23,24,25] nicht zu denken (idiom: unthinkable)"
+    "gold": [],
+    "raw": "[19,20] zum Zeichen (collocation: as a sign)"
   },
   {
     "id": "de-012",
@@ -1846,19 +1682,18 @@
       "des",
       "Vaters"
     ],
-    "predicted": [],
-    "gold": [
+    "predicted": [
       {
         "indices": [
           25,
           26
         ],
         "text": "ein wenig",
-        "type": "collocation",
-        "meaning": "a little"
+        "annotation": "collocation: a little"
       }
     ],
-    "raw": "NONE"
+    "gold": [],
+    "raw": "[25,26] ein wenig (collocation: a little)"
   },
   {
     "id": "de-015",
@@ -1919,16 +1754,6 @@
         "text": "im Gegensatz zu",
         "type": "phrasal_construction",
         "meaning": "in contrast to"
-      },
-      {
-        "indices": [
-          2,
-          4,
-          5
-        ],
-        "text": "zuckte...die Achseln",
-        "type": "collocation",
-        "meaning": "to shrug one's shoulders (die Achseln zucken)"
       }
     ],
     "raw": "[6,7] zum Zeichen (collocation: as a sign)  \n[16,17,18] im Gegensatz zu (compound preposition: in contrast to)"
@@ -2211,7 +2036,7 @@
           3
         ],
         "text": "No me digas más",
-        "annotation": "idiom: stop telling me, don’t say any more"
+        "annotation": "idiom: don’t tell me any more"
       },
       {
         "indices": [
@@ -2221,11 +2046,11 @@
           7
         ],
         "text": "No me digas más",
-        "annotation": "idiom: stop telling me, don’t say any more"
+        "annotation": "idiom: don’t tell me any more"
       }
     ],
     "gold": [],
-    "raw": "[0,1,2,3] No me digas más (idiom: stop telling me, don’t say any more)  \n[4,5,6,7] No me digas más (idiom: stop telling me, don’t say any more)"
+    "raw": "[0,1,2,3] No me digas más (idiom: don’t tell me any more)  \n[4,5,6,7] No me digas más (idiom: don’t tell me any more)"
   },
   {
     "id": "es-027",
@@ -2319,17 +2144,7 @@
       "58-20"
     ],
     "predicted": [],
-    "gold": [
-      {
-        "indices": [
-          12,
-          13
-        ],
-        "text": "dé aviso",
-        "type": "collocation",
-        "meaning": "to give notice/warning (dar aviso)"
-      }
-    ],
+    "gold": [],
     "raw": "NONE"
   },
   {
@@ -2433,18 +2248,7 @@
       "34-20"
     ],
     "predicted": [],
-    "gold": [
-      {
-        "indices": [
-          3,
-          4,
-          5
-        ],
-        "text": "en aquel momento",
-        "type": "collocation",
-        "meaning": "at that moment"
-      }
-    ],
+    "gold": [],
     "raw": "NONE"
   },
   {
@@ -2848,7 +2652,7 @@
           1
         ],
         "text": "A rivederci",
-        "annotation": "idiom: goodbye / see you again"
+        "annotation": "idiom: goodbye"
       }
     ],
     "gold": [
@@ -2862,7 +2666,7 @@
         "meaning": "goodbye"
       }
     ],
-    "raw": "[0,1] A rivederci (idiom: goodbye / see you again)"
+    "raw": "[0,1] A rivederci (idiom: goodbye)"
   },
   {
     "id": "it-008",
@@ -2933,18 +2737,7 @@
       "bontà"
     ],
     "predicted": [],
-    "gold": [
-      {
-        "indices": [
-          0,
-          1,
-          2
-        ],
-        "text": "Per sua bontà",
-        "type": "idiom",
-        "meaning": "out of his/her kindness; please (polite formula)"
-      }
-    ],
+    "gold": [],
     "raw": "NONE"
   },
   {
@@ -2966,18 +2759,7 @@
       "padre"
     ],
     "predicted": [],
-    "gold": [
-      {
-        "indices": [
-          7,
-          8,
-          9
-        ],
-        "text": "come si chiama",
-        "type": "idiom",
-        "meaning": "what is (someone's) name"
-      }
-    ],
+    "gold": [],
     "raw": "NONE"
   },
   {
@@ -3022,29 +2804,9 @@
       "esser",
       "mandato"
     ],
-    "predicted": [
-      {
-        "indices": [
-          11,
-          12,
-          13
-        ],
-        "text": "tiene corrispondenza con",
-        "annotation": "idiom: corresponds with"
-      }
-    ],
-    "gold": [
-      {
-        "indices": [
-          11,
-          12
-        ],
-        "text": "tiene corrispondenza",
-        "type": "collocation",
-        "meaning": "to keep correspondence (tenere corrispondenza)"
-      }
-    ],
-    "raw": "[11,12,13] tiene corrispondenza con (idiom: corresponds with)"
+    "predicted": [],
+    "gold": [],
+    "raw": "NONE"
   },
   {
     "id": "it-017",
@@ -3155,8 +2917,8 @@
           19,
           21
         ],
-        "text": "nè ... nè",
-        "annotation": "compound conjunction: neither … nor"
+        "text": "nè nè",
+        "annotation": "compound conjunction: neither … nor …"
       }
     ],
     "gold": [
@@ -3190,7 +2952,7 @@
         "meaning": "neither...nor"
       }
     ],
-    "raw": "[0,1] Or bene (idiom: well then)  \n[19,21] nè ... nè (compound conjunction: neither … nor)"
+    "raw": "[0,1] Or bene (idiom: well then)  \n[19,21] nè nè (compound conjunction: neither … nor …)"
   },
   {
     "id": "it-021",
@@ -3278,7 +3040,7 @@
           2
         ],
         "text": "Un po di",
-        "annotation": "collocation: a little"
+        "annotation": "collocation: a little bit"
       },
       {
         "indices": [
@@ -3310,7 +3072,7 @@
         "meaning": "quickly; in a hurry"
       }
     ],
-    "raw": "[0,1,2] Un po di (collocation: a little)  \n[33,34] in fretta (collocation: quickly)"
+    "raw": "[0,1,2] Un po di (collocation: a little bit)  \n[21] sottovoce (idiom: under the breath)  \n[33,34] in fretta (collocation: quickly)"
   },
   {
     "id": "it-025",
@@ -3326,18 +3088,7 @@
       "testa"
     ],
     "predicted": [],
-    "gold": [
-      {
-        "indices": [
-          4,
-          5,
-          6
-        ],
-        "text": "abbassò la testa",
-        "type": "collocation",
-        "meaning": "lowered her head (abbassare la testa)"
-      }
-    ],
+    "gold": [],
     "raw": "NONE"
   },
   {
@@ -3371,43 +3122,16 @@
     "predicted": [
       {
         "indices": [
-          13,
-          14
-        ],
-        "text": "chiede perdono",
-        "annotation": "idiom: ask forgiveness"
-      },
-      {
-        "indices": [
-          19,
-          20
-        ],
-        "text": "all'orecchio di",
-        "annotation": "compound preposition: into the ear of"
-      }
-    ],
-    "gold": [
-      {
-        "indices": [
           3,
           4,
           5
         ],
         "text": "non è più",
-        "type": "collocation",
-        "meaning": "is no longer"
-      },
-      {
-        "indices": [
-          13,
-          14
-        ],
-        "text": "chiede perdono",
-        "type": "collocation",
-        "meaning": "to ask for forgiveness (chiedere perdono)"
+        "annotation": "idiom: no longer"
       }
     ],
-    "raw": "[13,14] chiede perdono (idiom: ask forgiveness)  \n[19,20] all'orecchio di (compound preposition: into the ear of)"
+    "gold": [],
+    "raw": "[3,4,5] non è più (idiom: no longer)"
   },
   {
     "id": "it-012",
@@ -3450,22 +3174,11 @@
           24
         ],
         "text": "tanto tempo che",
-        "annotation": "collocation: so long that"
+        "annotation": "compound conjunction: for a long time"
       }
     ],
-    "gold": [
-      {
-        "indices": [
-          13,
-          14,
-          15
-        ],
-        "text": "la strada maestra",
-        "type": "collocation",
-        "meaning": "the main road"
-      }
-    ],
-    "raw": "[22,23,24] tanto tempo che (collocation: so long that)"
+    "gold": [],
+    "raw": "[22,23,24] tanto tempo che (compound conjunction: for a long time)"
   },
   {
     "id": "it-019",
@@ -3518,15 +3231,16 @@
     "predicted": [
       {
         "indices": [
+          0,
           1,
           2
         ],
-        "text": "verrons bien",
+        "text": "Nous verrons bien",
         "annotation": "idiom: we'll see"
       }
     ],
     "gold": [],
-    "raw": "[1,2] verrons bien (idiom: we'll see)"
+    "raw": "[0,1,2] Nous verrons bien (idiom: we'll see)"
   },
   {
     "id": "fr-002",
@@ -3558,7 +3272,7 @@
           12
         ],
         "text": "mettre au courant",
-        "annotation": "idiom: to inform"
+        "annotation": "idiom: to inform / bring up to date"
       }
     ],
     "gold": [
@@ -3573,7 +3287,7 @@
         "meaning": "to inform; to bring up to date"
       }
     ],
-    "raw": "[10,11,12] mettre au courant (idiom: to inform)"
+    "raw": "[10,11,12] mettre au courant (idiom: to inform / bring up to date)"
   },
   {
     "id": "fr-003",
@@ -3664,22 +3378,6 @@
     "predicted": [
       {
         "indices": [
-          5,
-          6
-        ],
-        "text": "sorte de",
-        "annotation": "collocation: kind of"
-      },
-      {
-        "indices": [
-          20,
-          21
-        ],
-        "text": "suivant l'affiche",
-        "annotation": "idiom: according to the poster"
-      },
-      {
-        "indices": [
           26,
           27
         ],
@@ -3707,7 +3405,7 @@
         "meaning": "before (+ infinitive)"
       }
     ],
-    "raw": "[5,6] sorte de (collocation: kind of)  \n[20,21] suivant l'affiche (idiom: according to the poster)  \n[26,27] avant de (compound preposition: before)"
+    "raw": "[26,27] avant de (compound preposition: before)"
   },
   {
     "id": "fr-010",
@@ -3923,7 +3621,7 @@
           7
         ],
         "text": "encore une fois",
-        "annotation": "collocation: once again"
+        "annotation": "collocation: again"
       }
     ],
     "gold": [
@@ -3938,7 +3636,7 @@
         "meaning": "once again"
       }
     ],
-    "raw": "[5,6,7] encore une fois (collocation: once again)"
+    "raw": "[5,6,7] encore une fois (collocation: again)"
   },
   {
     "id": "fr-017",
@@ -3981,16 +3679,7 @@
           2
         ],
         "text": "Il y avait",
-        "annotation": "idiom: there were"
-      },
-      {
-        "indices": [
-          5,
-          6,
-          7
-        ],
-        "text": "de grande vitesse",
-        "annotation": "collocation: high‑speed"
+        "annotation": "idiom: there was"
       }
     ],
     "gold": [
@@ -4003,28 +3692,9 @@
         "text": "Il y avait",
         "type": "idiom",
         "meaning": "there was/there were"
-      },
-      {
-        "indices": [
-          5,
-          6,
-          7
-        ],
-        "text": "de grande vitesse",
-        "type": "collocation",
-        "meaning": "high-speed"
-      },
-      {
-        "indices": [
-          8,
-          9
-        ],
-        "text": "en pression",
-        "type": "collocation",
-        "meaning": "under pressure; with steam up"
       }
     ],
-    "raw": "[0,1,2] Il y avait (idiom: there were)  \n[5,6,7] de grande vitesse (collocation: high‑speed)"
+    "raw": "[0,1,2] Il y avait (idiom: there was)"
   },
   {
     "id": "fr-018",
@@ -4060,23 +3730,12 @@
           1,
           2
         ],
-        "text": "en ce moment",
+        "text": "En ce moment",
         "annotation": "collocation: at this moment"
       }
     ],
-    "gold": [
-      {
-        "indices": [
-          0,
-          1,
-          2
-        ],
-        "text": "En ce moment",
-        "type": "collocation",
-        "meaning": "at this moment"
-      }
-    ],
-    "raw": "[0,1,2] en ce moment (collocation: at this moment)"
+    "gold": [],
+    "raw": "[0,1,2] En ce moment (collocation: at this moment)"
   },
   {
     "id": "fr-021",
@@ -4129,7 +3788,7 @@
           6
         ],
         "text": "n'y a pas moyen de",
-        "annotation": "idiom: there is no way to"
+        "annotation": "idiom: there’s no way to"
       }
     ],
     "gold": [
@@ -4146,7 +3805,7 @@
         "meaning": "there is no way to"
       }
     ],
-    "raw": "[2,3,4,5,6] n'y a pas moyen de (idiom: there is no way to)"
+    "raw": "[2,3,4,5,6] n'y a pas moyen de (idiom: there’s no way to)"
   },
   {
     "id": "fr-023",
@@ -4200,17 +3859,7 @@
         "annotation": "collocation: later"
       }
     ],
-    "gold": [
-      {
-        "indices": [
-          10,
-          11
-        ],
-        "text": "plus tard",
-        "type": "collocation",
-        "meaning": "later"
-      }
-    ],
+    "gold": [],
     "raw": "[10,11] plus tard (collocation: later)"
   },
   {
@@ -4326,20 +3975,10 @@
           23
         ],
         "text": "au moment où",
-        "annotation": "compound conjunction: at the moment when"
+        "annotation": "collocation: at the moment when"
       }
     ],
     "gold": [
-      {
-        "indices": [
-          17,
-          18,
-          19
-        ],
-        "text": "froncé le sourcil",
-        "type": "collocation",
-        "meaning": "to frown (froncer le sourcil)"
-      },
       {
         "indices": [
           21,
@@ -4351,7 +3990,7 @@
         "meaning": "at the moment when"
       }
     ],
-    "raw": "[21,22,23] au moment où (compound conjunction: at the moment when)"
+    "raw": "[21,22,23] au moment où (collocation: at the moment when)"
   },
   {
     "id": "fr-027",
@@ -4411,7 +4050,7 @@
           18
         ],
         "text": "en vue",
-        "annotation": "collocation: in sight"
+        "annotation": "idiom: in sight"
       }
     ],
     "gold": [
@@ -4445,7 +4084,7 @@
         "meaning": "in sight"
       }
     ],
-    "raw": "[0,1,2,3] De temps en temps (collocation: from time to time)  \n[8,9] à travers (compound preposition: through)  \n[17,18] en vue (collocation: in sight)"
+    "raw": "[0,1,2,3] De temps en temps (collocation: from time to time)  \n[8,9] à travers (compound preposition: through)  \n[17,18] en vue (idiom: in sight)"
   },
   {
     "id": "fr-028",
@@ -4475,6 +4114,14 @@
         ],
         "text": "À bord des",
         "annotation": "compound preposition: on board"
+      },
+      {
+        "indices": [
+          8,
+          9
+        ],
+        "text": "l'habitude de",
+        "annotation": "collocation: to be accustomed to"
       }
     ],
     "gold": [
@@ -4498,7 +4145,7 @@
         "meaning": "used to; were accustomed to (avoir l'habitude de)"
       }
     ],
-    "raw": "[0,1,2] À bord des (compound preposition: on board)"
+    "raw": "[0,1,2] À bord des (compound preposition: on board)  \n[8,9] l'habitude de (collocation: to be accustomed to)"
   },
   {
     "id": "fr-029",
@@ -4566,7 +4213,7 @@
         "meaning": "until (subordinating conjunction)"
       }
     ],
-    "raw": "[21] d'ailleurs (idiom: by the way)  \n[30,31,32] jusqu'à ce que (compound conjunction: until)"
+    "raw": "[21] d'ailleurs (idiom: besides, moreover)  \n[30,31,32] jusqu'à ce que (compound conjunction: until)"
   },
   {
     "id": "fr-006",
@@ -4707,7 +4354,7 @@
           0,
           1
         ],
-        "text": "En attendant",
+        "text": "en attendant",
         "annotation": "idiom: while waiting"
       },
       {
@@ -4740,7 +4387,7 @@
         "meaning": "in the middle (compound preposition)"
       }
     ],
-    "raw": "[0,1] En attendant (idiom: while waiting)  \n[12,13,14] au milieu de (collocation: in the middle of)"
+    "raw": "[0,1] en attendant (idiom: while waiting)  \n[12,13,14] au milieu de (collocation: in the middle of)"
   },
   {
     "id": "fr-033",
@@ -4830,11 +4477,29 @@
       },
       {
         "indices": [
+          20,
+          21,
+          22
+        ],
+        "text": "tour du monde",
+        "annotation": "collocation: around the world"
+      },
+      {
+        "indices": [
           30,
           31
         ],
         "text": "au contraire",
         "annotation": "idiom: on the contrary"
+      },
+      {
+        "indices": [
+          37,
+          38,
+          39
+        ],
+        "text": "en sens inverse",
+        "annotation": "collocation: in reverse"
       }
     ],
     "gold": [
@@ -4850,17 +4515,6 @@
       },
       {
         "indices": [
-          19,
-          20,
-          21,
-          22
-        ],
-        "text": "le tour du monde",
-        "type": "collocation",
-        "meaning": "round the world; world tour"
-      },
-      {
-        "indices": [
           30,
           31
         ],
@@ -4869,7 +4523,7 @@
         "meaning": "on the contrary"
       }
     ],
-    "raw": "[3,4,5] sans s'en douter (idiom: without realizing it)  \n[30,31] au contraire (idiom: on the contrary)"
+    "raw": "[3,4,5] sans s'en douter (idiom: without realizing it)  \n[20,21,22] tour du monde (collocation: around the world)  \n[30,31] au contraire (idiom: on the contrary)  \n[37,38,39] en sens inverse (collocation: in reverse)"
   },
   {
     "id": "fr-039",
@@ -4981,7 +4635,7 @@
           1
         ],
         "text": "En voilà",
-        "annotation": "idiom: “there you go”, “look at that”"
+        "annotation": "idiom: there you go / look at that"
       },
       {
         "indices": [
@@ -4989,19 +4643,10 @@
           12
         ],
         "text": "Sans compter",
-        "annotation": "idiom: “not to mention”"
+        "annotation": "idiom: not to mention"
       }
     ],
     "gold": [
-      {
-        "indices": [
-          3,
-          4
-        ],
-        "text": "coûtent cher",
-        "type": "collocation",
-        "meaning": "to cost dearly"
-      },
       {
         "indices": [
           11,
@@ -5012,7 +4657,7 @@
         "meaning": "not to mention; without counting"
       }
     ],
-    "raw": "[0,1] En voilà (idiom: “there you go”, “look at that”)  \n[11,12] Sans compter (idiom: “not to mention”)"
+    "raw": "[0,1] En voilà (idiom: there you go / look at that)  \n[11,12] Sans compter (idiom: not to mention)"
   },
   {
     "id": "it-028",
@@ -5169,16 +4814,14 @@
       "così",
       "all'improvviso"
     ],
-    "predicted": [],
-    "gold": [
+    "predicted": [
       {
         "indices": [
-          6,
-          7
+          1,
+          2
         ],
-        "text": "andato via",
-        "type": "collocation",
-        "meaning": "went away (andare via)"
+        "text": "povera me",
+        "annotation": "idiom: “poor me” – expressing self‑pity"
       },
       {
         "indices": [
@@ -5186,11 +4829,11 @@
           9
         ],
         "text": "così all'improvviso",
-        "type": "collocation",
-        "meaning": "so suddenly"
+        "annotation": "collocation: “so suddenly”"
       }
     ],
-    "raw": "[9] all'improvviso (idiom: suddenly)"
+    "gold": [],
+    "raw": "[1,2] povera me (idiom: “poor me” – expressing self‑pity)  \n[8,9] così all'improvviso (collocation: “so suddenly”)"
   },
   {
     "id": "it-040",
@@ -5205,16 +4848,17 @@
     "predicted": [
       {
         "indices": [
+          0,
           1,
           2,
           3
         ],
-        "text": "come sei conciato",
-        "annotation": "idiom: what a state you're in"
+        "text": "ma come sei conciato",
+        "annotation": "idiom: expressing astonishment at someone's condition"
       }
     ],
     "gold": [],
-    "raw": "[1,2,3] come sei conciato (idiom: what a state you're in)"
+    "raw": "[0,1,2,3] ma come sei conciato (idiom: expressing astonishment at someone's condition)"
   },
   {
     "id": "it-043",
@@ -5242,17 +4886,7 @@
         "annotation": "idiom: so‑called"
       }
     ],
-    "gold": [
-      {
-        "indices": [
-          0,
-          1
-        ],
-        "text": "Così detto",
-        "type": "phrasal_construction",
-        "meaning": "having said that; with that said"
-      }
-    ],
+    "gold": [],
     "raw": "[0,1] Così detto (idiom: so‑called)"
   },
   {
@@ -5309,19 +4943,11 @@
     "predicted": [
       {
         "indices": [
-          33,
-          34
+          34,
+          35
         ],
         "text": "a stento",
         "annotation": "collocation: barely"
-      },
-      {
-        "indices": [
-          42,
-          43
-        ],
-        "text": "volesse dire",
-        "annotation": "idiom: to mean"
       }
     ],
     "gold": [
@@ -5335,7 +4961,7 @@
         "meaning": "barely; with difficulty"
       }
     ],
-    "raw": "[33,34] a stento (collocation: barely)  \n[42,43] volesse dire (idiom: to mean)"
+    "raw": "[34,35] a stento (collocation: barely)"
   },
   {
     "id": "de-002",

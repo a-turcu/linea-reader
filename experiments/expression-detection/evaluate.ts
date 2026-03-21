@@ -1,8 +1,15 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { join } from 'path';
-import { detectSingle, detectBatch } from './detect-expressions';
+import { detectSingle, detectBatch, type TokenUsage } from './detect-expressions';
 import type { GoldEntry, ExpressionGroup, EvalMetrics } from './types';
 import type { ModelKey, ReasoningEffort } from './llm';
+
+interface UsageTotals {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  api_calls: number;
+}
 
 const GOLD_PATH = join(__dirname, 'gold-set.json');
 const RESULTS_DIR = join(__dirname, 'results');
@@ -97,8 +104,9 @@ async function runSingle(
   promptVersion: string = 'v5',
   reasoning: ReasoningEffort = 'none',
   translations?: Map<string, string>,
-): Promise<PredictionEntry[]> {
+): Promise<{ predictions: PredictionEntry[]; usage: UsageTotals }> {
   const predictions: PredictionEntry[] = [];
+  const usage: UsageTotals = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, api_calls: 0 };
 
   for (let i = 0; i < goldEntries.length; i++) {
     const entry = goldEntries[i];
@@ -106,30 +114,38 @@ async function runSingle(
     const translation = translations?.get(entry.id);
 
     try {
-      const { expressions, raw } = await detectSingle(entry.tokens, entry.lang, model, promptVersion as any, reasoning, translation);
+      const result = await detectSingle(entry.tokens, entry.lang, model, promptVersion as any, reasoning, translation);
+      usage.prompt_tokens += result.usage.prompt_tokens;
+      usage.completion_tokens += result.usage.completion_tokens;
+      usage.total_tokens += result.usage.total_tokens;
+      usage.api_calls++;
       predictions.push({
         id: entry.id,
         lang: entry.lang,
         source: entry.source,
         tokens: entry.tokens,
-        predicted: expressions,
+        predicted: result.expressions,
         gold: entry.expressions,
-        raw,
+        raw: result.raw,
       });
     } catch (err: any) {
       console.error(`  Error on ${entry.id}: ${err.message}`);
       if (err.message.includes('429')) {
         await new Promise(r => setTimeout(r, 30000));
         try {
-          const { expressions, raw } = await detectSingle(entry.tokens, entry.lang, model, promptVersion as any, reasoning, translation);
+          const result = await detectSingle(entry.tokens, entry.lang, model, promptVersion as any, reasoning, translation);
+          usage.prompt_tokens += result.usage.prompt_tokens;
+          usage.completion_tokens += result.usage.completion_tokens;
+          usage.total_tokens += result.usage.total_tokens;
+          usage.api_calls++;
           predictions.push({
             id: entry.id,
             lang: entry.lang,
             source: entry.source,
             tokens: entry.tokens,
-            predicted: expressions,
+            predicted: result.expressions,
             gold: entry.expressions,
-            raw,
+            raw: result.raw,
           });
           await new Promise(r => setTimeout(r, 200));
           continue;
@@ -150,7 +166,7 @@ async function runSingle(
     await new Promise(r => setTimeout(r, 200));
   }
 
-  return predictions;
+  return { predictions, usage };
 }
 
 async function runBatched(
@@ -227,10 +243,21 @@ function formatReport(
   mode: string,
   predictions: PredictionEntry[],
   overall: EvalMetrics,
+  usage?: UsageTotals,
 ): string {
   const lines: string[] = [];
   lines.push(`# Expression Detection Evaluation: ${mode}`);
   lines.push(`\nDate: ${new Date().toISOString()}`);
+
+  // Token usage
+  if (usage && usage.api_calls > 0) {
+    lines.push(`\n## Token Usage`);
+    lines.push(`- API calls: ${usage.api_calls}`);
+    lines.push(`- Prompt tokens: ${usage.prompt_tokens.toLocaleString()}`);
+    lines.push(`- Completion tokens: ${usage.completion_tokens.toLocaleString()}`);
+    lines.push(`- Total tokens: ${usage.total_tokens.toLocaleString()}`);
+    lines.push(`- Avg tokens/call: ${Math.round(usage.total_tokens / usage.api_calls).toLocaleString()}`);
+  }
 
   // Overall metrics
   lines.push(`\n## Overall Metrics`);
@@ -343,8 +370,11 @@ async function main() {
   mkdirSync(RESULTS_DIR, { recursive: true });
 
   let predictions: PredictionEntry[];
+  let usage: UsageTotals | undefined;
   if (mode === 'single') {
-    predictions = await runSingle(goldEntries, model, promptVersion, reasoning, translations);
+    const result = await runSingle(goldEntries, model, promptVersion, reasoning, translations);
+    predictions = result.predictions;
+    usage = result.usage;
   } else if (mode.startsWith('batch-')) {
     const batchSize = parseInt(mode.split('-')[1], 10);
     predictions = await runBatched(goldEntries, batchSize, model);
@@ -357,7 +387,7 @@ async function main() {
 
   // Write report
   const label = reasoning === 'none' ? `${mode}-${promptVersion}` : `${mode}-${promptVersion}-r${reasoning}`;
-  const report = formatReport(label, predictions, overall);
+  const report = formatReport(label, predictions, overall, usage);
   const reportPath = join(RESULTS_DIR, `eval-${label}-${model}.md`);
   writeFileSync(reportPath, report);
   console.log(`\nReport written to ${reportPath}`);
@@ -371,6 +401,9 @@ async function main() {
   console.log(`F1: ${(f1Summary * 100).toFixed(1)}%`);
   console.log(`Exact matches: ${overall.exactMatches}/${overall.totalGold}`);
   console.log(`Relaxed — P: ${(overall.relaxedPrecision * 100).toFixed(1)}% R: ${(overall.relaxedRecall * 100).toFixed(1)}% F1: ${(overall.relaxedF1 * 100).toFixed(1)}%`);
+  if (usage && usage.api_calls > 0) {
+    console.log(`Tokens — prompt: ${usage.prompt_tokens.toLocaleString()}, completion: ${usage.completion_tokens.toLocaleString()}, total: ${usage.total_tokens.toLocaleString()} (${usage.api_calls} calls, avg ${Math.round(usage.total_tokens / usage.api_calls)}/call)`);
+  }
 
   // Write predictions JSON for further analysis
   const predsPath = join(RESULTS_DIR, `predictions-${label}-${model}.json`);
