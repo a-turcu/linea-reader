@@ -1,6 +1,14 @@
 /**
  * Feasibility & pricing calculator for LLM-based translation + alignment.
  *
+ * Based on real measurements from Koch - Het Diner (326 words, 17 sentences, 48 API calls per page).
+ *
+ * Pipeline steps per page:
+ *   1. Translation (llama-3.3-70b) — 1 call
+ *   2. Alignment (gpt-oss-120b) — 1 call per sentence
+ *   3. Idiom detection (gpt-oss-120b) — 1 call per sentence
+ *   4. Idiom verification (gpt-oss-120b) — ~76% of sentences
+ *
  * Usage:
  *   npx tsx experiments/llm-alignment/costCalculator.ts
  *
@@ -10,92 +18,155 @@
 // ── Cost model (per page) ──────────────────────────────────────────────
 
 const COST_MODEL = {
-  // Page composition (from real Oorlogswinter data)
-  wordsPerPage: 300,
-  sentencesPerPage: 30,
-  avgWordsPerSentence: 10,
+  // Page composition (measured from Koch - Het Diner, Mar 2026)
+  wordsPerPage: 326,
+  sentencesPerPage: 17,
+  avgWordsPerSentence: 19,
 
   // Translation (llama-3.3-70b-versatile, 1 call per page)
+  // Measured: 886 prompt, 1017 completion
   translation: {
-    inputTokensPerPage: 650,   // 150 system + 500 user
-    outputTokensPerPage: 500,
+    inputTokensPerPage: 886,
+    outputTokensPerPage: 1017,
     inputPricePerM: 0.59,
     outputPricePerM: 0.79,
   },
 
-  // Alignment (gpt-oss-120b, per-sentence, reasoning: medium)
+  // Alignment (gpt-oss-120b, 1 call per sentence)
+  // Measured per-sentence avg: 584 prompt (447 system + 137 user), 1110 completion (includes CoT reasoning)
   alignment: {
-    systemPromptTokens: 400,
-    userTokensPerSentence: 35,
-    outputTokensPerSentence: 750,  // includes ~700 reasoning tokens
+    systemPromptTokens: 447,
+    userTokensPerSentence: 137,
+    outputTokensPerSentence: 1110,
     inputPricePerM: 0.15,
     outputPricePerM: 0.60,
-    promptCachingDiscount: 0.5,    // 50% off cached system prompt
+    promptCachingDiscount: 0.5,
   },
 
-  // Vercel
-  vercel: {
-    proBasePricePerMonth: 20,
+  // Idiom detection (gpt-oss-120b, 1 call per sentence)
+  // Measured per-sentence avg: 1277 prompt (1186 system + 91 user), 488 completion
+  idiomDetection: {
+    systemPromptTokens: 1186,
+    userTokensPerSentence: 91,
+    outputTokensPerSentence: 488,
+    inputPricePerM: 0.15,
+    outputPricePerM: 0.60,
+    promptCachingDiscount: 0.5,
+  },
+
+  // Idiom verification (gpt-oss-120b, ~76% of sentences trigger verification)
+  // Measured per-call avg: 423 prompt (355 system + 68 user), 187 completion
+  // 13 out of 17 sentences needed verification
+  idiomVerification: {
+    verificationRate: 13 / 17,    // ~76% of sentences trigger verification
+    systemPromptTokens: 355,
+    userTokensPerSentence: 68,
+    outputTokensPerSentence: 187,
+    inputPricePerM: 0.15,
+    outputPricePerM: 0.60,
+    promptCachingDiscount: 0.5,
+  },
+
+  // Infrastructure
+  // Vercel: free tier, Supabase: free tier, Redis: $0.2 per 100k commands (pay-per-use)
+  infrastructure: {
+    fixedMonthly: 0,
+    redisCommandsPerPage: 6,
+    redisPricePerCommand: 0.2 / 100_000,
   },
 };
 
-function costPerPage(m: typeof COST_MODEL): { translation: number; alignment: number; total: number } {
+type CostBreakdown = {
+  translation: number;
+  alignment: number;
+  idiomDetection: number;
+  idiomVerification: number;
+  total: number;
+};
+
+function costPerPage(m: typeof COST_MODEL): CostBreakdown {
+  // Translation (1 call per page, llama-3.3-70b)
   const tInput = (m.translation.inputTokensPerPage / 1e6) * m.translation.inputPricePerM;
   const tOutput = (m.translation.outputTokensPerPage / 1e6) * m.translation.outputPricePerM;
 
-  // Per-sentence alignment with prompt caching
-  const cachedInputPrice = m.alignment.inputPricePerM * (1 - m.alignment.promptCachingDiscount);
-  const perSentInput =
-    (m.alignment.systemPromptTokens / 1e6) * cachedInputPrice +
+  // Alignment (per-sentence, gpt-oss-120b, system prompt cached)
+  const aCachedSysPrice = m.alignment.inputPricePerM * (1 - m.alignment.promptCachingDiscount);
+  const aPerSentInput =
+    (m.alignment.systemPromptTokens / 1e6) * aCachedSysPrice +
     (m.alignment.userTokensPerSentence / 1e6) * m.alignment.inputPricePerM;
-  const perSentOutput = (m.alignment.outputTokensPerSentence / 1e6) * m.alignment.outputPricePerM;
+  const aPerSentOutput = (m.alignment.outputTokensPerSentence / 1e6) * m.alignment.outputPricePerM;
+  const aTotal = m.sentencesPerPage * (aPerSentInput + aPerSentOutput);
 
-  const aTotal = m.sentencesPerPage * (perSentInput + perSentOutput);
+  // Idiom detection (per-sentence, gpt-oss-120b, system prompt cached)
+  const dCachedSysPrice = m.idiomDetection.inputPricePerM * (1 - m.idiomDetection.promptCachingDiscount);
+  const dPerSentInput =
+    (m.idiomDetection.systemPromptTokens / 1e6) * dCachedSysPrice +
+    (m.idiomDetection.userTokensPerSentence / 1e6) * m.idiomDetection.inputPricePerM;
+  const dPerSentOutput = (m.idiomDetection.outputTokensPerSentence / 1e6) * m.idiomDetection.outputPricePerM;
+  const dTotal = m.sentencesPerPage * (dPerSentInput + dPerSentOutput);
+
+  // Idiom verification (subset of sentences, gpt-oss-120b, system prompt cached)
+  const vCachedSysPrice = m.idiomVerification.inputPricePerM * (1 - m.idiomVerification.promptCachingDiscount);
+  const vPerSentInput =
+    (m.idiomVerification.systemPromptTokens / 1e6) * vCachedSysPrice +
+    (m.idiomVerification.userTokensPerSentence / 1e6) * m.idiomVerification.inputPricePerM;
+  const vPerSentOutput = (m.idiomVerification.outputTokensPerSentence / 1e6) * m.idiomVerification.outputPricePerM;
+  const vCalls = m.sentencesPerPage * m.idiomVerification.verificationRate;
+  const vTotal = vCalls * (vPerSentInput + vPerSentOutput);
 
   return {
     translation: tInput + tOutput,
     alignment: aTotal,
-    total: tInput + tOutput + aTotal,
+    idiomDetection: dTotal,
+    idiomVerification: vTotal,
+    total: tInput + tOutput + aTotal + dTotal + vTotal,
   };
 }
 
 // ── Tier & scaling config ──────────────────────────────────────────────
 
+type Tier = {
+  name: string;
+  pricePerMonth: number;
+  monthlyPageLimit: number;
+  utilizationRate: number;   // avg fraction of limit actually used
+  readingMinPerPage: number;
+};
+
 const CONFIG = {
-  // Tier definitions
-  tiers: {
-    free: {
+  tiers: [
+    {
       name: 'Free',
       pricePerMonth: 0,
-      pagesPerDay: 3,             // ~12 min reading, enough to try it out
+      monthlyPageLimit: 25,      // ~1.7 hours reading — enough for a few chapters
+      utilizationRate: 0.60,     // free users are less engaged on average
       readingMinPerPage: 4,
     },
-    basic: {
+    {
       name: 'Basic',
       pricePerMonth: 5,
-      pagesPerDay: 15,            // ~1 hour reading
+      monthlyPageLimit: 100,     // ~6.7 hours reading — casual daily reader
+      utilizationRate: 0.70,
       readingMinPerPage: 4,
     },
-    pro: {
+    {
       name: 'Pro',
-      pricePerMonth: 12,
-      pagesPerDay: 50,            // ~3+ hours, effectively unlimited for most
+      pricePerMonth: 14,
+      monthlyPageLimit: 400,     // ~27 hours reading — dedicated learner, ~1 hr/day
+      utilizationRate: 0.70,
       readingMinPerPage: 4,
     },
-  },
+  ] as Tier[],
 
   // User scenarios to model
   scenarios: [
-    { name: 'Launch',       freeUsers: 50,   basicUsers: 5,   proUsers: 2   },
-    { name: 'Growing',      freeUsers: 200,  basicUsers: 30,  proUsers: 10  },
-    { name: 'Established',  freeUsers: 500,  basicUsers: 100, proUsers: 30  },
-    { name: 'Scale',        freeUsers: 2000, basicUsers: 300, proUsers: 100 },
+    { name: 'Launch',       users: [50,   5,   2]   },
+    { name: 'Growing',      users: [200,  30,  10]  },
+    { name: 'Established',  users: [500,  100, 30]  },
+    { name: 'Scale',        users: [2000, 300, 100] },
   ],
 
-  // What % of users are active on any given day
-  dailyActiveRate: 0.4,
-
-  // What % of pages read need new translation (rest already cached)
+  // What % of pages read need new translation (rest already cached from other users)
   pctNewPages: 0.7,
 };
 
@@ -104,62 +175,61 @@ const CONFIG = {
 function calculate(c: typeof CONFIG) {
   const cpp = costPerPage(COST_MODEL);
 
-  const tiers = Object.values(c.tiers);
-
   return c.scenarios.map(scenario => {
-    const userCounts = [scenario.freeUsers, scenario.basicUsers, scenario.proUsers];
-
-    // Per-tier monthly volumes
-    const tierResults = tiers.map((tier, i) => {
-      const users = userCounts[i];
-      const dauUsers = users * c.dailyActiveRate;
-      const pagesPerDayTotal = dauUsers * tier.pagesPerDay * c.pctNewPages;
-      const pagesPerMonth = pagesPerDayTotal * 30;
-      const groqCost = pagesPerMonth * cpp.total;
+    const tierResults = c.tiers.map((tier, i) => {
+      const users = scenario.users[i];
+      const avgNewPagesPerUser = tier.monthlyPageLimit * tier.utilizationRate * c.pctNewPages;
+      const totalNewPages = Math.round(users * avgNewPagesPerUser);
+      const groqCost = totalNewPages * cpp.total;
       const revenue = users * tier.pricePerMonth;
-      const readingMinPerDay = tier.pagesPerDay * tier.readingMinPerPage;
 
       return {
         tierName: tier.name,
         price: tier.pricePerMonth,
         users,
-        dauUsers,
-        pagesPerMonth: Math.round(pagesPerMonth),
+        monthlyLimit: tier.monthlyPageLimit,
+        avgNewPagesPerUser: Math.round(avgNewPagesPerUser),
+        totalNewPages,
         groqCost,
         revenue,
-        readingMinPerDay,
+        costPerUser: avgNewPagesPerUser * cpp.total,
+        marginPerUser: tier.pricePerMonth - avgNewPagesPerUser * cpp.total,
       };
     });
 
-    const totalUsers = userCounts.reduce((a, b) => a + b, 0);
-    const totalPagesPerMonth = tierResults.reduce((a, t) => a + t.pagesPerMonth, 0);
+    const totalUsers = scenario.users.reduce((a, b) => a + b, 0);
+    const totalNewPages = tierResults.reduce((a, t) => a + t.totalNewPages, 0);
     const totalGroqCost = tierResults.reduce((a, t) => a + t.groqCost, 0);
     const totalRevenue = tierResults.reduce((a, t) => a + t.revenue, 0);
-    const vercelCost = COST_MODEL.vercel.proBasePricePerMonth;
-    const totalCost = totalGroqCost + vercelCost;
+    const redisCost = totalNewPages * COST_MODEL.infrastructure.redisCommandsPerPage * COST_MODEL.infrastructure.redisPricePerCommand;
+    const infraCost = COST_MODEL.infrastructure.fixedMonthly + redisCost;
+    const totalCost = totalGroqCost + infraCost;
     const profit = totalRevenue - totalCost;
     const margin = totalRevenue > 0 ? (profit / totalRevenue) * 100 : -Infinity;
 
-    // Rate limit check (peak minute: assume all DAU pages compressed into 1 hour)
-    const totalDAUPages = tierResults.reduce((a, t) => a + t.dauUsers * c.tiers[Object.keys(c.tiers)[tierResults.indexOf(t)] as keyof typeof c.tiers].pagesPerDay * c.pctNewPages, 0);
-    const peakPagesPerMin = totalDAUPages / 60;
-    const peakAlignCallsPerMin = peakPagesPerMin * COST_MODEL.sentencesPerPage;
-    const peakAlignTpm = peakAlignCallsPerMin * (COST_MODEL.alignment.systemPromptTokens + COST_MODEL.alignment.userTokensPerSentence + COST_MODEL.alignment.outputTokensPerSentence);
+    // Rate limit check — peak hour assumes all pages compressed into 1 hour
+    const peakPagesPerMin = totalNewPages / (30 * 60);  // spread across a month of 1-hour peaks
+    const gptOssCallsPerPage = COST_MODEL.sentencesPerPage * 2 + Math.round(COST_MODEL.sentencesPerPage * COST_MODEL.idiomVerification.verificationRate);
+    const peakGptOssRpm = peakPagesPerMin * gptOssCallsPerPage;
+    const rawTokPerPage =
+      COST_MODEL.sentencesPerPage * (COST_MODEL.alignment.systemPromptTokens + COST_MODEL.alignment.userTokensPerSentence + COST_MODEL.alignment.outputTokensPerSentence) +
+      COST_MODEL.sentencesPerPage * (COST_MODEL.idiomDetection.systemPromptTokens + COST_MODEL.idiomDetection.userTokensPerSentence + COST_MODEL.idiomDetection.outputTokensPerSentence) +
+      Math.round(COST_MODEL.sentencesPerPage * COST_MODEL.idiomVerification.verificationRate) * (COST_MODEL.idiomVerification.systemPromptTokens + COST_MODEL.idiomVerification.userTokensPerSentence + COST_MODEL.idiomVerification.outputTokensPerSentence);
+    const peakGptOssTpm = peakPagesPerMin * rawTokPerPage;
 
     return {
       name: scenario.name,
       tierResults,
       totalUsers,
-      totalPagesPerMonth,
+      totalNewPages,
       totalGroqCost,
-      vercelCost,
+      infraCost,
       totalCost,
       totalRevenue,
       profit,
       margin,
-      peakPagesPerMin,
-      peakAlignCallsPerMin,
-      peakAlignTpm,
+      peakGptOssRpm,
+      peakGptOssTpm,
     };
   });
 }
@@ -173,101 +243,110 @@ function usd(n: number): string {
 }
 function pct(used: number, limit: number): string {
   const p = (used / limit) * 100;
-  return p > 80 ? `${p.toFixed(0)}% 🔴` : p > 50 ? `${p.toFixed(0)}% 🟡` : `${p.toFixed(0)}% 🟢`;
+  return p > 80 ? `${p.toFixed(0)}% !!` : p > 50 ? `${p.toFixed(0)}% !` : `${p.toFixed(0)}%`;
 }
 
 function print(c: typeof CONFIG) {
   const cpp = costPerPage(COST_MODEL);
   const results = calculate(c);
 
-  console.log('\n' + '═'.repeat(70));
+  console.log('\n' + '='.repeat(74));
   console.log('  Interlinear Reader — Pricing & Scaling Calculator');
-  console.log('═'.repeat(70));
+  console.log('  Based on measured data: Koch - Het Diner (326 words, 17 sentences/page)');
+  console.log('='.repeat(74));
 
   // Unit economics
-  console.log('\n┌─ Unit Economics ───────────────────────────────────────────────┐');
-  console.log(`│  Cost per page: ${usd(cpp.total)} (translation: ${usd(cpp.translation)}, alignment: ${usd(cpp.alignment)})`);
-  console.log(`│  DAU rate: ${(c.dailyActiveRate * 100).toFixed(0)}%    New page rate: ${(c.pctNewPages * 100).toFixed(0)}%`);
-  console.log('└────────────────────────────────────────────────────────────────┘');
+  console.log('\n+- Unit Economics --------------------------------------------------------+');
+  console.log(`|  Cost per page: ${usd(cpp.total)}`);
+  console.log(`|    Translation:       ${usd(cpp.translation).padStart(7)}  (${((cpp.translation / cpp.total) * 100).toFixed(0)}%)`);
+  console.log(`|    Alignment:         ${usd(cpp.alignment).padStart(7)}  (${((cpp.alignment / cpp.total) * 100).toFixed(0)}%)`);
+  console.log(`|    Idiom detection:   ${usd(cpp.idiomDetection).padStart(7)}  (${((cpp.idiomDetection / cpp.total) * 100).toFixed(0)}%)`);
+  console.log(`|    Idiom verification:${usd(cpp.idiomVerification).padStart(7)}  (${((cpp.idiomVerification / cpp.total) * 100).toFixed(0)}%)`);
+  console.log(`|`);
+  const gptOssCallsPerPage = COST_MODEL.sentencesPerPage * 2 + Math.round(COST_MODEL.sentencesPerPage * COST_MODEL.idiomVerification.verificationRate);
+  console.log(`|  API calls per page: ${gptOssCallsPerPage + 1} (1 translate + ${COST_MODEL.sentencesPerPage} align + ${COST_MODEL.sentencesPerPage} detect + ${Math.round(COST_MODEL.sentencesPerPage * COST_MODEL.idiomVerification.verificationRate)} verify)`);
+  console.log(`|  New page rate: ${(c.pctNewPages * 100).toFixed(0)}% (rest served from cache)`);
+  console.log('+------------------------------------------------------------------------+');
 
   // Tier overview
-  console.log('\n┌─ Tiers ────────────────────────────────────────────────────────┐');
-  for (const tier of Object.values(c.tiers)) {
-    const readingMin = tier.pagesPerDay * tier.readingMinPerPage;
-    const costPerUserMonth = tier.pagesPerDay * c.dailyActiveRate * c.pctNewPages * 30 * cpp.total;
-    const marginPerUser = tier.pricePerMonth - costPerUserMonth;
-    console.log(`│  ${tier.name.padEnd(8)} ${usd(tier.pricePerMonth).padEnd(6)}/mo  ${tier.pagesPerDay} pages/day (~${readingMin} min)  cost: ${usd(costPerUserMonth)}/user/mo  margin: ${tier.pricePerMonth > 0 ? usd(marginPerUser) : 'n/a'}`);
+  console.log('\n+- Tiers ----------------------------------------------------------------+');
+  console.log(`|  ${'Tier'.padEnd(8)} ${'Price'.padEnd(8)} ${'Limit'.padEnd(12)} ${'Reading'.padEnd(10)} ${'Util'.padEnd(6)} ${'Avg cost'.padEnd(12)} ${'Margin'.padEnd(10)}`);
+  console.log('|  ' + '-'.repeat(68));
+  for (const tier of c.tiers) {
+    const readingHrs = (tier.monthlyPageLimit * tier.readingMinPerPage / 60).toFixed(0);
+    const avgNewPages = tier.monthlyPageLimit * tier.utilizationRate * c.pctNewPages;
+    const costPerUser = avgNewPages * cpp.total;
+    const marginPerUser = tier.pricePerMonth - costPerUser;
+    const marginPct = tier.pricePerMonth > 0 ? ((marginPerUser / tier.pricePerMonth) * 100).toFixed(0) + '%' : '';
+    console.log(`|  ${tier.name.padEnd(8)} ${usd(tier.pricePerMonth).padEnd(8)} ${(tier.monthlyPageLimit + ' pg/mo').padEnd(12)} ${('~' + readingHrs + ' hrs').padEnd(10)} ${((tier.utilizationRate * 100).toFixed(0) + '%').padEnd(6)} ${usd(costPerUser).padEnd(12)} ${tier.pricePerMonth > 0 ? usd(marginPerUser) + ' (' + marginPct + ')' : 'n/a (-' + usd(costPerUser) + ')'}`);
   }
-  console.log('└────────────────────────────────────────────────────────────────┘');
+  console.log('+------------------------------------------------------------------------+');
 
   // Scenarios
-  console.log('\n┌─ Scenarios ────────────────────────────────────────────────────┐');
-  console.log('│' + ''.padEnd(68) + '│');
-
-  const header = `│  ${''.padEnd(14)} ${'Free'.padStart(7)} ${'Basic'.padStart(7)} ${'Pro'.padStart(7)}  │ ${'Pages/mo'.padStart(9)} ${'Groq'.padStart(8)} ${'Revenue'.padStart(9)} ${'Profit'.padStart(9)} │`;
+  const tierNames = c.tiers.map(t => t.name);
+  console.log('\n+- Scenarios -------------------------------------------------------------+');
+  console.log('|' + ''.padEnd(72) + '|');
+  const header = `|  ${''.padEnd(14)} ${tierNames.map(n => n.padStart(7)).join(' ')}  | ${'Pages/mo'.padStart(9)} ${'Groq'.padStart(8)} ${'Revenue'.padStart(9)} ${'Profit'.padStart(9)} |`;
   console.log(header);
-  console.log('│  ' + '─'.repeat(66) + '│');
+  console.log('|  ' + '-'.repeat(70) + '|');
 
   for (const r of results) {
-    const t = r.tierResults;
-    const profitColor = r.profit >= 0 ? '' : '';
+    const userStrs = r.tierResults.map(t => String(t.users).padStart(7)).join(' ');
     console.log(
-      `│  ${r.name.padEnd(14)} ${String(t[0].users).padStart(7)} ${String(t[1].users).padStart(7)} ${String(t[2].users).padStart(7)}  │ ${fmt(r.totalPagesPerMonth).padStart(9)} ${usd(r.totalGroqCost).padStart(8)} ${usd(r.totalRevenue).padStart(9)} ${usd(r.profit).padStart(9)} │`
+      `|  ${r.name.padEnd(14)} ${userStrs}  | ${fmt(r.totalNewPages).padStart(9)} ${usd(r.totalGroqCost).padStart(8)} ${usd(r.totalRevenue).padStart(9)} ${usd(r.profit).padStart(9)} |`
     );
   }
 
-  console.log('│' + ''.padEnd(68) + '│');
-  console.log('│  (+ Vercel Pro base: $20/mo fixed)' + ''.padEnd(33) + '│');
-  console.log('└────────────────────────────────────────────────────────────────┘');
+  console.log('|' + ''.padEnd(72) + '|');
+  console.log('+------------------------------------------------------------------------+');
 
   // Detailed per-scenario
   for (const r of results) {
-    console.log(`\n  ┌─ ${r.name} (${fmt(r.totalUsers)} users) ─────────────────────────────────────┐`);
+    console.log(`\n  +- ${r.name} (${fmt(r.totalUsers)} users) ${''.padEnd(48 - r.name.length - fmt(r.totalUsers).length)}+`);
 
     for (const t of r.tierResults) {
       if (t.users === 0) continue;
-      console.log(`  │  ${t.tierName}: ${t.users} users → ${fmt(t.pagesPerMonth)} pages/mo → Groq: ${usd(t.groqCost)}, Rev: ${usd(t.revenue)}`);
+      console.log(`  |  ${t.tierName}: ${t.users} users x ~${t.avgNewPagesPerUser} new pg/mo = ${fmt(t.totalNewPages)} pg -> Groq: ${usd(t.groqCost)}, Rev: ${usd(t.revenue)}`);
     }
 
-    console.log(`  │`);
-    console.log(`  │  Groq:    ${usd(r.totalGroqCost)}`);
-    console.log(`  │  Vercel:  ${usd(r.vercelCost)}`);
-    console.log(`  │  Total:   ${usd(r.totalCost)}`);
-    console.log(`  │  Revenue: ${usd(r.totalRevenue)}`);
+    console.log(`  |`);
+    console.log(`  |  Total:   ${usd(r.totalCost)} (Groq: ${usd(r.totalGroqCost)})`);
+    console.log(`  |  Revenue: ${usd(r.totalRevenue)}`);
     const profitLabel = r.profit >= 0 ? 'Profit' : 'Loss';
-    console.log(`  │  ${profitLabel}:  ${usd(r.profit)} (${r.margin.toFixed(0)}% margin)`);
-    console.log(`  │`);
-    console.log(`  │  Rate limits (peak hour):`);
-    console.log(`  │    Alignment RPM: ${fmt(r.peakAlignCallsPerMin, 0)} / 1,000  ${pct(r.peakAlignCallsPerMin, 1000)}`);
-    console.log(`  │    Alignment TPM: ${fmt(r.peakAlignTpm, 0)} / 250,000  ${pct(r.peakAlignTpm, 250000)}`);
-    console.log(`  └─────────────────────────────────────────────────────────────┘`);
+    console.log(`  |  ${profitLabel}:  ${usd(r.profit)} (${r.margin.toFixed(0)}% margin)`);
+    console.log(`  |`);
+    console.log(`  |  Rate limits (gpt-oss-120b, peak hour):`);
+    console.log(`  |    RPM: ${fmt(r.peakGptOssRpm, 0)} / 1,000  ${pct(r.peakGptOssRpm, 1000)}`);
+    console.log(`  |    TPM: ${fmt(r.peakGptOssTpm, 0)} / 250,000  ${pct(r.peakGptOssTpm, 250000)}`);
+    console.log(`  +----------------------------------------------------------------------+`);
   }
 
   // Break-even analysis
-  console.log('\n┌─ Break-even Analysis ─────────────────────────────────────────┐');
-  const fixedCost = COST_MODEL.vercel.proBasePricePerMonth;
-  const basicTier = c.tiers.basic;
-  const proTier = c.tiers.pro;
-  const basicMarginPerUser = basicTier.pricePerMonth - (basicTier.pagesPerDay * c.dailyActiveRate * c.pctNewPages * 30 * cpp.total);
-  const proMarginPerUser = proTier.pricePerMonth - (proTier.pagesPerDay * c.dailyActiveRate * c.pctNewPages * 30 * cpp.total);
-  const freeCostPerUser = c.tiers.free.pagesPerDay * c.dailyActiveRate * c.pctNewPages * 30 * cpp.total;
+  console.log('\n+- Break-even Analysis ---------------------------------------------------+');
+  const freeTier = c.tiers[0];
+  const freeCostPerUser = freeTier.monthlyPageLimit * freeTier.utilizationRate * c.pctNewPages * cpp.total;
+  console.log(`|  Free user costs: ${usd(freeCostPerUser)}/mo each`);
+  console.log(`|`);
 
-  console.log(`│  Fixed cost: ${usd(fixedCost)}/mo (Vercel Pro)`);
-  console.log(`│`);
-  console.log(`│  Free user costs:     ${usd(freeCostPerUser)}/mo each`);
-  console.log(`│  Basic user margin:   ${usd(basicMarginPerUser)}/mo each`);
-  console.log(`│  Pro user margin:     ${usd(proMarginPerUser)}/mo each`);
-  console.log(`│`);
+  for (let t = 1; t < c.tiers.length; t++) {
+    const tier = c.tiers[t];
+    const avgNewPages = tier.monthlyPageLimit * tier.utilizationRate * c.pctNewPages;
+    const marginPerUser = tier.pricePerMonth - avgNewPages * cpp.total;
+    const freeUsersCovered = Math.floor(marginPerUser / freeCostPerUser);
+    console.log(`|  ${tier.name} margin: ${usd(marginPerUser)}/mo -> covers ${freeUsersCovered} free users each`);
+  }
+  console.log(`|`);
 
-  // How many paying users to cover N free users + fixed costs
   for (const freeCount of [50, 200, 500, 1000]) {
     const freeCost = freeCount * freeCostPerUser;
-    const toCover = fixedCost + freeCost;
-    const basicNeeded = Math.ceil(toCover / basicMarginPerUser);
-    const proNeeded = Math.ceil(toCover / proMarginPerUser);
-    console.log(`│  ${freeCount} free users → need ${basicNeeded} Basic OR ${proNeeded} Pro to break even`);
+    const coverages = c.tiers.slice(1).map(tier => {
+      const avgNewPages = tier.monthlyPageLimit * tier.utilizationRate * c.pctNewPages;
+      const margin = tier.pricePerMonth - avgNewPages * cpp.total;
+      return `${Math.ceil(freeCost / margin)} ${tier.name}`;
+    });
+    console.log(`|  ${String(freeCount).padStart(4)} free users -> need ${coverages.join(' OR ')} to break even`);
   }
-  console.log('└────────────────────────────────────────────────────────────────┘\n');
+  console.log('+------------------------------------------------------------------------+\n');
 }
 
 print(CONFIG);

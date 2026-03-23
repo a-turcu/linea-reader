@@ -61,7 +61,7 @@ Thank you for testing Interlinear Reader! Your feedback will help me build a bet
 
 ## Translation Quota
 
-10. **Did you feel you had enough translated pages per month (200 pages)?**
+10. **Did you feel you had enough translated pages per month (100 pages)?**
     - [ ] Too few — I ran out and wanted more
     - [ ] Just right
     - [ ] More than enough — I didn't come close to the limit
