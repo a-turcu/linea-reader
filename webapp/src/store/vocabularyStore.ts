@@ -36,8 +36,8 @@ interface VocabularyState {
   /** Whether the store has been initialized from IndexedDB */
   initialized: boolean;
 
-  /** New words encountered this session (for word summary badge) */
-  newWordsThisSession: Map<string, VocabEntry>;
+  /** Words looked up this session (for word summary badge) */
+  lookedUpThisSession: Map<string, VocabEntry>;
 
   // Actions
   initialize: () => Promise<void>;
@@ -75,7 +75,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
   sessionPages: new Set(),
   sessionId: typeof crypto !== 'undefined' ? crypto.randomUUID() : Math.random().toString(36),
   initialized: false,
-  newWordsThisSession: new Map(),
+  lookedUpThisSession: new Map(),
 
   initialize: async () => {
     if (get().initialized) return;
@@ -105,7 +105,6 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     const now = Date.now();
     const vocabMap = new Map(state.vocabMap);
     const knownSet = new Set(state.knownSet);
-    const newWordsThisSession = new Map(state.newWordsThisSession);
     const sessionPages = new Set(state.sessionPages);
     sessionPages.add(pageKey);
 
@@ -145,13 +144,12 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
           lastSeen: now,
         };
         vocabMap.set(key, entry);
-        newWordsThisSession.set(key, entry);
       }
 
       dirtyEntries.add(key);
     }
 
-    set({ vocabMap, knownSet, sessionPages, newWordsThisSession });
+    set({ vocabMap, knownSet, sessionPages });
     schedulePersist(get);
   },
 
@@ -200,7 +198,11 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     }
 
     dirtyEntries.add(key);
-    set({ vocabMap, knownSet });
+    // Track looked-up words for the session summary
+    const lookedUpThisSession = new Map(state.lookedUpThisSession);
+    const updatedEntry = vocabMap.get(key)!;
+    lookedUpThisSession.set(key, updatedEntry);
+    set({ vocabMap, knownSet, lookedUpThisSession });
     schedulePersist(get);
   },
 
@@ -261,11 +263,11 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
   },
 
   getNewWordsCount: () => {
-    return get().newWordsThisSession.size;
+    return get().lookedUpThisSession.size;
   },
 
   getNewWordsList: () => {
-    return Array.from(get().newWordsThisSession.values())
+    return Array.from(get().lookedUpThisSession.values())
       .sort((a, b) => b.lastSeen - a.lastSeen)
       .slice(0, 10);
   },
@@ -366,7 +368,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
   resetSession: () => {
     set({
       sessionPages: new Set(),
-      newWordsThisSession: new Map(),
+      lookedUpThisSession: new Map(),
       sessionId: typeof crypto !== 'undefined' ? crypto.randomUUID() : Math.random().toString(36),
     });
   },

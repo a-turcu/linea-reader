@@ -32,13 +32,12 @@ function WordCard({ entry }: { entry: VocabEntry }) {
 }
 
 export default function WordSummaryPanel({ isOpen, onClose }: WordSummaryPanelProps) {
-  const newWordsThisSession = useVocabularyStore(s => s.newWordsThisSession);
-  const newWordsCount = newWordsThisSession.size;
+  const lookedUpThisSession = useVocabularyStore(s => s.lookedUpThisSession);
+  const newWordsCount = lookedUpThisSession.size;
   const newWords = useMemo(() =>
-    Array.from(newWordsThisSession.values())
-      .sort((a, b) => b.lastSeen - a.lastSeen)
-      .slice(0, 10),
-    [newWordsThisSession]
+    Array.from(lookedUpThisSession.values())
+      .sort((a, b) => b.lastSeen - a.lastSeen),
+    [lookedUpThisSession]
   );
 
   const handleBackdropClick = useCallback((e: React.MouseEvent) => {
@@ -61,7 +60,7 @@ export default function WordSummaryPanel({ isOpen, onClose }: WordSummaryPanelPr
         {/* Header */}
         <div className="sticky top-0 bg-base-100 border-b border-base-300 px-4 py-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold">
-            New words ({newWordsCount})
+            Looked up ({newWordsCount})
           </h2>
           <button
             onClick={onClose}
@@ -75,7 +74,7 @@ export default function WordSummaryPanel({ isOpen, onClose }: WordSummaryPanelPr
         <div className="px-4 py-2">
           {newWords.length === 0 ? (
             <p className="text-sm text-base-content/50 py-4 text-center">
-              No new words yet. Keep reading!
+              Click any word while reading to look it up.
             </p>
           ) : (
             newWords.map((entry) => (

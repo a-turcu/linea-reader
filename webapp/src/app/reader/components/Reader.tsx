@@ -1006,7 +1006,7 @@ export default function Reader({ bookId }: ReaderProps) {
   }, [currentPage, pages, translations, book]);
 
   // New words count from vocabulary store
-  const newWordsCount = useVocabularyStore(s => s.newWordsThisSession.size);
+  const newWordsCount = useVocabularyStore(s => s.lookedUpThisSession.size);
 
   // Get flattened sentences for any page index
   const getSentencesForPage = useCallback((pageIndex: number): FlattenedSentence[] => {
