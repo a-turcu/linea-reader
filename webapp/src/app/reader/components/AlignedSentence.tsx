@@ -32,6 +32,9 @@ function AlignedSentence({
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
   const lookedUpWords = useDefinitionStore(s => s.lookedUpWords);
   const getWordOpacity = useVocabularyStore(s => s.getWordOpacity);
+  // Subscribe to lookup count so we re-render when vocabulary knowledge changes.
+  // getWordOpacity is a stable method reference — without this, React.memo prevents re-renders.
+  const _lookupVersion = useVocabularyStore(s => s.lookedUpThisSession.size);
   const { original, t4t, srcTokens, t4tTokens, t4tAlignments } = sentence;
 
   // Extract punctuation from original texts to restore in display

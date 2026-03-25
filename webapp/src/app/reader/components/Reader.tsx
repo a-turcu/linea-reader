@@ -202,8 +202,15 @@ export default function Reader({ bookId }: ReaderProps) {
       useVocabularyStore.getState().syncToServer();
     }, 30_000);
 
+    // Flush dirty vocabulary entries to IndexedDB before tab closes
+    const handleBeforeUnload = () => {
+      useVocabularyStore.getState().persistToDB();
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
     return () => {
       clearInterval(syncInterval);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
       // Final push on unmount
       useVocabularyStore.getState().syncToServer();
     };

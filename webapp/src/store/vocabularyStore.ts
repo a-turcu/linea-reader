@@ -203,7 +203,8 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     const updatedEntry = vocabMap.get(key)!;
     lookedUpThisSession.set(key, updatedEntry);
     set({ vocabMap, knownSet, lookedUpThisSession });
-    schedulePersist(get);
+    // Persist lookups immediately (not debounced) — they're infrequent and must survive refresh
+    get().persistToDB();
   },
 
   recordExpressionEncounter: (expressionText, language, bookId) => {
