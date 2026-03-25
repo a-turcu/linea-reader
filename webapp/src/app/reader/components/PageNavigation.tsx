@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState, useRef } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, BookOpen } from 'lucide-react';
 
 interface PageNavigationProps {
   currentPage: number;
@@ -13,6 +13,12 @@ interface PageNavigationProps {
     onMouseEnter: () => void;
     onMouseLeave: () => void;
   };
+  /** Vocabulary coverage 0-1, null if not yet calculated */
+  coverage?: number | null;
+  /** Count of new words encountered this session */
+  newWordsCount?: number;
+  /** Callback when word summary badge is clicked */
+  onNewWordsClick?: () => void;
 }
 
 export default function PageNavigation({
@@ -22,6 +28,9 @@ export default function PageNavigation({
   disabled = false,
   visible,
   barProps,
+  coverage,
+  newWordsCount = 0,
+  onNewWordsClick,
 }: PageNavigationProps) {
   const [jumpInput, setJumpInput] = useState('');
   const [showJumpInput, setShowJumpInput] = useState(false);
@@ -87,6 +96,14 @@ export default function PageNavigation({
         transition-all duration-300 ease-in-out
         ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'}`}
     >
+      {/* Coverage indicator (left) */}
+      <span
+        className="text-xs text-base-content/60 tabular-nums whitespace-nowrap min-w-[3.5rem]"
+        title="Approximate vocabulary coverage on this page"
+      >
+        {coverage != null && coverage > 0 ? `~${Math.round(coverage * 100)}%` : ''}
+      </span>
+
       {/* Previous */}
       <button
         onClick={handlePrev}
@@ -149,6 +166,18 @@ export default function PageNavigation({
       >
         <ChevronRight className="w-5 h-5" />
       </button>
+
+      {/* New words badge (right) */}
+      {newWordsCount > 0 && (
+        <button
+          onClick={onNewWordsClick}
+          className="badge badge-primary badge-sm gap-1 cursor-pointer hover:badge-secondary transition-colors"
+          title={`${newWordsCount} new word${newWordsCount === 1 ? '' : 's'} this session`}
+        >
+          <BookOpen className="w-3 h-3" />
+          {newWordsCount}
+        </button>
+      )}
     </nav>
   );
 }

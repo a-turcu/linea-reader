@@ -1,7 +1,7 @@
 'use server'
 
 import { db } from './drizzle'
-import { books, userBooks, defaultBooks, dismissedDefaultBooks, subscriptions, usageLogs, userPreferences } from './schema'
+import { books, userBooks, defaultBooks, dismissedDefaultBooks, subscriptions, usageLogs, userPreferences, wordEncounters } from './schema'
 import { eq, and, sql } from 'drizzle-orm'
 import { createClient } from '@/lib/supabase/server'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
@@ -441,4 +441,93 @@ export async function updateUserPreference(key: 'readerTutorialSeen', value: boo
       target: userPreferences.userId,
       set: { [key]: value, updatedAt: new Date() },
     })
+}
+
+// ─── Vocabulary Sync ───────────────────────────────────────────────
+
+interface VocabSyncEntry {
+  surfaceForm: string
+  language: string
+  lemma?: string
+  type: 'word' | 'expression'
+  encounterCount: number
+  lookupCount: number
+  bookIds: string[]
+  firstSeen: number  // timestamp ms
+  lastSeen: number
+  lastLookup?: number
+  lastContext?: string
+}
+
+/**
+ * Push local vocabulary to server. Uses ON CONFLICT to merge:
+ * - encounter/lookup counts take MAX (monotonically increasing)
+ * - bookIds union
+ * - timestamps take min for firstSeen, max for lastSeen/lastLookup
+ */
+export async function syncVocabularyToServer(entries: VocabSyncEntry[]) {
+  const user = await getAuthenticatedUser()
+  if (entries.length === 0) return
+
+  // Batch upsert in chunks of 100
+  const CHUNK_SIZE = 100
+  for (let i = 0; i < entries.length; i += CHUNK_SIZE) {
+    const chunk = entries.slice(i, i + CHUNK_SIZE)
+    const values = chunk.map(e => ({
+      userId: user.id,
+      surfaceForm: e.surfaceForm,
+      language: e.language,
+      lemma: e.lemma ?? null,
+      type: e.type,
+      encounterCount: e.encounterCount,
+      lookupCount: e.lookupCount,
+      bookIds: e.bookIds,
+      firstSeen: new Date(e.firstSeen),
+      lastSeen: new Date(e.lastSeen),
+      lastLookup: e.lastLookup ? new Date(e.lastLookup) : null,
+      lastContext: e.lastContext ?? null,
+    }))
+
+    await db.insert(wordEncounters)
+      .values(values)
+      .onConflictDoUpdate({
+        target: [wordEncounters.userId, wordEncounters.surfaceForm, wordEncounters.language],
+        set: {
+          encounterCount: sql`GREATEST(${wordEncounters.encounterCount}, EXCLUDED.encounter_count)`,
+          lookupCount: sql`GREATEST(${wordEncounters.lookupCount}, EXCLUDED.lookup_count)`,
+          bookIds: sql`(SELECT ARRAY(SELECT DISTINCT unnest(${wordEncounters.bookIds} || EXCLUDED.book_ids)))`,
+          lemma: sql`COALESCE(EXCLUDED.lemma, ${wordEncounters.lemma})`,
+          firstSeen: sql`LEAST(${wordEncounters.firstSeen}, EXCLUDED.first_seen)`,
+          lastSeen: sql`GREATEST(${wordEncounters.lastSeen}, EXCLUDED.last_seen)`,
+          lastLookup: sql`GREATEST(${wordEncounters.lastLookup}, EXCLUDED.last_lookup)`,
+          lastContext: sql`COALESCE(EXCLUDED.last_context, ${wordEncounters.lastContext})`,
+        },
+      })
+  }
+}
+
+/**
+ * Pull server vocabulary for merge into local IndexedDB.
+ * Returns all vocabulary entries for the authenticated user.
+ */
+export async function syncVocabularyFromServer(): Promise<VocabSyncEntry[]> {
+  const user = await getAuthenticatedUser()
+
+  const rows = await db.select()
+    .from(wordEncounters)
+    .where(eq(wordEncounters.userId, user.id))
+
+  return rows.map(row => ({
+    surfaceForm: row.surfaceForm,
+    language: row.language,
+    lemma: row.lemma ?? undefined,
+    type: row.type as 'word' | 'expression',
+    encounterCount: row.encounterCount,
+    lookupCount: row.lookupCount,
+    bookIds: row.bookIds,
+    firstSeen: row.firstSeen.getTime(),
+    lastSeen: row.lastSeen.getTime(),
+    lastLookup: row.lastLookup?.getTime(),
+    lastContext: row.lastContext ?? undefined,
+  }))
 }

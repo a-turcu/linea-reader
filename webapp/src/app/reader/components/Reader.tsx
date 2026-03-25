@@ -22,11 +22,13 @@ import TranslationModal from './TranslationModal';
 import TranslationProgress from './TranslationProgress';
 import ReaderTutorial from './ReaderTutorial';
 import DefinitionPanel from './DefinitionPanel';
+import WordSummaryPanel from './WordSummaryPanel';
 import { useAutoHide } from '../hooks/useAutoHide';
 import { useFullscreen } from '../hooks/useFullscreen';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { useDefinitionStore } from '@/store/definitionStore';
+import { useVocabularyStore } from '@/store/vocabularyStore';
 
 interface ReaderProps {
   bookId: string;
@@ -101,6 +103,9 @@ export default function Reader({ bookId }: ReaderProps) {
     phase: 'downloading' | 'uploading';
     detail?: string;
   } | null>(null);
+
+  // Word summary panel
+  const [isWordSummaryOpen, setIsWordSummaryOpen] = useState(false);
 
   // Track which pages are currently being translated (to prevent duplicate requests)
   const translatingPagesRef = useRef<Set<number>>(new Set());
@@ -184,6 +189,25 @@ export default function Reader({ bookId }: ReaderProps) {
       return () => clearTimeout(timer);
     }
   }, [readerTutorialSeen, isLoading, book, startReaderTutorial]);
+
+  // Initialize vocabulary store on mount and sync from server
+  useEffect(() => {
+    const vocabStore = useVocabularyStore.getState();
+    vocabStore.initialize().then(() => {
+      vocabStore.syncFromServer();
+    });
+
+    // Push to server every 30 seconds while reading
+    const syncInterval = setInterval(() => {
+      useVocabularyStore.getState().syncToServer();
+    }, 30_000);
+
+    return () => {
+      clearInterval(syncInterval);
+      // Final push on unmount
+      useVocabularyStore.getState().syncToServer();
+    };
+  }, []);
 
   // Load book data (downloads content from cloud if not cached locally)
   useEffect(() => {
@@ -893,7 +917,45 @@ export default function Reader({ bookId }: ReaderProps) {
       pageIndex: currentPage,
       hasTranslation,
     });
-  }, [currentPage, book, bookId, pages.length, isLoading, pageTranslationStates]);
+
+    // Record vocabulary encounters for source tokens on this page
+    if (hasTranslation) {
+      const range = getParagraphsForPage(pages, currentPage);
+      if (range) {
+        const allTokens: string[] = [];
+        for (let i = range.start; i < range.end; i++) {
+          const trans = translations.get(i);
+          if (trans?.sentences) {
+            for (const sentence of trans.sentences) {
+              allTokens.push(...sentence.srcTokens);
+            }
+            // Record expression encounters from alignment data
+            for (const sentence of trans.sentences) {
+              if (sentence.t4tAlignments) {
+                const seenGroupIds = new Set<number>();
+                for (const group of sentence.t4tAlignments) {
+                  if (group?.isIdiom && !seenGroupIds.has(group.groupId)) {
+                    seenGroupIds.add(group.groupId);
+                    const expressionText = group.sourceWords
+                      .map(idx => sentence.srcTokens[idx])
+                      .join(' ');
+                    useVocabularyStore.getState().recordExpressionEncounter(
+                      expressionText, book.sourceLanguage, bookId
+                    );
+                  }
+                }
+              }
+            }
+          }
+        }
+        if (allTokens.length > 0) {
+          useVocabularyStore.getState().recordPageEncounters(
+            allTokens, book.sourceLanguage, bookId, currentPage
+          );
+        }
+      }
+    }
+  }, [currentPage, book, bookId, pages.length, isLoading, pageTranslationStates, pages, translations]);
 
   // Check if current page needs translation
   const currentPageNeedsTranslation = useMemo(() => {
@@ -922,6 +984,29 @@ export default function Reader({ bookId }: ReaderProps) {
 
     return state === 'untranslated' || state === 'partial' || !state;
   }, [currentPage, pageTranslationStates, pages, translations]);
+
+  // Vocabulary coverage for the current page
+  const pageCoverage = useMemo(() => {
+    if (!book || pages.length === 0) return null;
+    const range = getParagraphsForPage(pages, currentPage);
+    if (!range) return null;
+
+    const allTokens: string[] = [];
+    for (let i = range.start; i < range.end; i++) {
+      const trans = translations.get(i);
+      if (trans?.sentences) {
+        for (const sentence of trans.sentences) {
+          allTokens.push(...sentence.srcTokens);
+        }
+      }
+    }
+    if (allTokens.length === 0) return null;
+
+    return useVocabularyStore.getState().getPageCoverage(allTokens, book.sourceLanguage);
+  }, [currentPage, pages, translations, book]);
+
+  // New words count from vocabulary store
+  const newWordsCount = useVocabularyStore(s => s.getNewWordsCount());
 
   // Get flattened sentences for any page index
   const getSentencesForPage = useCallback((pageIndex: number): FlattenedSentence[] => {
@@ -1233,6 +1318,9 @@ export default function Reader({ bookId }: ReaderProps) {
         disabled={false}
         visible={effectiveBottomVisible}
         barProps={bottomBarProps}
+        coverage={pageCoverage}
+        newWordsCount={newWordsCount}
+        onNewWordsClick={() => setIsWordSummaryOpen(true)}
       />
 
       {/* Translation modal */}
@@ -1247,6 +1335,12 @@ export default function Reader({ bookId }: ReaderProps) {
 
       {/* Definition panel */}
       <DefinitionPanel />
+
+      {/* Word summary panel */}
+      <WordSummaryPanel
+        isOpen={isWordSummaryOpen}
+        onClose={() => setIsWordSummaryOpen(false)}
+      />
     </div>
   );
 }

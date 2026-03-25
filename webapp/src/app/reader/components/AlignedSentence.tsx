@@ -10,6 +10,7 @@ import {
   getHighlightClass,
   HighlightIntensity
 } from '@/lib/alignmentUtils';
+import { useVocabularyStore } from '@/store/vocabularyStore';
 
 interface AlignedSentenceProps {
   sentence: SentenceTranslation;
@@ -30,6 +31,7 @@ function AlignedSentence({
 }: AlignedSentenceProps) {
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
   const lookedUpWords = useDefinitionStore(s => s.lookedUpWords);
+  const getWordOpacity = useVocabularyStore(s => s.getWordOpacity);
   const { original, t4t, srcTokens, t4tTokens, t4tAlignments } = sentence;
 
   // Extract punctuation from original texts to restore in display
@@ -165,6 +167,26 @@ function AlignedSentence({
     return found?.punct || '';
   };
 
+  // Compute opacity for a translation-side token based on aligned source word knowledge.
+  // For idiom groups, use the expression text as the lookup key.
+  // Returns 1.0 (no fading) if no alignment data or no sourceLang.
+  const getTranslationTokenOpacity = useCallback((tgtIdx: number): number => {
+    if (!sourceLang || !t4tAlignments) return 1.0;
+    const group = alignmentByTargetIdx.get(tgtIdx);
+    if (!group) return 1.0;
+
+    if (group.isIdiom) {
+      // Expression: check expression-level knowledge
+      const expressionText = group.sourceWords.map(i => srcTokens[i]).join(' ');
+      return getWordOpacity(expressionText, sourceLang);
+    }
+
+    // Single word: use the first aligned source word's knowledge
+    const srcIdx = group.sourceWords[0];
+    if (srcIdx === undefined) return 1.0;
+    return getWordOpacity(srcTokens[srcIdx], sourceLang);
+  }, [alignmentByTargetIdx, srcTokens, sourceLang, t4tAlignments, getWordOpacity]);
+
   if (side === 'original') {
     return (
       <span className="inline">
@@ -262,11 +284,13 @@ function AlignedSentence({
         const hasAlignment = alignmentByTargetIdx.has(idx);
         // Grey hover for words with no alignment, normal hover for aligned words
         const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-base-content/10 rounded-sm';
+        const opacity = getTranslationTokenOpacity(idx);
         return (
           <span key={idx}>
             {punctBefore}
             <span
-              className={`cursor-pointer ${highlightClass || hoverClass}`}
+              className={`cursor-pointer transition-opacity duration-500 ease-in-out ${highlightClass || hoverClass}`}
+              style={opacity < 1 ? { opacity } : undefined}
               onMouseEnter={() => setTargetHover(paragraphIdx, sentenceIdx, idx)}
               onMouseLeave={() => setTargetHover(paragraphIdx, sentenceIdx, null)}
             >

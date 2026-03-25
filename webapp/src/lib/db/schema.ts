@@ -1,4 +1,5 @@
 import { pgTable, uuid, text, integer, real, timestamp, boolean, primaryKey } from 'drizzle-orm/pg-core'
+import { sql, type InferSelectModel } from 'drizzle-orm'
 
 // Book metadata — shared/deduped across users by hash
 export const books = pgTable('books', {
@@ -80,6 +81,24 @@ export const defaultBooks = pgTable('default_books', {
   targetLanguage: text('target_language').notNull().default('en'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
+
+// Per-user vocabulary tracking — synced bidirectionally with IndexedDB
+export const wordEncounters = pgTable('word_encounters', {
+  userId: uuid('user_id').notNull(),
+  surfaceForm: text('surface_form').notNull(),
+  language: text('language').notNull(),
+  lemma: text('lemma'),
+  type: text('type').notNull().default('word'), // 'word' | 'expression'
+  encounterCount: integer('encounter_count').notNull().default(0),
+  lookupCount: integer('lookup_count').notNull().default(0),
+  bookIds: text('book_ids').array().notNull().default(sql`'{}'`),
+  firstSeen: timestamp('first_seen', { withTimezone: true }).notNull(),
+  lastSeen: timestamp('last_seen', { withTimezone: true }).notNull(),
+  lastLookup: timestamp('last_lookup', { withTimezone: true }),
+  lastContext: text('last_context'),
+}, (table) => [
+  primaryKey({ columns: [table.userId, table.surfaceForm, table.language] }),
+])
 
 // Track which default books a user has dismissed (so they don't reappear)
 export const dismissedDefaultBooks = pgTable('dismissed_default_books', {
