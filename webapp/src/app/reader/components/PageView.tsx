@@ -104,6 +104,7 @@ export default function PageView({
                       key={flatSentence.globalIdx}
                       flatSentence={flatSentence}
                       blurred={translationHidden}
+                      sourceLang={sourceLang}
                     />
                   ))}
                 </p>
@@ -176,9 +177,11 @@ const OriginalContent = React.memo(function OriginalContent({
 const TranslationContent = React.memo(function TranslationContent({
   flatSentence,
   blurred,
+  sourceLang,
 }: {
   flatSentence: FlattenedSentence;
   blurred: boolean;
+  sourceLang?: string;
 }) {
   const { globalIdx, paragraphIdx, localSentenceIdx, sentence } = flatSentence;
 
@@ -198,6 +201,7 @@ const TranslationContent = React.memo(function TranslationContent({
         sentenceIdx={localSentenceIdx}
         side="translation"
         blurred={blurred}
+        sourceLang={sourceLang}
       />{' '}
     </span>
   );
