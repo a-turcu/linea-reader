@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { X } from 'lucide-react';
 import { useVocabularyStore } from '@/store/vocabularyStore';
 import type { VocabEntry } from '@/types/vocabulary';
@@ -32,8 +32,14 @@ function WordCard({ entry }: { entry: VocabEntry }) {
 }
 
 export default function WordSummaryPanel({ isOpen, onClose }: WordSummaryPanelProps) {
-  const newWords = useVocabularyStore(s => s.getNewWordsList());
-  const newWordsCount = useVocabularyStore(s => s.getNewWordsCount());
+  const newWordsThisSession = useVocabularyStore(s => s.newWordsThisSession);
+  const newWordsCount = newWordsThisSession.size;
+  const newWords = useMemo(() =>
+    Array.from(newWordsThisSession.values())
+      .sort((a, b) => b.lastSeen - a.lastSeen)
+      .slice(0, 10),
+    [newWordsThisSession]
+  );
 
   const handleBackdropClick = useCallback((e: React.MouseEvent) => {
     if (e.target === e.currentTarget) onClose();

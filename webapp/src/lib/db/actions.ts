@@ -471,38 +471,48 @@ export async function syncVocabularyToServer(entries: VocabSyncEntry[]) {
 
   // Batch upsert in chunks of 100
   const CHUNK_SIZE = 100
-  for (let i = 0; i < entries.length; i += CHUNK_SIZE) {
-    const chunk = entries.slice(i, i + CHUNK_SIZE)
-    const values = chunk.map(e => ({
-      userId: user.id,
-      surfaceForm: e.surfaceForm,
-      language: e.language,
-      lemma: e.lemma ?? null,
-      type: e.type,
-      encounterCount: e.encounterCount,
-      lookupCount: e.lookupCount,
-      bookIds: e.bookIds,
-      firstSeen: new Date(e.firstSeen),
-      lastSeen: new Date(e.lastSeen),
-      lastLookup: e.lastLookup ? new Date(e.lastLookup) : null,
-      lastContext: e.lastContext ?? null,
-    }))
+  try {
+    for (let i = 0; i < entries.length; i += CHUNK_SIZE) {
+      const chunk = entries.slice(i, i + CHUNK_SIZE)
+      const values = chunk.map(e => ({
+        userId: user.id,
+        surfaceForm: e.surfaceForm,
+        language: e.language,
+        lemma: e.lemma ?? null,
+        type: e.type,
+        encounterCount: e.encounterCount,
+        lookupCount: e.lookupCount,
+        bookIds: e.bookIds,
+        firstSeen: new Date(e.firstSeen),
+        lastSeen: new Date(e.lastSeen),
+        lastLookup: e.lastLookup ? new Date(e.lastLookup) : null,
+        lastContext: e.lastContext ?? null,
+      }))
 
-    await db.insert(wordEncounters)
-      .values(values)
-      .onConflictDoUpdate({
-        target: [wordEncounters.userId, wordEncounters.surfaceForm, wordEncounters.language],
-        set: {
-          encounterCount: sql`GREATEST(${wordEncounters.encounterCount}, EXCLUDED.encounter_count)`,
-          lookupCount: sql`GREATEST(${wordEncounters.lookupCount}, EXCLUDED.lookup_count)`,
-          bookIds: sql`(SELECT ARRAY(SELECT DISTINCT unnest(${wordEncounters.bookIds} || EXCLUDED.book_ids)))`,
-          lemma: sql`COALESCE(EXCLUDED.lemma, ${wordEncounters.lemma})`,
-          firstSeen: sql`LEAST(${wordEncounters.firstSeen}, EXCLUDED.first_seen)`,
-          lastSeen: sql`GREATEST(${wordEncounters.lastSeen}, EXCLUDED.last_seen)`,
-          lastLookup: sql`GREATEST(${wordEncounters.lastLookup}, EXCLUDED.last_lookup)`,
-          lastContext: sql`COALESCE(EXCLUDED.last_context, ${wordEncounters.lastContext})`,
-        },
-      })
+      await db.insert(wordEncounters)
+        .values(values)
+        .onConflictDoUpdate({
+          target: [wordEncounters.userId, wordEncounters.surfaceForm, wordEncounters.language],
+          set: {
+            encounterCount: sql`GREATEST(${wordEncounters.encounterCount}, EXCLUDED.encounter_count)`,
+            lookupCount: sql`GREATEST(${wordEncounters.lookupCount}, EXCLUDED.lookup_count)`,
+            bookIds: sql`(SELECT ARRAY(SELECT DISTINCT unnest(${wordEncounters.bookIds} || EXCLUDED.book_ids)))`,
+            lemma: sql`COALESCE(EXCLUDED.lemma, ${wordEncounters.lemma})`,
+            firstSeen: sql`LEAST(${wordEncounters.firstSeen}, EXCLUDED.first_seen)`,
+            lastSeen: sql`GREATEST(${wordEncounters.lastSeen}, EXCLUDED.last_seen)`,
+            lastLookup: sql`GREATEST(${wordEncounters.lastLookup}, EXCLUDED.last_lookup)`,
+            lastContext: sql`COALESCE(EXCLUDED.last_context, ${wordEncounters.lastContext})`,
+          },
+        })
+    }
+  } catch (err: unknown) {
+    // Table may not exist yet if migration hasn't been run
+    const msg = err instanceof Error ? err.message : String(err)
+    if (msg.includes('does not exist')) {
+      console.warn('[Vocabulary] word_encounters table not found — run migration 0005')
+      return
+    }
+    throw err
   }
 }
 
@@ -513,9 +523,20 @@ export async function syncVocabularyToServer(entries: VocabSyncEntry[]) {
 export async function syncVocabularyFromServer(): Promise<VocabSyncEntry[]> {
   const user = await getAuthenticatedUser()
 
-  const rows = await db.select()
-    .from(wordEncounters)
-    .where(eq(wordEncounters.userId, user.id))
+  let rows
+  try {
+    rows = await db.select()
+      .from(wordEncounters)
+      .where(eq(wordEncounters.userId, user.id))
+  } catch (err: unknown) {
+    // Table may not exist yet if migration hasn't been run
+    const msg = err instanceof Error ? err.message : String(err)
+    if (msg.includes('does not exist')) {
+      console.warn('[Vocabulary] word_encounters table not found — run migration 0005')
+      return []
+    }
+    throw err
+  }
 
   return rows.map(row => ({
     surfaceForm: row.surfaceForm,
