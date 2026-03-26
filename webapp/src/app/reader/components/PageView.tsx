@@ -4,6 +4,7 @@ import React from 'react';
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
+import { useHoverStore } from '@/store/hoverStore';
 import AlignedSentence from './AlignedSentence';
 import ShimmerLines from './ShimmerLines';
 
@@ -151,6 +152,10 @@ const OriginalContent = React.memo(function OriginalContent({
   sourceLang?: string;
 }) {
   const { globalIdx, paragraphIdx, localSentenceIdx, sentence, originalText } = flatSentence;
+  const key = `${paragraphIdx}-${localSentenceIdx}`;
+  const isActiveSentence = useHoverStore(s =>
+    s.hoveredSource?.key === key || s.hoveredTarget?.key === key
+  );
 
   if (!sentence) {
     return (
@@ -160,8 +165,12 @@ const OriginalContent = React.memo(function OriginalContent({
     );
   }
 
+  const tintClass = isActiveSentence
+    ? 'bg-base-content/[0.06] rounded-sm'
+    : '';
+
   return (
-    <span data-sentence-idx={globalIdx}>
+    <span data-sentence-idx={globalIdx} className={`transition-colors duration-150 ${tintClass}`}>
       <AlignedSentence
         sentence={sentence}
         paragraphIdx={paragraphIdx}
@@ -184,6 +193,10 @@ const TranslationContent = React.memo(function TranslationContent({
   sourceLang?: string;
 }) {
   const { globalIdx, paragraphIdx, localSentenceIdx, sentence } = flatSentence;
+  const key = `${paragraphIdx}-${localSentenceIdx}`;
+  const isActiveSentence = useHoverStore(s =>
+    s.hoveredSource?.key === key || s.hoveredTarget?.key === key
+  );
 
   if (!sentence) {
     return (
@@ -193,8 +206,12 @@ const TranslationContent = React.memo(function TranslationContent({
     );
   }
 
+  const tintClass = isActiveSentence
+    ? 'bg-base-content/[0.06] rounded-sm'
+    : '';
+
   return (
-    <span data-sentence-idx={globalIdx}>
+    <span data-sentence-idx={globalIdx} className={`transition-colors duration-150 ${tintClass}`}>
       <AlignedSentence
         sentence={sentence}
         paragraphIdx={paragraphIdx}
