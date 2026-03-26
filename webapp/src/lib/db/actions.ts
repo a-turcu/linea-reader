@@ -246,6 +246,7 @@ export async function deleteAccount() {
   await db.delete(userPreferences).where(eq(userPreferences.userId, user.id))
   await db.delete(subscriptions).where(eq(subscriptions.userId, user.id))
   await db.delete(usageLogs).where(eq(usageLogs.userId, user.id))
+  await db.delete(wordEncounters).where(eq(wordEncounters.userId, user.id))
 
   // Sign out before deleting auth record
   await supabase.auth.signOut()

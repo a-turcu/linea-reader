@@ -36,10 +36,11 @@ function exportToCSV(entries: VocabEntry[]): void {
 }
 
 function exportToAnki(entries: VocabEntry[]): void {
-  // Anki TSV: front\tback format
-  const rows = entries.map(e => {
+  // Anki TSV: front\tback format — only export words with context (i.e. looked-up words)
+  const withContext = entries.filter(e => e.lastContext);
+  const rows = withContext.map(e => {
     const front = e.surfaceForm + (e.lemma && e.lemma !== e.surfaceForm ? ` (${e.lemma})` : '');
-    const back = e.lastContext || '';
+    const back = e.lastContext!;
     return `${front}\t${back}`;
   }).join('\n');
 

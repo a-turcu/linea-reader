@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon, FiSearch } from 'react-icons/fi';
+import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon, FiSearch, FiBook } from 'react-icons/fi';
 import { useSettingsStore, SUPPORTED_LANGUAGES } from '@/store/settingsStore';
 import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
@@ -744,6 +744,13 @@ function LibraryContent() {
             Import
           </button>
           <ThemeToggle />
+          <button
+            className="btn btn-ghost btn-sm hover:bg-base-content/15"
+            onClick={() => router.push('/vocabulary')}
+            title="Vocabulary"
+          >
+            <FiBook className="w-4 h-4" />
+          </button>
           <button
             className="btn btn-ghost btn-sm hover:bg-base-content/15"
             onClick={() => router.push('/settings')}
