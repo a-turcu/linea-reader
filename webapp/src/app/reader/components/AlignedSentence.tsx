@@ -11,6 +11,7 @@ import {
   HighlightIntensity
 } from '@/lib/alignmentUtils';
 import { useVocabularyStore } from '@/store/vocabularyStore';
+import { useHoverSignal } from '@/app/reader/hooks/useHoverSignal';
 
 interface AlignedSentenceProps {
   sentence: SentenceTranslation;
@@ -32,9 +33,12 @@ function AlignedSentence({
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
   const lookedUpWords = useDefinitionStore(s => s.lookedUpWords);
   const getWordOpacity = useVocabularyStore(s => s.getWordOpacity);
+  const retentionCache = useVocabularyStore(s => s.retentionCache);
+  const pageUnknownRatio = useVocabularyStore(s => s.pageUnknownRatio);
   // Subscribe to lookup count so we re-render when vocabulary knowledge changes.
   // getWordOpacity is a stable method reference — without this, React.memo prevents re-renders.
   const _lookupVersion = useVocabularyStore(s => s.lookedUpThisSession.size);
+  const { onMouseEnter: onHoverEnter, onMouseLeave: onHoverLeave, suppressHover } = useHoverSignal(sourceLang);
   const { original, t4t, srcTokens, t4tTokens, t4tAlignments } = sentence;
 
   // Extract punctuation from original texts to restore in display
@@ -203,19 +207,28 @@ function AlignedSentence({
           const hasAlignment = alignmentBySourceIdx.has(idx);
           // Grey hover for words with no alignment, normal hover for aligned words
           const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-base-content/10 rounded-sm';
-          const isLookedUp = lookedUpWords.some(
-            l => l.paragraphIdx === paragraphIdx && l.sentenceIdx === sentenceIdx && l.tokenIndices.includes(idx)
-          );
-          const lookedUpClass = isLookedUp ? 'underline decoration-dotted decoration-2 decoration-primary underline-offset-4' : '';
+          // Unknown word tint: faint warm background on source words with R < 0.2
+          // Disabled when >80% of page words are unknown (degenerate case)
+          const tokenKey = `${token.toLowerCase()}_${sourceLang}`;
+          const tokenR = retentionCache.get(tokenKey);
+          const isUnknown = tokenR !== undefined ? tokenR < 0.2 : !retentionCache.has(tokenKey);
+          const unknownTintClass = (isUnknown && pageUnknownRatio <= 0.8) ? 'bg-warning/10 rounded-sm' : '';
           return (
             <span key={idx}>
               {punctBefore}
               <span
-                className={`cursor-pointer ${lookedUpClass} ${highlightClass || hoverClass}`}
-                onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, idx)}
-                onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
+                className={`cursor-pointer ${unknownTintClass} ${highlightClass || hoverClass}`}
+                onMouseEnter={() => {
+                  setSourceHover(paragraphIdx, sentenceIdx, idx);
+                  onHoverEnter(token);
+                }}
+                onMouseLeave={() => {
+                  setSourceHover(paragraphIdx, sentenceIdx, null);
+                  onHoverLeave();
+                }}
                 onClick={() => {
                   if (!sourceLang) return;
+                  suppressHover();
                   const group = alignmentBySourceIdx.get(idx);
 
                   const sourceText = group?.isIdiom
