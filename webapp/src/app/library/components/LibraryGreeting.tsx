@@ -89,7 +89,7 @@ export default function LibraryGreeting() {
   const visibleAfter = charIndex > beforeLen + nameLen ? visibleText.slice(beforeLen + nameLen) : '';
 
   return (
-    <p className="text-base-content/60 text-lg font-medium mb-4" style={{ fontFamily: 'var(--font-sora), sans-serif' }}>
+    <p className="text-base-content/60 text-lg font-medium mb-4" style={{ fontFamily: 'var(--font-literata), Georgia, serif' }}>
       {visibleBefore}
       {visibleName && <span className="text-primary">{visibleName}</span>}
       {visibleAfter}
