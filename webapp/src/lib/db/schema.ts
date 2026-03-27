@@ -33,6 +33,7 @@ export const userPreferences = pgTable('user_preferences', {
   userId: uuid('user_id').primaryKey(),
   welcomeModalSeen: boolean('welcome_modal_seen').default(false).notNull(),
   readerTutorialSeen: boolean('reader_tutorial_seen').default(false).notNull(),
+  role: text('role').default('user').notNull(), // 'user' | 'dev'
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })

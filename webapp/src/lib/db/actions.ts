@@ -444,6 +444,30 @@ export async function updateUserPreference(key: 'readerTutorialSeen', value: boo
     })
 }
 
+/**
+ * Get user role ('user' | 'dev'). Returns 'user' if no preferences row exists.
+ */
+export async function getUserRole(): Promise<string> {
+  const user = await getAuthenticatedUser()
+  const [prefs] = await db.select({ role: userPreferences.role })
+    .from(userPreferences)
+    .where(eq(userPreferences.userId, user.id))
+  return prefs?.role ?? 'user'
+}
+
+/**
+ * Reset all vocabulary data for the current user (dev-only).
+ * Deletes all word_encounters rows from the server database.
+ */
+export async function resetVocabulary() {
+  const user = await getAuthenticatedUser()
+  const role = await getUserRole()
+  if (role !== 'dev') throw new Error('Unauthorized: dev role required')
+
+  await db.delete(wordEncounters).where(eq(wordEncounters.userId, user.id))
+  return { success: true }
+}
+
 // ─── Vocabulary Sync ───────────────────────────────────────────────
 
 interface VocabSyncEntry {
