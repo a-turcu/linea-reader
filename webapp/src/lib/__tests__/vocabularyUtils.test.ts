@@ -1,10 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   estimateKnowledgeState,
-  getOpacity,
   calculateCoverage,
   computeRetention,
-  getRetentionOpacity,
   getRetentionState,
   aggregateTimestamps,
 } from '../vocabularyUtils'
@@ -106,20 +104,6 @@ describe('estimateKnowledgeState', () => {
       encounterCount: 20,
       bookIds: ['a'],
     }))).toBe('known')
-  })
-})
-
-describe('getOpacity', () => {
-  it('returns 1.0 for unknown words', () => {
-    expect(getOpacity('unknown')).toBe(1.0)
-  })
-
-  it('returns 0.75 for learning words', () => {
-    expect(getOpacity('learning')).toBe(0.75)
-  })
-
-  it('returns 0.5 for known words', () => {
-    expect(getOpacity('known')).toBe(0.5)
   })
 })
 
@@ -408,25 +392,6 @@ describe('computeRetention — negative signals', () => {
     // penalty = 2*1.0 + 2*0.5 = 3.0 → 30% reduction
     const clean = makeEntry(base)
     expect(computeRetention(mixed, now)).toBeLessThan(computeRetention(clean, now))
-  })
-})
-
-describe('getRetentionOpacity', () => {
-  it('R = 0 → opacity = 1.0 (fully visible)', () => {
-    expect(getRetentionOpacity(0)).toBe(1.0)
-  })
-
-  it('R = 0.5 → opacity = 0.65', () => {
-    expect(getRetentionOpacity(0.5)).toBeCloseTo(0.65, 5)
-  })
-
-  it('R = 1.0 → opacity = 0.3 (maximally dimmed)', () => {
-    expect(getRetentionOpacity(1.0)).toBeCloseTo(0.3, 5)
-  })
-
-  it('clamps opacity to [0.3, 1.0]', () => {
-    expect(getRetentionOpacity(-0.5)).toBe(1.0) // R negative → clamped
-    expect(getRetentionOpacity(2.0)).toBe(0.3)   // R > 1 → clamped
   })
 })
 

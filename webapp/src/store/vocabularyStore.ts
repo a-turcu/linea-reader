@@ -15,10 +15,8 @@ import { create } from 'zustand';
 import type { VocabEntry, KnowledgeState } from '@/types/vocabulary';
 import {
   estimateKnowledgeState,
-  getOpacity,
   calculateCoverage,
   computeRetention,
-  getRetentionOpacity,
   getRetentionState,
   aggregateTimestamps,
 } from '@/lib/vocabularyUtils';
@@ -75,7 +73,6 @@ interface VocabularyState {
   recordExpressionEncounter: (expressionText: string, language: string, bookId: string) => void;
   recordHover: (surfaceForm: string, language: string) => void;
   getKnowledgeState: (surfaceForm: string, language: string) => KnowledgeState;
-  getWordOpacity: (surfaceForm: string, language: string) => number;
   getPageCoverage: (tokens: string[], language: string) => number;
   getNewWordsCount: () => number;
   getNewWordsList: () => VocabEntry[];
@@ -460,22 +457,6 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     const entry = get().vocabMap.get(key);
     if (!entry) return 'unknown';
     return estimateKnowledgeState(entry);
-  },
-
-  getWordOpacity: (surfaceForm, language) => {
-    const key = vocabKey(surfaceForm, language);
-    const state = get();
-
-    // Use retention cache if available (O(1))
-    const cachedR = state.retentionCache.get(key);
-    if (cachedR !== undefined) {
-      return getRetentionOpacity(cachedR);
-    }
-
-    // Fallback: compute on the fly
-    const entry = state.vocabMap.get(key);
-    if (!entry) return 1.0; // unknown → full opacity
-    return getRetentionOpacity(computeRetention(entry, Date.now()));
   },
 
   getPageCoverage: (tokens, language) => {

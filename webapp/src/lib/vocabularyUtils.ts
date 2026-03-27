@@ -88,17 +88,6 @@ export function computeRetention(entry: VocabEntry, now: number): number {
 }
 
 /**
- * Map retention probability to opacity (continuous curve).
- * R = 0 (forgotten) → 1.0 (fully visible)
- * R = 1 (just seen) → 0.3 (maximally dimmed)
- * Clamped to [0.3, 1.0].
- */
-export function getRetentionOpacity(R: number): number {
-  const opacity = 1.0 - R * 0.7;
-  return Math.max(0.3, Math.min(1.0, opacity));
-}
-
-/**
  * Map retention probability to discrete display state.
  */
 export function getRetentionState(R: number): KnowledgeState {
@@ -115,18 +104,6 @@ export function getRetentionState(R: number): KnowledgeState {
  */
 export function estimateKnowledgeState(entry: VocabEntry): KnowledgeState {
   return getRetentionState(computeRetention(entry, Date.now()));
-}
-
-/**
- * Get opacity for a translation word based on knowledge state.
- * Kept for code that still uses discrete states.
- */
-export function getOpacity(state: KnowledgeState): number {
-  switch (state) {
-    case 'unknown': return 1.0;
-    case 'learning': return 0.75;
-    case 'known': return 0.5;
-  }
 }
 
 /**

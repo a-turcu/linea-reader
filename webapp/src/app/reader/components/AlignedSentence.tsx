@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useMemo, useCallback } from 'react';
+import React, { useMemo } from 'react';
 import { useHoverStore } from '@/store/hoverStore';
 import { useDefinitionStore } from '@/store/definitionStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
 import {
   extractPunctuation,
-  getHighlightIntensity,
   getHighlightClass,
   HighlightIntensity
 } from '@/lib/alignmentUtils';
@@ -32,12 +31,8 @@ function AlignedSentence({
 }: AlignedSentenceProps) {
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
   const lookedUpWords = useDefinitionStore(s => s.lookedUpWords);
-  const getWordOpacity = useVocabularyStore(s => s.getWordOpacity);
   const retentionCache = useVocabularyStore(s => s.retentionCache);
   const pageUnknownRatio = useVocabularyStore(s => s.pageUnknownRatio);
-  // Subscribe to lookup count so we re-render when vocabulary knowledge changes.
-  // getWordOpacity is a stable method reference — without this, React.memo prevents re-renders.
-  const _lookupVersion = useVocabularyStore(s => s.lookedUpThisSession.size);
   const { onMouseEnter: onHoverEnter, onMouseLeave: onHoverLeave, suppressHover } = useHoverSignal(sourceLang);
   const { original, t4t, srcTokens, t4tTokens, t4tAlignments } = sentence;
 
@@ -90,62 +85,48 @@ function AlignedSentence({
     return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
   }, [t4tAlignments]);
 
-  // Get highlight intensity for a source word (gap-based confidence)
+  // Get highlight intensity for a source word
   const getSourceHighlightIntensity = (srcIdx: number): HighlightIntensity => {
-    // No highlight for words without alignment
-    if (!alignmentBySourceIdx.has(srcIdx)) {
-      return 'none';
-    }
+    if (!alignmentBySourceIdx.has(srcIdx)) return 'none';
 
-    // Direct hover on this word = always strong
+    // Direct hover on this word
     if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) {
-      return 'strong';
+      return 'highlight';
     }
 
-    // Check if another source word in the same group is hovered (idiom grouping)
+    // Another source word in the same group is hovered (idiom grouping)
     if (hoveredSource?.key === key) {
       const hoveredGroup = alignmentBySourceIdx.get(hoveredSource.wordIdx);
       if (hoveredGroup && hoveredGroup.sourceWords.includes(srcIdx)) {
-        return 'strong';
+        return 'highlight';
       }
     }
 
-    // Check if a target word in the same alignment group is hovered
+    // A target word in the same alignment group is hovered
     if (hoveredTarget?.key === key) {
       const hoveredTargetGroup = alignmentByTargetIdx.get(hoveredTarget.wordIdx);
       if (hoveredTargetGroup && hoveredTargetGroup.sourceWords.includes(srcIdx)) {
-        // Get info for this source->hovered target pair
-        const pairKey = `${srcIdx}-${hoveredTarget.wordIdx}`;
-        const info = hoveredTargetGroup.pairInfo?.get(pairKey);
-        // Default to confident for backward compat or missing data
-        return getHighlightIntensity(info?.confident ?? true);
+        return 'highlight';
       }
     }
 
     return 'none';
   };
 
-  // Get highlight intensity for a target word (gap-based confidence)
+  // Get highlight intensity for a target word
   const getTargetHighlightIntensity = (tgtIdx: number): HighlightIntensity => {
-    // No highlight for words without alignment
-    if (!alignmentByTargetIdx.has(tgtIdx)) {
-      return 'none';
-    }
+    if (!alignmentByTargetIdx.has(tgtIdx)) return 'none';
 
-    // Direct hover on this word = always strong
+    // Direct hover on this word
     if (hoveredTarget?.key === key && hoveredTarget.wordIdx === tgtIdx) {
-      return 'strong';
+      return 'highlight';
     }
 
-    // Check if a source word that aligns to this target is hovered
+    // A source word that aligns to this target is hovered
     if (hoveredSource?.key === key) {
       const group = alignmentBySourceIdx.get(hoveredSource.wordIdx);
       if (group && group.targetWords.includes(tgtIdx)) {
-        // Get info for hovered source -> this target pair
-        const pairKey = `${hoveredSource.wordIdx}-${tgtIdx}`;
-        const info = group.pairInfo?.get(pairKey);
-        // Default to confident for backward compat or missing data
-        return getHighlightIntensity(info?.confident ?? true);
+        return 'highlight';
       }
     }
 
@@ -174,25 +155,23 @@ function AlignedSentence({
     return found?.punct || '';
   };
 
-  // Compute opacity for a translation-side token based on aligned source word knowledge.
-  // For idiom groups, use the expression text as the lookup key.
-  // Returns 1.0 (no fading) if no alignment data or no sourceLang.
-  const getTranslationTokenOpacity = useCallback((tgtIdx: number): number => {
-    if (!sourceLang || !t4tAlignments) return 1.0;
-    const group = alignmentByTargetIdx.get(tgtIdx);
-    if (!group) return 1.0;
-
-    if (group.isIdiom) {
-      // Expression: check expression-level knowledge
-      const expressionText = group.sourceWords.map(i => srcTokens[i]).join(' ');
-      return getWordOpacity(expressionText, sourceLang);
+  // Get underline style for source-side words based on retention state.
+  // Unknown words get a muted dotted underline; learning words get a sienna dotted underline.
+  // Disabled when >80% of page words are unknown (degenerate case for early learners).
+  const getWordUnderlineStyle = (token: string): React.CSSProperties | undefined => {
+    if (pageUnknownRatio > 0.8) return undefined;
+    const tokenKey = `${token.toLowerCase()}_${sourceLang}`;
+    const tokenR = retentionCache.get(tokenKey);
+    // Not in cache and never encountered → unknown
+    if (tokenR === undefined && !retentionCache.has(tokenKey)) {
+      return { borderBottom: '1px dotted #A89E96' };
     }
-
-    // Single word: use the first aligned source word's knowledge
-    const srcIdx = group.sourceWords[0];
-    if (srcIdx === undefined) return 1.0;
-    return getWordOpacity(srcTokens[srcIdx], sourceLang);
-  }, [alignmentByTargetIdx, srcTokens, sourceLang, t4tAlignments, getWordOpacity]);
+    if (tokenR !== undefined) {
+      if (tokenR < 0.2) return { borderBottom: '1px dotted #A89E96' }; // unknown
+      if (tokenR < 0.7) return { borderBottom: '1px dotted rgba(196, 97, 31, 0.4)' }; // learning
+    }
+    return undefined; // known — no decoration
+  };
 
   if (side === 'original') {
     return (
@@ -205,19 +184,14 @@ function AlignedSentence({
           const intensity = getSourceHighlightIntensity(idx);
           const highlightClass = getHighlightClass(intensity);
           const hasAlignment = alignmentBySourceIdx.has(idx);
-          // Grey hover for words with no alignment, normal hover for aligned words
           const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-base-content/10 rounded-sm';
-          // Unknown word tint: faint warm background on source words with R < 0.2
-          // Disabled when >80% of page words are unknown (degenerate case)
-          const tokenKey = `${token.toLowerCase()}_${sourceLang}`;
-          const tokenR = retentionCache.get(tokenKey);
-          const isUnknown = tokenR !== undefined ? tokenR < 0.2 : !retentionCache.has(tokenKey);
-          const unknownTintClass = (isUnknown && pageUnknownRatio <= 0.8) ? 'bg-warning/10 rounded-sm' : '';
+          const underlineStyle = getWordUnderlineStyle(token);
           return (
             <span key={idx}>
               {punctBefore}
               <span
-                className={`cursor-pointer ${unknownTintClass} ${highlightClass || hoverClass}`}
+                className={`cursor-pointer ${highlightClass || hoverClass}`}
+                style={underlineStyle}
                 onMouseEnter={() => {
                   setSourceHover(paragraphIdx, sentenceIdx, idx);
                   onHoverEnter(token);
@@ -298,15 +272,12 @@ function AlignedSentence({
         const intensity = getTargetHighlightIntensity(idx);
         const highlightClass = getHighlightClass(intensity);
         const hasAlignment = alignmentByTargetIdx.has(idx);
-        // Grey hover for words with no alignment, normal hover for aligned words
         const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-base-content/10 rounded-sm';
-        const opacity = getTranslationTokenOpacity(idx);
         return (
           <span key={idx}>
             {punctBefore}
             <span
-              className={`cursor-pointer transition-opacity duration-500 ease-in-out ${highlightClass || hoverClass}`}
-              style={opacity < 1 ? { opacity } : undefined}
+              className={`cursor-pointer ${highlightClass || hoverClass}`}
               onMouseEnter={() => setTargetHover(paragraphIdx, sentenceIdx, idx)}
               onMouseLeave={() => setTargetHover(paragraphIdx, sentenceIdx, null)}
             >
