@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Download, BookOpen } from 'lucide-react';
 import { useVocabularyStore } from '@/store/vocabularyStore';
-import { estimateKnowledgeState } from '@/lib/vocabularyUtils';
+import { estimateKnowledgeState, computeRetention } from '@/lib/vocabularyUtils';
 import type { VocabEntry, KnowledgeState } from '@/types/vocabulary';
 
 type TabType = 'words' | 'expressions';
@@ -61,7 +61,7 @@ function StatsBadge({ label, count }: { label: string; count: number }) {
   );
 }
 
-function VocabRow({ entry }: { entry: VocabEntry }) {
+function VocabRow({ entry, retention }: { entry: VocabEntry; retention: number }) {
   const state = estimateKnowledgeState(entry);
   const stateColors: Record<KnowledgeState, string> = {
     unknown: 'badge-ghost',
@@ -76,6 +76,7 @@ function VocabRow({ entry }: { entry: VocabEntry }) {
       <td className="uppercase text-xs">{entry.language}</td>
       <td className="tabular-nums">{entry.encounterCount}</td>
       <td className="tabular-nums">{entry.lookupCount}</td>
+      <td className="tabular-nums">{Math.round(retention * 100)}%</td>
       <td>
         <span className={`badge badge-xs ${stateColors[state]}`}>{state}</span>
       </td>
@@ -86,7 +87,7 @@ function VocabRow({ entry }: { entry: VocabEntry }) {
   );
 }
 
-function VocabCard({ entry }: { entry: VocabEntry }) {
+function VocabCard({ entry, retention }: { entry: VocabEntry; retention: number }) {
   const state = estimateKnowledgeState(entry);
   const stateColors: Record<KnowledgeState, string> = {
     unknown: 'badge-ghost',
@@ -99,7 +100,10 @@ function VocabCard({ entry }: { entry: VocabEntry }) {
       <div className="card-body gap-1">
         <div className="flex items-baseline justify-between">
           <span className="font-medium">{entry.surfaceForm}</span>
-          <span className={`badge badge-xs ${stateColors[state]}`}>{state}</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs tabular-nums text-base-content/50">{Math.round(retention * 100)}%</span>
+            <span className={`badge badge-xs ${stateColors[state]}`}>{state}</span>
+          </div>
         </div>
         {entry.lemma && entry.lemma !== entry.surfaceForm && (
           <span className="text-xs text-base-content/50">lemma: {entry.lemma}</span>
@@ -140,6 +144,20 @@ export default function VocabularyPage() {
     return Array.from(langs).sort();
   }, [allEntries]);
 
+  // Compute retention for all entries at render time (time-dependent)
+  const now = useMemo(() => Date.now(), [vocabMap]);
+  const retentionMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const entry of allEntries) {
+      const key = `${entry.surfaceForm}_${entry.language}`;
+      map.set(key, computeRetention(entry, now));
+    }
+    return map;
+  }, [allEntries, now]);
+
+  const getRetention = (entry: VocabEntry) =>
+    retentionMap.get(`${entry.surfaceForm}_${entry.language}`) ?? 0;
+
   const filteredEntries = useMemo(() => {
     return allEntries
       .filter(e => {
@@ -151,6 +169,19 @@ export default function VocabularyPage() {
       })
       .sort((a, b) => b.lastSeen - a.lastSeen);
   }, [allEntries, tab, languageFilter, stateFilter]);
+
+  // "Review soon" section: words with 0.2 < R < 0.4, sorted by R ascending
+  const reviewSoonEntries = useMemo(() => {
+    return allEntries
+      .filter(e => {
+        if (tab === 'words' && e.type !== 'word') return false;
+        if (tab === 'expressions' && e.type !== 'expression') return false;
+        if (languageFilter !== 'all' && e.language !== languageFilter) return false;
+        const R = getRetention(e);
+        return R > 0.2 && R < 0.4;
+      })
+      .sort((a, b) => getRetention(a) - getRetention(b));
+  }, [allEntries, tab, languageFilter, retentionMap]);
 
   const stats = useMemo(() => {
     const total = allEntries.filter(e => e.type === (tab === 'words' ? 'word' : 'expression')).length;
@@ -294,6 +325,29 @@ export default function VocabularyPage() {
               </select>
             </div>
 
+            {/* Review soon section */}
+            {reviewSoonEntries.length > 0 && (
+              <div className="mb-6">
+                <h2 className="text-sm font-medium text-warning mb-2">
+                  Review soon ({reviewSoonEntries.length})
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  {reviewSoonEntries.slice(0, 20).map(entry => (
+                    <span
+                      key={`${entry.surfaceForm}_${entry.language}`}
+                      className="badge badge-warning badge-outline badge-sm gap-1"
+                    >
+                      {entry.surfaceForm}
+                      <span className="text-warning/60 tabular-nums">{Math.round(getRetention(entry) * 100)}%</span>
+                    </span>
+                  ))}
+                  {reviewSoonEntries.length > 20 && (
+                    <span className="badge badge-ghost badge-sm">+{reviewSoonEntries.length - 20} more</span>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Desktop table */}
             <div className="hidden md:block overflow-x-auto">
               <table className="table table-sm">
@@ -304,13 +358,14 @@ export default function VocabularyPage() {
                     <th>Language</th>
                     <th>Encounters</th>
                     <th>Lookups</th>
+                    <th>Retention</th>
                     <th>State</th>
                     <th>Last Seen</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredEntries.map(entry => (
-                    <VocabRow key={`${entry.surfaceForm}_${entry.language}`} entry={entry} />
+                    <VocabRow key={`${entry.surfaceForm}_${entry.language}`} entry={entry} retention={getRetention(entry)} />
                   ))}
                 </tbody>
               </table>
@@ -324,7 +379,7 @@ export default function VocabularyPage() {
             {/* Mobile cards */}
             <div className="md:hidden space-y-2">
               {filteredEntries.map(entry => (
-                <VocabCard key={`${entry.surfaceForm}_${entry.language}`} entry={entry} />
+                <VocabCard key={`${entry.surfaceForm}_${entry.language}`} entry={entry} retention={getRetention(entry)} />
               ))}
               {filteredEntries.length === 0 && (
                 <p className="text-center text-sm text-base-content/50 py-8">
