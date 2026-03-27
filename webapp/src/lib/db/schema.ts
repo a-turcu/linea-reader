@@ -96,6 +96,11 @@ export const wordEncounters = pgTable('word_encounters', {
   lastSeen: timestamp('last_seen', { withTimezone: true }).notNull(),
   lastLookup: timestamp('last_lookup', { withTimezone: true }),
   lastContext: text('last_context'),
+  // Retention model fields
+  encounterTimestamps: timestamp('encounter_timestamps', { withTimezone: true }).array().notNull().default(sql`'{}'`),
+  hoverCount: integer('hover_count').notNull().default(0),
+  hoverTimestamps: timestamp('hover_timestamps', { withTimezone: true }).array().notNull().default(sql`'{}'`),
+  lookupTimestamps: timestamp('lookup_timestamps', { withTimezone: true }).array().notNull().default(sql`'{}'`),
 }, (table) => [
   primaryKey({ columns: [table.userId, table.surfaceForm, table.language] }),
 ])
