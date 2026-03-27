@@ -155,22 +155,21 @@ function AlignedSentence({
     return found?.punct || '';
   };
 
-  // Get underline style for source-side words based on retention state.
-  // Unknown words get a muted dotted underline; learning words get a sienna dotted underline.
+  // Get underline classes for source-side words based on retention state.
+  // Unknown: muted dotted underline. Learning: sienna dotted underline. Known: none.
   // Disabled when >80% of page words are unknown (degenerate case for early learners).
-  const getWordUnderlineStyle = (token: string): React.CSSProperties | undefined => {
-    if (pageUnknownRatio > 0.8) return undefined;
+  const UNDERLINE_UNKNOWN = 'underline decoration-dotted decoration-1 decoration-[#6B6560] dark:decoration-[#5C5550] underline-offset-[3px]';
+  const UNDERLINE_LEARNING = 'underline decoration-dotted decoration-1 decoration-[#C4611F]/50 dark:decoration-[#D4722A]/35 underline-offset-[3px]';
+  const getWordUnderlineClass = (token: string): string => {
+    if (pageUnknownRatio > 0.8) return '';
     const tokenKey = `${token.toLowerCase()}_${sourceLang}`;
     const tokenR = retentionCache.get(tokenKey);
-    // Not in cache and never encountered → unknown
-    if (tokenR === undefined && !retentionCache.has(tokenKey)) {
-      return { borderBottom: '1px dotted #A89E96' };
-    }
+    if (tokenR === undefined && !retentionCache.has(tokenKey)) return UNDERLINE_UNKNOWN;
     if (tokenR !== undefined) {
-      if (tokenR < 0.2) return { borderBottom: '1px dotted #A89E96' }; // unknown
-      if (tokenR < 0.7) return { borderBottom: '1px dotted rgba(196, 97, 31, 0.4)' }; // learning
+      if (tokenR < 0.2) return UNDERLINE_UNKNOWN;
+      if (tokenR < 0.7) return UNDERLINE_LEARNING;
     }
-    return undefined; // known — no decoration
+    return '';
   };
 
   if (side === 'original') {
@@ -185,13 +184,12 @@ function AlignedSentence({
           const highlightClass = getHighlightClass(intensity);
           const hasAlignment = alignmentBySourceIdx.has(idx);
           const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-base-content/10 rounded-sm';
-          const underlineStyle = getWordUnderlineStyle(token);
+          const underlineClass = getWordUnderlineClass(token);
           return (
             <span key={idx}>
               {punctBefore}
               <span
-                className={`cursor-pointer ${highlightClass || hoverClass}`}
-                style={underlineStyle}
+                className={`cursor-pointer ${underlineClass} ${highlightClass || hoverClass}`}
                 onMouseEnter={() => {
                   setSourceHover(paragraphIdx, sentenceIdx, idx);
                   onHoverEnter(token);
