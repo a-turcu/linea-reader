@@ -36,7 +36,7 @@ interface SettingsState {
 // Font family CSS mappings
 export const FONT_FAMILIES: Record<FontFamily, string> = {
   'serif': 'var(--font-literata), Georgia, serif',
-  'sans-serif': 'var(--font-inter), system-ui, sans-serif',
+  'sans-serif': 'var(--font-geist-sans), system-ui, sans-serif',
 };
 
 // Font size limits
