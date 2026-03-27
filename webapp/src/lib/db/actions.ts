@@ -452,7 +452,11 @@ interface VocabSyncEntry {
   lemma?: string
   type: 'word' | 'expression'
   encounterCount: number
+  encounterTimestamps: number[]  // last 10 session timestamps (ms)
   lookupCount: number
+  lookupTimestamps: number[]     // last 10 lookup timestamps (ms)
+  hoverCount: number
+  hoverTimestamps: number[]      // last 10 hover timestamps (ms)
   bookIds: string[]
   firstSeen: number  // timestamp ms
   lastSeen: number
@@ -482,7 +486,11 @@ export async function syncVocabularyToServer(entries: VocabSyncEntry[]) {
         lemma: e.lemma ?? null,
         type: e.type,
         encounterCount: e.encounterCount,
+        encounterTimestamps: (e.encounterTimestamps ?? []).map(ts => new Date(ts)),
         lookupCount: e.lookupCount,
+        lookupTimestamps: (e.lookupTimestamps ?? []).map(ts => new Date(ts)),
+        hoverCount: e.hoverCount ?? 0,
+        hoverTimestamps: (e.hoverTimestamps ?? []).map(ts => new Date(ts)),
         bookIds: e.bookIds,
         firstSeen: new Date(e.firstSeen),
         lastSeen: new Date(e.lastSeen),
@@ -497,7 +505,12 @@ export async function syncVocabularyToServer(entries: VocabSyncEntry[]) {
           set: {
             encounterCount: sql`GREATEST(${wordEncounters.encounterCount}, EXCLUDED.encounter_count)`,
             lookupCount: sql`GREATEST(${wordEncounters.lookupCount}, EXCLUDED.lookup_count)`,
+            hoverCount: sql`GREATEST(${wordEncounters.hoverCount}, EXCLUDED.hover_count)`,
             bookIds: sql`(SELECT ARRAY(SELECT DISTINCT unnest(${wordEncounters.bookIds} || EXCLUDED.book_ids)))`,
+            // Timestamp arrays: union both, sort descending, keep last 10
+            encounterTimestamps: sql`(SELECT ARRAY(SELECT DISTINCT ts FROM unnest(${wordEncounters.encounterTimestamps} || EXCLUDED.encounter_timestamps) AS ts ORDER BY ts DESC LIMIT 10))`,
+            lookupTimestamps: sql`(SELECT ARRAY(SELECT DISTINCT ts FROM unnest(${wordEncounters.lookupTimestamps} || EXCLUDED.lookup_timestamps) AS ts ORDER BY ts DESC LIMIT 10))`,
+            hoverTimestamps: sql`(SELECT ARRAY(SELECT DISTINCT ts FROM unnest(${wordEncounters.hoverTimestamps} || EXCLUDED.hover_timestamps) AS ts ORDER BY ts DESC LIMIT 10))`,
             lemma: sql`COALESCE(EXCLUDED.lemma, ${wordEncounters.lemma})`,
             firstSeen: sql`LEAST(${wordEncounters.firstSeen}, EXCLUDED.first_seen)`,
             lastSeen: sql`GREATEST(${wordEncounters.lastSeen}, EXCLUDED.last_seen)`,
@@ -545,7 +558,11 @@ export async function syncVocabularyFromServer(): Promise<VocabSyncEntry[]> {
     lemma: row.lemma ?? undefined,
     type: row.type as 'word' | 'expression',
     encounterCount: row.encounterCount,
+    encounterTimestamps: (row.encounterTimestamps ?? []).map(ts => ts.getTime()),
     lookupCount: row.lookupCount,
+    lookupTimestamps: (row.lookupTimestamps ?? []).map(ts => ts.getTime()),
+    hoverCount: row.hoverCount ?? 0,
+    hoverTimestamps: (row.hoverTimestamps ?? []).map(ts => ts.getTime()),
     bookIds: row.bookIds,
     firstSeen: row.firstSeen.getTime(),
     lastSeen: row.lastSeen.getTime(),
