@@ -733,7 +733,7 @@ function LibraryContent() {
       >
         <div className="flex-1 flex items-center gap-3">
           <Logo variant="wordmark" height={24} />
-          {quota && <QuotaBadge used={quota.used} limit={quota.limit} isPro={quota.isPro} />}
+          {quota && <QuotaBadge used={quota.used} limit={quota.limit} isPro={quota.isPro} isDev={quota.isDev} />}
         </div>
         <div className="flex-none gap-2">
           <button

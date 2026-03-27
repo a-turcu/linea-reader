@@ -35,13 +35,21 @@ export async function getTranslationQuota(): Promise<{
   limit: number
   remaining: number
   isPro: boolean
+  isDev: boolean
 }> {
   const user = await getAuthenticatedUser()
-  const isPro = await hasActiveSubscription(user.id)
+
+  // Check dev role
+  const [prefs] = await db.select({ role: userPreferences.role })
+    .from(userPreferences)
+    .where(eq(userPreferences.userId, user.id))
+  const isDev = prefs?.role === 'dev'
+
+  const isPro = isDev || await hasActiveSubscription(user.id)
   const used = await getUsage(user.id)
 
   if (isPro) {
-    return { used, limit: Infinity, remaining: Infinity, isPro: true }
+    return { used, limit: Infinity, remaining: Infinity, isPro: true, isDev }
   }
 
   return {
@@ -49,6 +57,7 @@ export async function getTranslationQuota(): Promise<{
     limit: DEFAULT_MONTHLY_LIMIT,
     remaining: Math.max(0, DEFAULT_MONTHLY_LIMIT - used),
     isPro: false,
+    isDev,
   }
 }
 
