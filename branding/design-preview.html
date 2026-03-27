@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Linea Design System Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,300;0,7..72,400;0,7..72,500;0,7..72,600;0,7..72,700;1,7..72,400;1,7..72,500&family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Light mode */
+    --bg: #F5F1EB;
+    --surface: #EDE8E0;
+    --text-primary: #1C1917;
+    --text-secondary: #6B6560;
+    --accent: #C4611F;
+    --accent-highlight: #C4611F20;
+    --muted: #A89E96;
+    --border: #D6D0C8;
+
+    /* Spacing (8px base) */
+    --sp-1: 8px;
+    --sp-2: 16px;
+    --sp-3: 24px;
+    --sp-4: 32px;
+    --sp-5: 40px;
+    --sp-6: 48px;
+    --sp-8: 64px;
+    --sp-10: 80px;
+  }
+
+  [data-theme="dark"] {
+    --bg: #151311;
+    --surface: #1E1B18;
+    --text-primary: #EDE8E0;
+    --text-secondary: #7A7068;
+    --accent: #D4722A;
+    --accent-highlight: #D4722A25;
+    --muted: #5C5550;
+    --border: #2E2A26;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: 'Geist', sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    transition: background 0.3s, color 0.3s;
+  }
+
+  /* ── Theme toggle ── */
+  .theme-toggle {
+    position: fixed;
+    top: var(--sp-3);
+    right: var(--sp-3);
+    z-index: 100;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-family: 'Geist', sans-serif;
+    font-size: 13px;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .theme-toggle:hover { color: var(--text-primary); border-color: var(--accent); }
+
+  /* ── Layout ── */
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: var(--sp-10) var(--sp-4);
+  }
+
+  section {
+    margin-bottom: var(--sp-10);
+  }
+
+  .section-label {
+    font-family: 'Geist', sans-serif;
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    margin-bottom: var(--sp-3);
+  }
+
+  h1 {
+    font-family: 'Literata', serif;
+    font-size: 48px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+    margin-bottom: var(--sp-2);
+  }
+
+  h2 {
+    font-family: 'Literata', serif;
+    font-size: 28px;
+    font-weight: 400;
+    line-height: 1.3;
+    margin-bottom: var(--sp-3);
+  }
+
+  .subtitle {
+    font-family: 'Geist', sans-serif;
+    font-size: 16px;
+    color: var(--text-secondary);
+    margin-bottom: var(--sp-6);
+  }
+
+  hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: var(--sp-6) 0;
+  }
+
+  /* ── Logo preview ── */
+  .logo-section {
+    display: flex;
+    gap: var(--sp-6);
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .logo-mark {
+    width: 120px;
+    height: 120px;
+    background: #1C1917;
+    border-radius: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .logo-letters {
+    font-family: 'Literata', serif;
+    font-size: 56px;
+    font-weight: 400;
+    color: #EDE8E0;
+    line-height: 1;
+    position: relative;
+    margin-bottom: 4px;
+  }
+
+  .logo-letters .dot {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    background: #C4611F;
+    border-radius: 50%;
+    top: 3px;
+    right: 5px;
+  }
+
+  .logo-letters .i-nodot {
+    /* Hide the real dot by clipping */
+  }
+
+  .logo-underline {
+    width: 58px;
+    height: 3px;
+    background: #C4611F;
+    border-radius: 0;
+    margin-top: -2px;
+  }
+
+  .logo-wordmark {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .logo-wordmark-text {
+    font-family: 'Literata', serif;
+    font-size: 36px;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    color: var(--text-primary);
+  }
+
+  .logo-wordmark-tagline {
+    font-family: 'Geist', sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+  }
+
+  .logo-sizes {
+    display: flex;
+    gap: var(--sp-4);
+    align-items: end;
+    margin-top: var(--sp-4);
+  }
+
+  .logo-size {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .logo-size-label {
+    font-family: 'Geist Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .logo-size .logo-mark {
+    width: var(--size);
+    height: var(--size);
+    border-radius: calc(var(--size) * 0.22);
+  }
+
+  .logo-size .logo-mark .logo-letters { font-size: calc(var(--size) * 0.46); }
+  .logo-size .logo-mark .logo-letters .dot {
+    width: calc(var(--size) * 0.08);
+    height: calc(var(--size) * 0.08);
+    top: calc(var(--size) * 0.02);
+    right: calc(var(--size) * 0.04);
+  }
+  .logo-size .logo-mark .logo-underline {
+    width: calc(var(--size) * 0.48);
+    height: calc(var(--size) * 0.025);
+  }
+
+  /* ── Color palette ── */
+  .palette {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: var(--sp-2);
+  }
+
+  .swatch {
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .swatch-color {
+    height: 80px;
+  }
+
+  .swatch-info {
+    padding: 10px 12px;
+    background: var(--surface);
+  }
+
+  .swatch-name {
+    font-family: 'Geist', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    margin-bottom: 2px;
+  }
+
+  .swatch-hex {
+    font-family: 'Geist Mono', monospace;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  /* ── Typography specimens ── */
+  .type-specimen {
+    margin-bottom: var(--sp-5);
+  }
+
+  .type-meta {
+    font-family: 'Geist Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: var(--sp-1);
+  }
+
+  .type-sample-display {
+    font-family: 'Literata', serif;
+    font-size: 48px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+  }
+
+  .type-sample-body {
+    font-family: 'Literata', serif;
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1.7;
+    max-width: 65ch;
+  }
+
+  .type-sample-ui {
+    font-family: 'Geist', sans-serif;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  .type-sample-ui-sm {
+    font-family: 'Geist', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-secondary);
+  }
+
+  .type-sample-mono {
+    font-family: 'Geist Mono', monospace;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+  }
+
+  .type-sample-translation {
+    font-family: 'Literata', serif;
+    font-style: italic;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    opacity: 0.85;
+    max-width: 65ch;
+  }
+
+  /* ── Spacing scale ── */
+  .spacing-scale {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+  }
+
+  .spacing-row {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+
+  .spacing-bar {
+    height: 24px;
+    background: var(--accent-highlight);
+    border-left: 2px solid var(--accent);
+    border-radius: 0 4px 4px 0;
+  }
+
+  .spacing-label {
+    font-family: 'Geist Mono', monospace;
+    font-size: 12px;
+    color: var(--text-secondary);
+    min-width: 100px;
+  }
+
+  /* ── Reader mockup ── */
+  .reader-mockup {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .reader-header {
+    padding: var(--sp-2) var(--sp-3);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .reader-header-title {
+    font-family: 'Geist', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .reader-header-controls {
+    font-family: 'Geist', sans-serif;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    gap: var(--sp-2);
+  }
+
+  .reader-content {
+    display: grid;
+    grid-template-columns: 1fr 1px 1fr;
+    gap: 0;
+    padding: var(--sp-6) var(--sp-4);
+    min-height: 400px;
+  }
+
+  .reader-source {
+    padding-right: var(--sp-3);
+  }
+
+  .reader-divider {
+    background: var(--border);
+  }
+
+  .reader-translation {
+    padding-left: var(--sp-3);
+  }
+
+  .reader-paragraph {
+    font-family: 'Literata', serif;
+    font-size: 18px;
+    line-height: 1.75;
+    margin-bottom: var(--sp-3);
+  }
+
+  .reader-translation .reader-paragraph {
+    color: var(--text-secondary);
+    font-style: italic;
+    font-size: 17px;
+  }
+
+  .word-hover {
+    background: var(--accent-highlight);
+    border-radius: 2px;
+    padding: 1px 2px;
+    cursor: pointer;
+  }
+
+  .word-active {
+    background: var(--accent);
+    color: var(--bg);
+    border-radius: 2px;
+    padding: 1px 4px;
+  }
+
+  /* ── Definition popup mockup ── */
+  .definition-popup {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: var(--sp-3);
+    max-width: 320px;
+    margin-top: var(--sp-2);
+  }
+
+  .definition-word {
+    font-family: 'Literata', serif;
+    font-size: 20px;
+    font-weight: 500;
+    margin-bottom: 4px;
+  }
+
+  .definition-pos {
+    font-family: 'Geist Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    margin-bottom: var(--sp-2);
+  }
+
+  .definition-text {
+    font-family: 'Geist', sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    margin-bottom: var(--sp-1);
+  }
+
+  .definition-example {
+    font-family: 'Literata', serif;
+    font-size: 14px;
+    font-style: italic;
+    color: var(--muted);
+  }
+
+  /* ── Reader footer ── */
+  .reader-footer {
+    padding: var(--sp-2) var(--sp-3);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: var(--sp-3);
+  }
+
+  .reader-footer span {
+    font-family: 'Geist Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .reader-footer button {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    font-family: 'Geist', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+  }
+
+  .reader-footer button:hover {
+    background: var(--accent-highlight);
+    color: var(--accent);
+  }
+
+  /* ── Button specimens ── */
+  .button-row {
+    display: flex;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .btn {
+    font-family: 'Geist', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 10px 20px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { filter: brightness(1.1); }
+
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-secondary);
+  }
+  .btn-ghost:hover { color: var(--accent); }
+
+  .btn-sm {
+    font-size: 12px;
+    padding: 6px 12px;
+  }
+
+  /* ── Accent usage examples ── */
+  .accent-examples {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+  }
+
+  .accent-link {
+    color: var(--accent);
+    text-decoration: none;
+    font-family: 'Geist', sans-serif;
+    font-size: 14px;
+    border-bottom: 1px solid transparent;
+  }
+  .accent-link:hover { border-bottom-color: var(--accent); }
+
+  .accent-badge {
+    display: inline-block;
+    font-family: 'Geist', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    background: var(--accent-highlight);
+    padding: 3px 10px;
+    border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+  <button class="theme-toggle" onclick="toggleTheme()">Switch to Dark</button>
+
+  <div class="container">
+
+    <!-- ── Header ── -->
+    <section>
+      <h1>Linea Design System</h1>
+      <p class="subtitle">Literary minimalist. Typography-first. The app disappears. The book remains.</p>
+    </section>
+
+    <hr>
+
+    <!-- ── Logo ── -->
+    <section>
+      <div class="section-label">Logo</div>
+      <div class="logo-section">
+        <div class="logo-mark">
+          <div class="logo-letters">
+            L<span style="position:relative;display:inline-block;">i<span class="dot"></span></span>
+          </div>
+          <div class="logo-underline"></div>
+        </div>
+        <div class="logo-wordmark">
+          <div class="logo-wordmark-text">Linea</div>
+          <div class="logo-wordmark-tagline">Subtitles for reading</div>
+        </div>
+      </div>
+
+      <div class="logo-sizes" style="margin-top: 40px;">
+        <div class="logo-size">
+          <div class="logo-mark" style="--size: 80px; width: 80px; height: 80px; border-radius: 18px;">
+            <div class="logo-letters" style="font-size: 37px;">
+              L<span style="position:relative;display:inline-block;">i<span class="dot" style="width:7px;height:7px;top:1px;right:3px;"></span></span>
+            </div>
+            <div class="logo-underline" style="width: 38px; height: 2px; margin-top: -1px;"></div>
+          </div>
+          <span class="logo-size-label">80px</span>
+        </div>
+        <div class="logo-size">
+          <div class="logo-mark" style="--size: 48px; width: 48px; height: 48px; border-radius: 11px;">
+            <div class="logo-letters" style="font-size: 22px;">
+              L<span style="position:relative;display:inline-block;">i<span class="dot" style="width:4px;height:4px;top:1px;right:2px;"></span></span>
+            </div>
+            <div class="logo-underline" style="width: 23px; height: 1.5px; margin-top: -1px;"></div>
+          </div>
+          <span class="logo-size-label">48px</span>
+        </div>
+        <div class="logo-size">
+          <div class="logo-mark" style="--size: 32px; width: 32px; height: 32px; border-radius: 7px;">
+            <div class="logo-letters" style="font-size: 15px;">
+              L<span style="position:relative;display:inline-block;">i<span class="dot" style="width:3px;height:3px;top:0px;right:1px;"></span></span>
+            </div>
+            <div class="logo-underline" style="width: 16px; height: 1px; margin-top: 0;"></div>
+          </div>
+          <span class="logo-size-label">32px</span>
+        </div>
+        <div class="logo-size">
+          <div class="logo-mark" style="--size: 16px; width: 16px; height: 16px; border-radius: 4px;">
+            <div class="logo-letters" style="font-size: 8px;">
+              L<span style="position:relative;display:inline-block;">i<span class="dot" style="width:2px;height:2px;top:0;right:0;"></span></span>
+            </div>
+          </div>
+          <span class="logo-size-label">16px</span>
+        </div>
+      </div>
+    </section>
+
+    <hr>
+
+    <!-- ── Colors ── -->
+    <section>
+      <div class="section-label">Color — Light Mode</div>
+      <div class="palette">
+        <div class="swatch">
+          <div class="swatch-color" style="background: #F5F1EB;"></div>
+          <div class="swatch-info"><div class="swatch-name">Background</div><div class="swatch-hex">#F5F1EB</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #EDE8E0;"></div>
+          <div class="swatch-info"><div class="swatch-name">Surface</div><div class="swatch-hex">#EDE8E0</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #1C1917;"></div>
+          <div class="swatch-info"><div class="swatch-name">Primary Text</div><div class="swatch-hex">#1C1917</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #6B6560;"></div>
+          <div class="swatch-info"><div class="swatch-name">Secondary Text</div><div class="swatch-hex">#6B6560</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #C4611F;"></div>
+          <div class="swatch-info"><div class="swatch-name">Accent</div><div class="swatch-hex">#C4611F</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #A89E96;"></div>
+          <div class="swatch-info"><div class="swatch-name">Muted</div><div class="swatch-hex">#A89E96</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #D6D0C8;"></div>
+          <div class="swatch-info"><div class="swatch-name">Border</div><div class="swatch-hex">#D6D0C8</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #C4611F20; border: 1px dashed #C4611F;"></div>
+          <div class="swatch-info"><div class="swatch-name">Highlight</div><div class="swatch-hex">#C4611F20</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-label">Color — Dark Mode</div>
+      <div class="palette">
+        <div class="swatch">
+          <div class="swatch-color" style="background: #151311;"></div>
+          <div class="swatch-info"><div class="swatch-name">Background</div><div class="swatch-hex">#151311</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #1E1B18;"></div>
+          <div class="swatch-info"><div class="swatch-name">Surface</div><div class="swatch-hex">#1E1B18</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #EDE8E0;"></div>
+          <div class="swatch-info"><div class="swatch-name">Primary Text</div><div class="swatch-hex">#EDE8E0</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #7A7068;"></div>
+          <div class="swatch-info"><div class="swatch-name">Secondary Text</div><div class="swatch-hex">#7A7068</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #D4722A;"></div>
+          <div class="swatch-info"><div class="swatch-name">Accent</div><div class="swatch-hex">#D4722A</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #5C5550;"></div>
+          <div class="swatch-info"><div class="swatch-name">Muted</div><div class="swatch-hex">#5C5550</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #2E2A26;"></div>
+          <div class="swatch-info"><div class="swatch-name">Border</div><div class="swatch-hex">#2E2A26</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #D4722A25; border: 1px dashed #D4722A;"></div>
+          <div class="swatch-info"><div class="swatch-name">Highlight</div><div class="swatch-hex">#D4722A25</div></div>
+        </div>
+      </div>
+    </section>
+
+    <hr>
+
+    <!-- ── Typography ── -->
+    <section>
+      <div class="section-label">Typography</div>
+
+      <div class="type-specimen">
+        <div class="type-meta">Literata — Display / 48px / 400</div>
+        <div class="type-sample-display">Subtitles for reading</div>
+      </div>
+
+      <div class="type-specimen">
+        <div class="type-meta">Literata — Body / 18px / 400 / 1.75 line-height / max 65ch</div>
+        <div class="type-sample-body">
+          Het was al laat in de middag toen hij het dorp bereikte. De lucht was grijs en de wind blies koud over de vlakte. Hij trok zijn jas dichter om zich heen en liep de stille straat in. Er was niemand te zien.
+        </div>
+      </div>
+
+      <div class="type-specimen">
+        <div class="type-meta">Literata Italic — Translation / 17px / 400 / 85% opacity</div>
+        <div class="type-sample-translation">
+          It was already late in the afternoon when he reached the village. The sky was grey and the wind blew cold across the plain. He pulled his coat tighter around himself and walked into the quiet street. There was nobody to be seen.
+        </div>
+      </div>
+
+      <div class="type-specimen">
+        <div class="type-meta">Geist — UI / 15px / 400</div>
+        <div class="type-sample-ui">Side-by-side view &nbsp;&middot;&nbsp; Interlinear view &nbsp;&middot;&nbsp; Translate page &nbsp;&middot;&nbsp; Settings</div>
+      </div>
+
+      <div class="type-specimen">
+        <div class="type-meta">Geist — Label / 12px / 500 / uppercase / 0.08em tracking</div>
+        <div class="type-sample-ui-sm">Dutch &nbsp;&middot;&nbsp; 247 pages &nbsp;&middot;&nbsp; Last read 2 hours ago</div>
+      </div>
+
+      <div class="type-specimen">
+        <div class="type-meta">Geist Mono — Definitions & data / 14px / 400</div>
+        <div class="type-sample-mono">noun, het (neuter) &nbsp;&middot;&nbsp; plural: dorpen &nbsp;&middot;&nbsp; diminutive: dorpje</div>
+      </div>
+    </section>
+
+    <hr>
+
+    <!-- ── Spacing ── -->
+    <section>
+      <div class="section-label">Spacing Scale (8px base)</div>
+      <div class="spacing-scale">
+        <div class="spacing-row">
+          <span class="spacing-label">sp-1 &nbsp; 8px</span>
+          <div class="spacing-bar" style="width: 8px;"></div>
+        </div>
+        <div class="spacing-row">
+          <span class="spacing-label">sp-2 &nbsp; 16px</span>
+          <div class="spacing-bar" style="width: 16px;"></div>
+        </div>
+        <div class="spacing-row">
+          <span class="spacing-label">sp-3 &nbsp; 24px</span>
+          <div class="spacing-bar" style="width: 24px;"></div>
+        </div>
+        <div class="spacing-row">
+          <span class="spacing-label">sp-4 &nbsp; 32px</span>
+          <div class="spacing-bar" style="width: 32px;"></div>
+        </div>
+        <div class="spacing-row">
+          <span class="spacing-label">sp-6 &nbsp; 48px</span>
+          <div class="spacing-bar" style="width: 48px;"></div>
+        </div>
+        <div class="spacing-row">
+          <span class="spacing-label">sp-8 &nbsp; 64px</span>
+          <div class="spacing-bar" style="width: 64px;"></div>
+        </div>
+        <div class="spacing-row">
+          <span class="spacing-label">sp-10 &nbsp; 80px</span>
+          <div class="spacing-bar" style="width: 80px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <hr>
+
+    <!-- ── Components ── -->
+    <section>
+      <div class="section-label">Components</div>
+
+      <h2 style="margin-bottom: 24px;">Buttons</h2>
+      <div class="button-row" style="margin-bottom: 24px;">
+        <button class="btn btn-primary">Translate Page</button>
+        <button class="btn btn-secondary">Import Book</button>
+        <button class="btn btn-ghost">Cancel</button>
+      </div>
+      <div class="button-row" style="margin-bottom: 32px;">
+        <button class="btn btn-primary btn-sm">Translate</button>
+        <button class="btn btn-secondary btn-sm">Export</button>
+        <button class="btn btn-ghost btn-sm">Skip</button>
+      </div>
+
+      <h2 style="margin-bottom: 24px;">Accent Usage</h2>
+      <div class="accent-examples">
+        <div>
+          <a href="#" class="accent-link">View all translations</a>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <span class="accent-badge">Pro</span>
+          <span class="accent-badge" style="color: var(--text-secondary); background: var(--surface);">Free</span>
+          <span class="accent-badge" style="color: #EDE8E0; background: #1C1917;">Dutch</span>
+        </div>
+      </div>
+    </section>
+
+    <hr>
+
+    <!-- ── Reader mockup ── -->
+    <section>
+      <div class="section-label">Reader — Side-by-Side</div>
+      <div class="reader-mockup">
+        <div class="reader-header">
+          <div class="reader-header-title">Oorlogswinter &mdash; Jan Terlouw</div>
+          <div class="reader-header-controls">
+            <span>Side-by-side</span>
+            <span>&middot;</span>
+            <span>Aa</span>
+          </div>
+        </div>
+        <div class="reader-content">
+          <div class="reader-source">
+            <p class="reader-paragraph">
+              Het was al laat in de middag toen hij het <span class="word-hover">dorp</span> bereikte. De lucht was grijs en de wind blies koud over de vlakte.
+            </p>
+            <p class="reader-paragraph">
+              Hij trok zijn jas dichter om zich heen en liep de stille <span class="word-active">straat</span> in. Er was niemand te zien.
+            </p>
+          </div>
+          <div class="reader-divider"></div>
+          <div class="reader-translation">
+            <p class="reader-paragraph">
+              It was already late in the afternoon when he reached the <span class="word-hover">village</span>. The sky was grey and the wind blew cold across the plain.
+            </p>
+            <p class="reader-paragraph">
+              He pulled his coat tighter around himself and walked into the quiet <span class="word-active">street</span>. There was nobody to be seen.
+            </p>
+          </div>
+        </div>
+
+        <!-- Definition popup example -->
+        <div style="padding: 0 var(--sp-4) var(--sp-4);">
+          <div class="definition-popup">
+            <div class="definition-word">straat</div>
+            <div class="definition-pos">noun, de (common) &middot; plural: straten</div>
+            <div class="definition-text">A paved road in a city or town, typically lined with buildings.</div>
+            <div class="definition-example">"Ze liepen door de smalle straten van de oude stad."</div>
+          </div>
+        </div>
+
+        <div class="reader-footer">
+          <button>&larr;</button>
+          <span>Page 42 of 247</span>
+          <button>&rarr;</button>
+        </div>
+      </div>
+    </section>
+
+    <hr>
+
+    <!-- ── Design principles ── -->
+    <section>
+      <div class="section-label">Design Principles</div>
+      <div style="display: grid; gap: 24px; max-width: 65ch;">
+        <div>
+          <h2 style="font-size: 20px; margin-bottom: 8px;">The app disappears. The book remains.</h2>
+          <p style="color: var(--text-secondary); font-family: 'Geist', sans-serif; font-size: 14px; line-height: 1.6;">Chrome auto-hides. Typography is the only hierarchy. No cards, no pill badges, no colored indicators. Just type, space, and the reading surface.</p>
+        </div>
+        <div>
+          <h2 style="font-size: 20px; margin-bottom: 8px;">Literary, not edtech.</h2>
+          <p style="color: var(--text-secondary); font-family: 'Geist', sans-serif; font-size: 14px; line-height: 1.6;">Linea should feel like a premium reading app that happens to teach you a language — not a classroom tool that happens to have text. Think Kindle, not Duolingo.</p>
+        </div>
+        <div>
+          <h2 style="font-size: 20px; margin-bottom: 8px;">Warm restraint.</h2>
+          <p style="color: var(--text-secondary); font-family: 'Geist', sans-serif; font-size: 14px; line-height: 1.6;">Burnt sienna is used sparingly — interactive elements only. The warm off-white background and near-black text do the heavy lifting. Color is earned, never decorative.</p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    function toggleTheme() {
+      const body = document.body;
+      const btn = document.querySelector('.theme-toggle');
+      if (body.hasAttribute('data-theme')) {
+        body.removeAttribute('data-theme');
+        btn.textContent = 'Switch to Dark';
+      } else {
+        body.setAttribute('data-theme', 'dark');
+        btn.textContent = 'Switch to Light';
+      }
+    }
+  </script>
+</body>
+</html>
