@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, BookOpen } from 'lucide-react';
 
 interface PageNavigationProps {
   currentPage: number;
@@ -13,6 +13,12 @@ interface PageNavigationProps {
     onMouseEnter: () => void;
     onMouseLeave: () => void;
   };
+  /** Vocabulary coverage 0-1, null if not yet calculated */
+  coverage?: number | null;
+  /** Count of new words encountered this session */
+  newWordsCount?: number;
+  /** Callback when word summary badge is clicked */
+  onNewWordsClick?: () => void;
 }
 
 export default function PageNavigation({
@@ -22,6 +28,9 @@ export default function PageNavigation({
   disabled = false,
   visible,
   barProps,
+  coverage,
+  newWordsCount = 0,
+  onNewWordsClick,
 }: PageNavigationProps) {
   const [jumpInput, setJumpInput] = useState('');
   const [showJumpInput, setShowJumpInput] = useState(false);
@@ -59,7 +68,7 @@ export default function PageNavigation({
     <nav
       {...barProps}
       data-tutorial="page-navigation"
-      className={`fixed bottom-0 left-0 right-0 z-40 h-11 flex items-center justify-center
+      className={`fixed bottom-0 left-0 right-0 z-40 h-11 flex items-center justify-center px-4
         bg-base-200/95 backdrop-blur-sm shadow-[0_-1px_3px_rgba(0,0,0,0.1)]
         transition-all duration-300 ease-in-out
         ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'}`}
@@ -71,6 +80,14 @@ export default function PageNavigation({
           style={{ width: `${progressPercent}%` }}
         />
       </div>
+
+      {/* Coverage indicator (left) */}
+      <span
+        className="absolute left-4 text-xs text-base-content/60 tabular-nums whitespace-nowrap"
+        title="Approximate vocabulary coverage on this page"
+      >
+        {coverage != null && coverage > 0 ? `~${Math.round(coverage * 100)}%` : ''}
+      </span>
 
       {/* Centered navigation controls */}
       <div className="flex items-center gap-1">
@@ -122,6 +139,18 @@ export default function PageNavigation({
           <ChevronRight className="w-5 h-5" />
         </button>
       </div>
+
+      {/* New words badge (right) */}
+      {newWordsCount > 0 && (
+        <button
+          onClick={onNewWordsClick}
+          className="absolute right-4 badge badge-primary badge-sm gap-1 cursor-pointer hover:badge-secondary transition-colors"
+          title={`${newWordsCount} new word${newWordsCount === 1 ? '' : 's'} this session`}
+        >
+          <BookOpen className="w-3 h-3" />
+          {newWordsCount}
+        </button>
+      )}
     </nav>
   );
 }

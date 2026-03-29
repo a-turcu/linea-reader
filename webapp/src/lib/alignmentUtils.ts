@@ -5,29 +5,23 @@
 
 import { AlignmentGroup, RawAlignment, GradedPair, AlignmentPairInfo } from '@/types/translation';
 
-export type HighlightIntensity = 'strong' | 'weak' | 'none';
+export type HighlightIntensity = 'highlight' | 'none';
 
 /**
- * Get highlight intensity from gap-based confidence.
- * - confident (large gap) → strong highlight
- * - uncertain (small gap) → weak highlight (warns learner this might be wrong)
+ * Get highlight intensity — unified, no confidence split.
  */
-export function getHighlightIntensity(isConfident: boolean): HighlightIntensity {
-  return isConfident ? 'strong' : 'weak';
+export function getHighlightIntensity(_isConfident: boolean): HighlightIntensity {
+  return 'highlight';
 }
 
 /**
- * Get Tailwind CSS classes for highlight intensity (background-based)
+ * Get CSS classes for alignment highlight (sienna accent from DESIGN.md)
  */
 export function getHighlightClass(intensity: HighlightIntensity): string {
-  switch (intensity) {
-    case 'strong':
-      return 'bg-primary/25 rounded-sm';
-    case 'weak':
-      return 'bg-primary/15 rounded-sm';
-    default:
-      return '';
+  if (intensity === 'highlight') {
+    return 'bg-primary/20 rounded-sm';
   }
+  return '';
 }
 
 /**
@@ -36,10 +30,6 @@ export function getHighlightClass(intensity: HighlightIntensity): string {
  * Each source word gets its OWN alignment group with its direct targets.
  * NO Union-Find grouping - this prevents cascade highlighting where
  * hovering one word highlights an entire sentence.
- *
- * Graded alignment info uses gap-based confidence:
- * - confident=true (gap >= 0.05) → strong highlight (sienna)
- * - confident=false (gap < 0.05) → weak highlight (yellow, warns learner)
  */
 export function convertSimAlignToGroups(
   simalignResult: RawAlignment,
@@ -48,8 +38,8 @@ export function convertSimAlignToGroups(
 ): AlignmentGroup[] {
   const { fwd = [], primary = [], graded = [] } = simalignResult;
 
-  // Single highlight color for all alignment groups
-  const highlightColor = 'rgba(196, 97, 31, 0.25)'; // Sienna highlight
+  // Single highlight color for all alignment groups (sienna accent)
+  const highlightColor = 'rgba(196, 97, 31, 0.2)';
 
   // Build graded info map for fast lookup: "srcIdx-tgtIdx" -> {score, gap, confident}
   const gradedInfo = new Map<string, AlignmentPairInfo>();

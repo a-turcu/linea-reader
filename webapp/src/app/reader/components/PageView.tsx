@@ -1,9 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
-import { useReaderStore } from '@/store/readerStore';
+import { useHoverStore } from '@/store/hoverStore';
+import { useVocabularyStore } from '@/store/vocabularyStore';
 import AlignedSentence from './AlignedSentence';
 import ShimmerLines from './ShimmerLines';
 
@@ -19,7 +20,57 @@ export default function PageView({
   sourceLang,
 }: PageViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
-  const { translationHidden } = useReaderStore();
+  const getSentenceCoverage = useVocabularyStore(s => s.getSentenceCoverage);
+
+  // Sentence-level scaffolding state
+  const [hoveredSentenceKey, setHoveredSentenceKey] = useState<string | null>(null);
+  const [stickyRevealedKeys, setStickyRevealedKeys] = useState<Set<string>>(new Set());
+  const stickyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const SCAFFOLDING_COVERAGE_THRESHOLD = 0.85;
+  const STICKY_REVEAL_MS = 750;
+
+  const handleSentenceHoverEnter = useCallback((sentenceKey: string) => {
+    setHoveredSentenceKey(sentenceKey);
+
+    // Start sticky timer
+    if (stickyTimerRef.current) clearTimeout(stickyTimerRef.current);
+    stickyTimerRef.current = setTimeout(() => {
+      stickyTimerRef.current = null;
+      setStickyRevealedKeys(prev => {
+        const next = new Set(prev);
+        next.add(sentenceKey);
+        return next;
+      });
+    }, STICKY_REVEAL_MS);
+  }, []);
+
+  const handleSentenceHoverLeave = useCallback(() => {
+    setHoveredSentenceKey(null);
+    if (stickyTimerRef.current) {
+      clearTimeout(stickyTimerRef.current);
+      stickyTimerRef.current = null;
+    }
+  }, []);
+
+  // Reset sticky reveals when sentences change (page navigation)
+  const prevSentencesRef = useRef(sentences);
+  React.useEffect(() => {
+    if (prevSentencesRef.current !== sentences) {
+      prevSentencesRef.current = sentences;
+      setStickyRevealedKeys(new Set());
+      setHoveredSentenceKey(null);
+    }
+  }, [sentences]);
+
+  // Cleanup sticky timer on unmount
+  React.useEffect(() => {
+    return () => {
+      if (stickyTimerRef.current) {
+        clearTimeout(stickyTimerRef.current);
+      }
+    };
+  }, []);
 
   const baseStyle = {
     fontSize: `${fontSize}px`,
@@ -90,6 +141,8 @@ export default function PageView({
                   key={flatSentence.globalIdx}
                   flatSentence={flatSentence}
                   sourceLang={sourceLang}
+                  onSentenceHoverEnter={handleSentenceHoverEnter}
+                  onSentenceHoverLeave={handleSentenceHoverLeave}
                 />
               ))}
             </p>
@@ -99,13 +152,27 @@ export default function PageView({
                 <ShimmerLines paragraphCount={1} linesPerParagraph={paraIdx % 2 === 0 ? 5 : 4} />
               ) : (
                 <p>
-                  {para.map((flatSentence) => (
-                    <TranslationContent
-                      key={flatSentence.globalIdx}
-                      flatSentence={flatSentence}
-                      blurred={translationHidden}
-                    />
-                  ))}
+                  {para.map((flatSentence) => {
+                    const sentenceKey = `${flatSentence.paragraphIdx}-${flatSentence.localSentenceIdx}`;
+                    const isSticky = stickyRevealedKeys.has(sentenceKey);
+                    const isHovered = hoveredSentenceKey === sentenceKey;
+
+                    // Compute scaffolding blur: blur if coverage >= 85% AND not sticky AND not hovered
+                    let scaffoldingBlurred = false;
+                    if (flatSentence.sentence && sourceLang) {
+                      const coverage = getSentenceCoverage(flatSentence.sentence.srcTokens, sourceLang);
+                      scaffoldingBlurred = coverage >= SCAFFOLDING_COVERAGE_THRESHOLD && !isSticky && !isHovered;
+                    }
+
+                    return (
+                      <TranslationContent
+                        key={flatSentence.globalIdx}
+                        flatSentence={flatSentence}
+                        sourceLang={sourceLang}
+                        scaffoldingBlurred={scaffoldingBlurred}
+                      />
+                    );
+                  })}
                 </p>
               )}
             </div>
@@ -145,11 +212,19 @@ function groupByParagraph(sentences: FlattenedSentence[]): FlattenedSentence[][]
 const OriginalContent = React.memo(function OriginalContent({
   flatSentence,
   sourceLang,
+  onSentenceHoverEnter,
+  onSentenceHoverLeave,
 }: {
   flatSentence: FlattenedSentence;
   sourceLang?: string;
+  onSentenceHoverEnter?: (key: string) => void;
+  onSentenceHoverLeave?: () => void;
 }) {
   const { globalIdx, paragraphIdx, localSentenceIdx, sentence, originalText } = flatSentence;
+  const key = `${paragraphIdx}-${localSentenceIdx}`;
+  const isActiveSentence = useHoverStore(s =>
+    s.hoveredSource?.key === key || s.hoveredTarget?.key === key
+  );
 
   if (!sentence) {
     return (
@@ -159,8 +234,17 @@ const OriginalContent = React.memo(function OriginalContent({
     );
   }
 
+  const tintClass = isActiveSentence
+    ? 'bg-base-content/[0.06] rounded-sm'
+    : '';
+
   return (
-    <span data-sentence-idx={globalIdx}>
+    <span
+      data-sentence-idx={globalIdx}
+      className={`transition-colors duration-150 ${tintClass}`}
+      onMouseEnter={() => onSentenceHoverEnter?.(key)}
+      onMouseLeave={() => onSentenceHoverLeave?.()}
+    >
       <AlignedSentence
         sentence={sentence}
         paragraphIdx={paragraphIdx}
@@ -175,12 +259,18 @@ const OriginalContent = React.memo(function OriginalContent({
 // Render translation side content
 const TranslationContent = React.memo(function TranslationContent({
   flatSentence,
-  blurred,
+  sourceLang,
+  scaffoldingBlurred,
 }: {
   flatSentence: FlattenedSentence;
-  blurred: boolean;
+  sourceLang?: string;
+  scaffoldingBlurred?: boolean;
 }) {
   const { globalIdx, paragraphIdx, localSentenceIdx, sentence } = flatSentence;
+  const key = `${paragraphIdx}-${localSentenceIdx}`;
+  const isActiveSentence = useHoverStore(s =>
+    s.hoveredSource?.key === key || s.hoveredTarget?.key === key
+  );
 
   if (!sentence) {
     return (
@@ -190,14 +280,21 @@ const TranslationContent = React.memo(function TranslationContent({
     );
   }
 
+  const tintClass = isActiveSentence
+    ? 'bg-base-content/[0.06] rounded-sm'
+    : '';
+
+  const effectiveBlur = scaffoldingBlurred ?? false;
+
   return (
-    <span data-sentence-idx={globalIdx}>
+    <span data-sentence-idx={globalIdx} className={`transition-colors duration-150 ${tintClass}`}>
       <AlignedSentence
         sentence={sentence}
         paragraphIdx={paragraphIdx}
         sentenceIdx={localSentenceIdx}
         side="translation"
-        blurred={blurred}
+        blurred={effectiveBlur}
+        sourceLang={sourceLang}
       />{' '}
     </span>
   );

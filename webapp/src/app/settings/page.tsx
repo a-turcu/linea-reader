@@ -3,18 +3,23 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { FiArrowLeft, FiDownload, FiTrash2, FiUser } from 'react-icons/fi'
-import { exportUserData, deleteAccount } from '@/lib/db/actions'
+import { FiArrowLeft, FiDownload, FiTrash2, FiUser, FiRefreshCw } from 'react-icons/fi'
+import { exportUserData, deleteAccount, getUserRole, resetVocabulary } from '@/lib/db/actions'
 import { createClient } from '@/lib/supabase/client'
+import { db as idb } from '@/lib/db'
 
 export default function SettingsPage() {
   const router = useRouter()
   const [exporting, setExporting] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [resettingVocab, setResettingVocab] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [showResetVocabConfirm, setShowResetVocabConfirm] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
   const [userEmail, setUserEmail] = useState<string | null>(null)
   const [userName, setUserName] = useState<string | null>(null)
+  const [isDevUser, setIsDevUser] = useState(false)
 
   useEffect(() => {
     const supabase = createClient()
@@ -24,6 +29,7 @@ export default function SettingsPage() {
         setUserName(user.user_metadata?.first_name ?? user.user_metadata?.full_name ?? user.user_metadata?.name ?? null)
       }
     })
+    getUserRole().then(role => setIsDevUser(role === 'dev')).catch(() => {})
   }, [])
 
   const handleExport = async () => {
@@ -63,6 +69,24 @@ export default function SettingsPage() {
     }
   }
 
+  const handleResetVocabulary = async () => {
+    setError(null)
+    setSuccess(null)
+    setResettingVocab(true)
+    try {
+      await resetVocabulary()
+      // Clear local IndexedDB vocabulary
+      await idb.wordVocab.clear()
+      setSuccess('Vocabulary reset. Reload the reader to see changes.')
+      setShowResetVocabConfirm(false)
+    } catch (err) {
+      console.error('Failed to reset vocabulary:', err)
+      setError('Failed to reset vocabulary.')
+    } finally {
+      setResettingVocab(false)
+    }
+  }
+
   return (
     <div className="min-h-screen bg-base-100 py-12 px-4">
       <div className="max-w-lg mx-auto">
@@ -78,6 +102,12 @@ export default function SettingsPage() {
         {error && (
           <div className="alert alert-error mb-6 text-sm">
             <span>{error}</span>
+          </div>
+        )}
+
+        {success && (
+          <div className="alert alert-success mb-6 text-sm">
+            <span>{success}</span>
           </div>
         )}
 
@@ -127,6 +157,56 @@ export default function SettingsPage() {
             </div>
           </div>
         </div>
+
+        {/* Dev Tools — only visible to dev role */}
+        {isDevUser && (
+          <div className="card bg-base-200 shadow-xl mb-6 border border-warning/20">
+            <div className="card-body">
+              <h2 className="card-title text-lg text-warning">Dev Tools</h2>
+              <p className="text-base-content/60 text-sm">
+                Reset all vocabulary data (server + local). Useful for testing
+                the knowledge layer from scratch.
+              </p>
+              <div className="card-actions mt-4">
+                {!showResetVocabConfirm ? (
+                  <button
+                    className="btn btn-warning btn-outline btn-sm"
+                    onClick={() => setShowResetVocabConfirm(true)}
+                  >
+                    <FiRefreshCw className="w-4 h-4" />
+                    Reset Vocabulary
+                  </button>
+                ) : (
+                  <div className="w-full">
+                    <p className="text-sm text-warning mb-3 font-medium">
+                      This will delete all word encounters from both the server and your browser.
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        className="btn btn-warning btn-sm"
+                        onClick={handleResetVocabulary}
+                        disabled={resettingVocab}
+                      >
+                        {resettingVocab ? (
+                          <span className="loading loading-spinner loading-sm" />
+                        ) : (
+                          'Yes, Reset Vocabulary'
+                        )}
+                      </button>
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setShowResetVocabConfirm(false)}
+                        disabled={resettingVocab}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Delete Account */}
         <div className="card bg-base-200 shadow-xl border border-error/20">

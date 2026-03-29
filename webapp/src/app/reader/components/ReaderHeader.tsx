@@ -5,8 +5,6 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Menu,
-  Eye,
-  EyeOff,
   Languages,
   RotateCw,
   Settings2,
@@ -14,7 +12,6 @@ import {
   Minimize,
   HelpCircle,
 } from 'lucide-react';
-import { useReaderStore } from '@/store/readerStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import FontSettingsPanel from '@/components/FontSettingsPanel';
 
@@ -44,7 +41,6 @@ export default function ReaderHeader({
   onToggleFullscreen,
   onToggleSidebar,
 }: ReaderHeaderProps) {
-  const { translationHidden, toggleTranslationHidden } = useReaderStore();
   const { startReaderTutorial } = useOnboardingStore();
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
 
@@ -75,18 +71,6 @@ export default function ReaderHeader({
           <ArrowLeft className="w-[18px] h-[18px]" />
         </Link>
 
-        <button
-          className={`btn btn-sm btn-square ${translationHidden ? 'btn-ghost' : 'btn-primary'}`}
-          onClick={toggleTranslationHidden}
-          title={translationHidden ? 'Show translations (T)' : 'Hide translations (T)'}
-          data-tutorial="translation-toggle"
-        >
-          {translationHidden ? (
-            <EyeOff className="w-[18px] h-[18px]" />
-          ) : (
-            <Eye className="w-[18px] h-[18px]" />
-          )}
-        </button>
       </div>
 
       {/* Center title */}

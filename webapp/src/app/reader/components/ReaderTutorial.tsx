@@ -20,11 +20,6 @@ const TUTORIAL_STEPS: Step[] = [
     disableBeacon: true,
   },
   {
-    target: '[data-tutorial="translation-toggle"]',
-    content: 'Hide translations to test your comprehension. Hover over hidden text to peek at the translation.',
-    disableBeacon: true,
-  },
-  {
     target: '[data-tutorial="batch-translate"]',
     content: 'Translate multiple pages ahead so you can read without interruption.',
     disableBeacon: true,

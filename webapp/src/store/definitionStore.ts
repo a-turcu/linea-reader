@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { Definition, DefineRequest } from '@/types/definition';
 import { fetchDefinition } from '@/services/definitionService';
+import { useVocabularyStore } from './vocabularyStore';
 
 export interface WordLocation {
   paragraphIdx: number;
@@ -60,6 +61,15 @@ export const useDefinitionStore = create<DefinitionState>()((set, get) => ({
       .then(definition => {
         if (get().currentSourceText === sourceText) {
           set({ definition, isLoading: false });
+
+          // Record vocabulary lookup
+          const lemma = definition.type === 'word' ? definition.lemma : definition.canonicalForm;
+          useVocabularyStore.getState().recordLookup(
+            request.sourceText,
+            request.sourceLang,
+            lemma ?? undefined,
+            request.sentenceContext,
+          );
         }
       })
       .catch(err => {

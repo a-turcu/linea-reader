@@ -1,7 +1,7 @@
 'use server'
 
 import { db } from './drizzle'
-import { books, userBooks, defaultBooks, dismissedDefaultBooks, subscriptions, usageLogs, userPreferences } from './schema'
+import { books, userBooks, defaultBooks, dismissedDefaultBooks, subscriptions, usageLogs, userPreferences, wordEncounters } from './schema'
 import { eq, and, sql } from 'drizzle-orm'
 import { createClient } from '@/lib/supabase/server'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
@@ -246,6 +246,7 @@ export async function deleteAccount() {
   await db.delete(userPreferences).where(eq(userPreferences.userId, user.id))
   await db.delete(subscriptions).where(eq(subscriptions.userId, user.id))
   await db.delete(usageLogs).where(eq(usageLogs.userId, user.id))
+  await db.delete(wordEncounters).where(eq(wordEncounters.userId, user.id))
 
   // Sign out before deleting auth record
   await supabase.auth.signOut()
@@ -441,4 +442,155 @@ export async function updateUserPreference(key: 'readerTutorialSeen', value: boo
       target: userPreferences.userId,
       set: { [key]: value, updatedAt: new Date() },
     })
+}
+
+/**
+ * Get user role ('user' | 'dev'). Returns 'user' if no preferences row exists.
+ */
+export async function getUserRole(): Promise<string> {
+  const user = await getAuthenticatedUser()
+  const [prefs] = await db.select({ role: userPreferences.role })
+    .from(userPreferences)
+    .where(eq(userPreferences.userId, user.id))
+  return prefs?.role ?? 'user'
+}
+
+/**
+ * Reset all vocabulary data for the current user (dev-only).
+ * Deletes all word_encounters rows from the server database.
+ */
+export async function resetVocabulary() {
+  const user = await getAuthenticatedUser()
+  const role = await getUserRole()
+  if (role !== 'dev') throw new Error('Unauthorized: dev role required')
+
+  await db.delete(wordEncounters).where(eq(wordEncounters.userId, user.id))
+  return { success: true }
+}
+
+// ─── Vocabulary Sync ───────────────────────────────────────────────
+
+interface VocabSyncEntry {
+  surfaceForm: string
+  language: string
+  lemma?: string
+  type: 'word' | 'expression'
+  encounterCount: number
+  encounterTimestamps: number[]  // last 10 session timestamps (ms)
+  lookupCount: number
+  lookupTimestamps: number[]     // last 10 lookup timestamps (ms)
+  hoverCount: number
+  hoverTimestamps: number[]      // last 10 hover timestamps (ms)
+  bookIds: string[]
+  firstSeen: number  // timestamp ms
+  lastSeen: number
+  lastLookup?: number
+  lastContext?: string
+}
+
+/**
+ * Push local vocabulary to server. Uses ON CONFLICT to merge:
+ * - encounter/lookup counts take MAX (monotonically increasing)
+ * - bookIds union
+ * - timestamps take min for firstSeen, max for lastSeen/lastLookup
+ */
+export async function syncVocabularyToServer(entries: VocabSyncEntry[]) {
+  const user = await getAuthenticatedUser()
+  if (entries.length === 0) return
+
+  // Batch upsert in chunks of 100
+  const CHUNK_SIZE = 100
+  try {
+    for (let i = 0; i < entries.length; i += CHUNK_SIZE) {
+      const chunk = entries.slice(i, i + CHUNK_SIZE)
+      const values = chunk.map(e => ({
+        userId: user.id,
+        surfaceForm: e.surfaceForm,
+        language: e.language,
+        lemma: e.lemma ?? null,
+        type: e.type,
+        encounterCount: e.encounterCount,
+        encounterTimestamps: (e.encounterTimestamps ?? []).map(ts => new Date(ts)),
+        lookupCount: e.lookupCount,
+        lookupTimestamps: (e.lookupTimestamps ?? []).map(ts => new Date(ts)),
+        hoverCount: e.hoverCount ?? 0,
+        hoverTimestamps: (e.hoverTimestamps ?? []).map(ts => new Date(ts)),
+        bookIds: e.bookIds,
+        firstSeen: new Date(e.firstSeen),
+        lastSeen: new Date(e.lastSeen),
+        lastLookup: e.lastLookup ? new Date(e.lastLookup) : null,
+        lastContext: e.lastContext ?? null,
+      }))
+
+      await db.insert(wordEncounters)
+        .values(values)
+        .onConflictDoUpdate({
+          target: [wordEncounters.userId, wordEncounters.surfaceForm, wordEncounters.language],
+          set: {
+            encounterCount: sql`GREATEST(${wordEncounters.encounterCount}, EXCLUDED.encounter_count)`,
+            lookupCount: sql`GREATEST(${wordEncounters.lookupCount}, EXCLUDED.lookup_count)`,
+            hoverCount: sql`GREATEST(${wordEncounters.hoverCount}, EXCLUDED.hover_count)`,
+            bookIds: sql`(SELECT ARRAY(SELECT DISTINCT unnest(${wordEncounters.bookIds} || EXCLUDED.book_ids)))`,
+            // Timestamp arrays: union both, sort descending, keep last 10
+            encounterTimestamps: sql`(SELECT ARRAY(SELECT DISTINCT ts FROM unnest(${wordEncounters.encounterTimestamps} || EXCLUDED.encounter_timestamps) AS ts ORDER BY ts DESC LIMIT 10))`,
+            lookupTimestamps: sql`(SELECT ARRAY(SELECT DISTINCT ts FROM unnest(${wordEncounters.lookupTimestamps} || EXCLUDED.lookup_timestamps) AS ts ORDER BY ts DESC LIMIT 10))`,
+            hoverTimestamps: sql`(SELECT ARRAY(SELECT DISTINCT ts FROM unnest(${wordEncounters.hoverTimestamps} || EXCLUDED.hover_timestamps) AS ts ORDER BY ts DESC LIMIT 10))`,
+            lemma: sql`COALESCE(EXCLUDED.lemma, ${wordEncounters.lemma})`,
+            firstSeen: sql`LEAST(${wordEncounters.firstSeen}, EXCLUDED.first_seen)`,
+            lastSeen: sql`GREATEST(${wordEncounters.lastSeen}, EXCLUDED.last_seen)`,
+            lastLookup: sql`GREATEST(${wordEncounters.lastLookup}, EXCLUDED.last_lookup)`,
+            lastContext: sql`COALESCE(EXCLUDED.last_context, ${wordEncounters.lastContext})`,
+          },
+        })
+    }
+  } catch (err: unknown) {
+    // Table may not exist yet if migration hasn't been run
+    const msg = err instanceof Error ? err.message : String(err)
+    if (msg.includes('does not exist')) {
+      console.warn('[Vocabulary] word_encounters table not found — run migration 0005')
+      return
+    }
+    throw err
+  }
+}
+
+/**
+ * Pull server vocabulary for merge into local IndexedDB.
+ * Returns all vocabulary entries for the authenticated user.
+ */
+export async function syncVocabularyFromServer(): Promise<VocabSyncEntry[]> {
+  const user = await getAuthenticatedUser()
+
+  let rows
+  try {
+    rows = await db.select()
+      .from(wordEncounters)
+      .where(eq(wordEncounters.userId, user.id))
+  } catch (err: unknown) {
+    // Table may not exist yet if migration hasn't been run
+    const msg = err instanceof Error ? err.message : String(err)
+    if (msg.includes('does not exist')) {
+      console.warn('[Vocabulary] word_encounters table not found — run migration 0005')
+      return []
+    }
+    throw err
+  }
+
+  return rows.map(row => ({
+    surfaceForm: row.surfaceForm,
+    language: row.language,
+    lemma: row.lemma ?? undefined,
+    type: row.type as 'word' | 'expression',
+    encounterCount: row.encounterCount,
+    encounterTimestamps: (row.encounterTimestamps ?? []).map(ts => ts.getTime()),
+    lookupCount: row.lookupCount,
+    lookupTimestamps: (row.lookupTimestamps ?? []).map(ts => ts.getTime()),
+    hoverCount: row.hoverCount ?? 0,
+    hoverTimestamps: (row.hoverTimestamps ?? []).map(ts => ts.getTime()),
+    bookIds: row.bookIds,
+    firstSeen: row.firstSeen.getTime(),
+    lastSeen: row.lastSeen.getTime(),
+    lastLookup: row.lastLookup?.getTime(),
+    lastContext: row.lastContext ?? undefined,
+  }))
 }
