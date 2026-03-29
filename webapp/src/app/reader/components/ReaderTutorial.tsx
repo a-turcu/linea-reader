@@ -9,12 +9,6 @@ const Joyride = dynamic(() => import('react-joyride'), { ssr: false });
 
 const TUTORIAL_STEPS: Step[] = [
   {
-    target: '[data-tutorial="translate-prompt"]',
-    content: 'Click here to translate this page into English. You can also translate multiple pages at once.',
-    disableBeacon: true,
-    placement: 'bottom',
-  },
-  {
     target: '[data-tutorial="text-content"]',
     content: 'Click on any word to see its definition, part of speech, and examples. Click on expressions or idioms to understand what they mean.',
     disableBeacon: true,
