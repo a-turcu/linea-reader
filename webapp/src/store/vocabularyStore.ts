@@ -19,6 +19,7 @@ import {
   computeRetention,
   getRetentionState,
   aggregateTimestamps,
+  computeSentenceCoverage,
 } from '@/lib/vocabularyUtils';
 import { storageService } from '@/lib/db';
 import { syncVocabularyToServer, syncVocabularyFromServer } from '@/lib/db/actions';
@@ -81,6 +82,7 @@ interface VocabularyState {
   syncFromServer: () => Promise<void>;
   resetSession: () => void;
   recomputeRetentionCache: (tokens: string[], language: string) => void;
+  getSentenceCoverage: (tokens: string[], language: string) => number;
 }
 
 /** Debounce timer for persisting to IndexedDB */
@@ -450,6 +452,10 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
 
     const pageUnknownRatio = uniqueTokens.size > 0 ? unknownCount / uniqueTokens.size : 0;
     set({ retentionCache, pageUnknownRatio });
+  },
+
+  getSentenceCoverage: (tokens, language) => {
+    return computeSentenceCoverage(tokens, language, get().retentionCache);
   },
 
   getKnowledgeState: (surfaceForm, language) => {
