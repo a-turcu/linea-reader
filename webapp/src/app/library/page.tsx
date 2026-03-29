@@ -732,7 +732,7 @@ function LibraryContent() {
         style={animateEntrance ? { animation: 'headerFadeIn 300ms ease-out forwards' } : undefined}
       >
         <div className="flex-1 flex items-center gap-3">
-          <Logo variant="wordmark" height={24} />
+          <Logo variant="wordmark" height={56} />
           {quota && <QuotaBadge used={quota.used} limit={quota.limit} isPro={quota.isPro} />}
         </div>
         <div className="flex-none gap-2">
