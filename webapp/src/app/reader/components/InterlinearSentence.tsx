@@ -66,16 +66,16 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
       return 'none';
     }
 
-    // Direct hover on this word = always strong
+    // Direct hover on this word = always highlight
     if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) {
-      return 'strong';
+      return 'highlight';
     }
 
     // Check if another source word in the same group is hovered (idiom grouping)
     if (hoveredSource?.key === key) {
       const hoveredGroup = alignmentBySourceIdx.get(hoveredSource.wordIdx);
       if (hoveredGroup && hoveredGroup.sourceWords.includes(srcIdx)) {
-        return 'strong';
+        return 'highlight';
       }
     }
 
@@ -101,9 +101,9 @@ function InterlinearSentence({ sentence, paragraphIdx, sentenceIdx, blurred = fa
       return 'none';
     }
 
-    // Direct hover on this word = always strong
+    // Direct hover on this word = always highlight
     if (hoveredTarget?.key === key && hoveredTarget.wordIdx === tgtIdx) {
-      return 'strong';
+      return 'highlight';
     }
 
     // Check if a source word that aligns to this target is hovered

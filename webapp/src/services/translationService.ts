@@ -12,9 +12,10 @@ import type {
   TimingInfo,
   AlignSentencesRequest,
   AlignSentencesResponse,
-  SentenceForAlignment
+  SentenceForAlignment,
+  AlignmentGroup
 } from '@/types/translation';
-import { convertSimAlignToGroups, normalizeQuotes, mergeIdiomGroups } from '@/lib/alignmentUtils';
+import { convertSimAlignToGroups, normalizeQuotes } from '@/lib/alignmentUtils';
 
 // In production: set NEXT_PUBLIC_API_URL=/api (proxied through Next.js API route to RunPod)
 // In development: defaults to http://localhost:8000 (direct to local server)
@@ -997,27 +998,16 @@ export async function alignTranslations(
     if (para) {
       const sentence = para.sentences[mapping.sentenceIndex];
       // Clone sentence and add alignments
-      const alignmentGroups = convertSimAlignToGroups(
-        alignment.t4t_alignments,
-        sentence.srcTokens,
-        sentence.t4tTokens
-      );
-      const idioms = alignment.idioms ?? [];
-      if (idioms.length > 0) {
-        for (const idiom of idioms) {
-          const srcWords = idiom.indices.map(i => sentence.srcTokens[i] ?? '?').join(' ');
-          const tgtIndices = new Set<number>();
-          for (const idx of idiom.indices) {
-            const g = alignmentGroups[idx];
-            if (g) for (const t of g.targetWords) tgtIndices.add(t);
-          }
-          const tgtWords = [...tgtIndices].sort((a, b) => a - b).map(i => sentence.t4tTokens[i] ?? '?').join(' ');
-          console.log(`[idiom] "${srcWords}" (src ${idiom.indices}) → "${tgtWords}" (tgt [${[...tgtIndices].sort((a,b)=>a-b)}])`);
-        }
-      }
+      const groups = (alignment.alignment_groups ?? []).map(g => {
+        if (!g) return g;
+        return {
+          ...g,
+          pairInfo: g.pairInfo ? new Map(Object.entries(g.pairInfo)) : undefined,
+        };
+      });
       para.sentences[mapping.sentenceIndex] = {
         ...sentence,
-        t4tAlignments: mergeIdiomGroups(alignmentGroups, idioms),
+        t4tAlignments: groups as AlignmentGroup[],
       };
     }
   }

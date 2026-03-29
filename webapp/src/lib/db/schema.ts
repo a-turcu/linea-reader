@@ -102,6 +102,7 @@ export const wordEncounters = pgTable('word_encounters', {
   hoverCount: integer('hover_count').notNull().default(0),
   hoverTimestamps: timestamp('hover_timestamps', { withTimezone: true }).array().notNull().default(sql`'{}'`),
   lookupTimestamps: timestamp('lookup_timestamps', { withTimezone: true }).array().notNull().default(sql`'{}'`),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   primaryKey({ columns: [table.userId, table.surfaceForm, table.language] }),
 ])
