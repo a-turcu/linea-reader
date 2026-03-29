@@ -22,9 +22,9 @@ export function getHighlightIntensity(isConfident: boolean): HighlightIntensity 
 export function getHighlightClass(intensity: HighlightIntensity): string {
   switch (intensity) {
     case 'strong':
-      return 'bg-purple-400/40 rounded-sm';
+      return 'bg-primary/25 rounded-sm';
     case 'weak':
-      return 'bg-yellow-300/40 rounded-sm';
+      return 'bg-primary/15 rounded-sm';
     default:
       return '';
   }
@@ -38,7 +38,7 @@ export function getHighlightClass(intensity: HighlightIntensity): string {
  * hovering one word highlights an entire sentence.
  *
  * Graded alignment info uses gap-based confidence:
- * - confident=true (gap >= 0.05) → strong highlight (purple)
+ * - confident=true (gap >= 0.05) → strong highlight (sienna)
  * - confident=false (gap < 0.05) → weak highlight (yellow, warns learner)
  */
 export function convertSimAlignToGroups(
@@ -49,7 +49,7 @@ export function convertSimAlignToGroups(
   const { fwd = [], primary = [], graded = [] } = simalignResult;
 
   // Single highlight color for all alignment groups
-  const highlightColor = 'rgba(139, 107, 183, 0.3)'; // Purple highlight
+  const highlightColor = 'rgba(196, 97, 31, 0.25)'; // Sienna highlight
 
   // Build graded info map for fast lookup: "srcIdx-tgtIdx" -> {score, gap, confident}
   const gradedInfo = new Map<string, AlignmentPairInfo>();

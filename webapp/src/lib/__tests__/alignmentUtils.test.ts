@@ -21,12 +21,12 @@ describe('getHighlightIntensity', () => {
 })
 
 describe('getHighlightClass', () => {
-  it('returns purple classes for strong', () => {
-    expect(getHighlightClass('strong')).toContain('purple')
+  it('returns primary classes for strong', () => {
+    expect(getHighlightClass('strong')).toContain('bg-primary/25')
   })
 
-  it('returns yellow classes for weak', () => {
-    expect(getHighlightClass('weak')).toContain('yellow')
+  it('returns lighter primary classes for weak', () => {
+    expect(getHighlightClass('weak')).toContain('bg-primary/15')
   })
 
   it('returns empty string for none', () => {
