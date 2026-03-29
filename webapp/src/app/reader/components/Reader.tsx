@@ -16,7 +16,6 @@ import { trackEvent } from '@/lib/analytics';
 import ReaderHeader from './ReaderHeader';
 import SidebarMenu from './SidebarMenu';
 import PageView from './PageView';
-import InterlinearView from './InterlinearView';
 import PageNavigation from './PageNavigation';
 import TranslationModal from './TranslationModal';
 import TranslationProgress from './TranslationProgress';
@@ -46,9 +45,6 @@ const SAVE_PAGE_DEBOUNCE = 1000;
 
 // Number of pages to translate at once when user requests translation
 const PAGES_PER_BATCH = 5;
-
-// Duration of the view-mode merge transition (close → switch → open)
-const VIEW_TRANSITION_MS = 300;
 
 /**
  * Check if a paragraph translation has gaps (empty or missing sentences).
@@ -121,12 +117,11 @@ export default function Reader({ bookId }: ReaderProps) {
   const pagesViewedInSessionRef = useRef<Set<number>>(new Set());
 
   // Analytics: time-in-mode tracking
-  const viewModeStartRef = useRef<number>(Date.now());
   const translationHiddenStartRef = useRef<number>(Date.now());
 
   // Guard to auto-translate only once on mount
 
-  const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
+  const { translationHidden, setTranslationHidden, toggleTranslationHidden } = useReaderStore();
   const bgStatus = useLibraryStore(s => s.backgroundStatus.get(bookId) ?? null);
   const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
   const { isFullscreen, toggleFullscreen } = useFullscreen();
@@ -147,35 +142,6 @@ export default function Reader({ bookId }: ReaderProps) {
   const effectiveTopVisible = topVisible || readerTutorialRunning;
   const effectiveBottomVisible = bottomVisible || readerTutorialRunning;
 
-  // View transition merge state
-  const [viewClipPath, setViewClipPath] = useState('inset(0 0)');
-  const [renderedViewMode, setRenderedViewMode] = useState(viewMode);
-  const prevViewModeRef = useRef(viewMode);
-
-  // Merge transition: close from sides to center, switch content, open from center
-  useEffect(() => {
-    if (viewMode !== prevViewModeRef.current) {
-      const now = Date.now();
-      const durationMs = now - viewModeStartRef.current;
-      viewModeStartRef.current = now;
-      const previousMode = prevViewModeRef.current;
-      prevViewModeRef.current = viewMode;
-      trackEvent('view_mode_changed', { mode: viewMode, previousMode, durationInPreviousModeMs: durationMs });
-      // Close toward center
-      setViewClipPath('inset(0 50%)');
-      const timer = setTimeout(() => {
-        // Switch content
-        setRenderedViewMode(viewMode);
-        // Double rAF ensures browser paints closed state before opening
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            setViewClipPath('inset(0 0)');
-          });
-        });
-      }, VIEW_TRANSITION_MS);
-      return () => clearTimeout(timer);
-    }
-  }, [viewMode]);
 
   // Auto-start tutorial on first book open (wait until content has loaded so DOM targets exist)
   useEffect(() => {
@@ -609,11 +575,6 @@ export default function Reader({ bookId }: ReaderProps) {
         toggleTranslationHidden();
       }
 
-      // View mode toggle
-      if (e.key === 'v' || e.key === 'V') {
-        setViewMode(viewMode === 'side-by-side' ? 'interlinear' : 'side-by-side');
-      }
-
       // Sidebar toggle
       if (e.key === 'm' || e.key === 'M') {
         setIsSidebarOpen(prev => !prev);
@@ -625,7 +586,7 @@ export default function Reader({ bookId }: ReaderProps) {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [currentPage, pages.length, handlePageChange, toggleTranslationHidden, translationHidden, viewMode, setViewMode, toggleFullscreen, bookId]);
+  }, [currentPage, pages.length, handlePageChange, toggleTranslationHidden, translationHidden, toggleFullscreen, bookId]);
 
   // Analytics: track reading session on mount/unmount
   useEffect(() => {
@@ -1170,29 +1131,13 @@ export default function Reader({ bookId }: ReaderProps) {
 
       {/* Main content area - fills entire screen, padded to clear auto-hide toolbars */}
       <main data-tutorial="text-content" className="absolute inset-0 pl-8 pr-0 pt-14 pb-14 overflow-y-auto overflow-x-hidden">
-        <div className={`${renderedViewMode === 'interlinear' ? 'max-w-3xl' : 'max-w-6xl'} mx-auto pr-8 transition-[max-width] duration-300 ease-in-out`}>
-          <div
-            style={{
-              clipPath: viewClipPath,
-              transition: 'clip-path 300ms ease-in-out',
-            }}
-          >
-            {renderedViewMode === 'interlinear' ? (
-              <InterlinearView
-                key={currentPage}
-                sentences={currentPageSentences}
-                isLoading={isCurrentPageLoading}
-                sourceLang={book.sourceLanguage}
-              />
-            ) : (
-              <PageView
-                key={currentPage}
-                sentences={currentPageSentences}
-                isLoading={isCurrentPageLoading}
-                sourceLang={book.sourceLanguage}
-              />
-            )}
-          </div>
+        <div className="max-w-6xl mx-auto pr-8">
+          <PageView
+            key={currentPage}
+            sentences={currentPageSentences}
+            isLoading={isCurrentPageLoading}
+            sourceLang={book.sourceLanguage}
+          />
         </div>
       </main>
 

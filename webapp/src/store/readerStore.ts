@@ -77,7 +77,6 @@ interface ReaderState {
   bookId: string | null;
   paragraphs: Paragraph[];
   translationHidden: boolean;
-  viewMode: 'side-by-side' | 'interlinear' | 'overlay' | 'original-only';
   isLoading: boolean;
 
   // Pagination state
@@ -93,7 +92,6 @@ interface ReaderState {
   setParagraphs: (paragraphs: Paragraph[]) => void;
   toggleTranslationHidden: () => void;
   setTranslationHidden: (hidden: boolean) => void;
-  setViewMode: (mode: ReaderState['viewMode']) => void;
   setLoading: (loading: boolean) => void;
 
   // Pagination actions
@@ -117,7 +115,6 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
   translationHidden: typeof window !== 'undefined'
     ? (localStorage.getItem('translationHidden') ?? 'true') === 'true'
     : true,
-  viewMode: 'side-by-side',
   isLoading: false,
   currentPage: 0,
   pageCount: 0,
@@ -140,8 +137,6 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
     localStorage.setItem('translationHidden', String(hidden));
     set({ translationHidden: hidden });
   },
-
-  setViewMode: (mode) => set({ viewMode: mode }),
 
   setLoading: (loading) => set({ isLoading: loading }),
 

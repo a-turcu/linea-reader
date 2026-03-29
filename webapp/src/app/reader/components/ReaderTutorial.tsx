@@ -16,11 +16,6 @@ const TUTORIAL_STEPS: Step[] = [
     placement: 'bottom',
   },
   {
-    target: '[data-tutorial="view-mode"]',
-    content: 'Switch between side-by-side and interlinear layouts. Interlinear places translations directly below each line.',
-    disableBeacon: true,
-  },
-  {
     target: '[data-tutorial="text-content"]',
     content: 'Click on any word to see its definition, part of speech, and examples. Click on expressions or idioms to understand what they mean.',
     disableBeacon: true,

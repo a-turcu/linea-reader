@@ -5,8 +5,6 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Menu,
-  Columns2,
-  AlignLeft,
   Eye,
   EyeOff,
   Languages,
@@ -46,7 +44,7 @@ export default function ReaderHeader({
   onToggleFullscreen,
   onToggleSidebar,
 }: ReaderHeaderProps) {
-  const { translationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
+  const { translationHidden, toggleTranslationHidden } = useReaderStore();
   const { startReaderTutorial } = useOnboardingStore();
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
 
@@ -76,19 +74,6 @@ export default function ReaderHeader({
         >
           <ArrowLeft className="w-[18px] h-[18px]" />
         </Link>
-
-        <button
-          className={`btn btn-sm btn-square ${viewMode === 'interlinear' ? 'btn-primary' : 'btn-ghost'}`}
-          onClick={() => setViewMode(viewMode === 'side-by-side' ? 'interlinear' : 'side-by-side')}
-          title={viewMode === 'side-by-side' ? 'Switch to interlinear view (V)' : 'Switch to side-by-side view (V)'}
-          data-tutorial="view-mode"
-        >
-          {viewMode === 'interlinear' ? (
-            <AlignLeft className="w-[18px] h-[18px]" />
-          ) : (
-            <Columns2 className="w-[18px] h-[18px]" />
-          )}
-        </button>
 
         <button
           className={`btn btn-sm btn-square ${translationHidden ? 'btn-ghost' : 'btn-primary'}`}
