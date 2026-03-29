@@ -46,6 +46,12 @@ export const FONT_SIZE_LIMITS = {
   DEFAULT: 21,
 } as const;
 
+/** Responsive default: scales with viewport width, clamped to font size limits. */
+function responsiveDefaultFontSize(): number {
+  if (typeof window === 'undefined') return FONT_SIZE_LIMITS.DEFAULT;
+  return Math.min(FONT_SIZE_LIMITS.MAX, Math.max(FONT_SIZE_LIMITS.MIN, Math.round(window.innerWidth / 55)));
+}
+
 // Line height limits
 export const LINE_HEIGHT_LIMITS = {
   MIN: 1.2,
@@ -59,7 +65,7 @@ export const useSettingsStore = create<SettingsState>()(
       // Defaults
       sourceLanguage: 'nl',
       targetLanguage: 'en',
-      fontSize: FONT_SIZE_LIMITS.DEFAULT,
+      fontSize: responsiveDefaultFontSize(),
       lineHeight: LINE_HEIGHT_LIMITS.DEFAULT,
       fontFamily: 'serif',
       theme: 'light',
