@@ -136,20 +136,11 @@ export default function Reader({ bookId }: ReaderProps) {
     }
   }, [prefersReducedMotion]);
 
-  const { readerTutorialSeen, readerTutorialRunning, startReaderTutorial } = useOnboardingStore();
+  const { readerTutorialRunning } = useOnboardingStore();
 
   // Force toolbars visible during tutorial so tooltips can point at buttons
   const effectiveTopVisible = topVisible || readerTutorialRunning;
   const effectiveBottomVisible = bottomVisible || readerTutorialRunning;
-
-
-  // Auto-start tutorial on first book open (wait until content has loaded so DOM targets exist)
-  useEffect(() => {
-    if (!readerTutorialSeen && !isLoading && book) {
-      const timer = setTimeout(() => startReaderTutorial(), 500);
-      return () => clearTimeout(timer);
-    }
-  }, [readerTutorialSeen, isLoading, book, startReaderTutorial]);
 
   // Load book data (downloads content from cloud if not cached locally)
   useEffect(() => {
