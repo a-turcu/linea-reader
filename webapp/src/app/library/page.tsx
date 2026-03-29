@@ -49,7 +49,7 @@ function LibraryContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
-  const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean } | null>(null);
+  const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean; isDev: boolean } | null>(null);
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
