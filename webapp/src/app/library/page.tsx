@@ -17,6 +17,7 @@ import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookCon
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph, TOCItem } from '@/types/book';
 import Logo from '@/components/Logo';
+import LibraryGreeting from './components/LibraryGreeting';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
 import DeleteConfirmDialog from './components/DeleteConfirmDialog';
@@ -787,6 +788,7 @@ function LibraryContent() {
 
       {/* Main content */}
       <main className="container mx-auto p-4">
+        <LibraryGreeting />
         {books.length > 0 && (
           <div className="flex items-center gap-2 mb-6">
             <div className="relative max-w-xs flex-1">
