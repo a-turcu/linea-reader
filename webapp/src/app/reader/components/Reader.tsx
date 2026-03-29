@@ -614,11 +614,6 @@ export default function Reader({ bookId }: ReaderProps) {
         setViewMode(viewMode === 'side-by-side' ? 'interlinear' : 'side-by-side');
       }
 
-      // Fullscreen toggle
-      if (e.key === 'f' || e.key === 'F') {
-        toggleFullscreen();
-      }
-
       // Sidebar toggle
       if (e.key === 'm' || e.key === 'M') {
         setIsSidebarOpen(prev => !prev);

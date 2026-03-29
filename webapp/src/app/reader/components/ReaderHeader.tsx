@@ -160,7 +160,7 @@ export default function ReaderHeader({
         <button
           className="btn btn-sm btn-square btn-ghost hover:bg-base-content/15"
           onClick={onToggleFullscreen}
-          title={isFullscreen ? 'Exit fullscreen (F)' : 'Enter fullscreen (F)'}
+          title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
         >
           {isFullscreen ? (
             <Minimize className="w-[18px] h-[18px]" />
