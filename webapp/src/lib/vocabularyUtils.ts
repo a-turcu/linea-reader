@@ -121,3 +121,36 @@ export function calculateCoverage(
   const known = tokens.filter(t => knownSet.has(`${t.toLowerCase()}_${language}`)).length;
   return known / tokens.length;
 }
+
+// ─── Sentence Scaffolding ──────────────────────────────────────────
+
+/** Threshold: R >= this value counts as "known" for sentence coverage */
+const KNOWN_R_THRESHOLD = 0.7;
+
+/**
+ * Compute the fraction of unique tokens in a sentence that the learner knows.
+ *
+ * Uses the pre-computed retentionCache (Map<tokenKey, R>).
+ * Tokens not in the cache are treated as unknown (R = 0).
+ * Returns 0-1: 1 means the learner knows every word.
+ */
+export function computeSentenceCoverage(
+  tokens: string[],
+  language: string,
+  retentionCache: Map<string, number>,
+): number {
+  if (tokens.length === 0) return 0;
+
+  const unique = new Set(tokens.map(t => t.toLowerCase()));
+  let knownCount = 0;
+
+  for (const token of unique) {
+    const key = `${token}_${language}`;
+    const R = retentionCache.get(key);
+    if (R !== undefined && R >= KNOWN_R_THRESHOLD) {
+      knownCount++;
+    }
+  }
+
+  return knownCount / unique.size;
+}

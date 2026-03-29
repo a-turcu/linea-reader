@@ -5,6 +5,7 @@ import {
   computeRetention,
   getRetentionState,
   aggregateTimestamps,
+  computeSentenceCoverage,
 } from '../vocabularyUtils'
 import type { VocabEntry } from '@/types/vocabulary'
 
@@ -448,5 +449,51 @@ describe('aggregateTimestamps', () => {
     expect(result).toHaveLength(10)
     expect(result[0]).toBe(12)
     expect(result[9]).toBe(3)
+  })
+})
+
+describe('computeSentenceCoverage', () => {
+  it('returns 0 for empty tokens', () => {
+    const cache = new Map<string, number>()
+    expect(computeSentenceCoverage([], 'nl', cache)).toBe(0)
+  })
+
+  it('returns 0 when no tokens are in cache (all unknown)', () => {
+    const cache = new Map<string, number>()
+    expect(computeSentenceCoverage(['de', 'kat', 'zit'], 'nl', cache)).toBe(0)
+  })
+
+  it('returns 1 when all tokens are known (R >= 0.7)', () => {
+    const cache = new Map<string, number>([
+      ['de_nl', 0.9],
+      ['kat_nl', 0.8],
+      ['zit_nl', 0.7],
+    ])
+    expect(computeSentenceCoverage(['de', 'kat', 'zit'], 'nl', cache)).toBe(1)
+  })
+
+  it('returns fraction of known tokens', () => {
+    const cache = new Map<string, number>([
+      ['de_nl', 0.9],
+      ['kat_nl', 0.3], // learning, not known
+    ])
+    // 1 known out of 3 tokens
+    expect(computeSentenceCoverage(['de', 'kat', 'zit'], 'nl', cache)).toBeCloseTo(1 / 3)
+  })
+
+  it('is case-insensitive', () => {
+    const cache = new Map<string, number>([
+      ['de_nl', 0.9],
+      ['kat_nl', 0.8],
+    ])
+    expect(computeSentenceCoverage(['De', 'Kat'], 'nl', cache)).toBe(1)
+  })
+
+  it('counts duplicate tokens only once', () => {
+    const cache = new Map<string, number>([
+      ['de_nl', 0.9],
+    ])
+    // "de" appears twice but should count as 1 unique known out of 2 unique tokens
+    expect(computeSentenceCoverage(['de', 'kat', 'de'], 'nl', cache)).toBeCloseTo(0.5)
   })
 })
