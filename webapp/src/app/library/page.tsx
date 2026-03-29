@@ -23,7 +23,6 @@ import DeleteConfirmDialog from './components/DeleteConfirmDialog';
 import DuplicateBookDialog from './components/DuplicateBookDialog';
 import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
-import LibraryGreeting from './components/LibraryGreeting';
 import BookZoomTransition from '@/components/BookZoomTransition';
 
 function ThemeToggle() {
@@ -756,7 +755,6 @@ function LibraryContent() {
 
       {/* Main content */}
       <main className="container mx-auto p-4">
-        <LibraryGreeting />
         {books.length > 0 && (
           <div className="flex items-center gap-2 mb-6">
             <div className="relative max-w-xs flex-1">
