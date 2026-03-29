@@ -106,10 +106,20 @@ export interface AlignSentencesRequest {
   page_number?: number;   // For server logging (0-indexed)
 }
 
+export interface SerializedAlignmentGroup {
+  sourceWords: number[];
+  targetWords: number[];
+  groupId: number;
+  color?: string;
+  pairInfo?: Record<string, AlignmentPairInfo>;
+  isIdiom?: boolean;
+}
+
 export interface AlignedSentenceResult {
   original: string;
-  t4t_alignments: RawAlignment;
-  idioms?: { indices: number[] }[];  // Detected idiom source token groups
+  alignment_groups: (SerializedAlignmentGroup | null)[];
+  t4t_alignments?: RawAlignment;
+  idioms?: { indices: number[] }[];
 }
 
 export interface AlignSentencesResponse {

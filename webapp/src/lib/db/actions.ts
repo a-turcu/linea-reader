@@ -2,7 +2,7 @@
 
 import { db } from './drizzle'
 import { books, userBooks, defaultBooks, dismissedDefaultBooks, subscriptions, usageLogs, userPreferences, wordEncounters } from './schema'
-import { eq, and, sql } from 'drizzle-orm'
+import { eq, and, sql, gt } from 'drizzle-orm'
 import { createClient } from '@/lib/supabase/server'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 
@@ -494,9 +494,9 @@ interface VocabSyncEntry {
  * - bookIds union
  * - timestamps take min for firstSeen, max for lastSeen/lastLookup
  */
-export async function syncVocabularyToServer(entries: VocabSyncEntry[]) {
+export async function syncVocabularyToServer(entries: VocabSyncEntry[]): Promise<{ serverTimestamp: number }> {
   const user = await getAuthenticatedUser()
-  if (entries.length === 0) return
+  if (entries.length === 0) return { serverTimestamp: Date.now() }
 
   // Batch upsert in chunks of 100
   const CHUNK_SIZE = 100
@@ -520,6 +520,7 @@ export async function syncVocabularyToServer(entries: VocabSyncEntry[]) {
         lastSeen: new Date(e.lastSeen),
         lastLookup: e.lastLookup ? new Date(e.lastLookup) : null,
         lastContext: e.lastContext ?? null,
+        updatedAt: new Date(),
       }))
 
       await db.insert(wordEncounters)
@@ -540,6 +541,7 @@ export async function syncVocabularyToServer(entries: VocabSyncEntry[]) {
             lastSeen: sql`GREATEST(${wordEncounters.lastSeen}, EXCLUDED.last_seen)`,
             lastLookup: sql`GREATEST(${wordEncounters.lastLookup}, EXCLUDED.last_lookup)`,
             lastContext: sql`COALESCE(EXCLUDED.last_context, ${wordEncounters.lastContext})`,
+            updatedAt: sql`EXCLUDED.updated_at`,
           },
         })
     }
@@ -548,24 +550,32 @@ export async function syncVocabularyToServer(entries: VocabSyncEntry[]) {
     const msg = err instanceof Error ? err.message : String(err)
     if (msg.includes('does not exist')) {
       console.warn('[Vocabulary] word_encounters table not found — run migration 0005')
-      return
+      return { serverTimestamp: Date.now() }
     }
     throw err
   }
+
+  return { serverTimestamp: Date.now() }
 }
 
 /**
  * Pull server vocabulary for merge into local IndexedDB.
- * Returns all vocabulary entries for the authenticated user.
+ * When `since` is provided (ms timestamp), only returns entries updated after that time.
+ * On first sync (no `since`), returns all entries for the authenticated user.
  */
-export async function syncVocabularyFromServer(): Promise<VocabSyncEntry[]> {
+export async function syncVocabularyFromServer(since?: number): Promise<VocabSyncEntry[]> {
   const user = await getAuthenticatedUser()
 
   let rows
   try {
+    const conditions = [eq(wordEncounters.userId, user.id)]
+    if (since) {
+      conditions.push(gt(wordEncounters.updatedAt, new Date(since)))
+    }
+
     rows = await db.select()
       .from(wordEncounters)
-      .where(eq(wordEncounters.userId, user.id))
+      .where(and(...conditions))
   } catch (err: unknown) {
     // Table may not exist yet if migration hasn't been run
     const msg = err instanceof Error ? err.message : String(err)
