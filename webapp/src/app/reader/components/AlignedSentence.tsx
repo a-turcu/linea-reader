@@ -9,7 +9,6 @@ import {
   getHighlightClass,
   HighlightIntensity
 } from '@/lib/alignmentUtils';
-import { useVocabularyStore } from '@/store/vocabularyStore';
 import { useHoverSignal } from '@/app/reader/hooks/useHoverSignal';
 
 interface AlignedSentenceProps {
@@ -31,8 +30,6 @@ function AlignedSentence({
 }: AlignedSentenceProps) {
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
   const lookedUpWords = useDefinitionStore(s => s.lookedUpWords);
-  const retentionCache = useVocabularyStore(s => s.retentionCache);
-  const pageUnknownRatio = useVocabularyStore(s => s.pageUnknownRatio);
   const { onMouseEnter: onHoverEnter, onMouseLeave: onHoverLeave, suppressHover } = useHoverSignal(sourceLang);
   const { original, t4t, srcTokens, t4tTokens, t4tAlignments } = sentence;
 
@@ -155,23 +152,6 @@ function AlignedSentence({
     return found?.punct || '';
   };
 
-  // Get underline classes for source-side words based on retention state.
-  // Unknown: muted dotted underline. Learning: sienna dotted underline. Known: none.
-  // Disabled when >80% of page words are unknown (degenerate case for early learners).
-  const UNDERLINE_UNKNOWN = 'underline decoration-dotted decoration-1 decoration-[#6B6560] dark:decoration-[#5C5550] underline-offset-[3px]';
-  const UNDERLINE_LEARNING = 'underline decoration-dotted decoration-1 decoration-[#C4611F]/50 dark:decoration-[#D4722A]/35 underline-offset-[3px]';
-  const getWordUnderlineClass = (token: string): string => {
-    if (pageUnknownRatio > 0.8) return '';
-    const tokenKey = `${token.toLowerCase()}_${sourceLang}`;
-    const tokenR = retentionCache.get(tokenKey);
-    if (tokenR === undefined && !retentionCache.has(tokenKey)) return UNDERLINE_UNKNOWN;
-    if (tokenR !== undefined) {
-      if (tokenR < 0.2) return UNDERLINE_UNKNOWN;
-      if (tokenR < 0.7) return UNDERLINE_LEARNING;
-    }
-    return '';
-  };
-
   if (side === 'original') {
     return (
       <span className="inline">
@@ -184,12 +164,11 @@ function AlignedSentence({
           const highlightClass = getHighlightClass(intensity);
           const hasAlignment = alignmentBySourceIdx.has(idx);
           const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-base-content/10 rounded-sm';
-          const underlineClass = getWordUnderlineClass(token);
           return (
             <span key={idx}>
               {punctBefore}
               <span
-                className={`cursor-pointer ${underlineClass} ${highlightClass || hoverClass}`}
+                className={`cursor-pointer ${highlightClass || hoverClass}`}
                 onMouseEnter={() => {
                   setSourceHover(paragraphIdx, sentenceIdx, idx);
                   onHoverEnter(token);
