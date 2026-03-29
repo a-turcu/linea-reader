@@ -127,11 +127,10 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Analytics: time-in-mode tracking
   const viewModeStartRef = useRef<number>(Date.now());
-  const translationHiddenStartRef = useRef<number>(Date.now());
 
   // Guard to auto-translate only once on mount
 
-  const { translationHidden, setTranslationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
+  const { viewMode, setViewMode } = useReaderStore();
   const bgStatus = useLibraryStore(s => s.backgroundStatus.get(bookId) ?? null);
   const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
   const { isFullscreen, toggleFullscreen } = useFullscreen();
@@ -278,8 +277,6 @@ export default function Reader({ bookId }: ReaderProps) {
               }
             }
           }
-
-          // translationHidden is persisted globally via localStorage (not per-book)
 
           // Initialize translation states based on cached translations
           const states = new Map<number, PageTranslationState>();
@@ -627,19 +624,6 @@ export default function Reader({ bookId }: ReaderProps) {
       // Skip letter shortcuts when typing in inputs
       if (isInputFocused) return;
 
-      // Translation hide toggle (for self-testing)
-      if (e.key === 't' || e.key === 'T') {
-        const now = Date.now();
-        const durationMs = now - translationHiddenStartRef.current;
-        translationHiddenStartRef.current = now;
-        trackEvent('translation_visibility_changed', {
-          bookId,
-          isHidden: !translationHidden,
-          durationInPreviousStateMs: durationMs,
-        });
-        toggleTranslationHidden();
-      }
-
       // View mode toggle
       if (e.key === 'v' || e.key === 'V') {
         setViewMode(viewMode === 'side-by-side' ? 'interlinear' : 'side-by-side');
@@ -661,7 +645,7 @@ export default function Reader({ bookId }: ReaderProps) {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [currentPage, pages.length, handlePageChange, toggleTranslationHidden, translationHidden, viewMode, setViewMode, toggleFullscreen, bookId]);
+  }, [currentPage, pages.length, handlePageChange, viewMode, setViewMode, toggleFullscreen, bookId]);
 
   // Analytics: track reading session on mount/unmount
   useEffect(() => {
@@ -773,13 +757,6 @@ export default function Reader({ bookId }: ReaderProps) {
     window.addEventListener('background-translations-saved', handler);
     return () => window.removeEventListener('background-translations-saved', handler);
   }, [bookId, pages]);
-
-  // Save translation hidden state when it changes
-  useEffect(() => {
-    if (book) {
-      storageService.updateTranslationHidden(bookId, translationHidden);
-    }
-  }, [bookId, book, translationHidden]);
 
   // Retranslate handler - clears current page's cache and re-translates it
   const handleRetranslate = useCallback(async () => {

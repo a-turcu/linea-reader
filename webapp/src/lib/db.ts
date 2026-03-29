@@ -267,16 +267,6 @@ export const storageService = {
     return book?.lastPage ?? 0;
   },
 
-  /**
-   * Update translation hidden state for a book (for self-testing mode)
-   */
-  async updateTranslationHidden(bookId: string, hidden: boolean): Promise<void> {
-    await db.books.update(bookId, {
-      translationHidden: hidden,
-      updatedAt: Date.now()
-    });
-  },
-
   // Vocabulary
   async getVocabEntry(surfaceForm: string, language: string): Promise<VocabEntry | undefined> {
     return db.wordVocab.get([surfaceForm, language]);

@@ -3,7 +3,6 @@
 import React from 'react';
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
-import { useReaderStore } from '@/store/readerStore';
 import InterlinearSentence from './InterlinearSentence';
 
 
@@ -22,7 +21,6 @@ export default function InterlinearView({
   sourceLang,
 }: InterlinearViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
-  const { translationHidden } = useReaderStore();
 
   const baseStyle = {
     fontSize: `${fontSize}px`,
@@ -48,7 +46,6 @@ export default function InterlinearView({
             <SentenceContent
               key={flatSentence.globalIdx}
               flatSentence={flatSentence}
-              translationHidden={translationHidden}
               sourceLang={sourceLang}
               isLoading={isLoading}
             />
@@ -85,12 +82,10 @@ function groupByParagraph(sentences: FlattenedSentence[]): FlattenedSentence[][]
 
 const SentenceContent = React.memo(function SentenceContent({
   flatSentence,
-  translationHidden,
   sourceLang,
   isLoading = false,
 }: {
   flatSentence: FlattenedSentence;
-  translationHidden: boolean;
   sourceLang?: string;
   isLoading?: boolean;
 }) {
@@ -110,21 +105,6 @@ const SentenceContent = React.memo(function SentenceContent({
             </div>
           );
         })}
-      </div>
-    );
-  }
-
-  // When translation hidden, show interlinear with blurred T4T
-  if (translationHidden) {
-    return (
-      <div className="mb-1" data-sentence-idx={globalIdx}>
-        <InterlinearSentence
-          sentence={sentence}
-          paragraphIdx={paragraphIdx}
-          sentenceIdx={localSentenceIdx}
-          blurred
-          sourceLang={sourceLang}
-        />
       </div>
     );
   }

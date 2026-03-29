@@ -3,7 +3,6 @@
 import React, { useState, useRef, useCallback } from 'react';
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
-import { useReaderStore } from '@/store/readerStore';
 import { useHoverStore } from '@/store/hoverStore';
 import { useVocabularyStore } from '@/store/vocabularyStore';
 import AlignedSentence from './AlignedSentence';
@@ -21,7 +20,6 @@ export default function PageView({
   sourceLang,
 }: PageViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
-  const { translationHidden } = useReaderStore();
   const getSentenceCoverage = useVocabularyStore(s => s.getSentenceCoverage);
 
   // Sentence-level scaffolding state
@@ -161,7 +159,7 @@ export default function PageView({
 
                     // Compute scaffolding blur: blur if coverage >= 85% AND not sticky AND not hovered
                     let scaffoldingBlurred = false;
-                    if (!translationHidden && flatSentence.sentence && sourceLang) {
+                    if (flatSentence.sentence && sourceLang) {
                       const coverage = getSentenceCoverage(flatSentence.sentence.srcTokens, sourceLang);
                       scaffoldingBlurred = coverage >= SCAFFOLDING_COVERAGE_THRESHOLD && !isSticky && !isHovered;
                     }
@@ -170,7 +168,6 @@ export default function PageView({
                       <TranslationContent
                         key={flatSentence.globalIdx}
                         flatSentence={flatSentence}
-                        blurred={translationHidden}
                         sourceLang={sourceLang}
                         scaffoldingBlurred={scaffoldingBlurred}
                       />
@@ -262,12 +259,10 @@ const OriginalContent = React.memo(function OriginalContent({
 // Render translation side content
 const TranslationContent = React.memo(function TranslationContent({
   flatSentence,
-  blurred,
   sourceLang,
   scaffoldingBlurred,
 }: {
   flatSentence: FlattenedSentence;
-  blurred: boolean;
   sourceLang?: string;
   scaffoldingBlurred?: boolean;
 }) {
@@ -289,7 +284,7 @@ const TranslationContent = React.memo(function TranslationContent({
     ? 'bg-base-content/[0.06] rounded-sm'
     : '';
 
-  const effectiveBlur = blurred || (scaffoldingBlurred ?? false);
+  const effectiveBlur = scaffoldingBlurred ?? false;
 
   return (
     <span data-sentence-idx={globalIdx} className={`transition-colors duration-150 ${tintClass}`}>
