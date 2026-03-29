@@ -127,7 +127,7 @@ export default function LibraryGreeting() {
     });
   }, []);
 
-  // Pick greeting once per mount (stable across re-renders)
+  // Pick greeting when name loads or language changes
   const greeting = useMemo(() => {
     if (name === undefined) return null; // still loading
     const lang = GREETINGS_BY_LANG[sourceLanguage] ?? GREETINGS_BY_LANG.nl;
@@ -136,8 +136,12 @@ export default function LibraryGreeting() {
       return { before, name, after };
     }
     return { before: lang.generic[Math.floor(Math.random() * lang.generic.length)], name: null, after: '' };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name]);
+  }, [name, sourceLanguage]);
+
+  // Reset typewriter when greeting changes
+  useEffect(() => {
+    setCharIndex(0);
+  }, [greeting]);
 
   const fullText = greeting ? greeting.before + (greeting.name ?? '') + greeting.after : '';
 
