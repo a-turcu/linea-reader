@@ -37,6 +37,7 @@ export async function POST(request: NextRequest) {
     const results = await redis.hmget<Record<string, string | null>>(`lemma:${lang}`, ...unique);
 
     const lemmas: Record<string, string> = {};
+    if (!results) return NextResponse.json({ lemmas });
     for (const word of unique) {
       const lemma = results[word];
       if (lemma && lemma !== word) {
