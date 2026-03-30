@@ -1,5 +1,5 @@
-/** Knowledge state for a vocabulary entry */
-export type KnowledgeState = 'unknown' | 'learning' | 'known';
+/** Knowledge state derived from familiarity + retention */
+export type KnowledgeState = 'unknown' | 'recognized' | 'known';
 
 /** A vocabulary entry stored in IndexedDB (client-side) */
 export interface VocabEntry {
@@ -18,4 +18,8 @@ export interface VocabEntry {
   lastSeen: number;  // timestamp
   lastLookup?: number;
   lastContext?: string; // sentence context, only for looked-up words
+
+  // Two-axis knowledge model fields
+  correctionCount: number;                  // negative signals: help needed on a "known" word
+  frequencyTier: 1 | 2 | 3 | 4 | null;    // from static frequency list, null = unranked
 }

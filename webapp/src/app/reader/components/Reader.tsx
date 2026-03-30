@@ -29,6 +29,7 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { useDefinitionStore } from '@/store/definitionStore';
 import { useVocabularyStore } from '@/store/vocabularyStore';
+import { loadFrequencyData } from '@/lib/vocabularyUtils';
 
 interface ReaderProps {
   bookId: string;

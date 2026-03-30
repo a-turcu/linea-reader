@@ -14,6 +14,16 @@ vi.mock('@/lib/db/actions', () => ({
   syncVocabularyFromServer: vi.fn().mockResolvedValue([]),
 }))
 
+// Mock frequency data loading (requires fetch, not available in test env)
+vi.mock('@/lib/vocabularyUtils', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/vocabularyUtils')>()
+  return {
+    ...actual,
+    loadFrequencyData: vi.fn().mockResolvedValue(undefined),
+    getFrequencyTier: vi.fn().mockReturnValue(null),
+  }
+})
+
 import { useVocabularyStore } from '../vocabularyStore'
 import { storageService } from '@/lib/db'
 
@@ -29,6 +39,8 @@ function resetStore() {
     initialized: true,
     lookedUpThisSession: new Map(),
     retentionCache: new Map(),
+    scaffoldingCache: new Map(),
+    scaffoldingSkipSet: new Set(),
     lemmaIndex: new Map(),
     pageUnknownRatio: 0,
     hoverDedupSet: new Set(),
@@ -68,6 +80,8 @@ describe('vocabularyStore — encounter timestamps', () => {
       lookupTimestamps: [],
       hoverCount: 0,
       hoverTimestamps: [],
+      correctionCount: 0,
+      frequencyTier: null as 1 | 2 | 3 | 4 | null,
       bookIds: ['book1'],
       firstSeen: now - 10 * DAY,
       lastSeen: now - DAY,
@@ -219,6 +233,7 @@ describe('vocabularyStore — retention cache', () => {
       encounterTimestamps: [now - 5 * DAY, now - 10 * DAY, now - 15 * DAY],
       lookupCount: 0, lookupTimestamps: [],
       hoverCount: 0, hoverTimestamps: [],
+      correctionCount: 0, frequencyTier: null,
       bookIds: ['b1'], firstSeen: now - 15 * DAY, lastSeen: now - 5 * DAY,
     })
     vocabMap.set('boeken_nl', {
@@ -228,6 +243,7 @@ describe('vocabularyStore — retention cache', () => {
       encounterTimestamps: [now - 2 * DAY, now - 7 * DAY],
       lookupCount: 0, lookupTimestamps: [],
       hoverCount: 0, hoverTimestamps: [],
+      correctionCount: 0, frequencyTier: null,
       bookIds: ['b1'], firstSeen: now - 7 * DAY, lastSeen: now - 2 * DAY,
     })
     const lemmaIndex = new Map([['boek_nl', ['boek_nl', 'boeken_nl']]])
@@ -256,12 +272,14 @@ describe('vocabularyStore — lemma index', () => {
         surfaceForm: 'boek', language: 'nl', type: 'word', lemma: 'boek',
         encounterCount: 5, encounterTimestamps: [now], lookupCount: 1, lookupTimestamps: [now],
         hoverCount: 0, hoverTimestamps: [],
+        correctionCount: 0, frequencyTier: null,
         bookIds: ['b1'], firstSeen: now, lastSeen: now,
       },
       {
         surfaceForm: 'boeken', language: 'nl', type: 'word', lemma: 'boek',
         encounterCount: 3, encounterTimestamps: [now], lookupCount: 0, lookupTimestamps: [],
         hoverCount: 0, hoverTimestamps: [],
+        correctionCount: 0, frequencyTier: null,
         bookIds: ['b1'], firstSeen: now, lastSeen: now,
       },
     ])

@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Download, BookOpen } from 'lucide-react';
 import { useVocabularyStore } from '@/store/vocabularyStore';
-import { estimateKnowledgeState, computeRetention } from '@/lib/vocabularyUtils';
+import { computeFamiliarity, computeRetention, getKnowledgeState } from '@/lib/vocabularyUtils';
 import type { VocabEntry, KnowledgeState } from '@/types/vocabulary';
 
 type TabType = 'words' | 'expressions';
@@ -13,7 +13,7 @@ function exportToCSV(entries: VocabEntry[]): void {
   const BOM = '\uFEFF';
   const header = 'Surface Form,Lemma,Language,Type,Encounters,Lookups,Knowledge State,Last Seen\n';
   const rows = entries.map(e => {
-    const state = estimateKnowledgeState(e);
+    const state = getKnowledgeState(e, Date.now());
     return [
       `"${e.surfaceForm}"`,
       `"${e.lemma || ''}"`,
@@ -61,11 +61,11 @@ function StatsBadge({ label, count }: { label: string; count: number }) {
   );
 }
 
-function VocabRow({ entry, retention }: { entry: VocabEntry; retention: number }) {
-  const state = estimateKnowledgeState(entry);
+function VocabRow({ entry, retention, familiarity }: { entry: VocabEntry; retention: number; familiarity: number }) {
+  const state = getKnowledgeState(entry, Date.now());
   const stateColors: Record<KnowledgeState, string> = {
     unknown: 'badge-ghost',
-    learning: 'badge-warning',
+    recognized: 'badge-warning',
     known: 'badge-success',
   };
 
@@ -76,7 +76,19 @@ function VocabRow({ entry, retention }: { entry: VocabEntry; retention: number }
       <td className="uppercase text-xs">{entry.language}</td>
       <td className="tabular-nums">{entry.encounterCount}</td>
       <td className="tabular-nums">{entry.lookupCount}</td>
-      <td className="tabular-nums">{Math.round(retention * 100)}%</td>
+      <td>
+        <div className="flex flex-col gap-0.5 min-w-[80px]">
+          <div className="flex items-center justify-between text-xs tabular-nums">
+            <span className="text-base-content/50">F</span>
+            <span>{familiarity}</span>
+          </div>
+          <progress className="progress progress-primary h-1 w-full" value={familiarity} max={100} />
+          <div className="flex items-center justify-between text-xs tabular-nums">
+            <span className="text-base-content/50">R</span>
+            <span>{Math.round(retention * 100)}%</span>
+          </div>
+        </div>
+      </td>
       <td>
         <span className={`badge badge-xs ${stateColors[state]}`}>{state}</span>
       </td>
@@ -87,11 +99,11 @@ function VocabRow({ entry, retention }: { entry: VocabEntry; retention: number }
   );
 }
 
-function VocabCard({ entry, retention }: { entry: VocabEntry; retention: number }) {
-  const state = estimateKnowledgeState(entry);
+function VocabCard({ entry, retention, familiarity }: { entry: VocabEntry; retention: number; familiarity: number }) {
+  const state = getKnowledgeState(entry, Date.now());
   const stateColors: Record<KnowledgeState, string> = {
     unknown: 'badge-ghost',
-    learning: 'badge-warning',
+    recognized: 'badge-warning',
     known: 'badge-success',
   };
 
@@ -101,7 +113,6 @@ function VocabCard({ entry, retention }: { entry: VocabEntry; retention: number 
         <div className="flex items-baseline justify-between">
           <span className="font-medium">{entry.surfaceForm}</span>
           <div className="flex items-center gap-1.5">
-            <span className="text-xs tabular-nums text-base-content/50">{Math.round(retention * 100)}%</span>
             <span className={`badge badge-xs ${stateColors[state]}`}>{state}</span>
           </div>
         </div>
@@ -112,6 +123,17 @@ function VocabCard({ entry, retention }: { entry: VocabEntry; retention: number 
           <span>{entry.encounterCount} encounters</span>
           <span>{entry.lookupCount} lookups</span>
           <span className="uppercase">{entry.language}</span>
+        </div>
+        <div className="flex flex-col gap-0.5 mt-1">
+          <div className="flex items-center justify-between text-xs tabular-nums text-base-content/50">
+            <span>Familiarity</span>
+            <span>{familiarity} / 100</span>
+          </div>
+          <progress className="progress progress-primary h-1 w-full" value={familiarity} max={100} />
+          <div className="flex items-center justify-between text-xs tabular-nums text-base-content/50">
+            <span>Retention</span>
+            <span>{Math.round(retention * 100)}%</span>
+          </div>
         </div>
         {entry.lastContext && (
           <p className="text-xs text-base-content/50 italic line-clamp-2 mt-1">{entry.lastContext}</p>
@@ -144,7 +166,7 @@ export default function VocabularyPage() {
     return Array.from(langs).sort();
   }, [allEntries]);
 
-  // Compute retention for all entries at render time (time-dependent)
+  // Compute retention and familiarity for all entries at render time (time-dependent)
   const now = useMemo(() => Date.now(), [vocabMap]);
   const retentionMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -155,8 +177,20 @@ export default function VocabularyPage() {
     return map;
   }, [allEntries, now]);
 
+  const familiarityMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const entry of allEntries) {
+      const key = `${entry.surfaceForm}_${entry.language}`;
+      map.set(key, computeFamiliarity(entry));
+    }
+    return map;
+  }, [allEntries]);
+
   const getRetention = (entry: VocabEntry) =>
     retentionMap.get(`${entry.surfaceForm}_${entry.language}`) ?? 0;
+
+  const getFamiliarity = (entry: VocabEntry) =>
+    familiarityMap.get(`${entry.surfaceForm}_${entry.language}`) ?? 0;
 
   const filteredEntries = useMemo(() => {
     return allEntries
@@ -164,7 +198,7 @@ export default function VocabularyPage() {
         if (tab === 'words' && e.type !== 'word') return false;
         if (tab === 'expressions' && e.type !== 'expression') return false;
         if (languageFilter !== 'all' && e.language !== languageFilter) return false;
-        if (stateFilter !== 'all' && estimateKnowledgeState(e) !== stateFilter) return false;
+        if (stateFilter !== 'all' && getKnowledgeState(e, now) !== stateFilter) return false;
         return true;
       })
       .sort((a, b) => b.lastSeen - a.lastSeen);
@@ -187,14 +221,14 @@ export default function VocabularyPage() {
     const total = allEntries.filter(e => e.type === (tab === 'words' ? 'word' : 'expression')).length;
     const known = allEntries.filter(e =>
       e.type === (tab === 'words' ? 'word' : 'expression') &&
-      estimateKnowledgeState(e) === 'known'
+      getKnowledgeState(e, now) === 'known'
     ).length;
-    const learning = allEntries.filter(e =>
+    const recognized = allEntries.filter(e =>
       e.type === (tab === 'words' ? 'word' : 'expression') &&
-      estimateKnowledgeState(e) === 'learning'
+      getKnowledgeState(e, now) === 'recognized'
     ).length;
-    return { total, known, learning };
-  }, [allEntries, tab]);
+    return { total, known, recognized };
+  }, [allEntries, tab, now]);
 
   const handleExportCSV = useCallback(() => {
     exportToCSV(filteredEntries);
@@ -278,7 +312,7 @@ export default function VocabularyPage() {
               <span className="text-base-content/30">&middot;</span>
               <StatsBadge label="known" count={stats.known} />
               <span className="text-base-content/30">&middot;</span>
-              <StatsBadge label="learning" count={stats.learning} />
+              <StatsBadge label="recognized" count={stats.recognized} />
             </div>
 
             {/* Tabs + Filters */}
@@ -320,7 +354,7 @@ export default function VocabularyPage() {
               >
                 <option value="all">All states</option>
                 <option value="unknown">Unknown</option>
-                <option value="learning">Learning</option>
+                <option value="recognized">Recognized</option>
                 <option value="known">Known</option>
               </select>
             </div>
@@ -358,14 +392,14 @@ export default function VocabularyPage() {
                     <th>Language</th>
                     <th>Encounters</th>
                     <th>Lookups</th>
-                    <th>Retention</th>
+                    <th>F / R</th>
                     <th>State</th>
                     <th>Last Seen</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredEntries.map(entry => (
-                    <VocabRow key={`${entry.surfaceForm}_${entry.language}`} entry={entry} retention={getRetention(entry)} />
+                    <VocabRow key={`${entry.surfaceForm}_${entry.language}`} entry={entry} retention={getRetention(entry)} familiarity={getFamiliarity(entry)} />
                   ))}
                 </tbody>
               </table>
@@ -379,7 +413,7 @@ export default function VocabularyPage() {
             {/* Mobile cards */}
             <div className="md:hidden space-y-2">
               {filteredEntries.map(entry => (
-                <VocabCard key={`${entry.surfaceForm}_${entry.language}`} entry={entry} retention={getRetention(entry)} />
+                <VocabCard key={`${entry.surfaceForm}_${entry.language}`} entry={entry} retention={getRetention(entry)} familiarity={getFamiliarity(entry)} />
               ))}
               {filteredEntries.length === 0 && (
                 <p className="text-center text-sm text-base-content/50 py-8">

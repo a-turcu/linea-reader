@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { detectIdiomsBatch } from '@/lib/translation/detectIdioms';
+import { convertSimAlignToGroups, mergeIdiomGroups } from '@/lib/alignmentUtils';
 import type {
   AlignSentencesRequest,
   AlignSentencesResponse,
@@ -123,11 +124,26 @@ export async function POST(request: NextRequest) {
     const totalMs = performance.now() - startTime;
 
     const response: AlignSentencesResponse = {
-      alignments: sentences.map((s, i) => ({
-        original: s.original,
-        t4t_alignments: alignData?.alignments[i]?.t4t_alignments ?? { fwd: [], primary: [], graded: [] },
-        idioms: idiomResults[i],
-      })),
+      alignments: sentences.map((s, i) => {
+        const rawAlignment = alignData?.alignments[i]?.t4t_alignments ?? { fwd: [], primary: [], graded: [] };
+        let groups = convertSimAlignToGroups(rawAlignment, s.src_tokens, s.tgt_tokens);
+        const idioms = idiomResults[i] ?? [];
+        if (idioms.length > 0) {
+          groups = mergeIdiomGroups(groups, idioms);
+        }
+        const serializedGroups = groups.map(g => {
+          if (!g) return null;
+          return {
+            ...g,
+            pairInfo: g.pairInfo ? Object.fromEntries(g.pairInfo) : undefined,
+          };
+        });
+        return {
+          original: s.original,
+          alignment_groups: serializedGroups,
+          idioms: idiomResults[i],
+        };
+      }),
       timing: {
         llm_ms: 0,
         alignment_ms: alignData?.timing?.alignment_ms ?? 0,

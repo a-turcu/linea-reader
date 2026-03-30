@@ -2,7 +2,7 @@
 
 import { db } from './drizzle'
 import { books, userBooks, defaultBooks, dismissedDefaultBooks, subscriptions, usageLogs, userPreferences, wordEncounters } from './schema'
-import { eq, and, sql } from 'drizzle-orm'
+import { eq, and, sql, gt } from 'drizzle-orm'
 import { createClient } from '@/lib/supabase/server'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 
@@ -481,6 +481,8 @@ interface VocabSyncEntry {
   lookupTimestamps: number[]     // last 10 lookup timestamps (ms)
   hoverCount: number
   hoverTimestamps: number[]      // last 10 hover timestamps (ms)
+  correctionCount: number
+  frequencyTier: 1 | 2 | 3 | 4 | null
   bookIds: string[]
   firstSeen: number  // timestamp ms
   lastSeen: number
@@ -494,9 +496,9 @@ interface VocabSyncEntry {
  * - bookIds union
  * - timestamps take min for firstSeen, max for lastSeen/lastLookup
  */
-export async function syncVocabularyToServer(entries: VocabSyncEntry[]) {
+export async function syncVocabularyToServer(entries: VocabSyncEntry[]): Promise<{ serverTimestamp: number }> {
   const user = await getAuthenticatedUser()
-  if (entries.length === 0) return
+  if (entries.length === 0) return { serverTimestamp: Date.now() }
 
   // Batch upsert in chunks of 100
   const CHUNK_SIZE = 100
@@ -515,11 +517,14 @@ export async function syncVocabularyToServer(entries: VocabSyncEntry[]) {
         lookupTimestamps: (e.lookupTimestamps ?? []).map(ts => new Date(ts)),
         hoverCount: e.hoverCount ?? 0,
         hoverTimestamps: (e.hoverTimestamps ?? []).map(ts => new Date(ts)),
+        correctionCount: e.correctionCount ?? 0,
+        frequencyTier: e.frequencyTier ?? null,
         bookIds: e.bookIds,
         firstSeen: new Date(e.firstSeen),
         lastSeen: new Date(e.lastSeen),
         lastLookup: e.lastLookup ? new Date(e.lastLookup) : null,
         lastContext: e.lastContext ?? null,
+        updatedAt: new Date(),
       }))
 
       await db.insert(wordEncounters)
@@ -535,11 +540,14 @@ export async function syncVocabularyToServer(entries: VocabSyncEntry[]) {
             encounterTimestamps: sql`(SELECT ARRAY(SELECT DISTINCT ts FROM unnest(${wordEncounters.encounterTimestamps} || EXCLUDED.encounter_timestamps) AS ts ORDER BY ts DESC LIMIT 10))`,
             lookupTimestamps: sql`(SELECT ARRAY(SELECT DISTINCT ts FROM unnest(${wordEncounters.lookupTimestamps} || EXCLUDED.lookup_timestamps) AS ts ORDER BY ts DESC LIMIT 10))`,
             hoverTimestamps: sql`(SELECT ARRAY(SELECT DISTINCT ts FROM unnest(${wordEncounters.hoverTimestamps} || EXCLUDED.hover_timestamps) AS ts ORDER BY ts DESC LIMIT 10))`,
+            correctionCount: sql`GREATEST(${wordEncounters.correctionCount}, EXCLUDED.correction_count)`,
+            frequencyTier: sql`COALESCE(EXCLUDED.frequency_tier, ${wordEncounters.frequencyTier})`,
             lemma: sql`COALESCE(EXCLUDED.lemma, ${wordEncounters.lemma})`,
             firstSeen: sql`LEAST(${wordEncounters.firstSeen}, EXCLUDED.first_seen)`,
             lastSeen: sql`GREATEST(${wordEncounters.lastSeen}, EXCLUDED.last_seen)`,
             lastLookup: sql`GREATEST(${wordEncounters.lastLookup}, EXCLUDED.last_lookup)`,
             lastContext: sql`COALESCE(EXCLUDED.last_context, ${wordEncounters.lastContext})`,
+            updatedAt: sql`EXCLUDED.updated_at`,
           },
         })
     }
@@ -548,24 +556,32 @@ export async function syncVocabularyToServer(entries: VocabSyncEntry[]) {
     const msg = err instanceof Error ? err.message : String(err)
     if (msg.includes('does not exist')) {
       console.warn('[Vocabulary] word_encounters table not found — run migration 0005')
-      return
+      return { serverTimestamp: Date.now() }
     }
     throw err
   }
+
+  return { serverTimestamp: Date.now() }
 }
 
 /**
  * Pull server vocabulary for merge into local IndexedDB.
- * Returns all vocabulary entries for the authenticated user.
+ * When `since` is provided (ms timestamp), only returns entries updated after that time.
+ * On first sync (no `since`), returns all entries for the authenticated user.
  */
-export async function syncVocabularyFromServer(): Promise<VocabSyncEntry[]> {
+export async function syncVocabularyFromServer(since?: number): Promise<VocabSyncEntry[]> {
   const user = await getAuthenticatedUser()
 
   let rows
   try {
+    const conditions = [eq(wordEncounters.userId, user.id)]
+    if (since) {
+      conditions.push(gt(wordEncounters.updatedAt, new Date(since)))
+    }
+
     rows = await db.select()
       .from(wordEncounters)
-      .where(eq(wordEncounters.userId, user.id))
+      .where(and(...conditions))
   } catch (err: unknown) {
     // Table may not exist yet if migration hasn't been run
     const msg = err instanceof Error ? err.message : String(err)
@@ -587,6 +603,8 @@ export async function syncVocabularyFromServer(): Promise<VocabSyncEntry[]> {
     lookupTimestamps: (row.lookupTimestamps ?? []).map(ts => ts.getTime()),
     hoverCount: row.hoverCount ?? 0,
     hoverTimestamps: (row.hoverTimestamps ?? []).map(ts => ts.getTime()),
+    correctionCount: row.correctionCount ?? 0,
+    frequencyTier: row.frequencyTier as 1 | 2 | 3 | 4 | null ?? null,
     bookIds: row.bookIds,
     firstSeen: row.firstSeen.getTime(),
     lastSeen: row.lastSeen.getTime(),

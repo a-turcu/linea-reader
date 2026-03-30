@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, real, timestamp, boolean, primaryKey } from 'drizzle-orm/pg-core'
+import { pgTable, uuid, text, integer, smallint, real, timestamp, boolean, primaryKey } from 'drizzle-orm/pg-core'
 import { sql, type InferSelectModel } from 'drizzle-orm'
 
 // Book metadata — shared/deduped across users by hash
@@ -102,6 +102,10 @@ export const wordEncounters = pgTable('word_encounters', {
   hoverCount: integer('hover_count').notNull().default(0),
   hoverTimestamps: timestamp('hover_timestamps', { withTimezone: true }).array().notNull().default(sql`'{}'`),
   lookupTimestamps: timestamp('lookup_timestamps', { withTimezone: true }).array().notNull().default(sql`'{}'`),
+  // Two-axis knowledge model fields
+  correctionCount: integer('correction_count').notNull().default(0),
+  frequencyTier: smallint('frequency_tier'), // 1-4, nullable
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   primaryKey({ columns: [table.userId, table.surfaceForm, table.language] }),
 ])
