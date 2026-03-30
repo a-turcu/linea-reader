@@ -269,7 +269,7 @@ export default function VocabularyPage() {
   const isEmpty = allEntries.length === 0;
 
   return (
-    <div className="min-h-screen bg-base-100">
+    <div className="min-h-screen bg-base-100 overflow-y-scroll">
       {/* Header */}
       <header className="sticky top-0 z-10 bg-base-100 border-b border-base-300">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
@@ -281,7 +281,14 @@ export default function VocabularyPage() {
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <h1 className="text-lg font-semibold">Vocabulary</h1>
+            <h1 className="text-lg font-semibold">
+              Vocabulary
+              {!isEmpty && (
+                <span className="text-sm font-normal text-base-content/50 ml-2 tabular-nums">
+                  {filteredEntries.length}
+                </span>
+              )}
+            </h1>
           </div>
 
           {!isEmpty && (
