@@ -53,14 +53,6 @@ function exportToAnki(entries: VocabEntry[]): void {
   URL.revokeObjectURL(url);
 }
 
-function StatsBadge({ label, count }: { label: string; count: number }) {
-  return (
-    <span className="text-base-content/70">
-      {count.toLocaleString()} <span className="text-base-content/50">{label}</span>
-    </span>
-  );
-}
-
 const ALL_LEVELS: DisplayLevel[] = [1, 2, 3, 4, 5];
 
 function LevelControl({ entry, level }: { entry: VocabEntry; level: DisplayLevel }) {
@@ -256,15 +248,6 @@ export default function VocabularyPage() {
       .sort((a, b) => getRetention(a) - getRetention(b));
   }, [allEntries, tab, languageFilter, retentionMap, showAll]);
 
-  const stats = useMemo(() => {
-    const typeFilter = tab === 'words' ? 'word' : 'expression';
-    const ofType = allEntries.filter(e => e.type === typeFilter && (showAll || isActivelyInteracted(e)));
-    const total = ofType.length;
-    const known = ofType.filter(e => getLevel(e) >= 4).length;
-    const learning = ofType.filter(e => getLevel(e) === 3).length;
-    return { total, known, learning };
-  }, [allEntries, tab, levelMap, showAll]);
-
   const handleExportCSV = useCallback(() => {
     exportToCSV(filteredEntries);
     setShowExportMenu(false);
@@ -286,7 +269,7 @@ export default function VocabularyPage() {
   const isEmpty = allEntries.length === 0;
 
   return (
-    <div className="min-h-screen bg-base-100" style={{ scrollbarGutter: 'stable' }}>
+    <div className="min-h-screen bg-base-100">
       {/* Header */}
       <header className="sticky top-0 z-10 bg-base-100 border-b border-base-300">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
@@ -340,15 +323,6 @@ export default function VocabularyPage() {
           </div>
         ) : (
           <>
-            {/* Stats line */}
-            <div className="text-sm mb-4 flex items-center gap-1.5">
-              <StatsBadge label={tab} count={stats.total} />
-              <span className="text-base-content/30">&middot;</span>
-              <StatsBadge label="known" count={stats.known} />
-              <span className="text-base-content/30">&middot;</span>
-              <StatsBadge label="learning" count={stats.learning} />
-            </div>
-
             {/* Tabs + Search + Filters */}
             <div className="flex flex-wrap items-center gap-3 mb-4">
               <div role="tablist" className="tabs tabs-boxed tabs-sm">
@@ -441,12 +415,12 @@ export default function VocabularyPage() {
 
             {/* Desktop table */}
             <div className="hidden md:block overflow-x-auto">
-              <table className="table table-sm">
+              <table className="table table-sm table-fixed">
                 <thead>
                   <tr>
-                    <th>Word</th>
-                    <th>Translation</th>
-                    <th>Knowledge Level</th>
+                    <th className="w-[40%]">Word</th>
+                    <th className="w-[40%]">Translation</th>
+                    <th className="w-[20%]">Knowledge Level</th>
                   </tr>
                 </thead>
                 <tbody>
