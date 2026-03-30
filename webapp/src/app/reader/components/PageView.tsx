@@ -5,6 +5,7 @@ import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useHoverStore } from '@/store/hoverStore';
 import { useVocabularyStore } from '@/store/vocabularyStore';
+import { computeSentenceCoverage } from '@/lib/vocabularyUtils';
 import AlignedSentence from './AlignedSentence';
 import ShimmerLines from './ShimmerLines';
 
@@ -20,7 +21,8 @@ export default function PageView({
   sourceLang,
 }: PageViewProps) {
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
-  const getSentenceCoverage = useVocabularyStore(s => s.getSentenceCoverage);
+  const scaffoldingCache = useVocabularyStore(s => s.scaffoldingCache);
+  const scaffoldingSkipSet = useVocabularyStore(s => s.scaffoldingSkipSet);
 
   // Sentence-level scaffolding state
   const [hoveredSentenceKey, setHoveredSentenceKey] = useState<string | null>(null);
@@ -28,7 +30,7 @@ export default function PageView({
   const stickyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const SCAFFOLDING_COVERAGE_THRESHOLD = 0.85;
-  const STICKY_REVEAL_MS = 750;
+  const STICKY_REVEAL_MS = 1500;
 
   const handleSentenceHoverEnter = useCallback((sentenceKey: string) => {
     setHoveredSentenceKey(sentenceKey);
@@ -160,7 +162,12 @@ export default function PageView({
                     // Compute scaffolding blur: blur if coverage >= 85% AND not sticky AND not hovered
                     let scaffoldingBlurred = false;
                     if (flatSentence.sentence && sourceLang) {
-                      const coverage = getSentenceCoverage(flatSentence.sentence.srcTokens, sourceLang);
+                      const coverage = computeSentenceCoverage(
+                        flatSentence.sentence.srcTokens,
+                        sourceLang,
+                        scaffoldingCache,
+                        scaffoldingSkipSet,
+                      );
                       scaffoldingBlurred = coverage >= SCAFFOLDING_COVERAGE_THRESHOLD && !isSticky && !isHovered;
                     }
 
