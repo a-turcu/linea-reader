@@ -105,6 +105,9 @@ export const wordEncounters = pgTable('word_encounters', {
   // Two-axis knowledge model fields
   correctionCount: integer('correction_count').notNull().default(0),
   frequencyTier: smallint('frequency_tier'), // 1-4, nullable
+  // Manual adjustment and translation display
+  manualAdjustment: integer('manual_adjustment').notNull().default(0),
+  lastTranslation: text('last_translation'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   primaryKey({ columns: [table.userId, table.surfaceForm, table.language] }),

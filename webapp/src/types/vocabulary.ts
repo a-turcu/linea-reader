@@ -22,4 +22,8 @@ export interface VocabEntry {
   // Two-axis knowledge model fields
   correctionCount: number;                  // negative signals: help needed on a "known" word
   frequencyTier: 1 | 2 | 3 | 4 | null;    // from static frequency list, null = unranked
+
+  // Manual adjustment and translation display
+  manualAdjustment: number;                 // user promote/demote: added to familiarity formula
+  lastTranslation?: string;                 // LLM definition (if looked up) or aligned translation
 }

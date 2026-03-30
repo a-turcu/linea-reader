@@ -2,27 +2,28 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Download, BookOpen } from 'lucide-react';
+import { ArrowLeft, Download, BookOpen, ChevronUp, ChevronDown, Search } from 'lucide-react';
 import { useVocabularyStore } from '@/store/vocabularyStore';
-import { computeFamiliarity, computeRetention, getKnowledgeState } from '@/lib/vocabularyUtils';
-import type { VocabEntry, KnowledgeState } from '@/types/vocabulary';
+import { computeDisplayLevel, computeRetention, LEVEL_LABELS, type DisplayLevel } from '@/lib/vocabularyUtils';
+import type { VocabEntry } from '@/types/vocabulary';
 
 type TabType = 'words' | 'expressions';
 
 function exportToCSV(entries: VocabEntry[]): void {
   const BOM = '\uFEFF';
-  const header = 'Surface Form,Lemma,Language,Type,Encounters,Lookups,Knowledge State,Last Seen\n';
+  const now = Date.now();
+  const header = 'Word,Lemma,Language,Type,Translation,Level,Encounters,Lookups\n';
   const rows = entries.map(e => {
-    const state = getKnowledgeState(e, Date.now());
+    const level = computeDisplayLevel(e, now);
     return [
       `"${e.surfaceForm}"`,
       `"${e.lemma || ''}"`,
       e.language,
       e.type,
+      `"${e.lastTranslation || ''}"`,
+      level,
       e.encounterCount,
       e.lookupCount,
-      state,
-      new Date(e.lastSeen).toISOString(),
     ].join(',');
   }).join('\n');
 
@@ -36,11 +37,10 @@ function exportToCSV(entries: VocabEntry[]): void {
 }
 
 function exportToAnki(entries: VocabEntry[]): void {
-  // Anki TSV: front\tback format — only export words with context (i.e. looked-up words)
-  const withContext = entries.filter(e => e.lastContext);
+  const withContext = entries.filter(e => e.lastTranslation || e.lastContext);
   const rows = withContext.map(e => {
     const front = e.surfaceForm + (e.lemma && e.lemma !== e.surfaceForm ? ` (${e.lemma})` : '');
-    const back = e.lastContext!;
+    const back = e.lastTranslation || e.lastContext!;
     return `${front}\t${back}`;
   }).join('\n');
 
@@ -61,83 +61,82 @@ function StatsBadge({ label, count }: { label: string; count: number }) {
   );
 }
 
-function VocabRow({ entry, retention, familiarity }: { entry: VocabEntry; retention: number; familiarity: number }) {
-  const state = getKnowledgeState(entry, Date.now());
-  const stateColors: Record<KnowledgeState, string> = {
-    unknown: 'badge-ghost',
-    recognized: 'badge-warning',
-    known: 'badge-success',
-  };
+function LevelControl({ entry, level }: { entry: VocabEntry; level: DisplayLevel }) {
+  const adjustLevel = useVocabularyStore(s => s.adjustLevel);
 
   return (
-    <tr className="hover">
-      <td className="font-medium">{entry.surfaceForm}</td>
-      <td className="text-base-content/60">{entry.lemma || '—'}</td>
-      <td className="uppercase text-xs">{entry.language}</td>
-      <td className="tabular-nums">{entry.encounterCount}</td>
-      <td className="tabular-nums">{entry.lookupCount}</td>
+    <div className="flex items-center gap-0.5">
+      <button
+        onClick={() => adjustLevel(entry.surfaceForm, entry.language, 'down')}
+        disabled={level <= 1}
+        className="btn btn-ghost btn-xs btn-square opacity-0 group-hover/row:opacity-100 md:opacity-0 max-md:opacity-60 disabled:opacity-20 transition-opacity"
+        aria-label="Decrease knowledge level"
+      >
+        <ChevronDown className="w-3.5 h-3.5" />
+      </button>
+      <span
+        className="font-mono text-sm tabular-nums w-5 text-center cursor-default"
+        title={LEVEL_LABELS[level]}
+        aria-label={`Knowledge level ${level} out of 5, ${LEVEL_LABELS[level]}`}
+      >
+        {level}
+      </span>
+      <button
+        onClick={() => adjustLevel(entry.surfaceForm, entry.language, 'up')}
+        disabled={level >= 5}
+        className="btn btn-ghost btn-xs btn-square opacity-0 group-hover/row:opacity-100 md:opacity-0 max-md:opacity-60 disabled:opacity-20 transition-opacity"
+        aria-label="Increase knowledge level"
+      >
+        <ChevronUp className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+}
+
+function VocabRow({ entry, level }: { entry: VocabEntry; level: DisplayLevel }) {
+  const displayWord = entry.lemma || entry.surfaceForm;
+  const showSurfaceForm = entry.lemma && entry.lemma !== entry.surfaceForm;
+
+  return (
+    <tr className="group/row hover">
       <td>
-        <div className="flex flex-col gap-0.5 min-w-[80px]">
-          <div className="flex items-center justify-between text-xs tabular-nums">
-            <span className="text-base-content/50">F</span>
-            <span>{familiarity}</span>
-          </div>
-          <progress className="progress progress-primary h-1 w-full" value={familiarity} max={100} />
-          <div className="flex items-center justify-between text-xs tabular-nums">
-            <span className="text-base-content/50">R</span>
-            <span>{Math.round(retention * 100)}%</span>
-          </div>
-        </div>
+        <span className="font-medium">{displayWord}</span>
+        {showSurfaceForm && (
+          <span className="text-base-content/40 text-xs ml-1.5">({entry.surfaceForm})</span>
+        )}
+      </td>
+      <td className="text-base-content/60 text-sm">
+        {entry.lastTranslation || <span className="text-base-content/30">&mdash;</span>}
       </td>
       <td>
-        <span className={`badge badge-xs ${stateColors[state]}`}>{state}</span>
-      </td>
-      <td className="text-base-content/50 text-xs">
-        {new Date(entry.lastSeen).toLocaleDateString()}
+        <LevelControl entry={entry} level={level} />
       </td>
     </tr>
   );
 }
 
-function VocabCard({ entry, retention, familiarity }: { entry: VocabEntry; retention: number; familiarity: number }) {
-  const state = getKnowledgeState(entry, Date.now());
-  const stateColors: Record<KnowledgeState, string> = {
-    unknown: 'badge-ghost',
-    recognized: 'badge-warning',
-    known: 'badge-success',
-  };
+function VocabCard({ entry, level }: { entry: VocabEntry; level: DisplayLevel }) {
+  const displayWord = entry.lemma || entry.surfaceForm;
+  const showSurfaceForm = entry.lemma && entry.lemma !== entry.surfaceForm;
 
   return (
-    <div className="card card-compact bg-base-200 shadow-sm">
-      <div className="card-body gap-1">
-        <div className="flex items-baseline justify-between">
-          <span className="font-medium">{entry.surfaceForm}</span>
-          <div className="flex items-center gap-1.5">
-            <span className={`badge badge-xs ${stateColors[state]}`}>{state}</span>
+    <div className="py-3 border-b border-base-300 last:border-b-0 group/row">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-1.5">
+            <span className="font-medium">{displayWord}</span>
+            {showSurfaceForm && (
+              <span className="text-base-content/40 text-xs">({entry.surfaceForm})</span>
+            )}
+            {entry.type === 'expression' && (
+              <span className="text-xs text-base-content/40 italic">expr</span>
+            )}
           </div>
+          {entry.lastTranslation && (
+            <p className="text-sm text-base-content/60 mt-0.5">{entry.lastTranslation}</p>
+          )}
         </div>
-        {entry.lemma && entry.lemma !== entry.surfaceForm && (
-          <span className="text-xs text-base-content/50">lemma: {entry.lemma}</span>
-        )}
-        <div className="flex gap-3 text-xs text-base-content/60">
-          <span>{entry.encounterCount} encounters</span>
-          <span>{entry.lookupCount} lookups</span>
-          <span className="uppercase">{entry.language}</span>
-        </div>
-        <div className="flex flex-col gap-0.5 mt-1">
-          <div className="flex items-center justify-between text-xs tabular-nums text-base-content/50">
-            <span>Familiarity</span>
-            <span>{familiarity} / 100</span>
-          </div>
-          <progress className="progress progress-primary h-1 w-full" value={familiarity} max={100} />
-          <div className="flex items-center justify-between text-xs tabular-nums text-base-content/50">
-            <span>Retention</span>
-            <span>{Math.round(retention * 100)}%</span>
-          </div>
-        </div>
-        {entry.lastContext && (
-          <p className="text-xs text-base-content/50 italic line-clamp-2 mt-1">{entry.lastContext}</p>
-        )}
+        <LevelControl entry={entry} level={level} />
       </div>
     </div>
   );
@@ -147,7 +146,9 @@ export default function VocabularyPage() {
   const router = useRouter();
   const [tab, setTab] = useState<TabType>('words');
   const [languageFilter, setLanguageFilter] = useState<string>('all');
-  const [stateFilter, setStateFilter] = useState<KnowledgeState | 'all'>('all');
+  const [levelFilter, setLevelFilter] = useState<DisplayLevel | 'all'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [showExportMenu, setShowExportMenu] = useState(false);
 
   const vocabMap = useVocabularyStore(s => s.vocabMap);
@@ -156,6 +157,12 @@ export default function VocabularyPage() {
   useEffect(() => {
     useVocabularyStore.getState().initialize();
   }, []);
+
+  // Debounce search
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery), 150);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   const allEntries = useMemo(() => {
     return Array.from(vocabMap.values());
@@ -166,8 +173,22 @@ export default function VocabularyPage() {
     return Array.from(langs).sort();
   }, [allEntries]);
 
-  // Compute retention and familiarity for all entries at render time (time-dependent)
   const now = useMemo(() => Date.now(), [vocabMap]);
+
+  // Pre-compute levels for all entries
+  const levelMap = useMemo(() => {
+    const map = new Map<string, DisplayLevel>();
+    for (const entry of allEntries) {
+      const key = `${entry.surfaceForm}_${entry.language}`;
+      map.set(key, computeDisplayLevel(entry, now));
+    }
+    return map;
+  }, [allEntries, now]);
+
+  const getLevel = (entry: VocabEntry): DisplayLevel =>
+    levelMap.get(`${entry.surfaceForm}_${entry.language}`) ?? 1;
+
+  // Pre-compute retention for review-soon filter
   const retentionMap = useMemo(() => {
     const map = new Map<string, number>();
     for (const entry of allEntries) {
@@ -177,34 +198,29 @@ export default function VocabularyPage() {
     return map;
   }, [allEntries, now]);
 
-  const familiarityMap = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const entry of allEntries) {
-      const key = `${entry.surfaceForm}_${entry.language}`;
-      map.set(key, computeFamiliarity(entry));
-    }
-    return map;
-  }, [allEntries]);
-
   const getRetention = (entry: VocabEntry) =>
     retentionMap.get(`${entry.surfaceForm}_${entry.language}`) ?? 0;
 
-  const getFamiliarity = (entry: VocabEntry) =>
-    familiarityMap.get(`${entry.surfaceForm}_${entry.language}`) ?? 0;
-
   const filteredEntries = useMemo(() => {
+    const search = debouncedSearch.toLowerCase();
     return allEntries
       .filter(e => {
         if (tab === 'words' && e.type !== 'word') return false;
         if (tab === 'expressions' && e.type !== 'expression') return false;
         if (languageFilter !== 'all' && e.language !== languageFilter) return false;
-        if (stateFilter !== 'all' && getKnowledgeState(e, now) !== stateFilter) return false;
+        if (levelFilter !== 'all' && getLevel(e) !== levelFilter) return false;
+        if (search) {
+          const matchesSurface = e.surfaceForm.toLowerCase().includes(search);
+          const matchesLemma = e.lemma?.toLowerCase().includes(search);
+          const matchesTranslation = e.lastTranslation?.toLowerCase().includes(search);
+          if (!matchesSurface && !matchesLemma && !matchesTranslation) return false;
+        }
         return true;
       })
-      .sort((a, b) => b.lastSeen - a.lastSeen);
-  }, [allEntries, tab, languageFilter, stateFilter]);
+      .sort((a, b) => getLevel(a) - getLevel(b));
+  }, [allEntries, tab, languageFilter, levelFilter, debouncedSearch, levelMap]);
 
-  // "Review soon" section: words with 0.2 < R < 0.4, sorted by R ascending
+  // Review soon: words with 0.2 < R < 0.4, sorted by R ascending, show level
   const reviewSoonEntries = useMemo(() => {
     return allEntries
       .filter(e => {
@@ -218,17 +234,13 @@ export default function VocabularyPage() {
   }, [allEntries, tab, languageFilter, retentionMap]);
 
   const stats = useMemo(() => {
-    const total = allEntries.filter(e => e.type === (tab === 'words' ? 'word' : 'expression')).length;
-    const known = allEntries.filter(e =>
-      e.type === (tab === 'words' ? 'word' : 'expression') &&
-      getKnowledgeState(e, now) === 'known'
-    ).length;
-    const recognized = allEntries.filter(e =>
-      e.type === (tab === 'words' ? 'word' : 'expression') &&
-      getKnowledgeState(e, now) === 'recognized'
-    ).length;
-    return { total, known, recognized };
-  }, [allEntries, tab, now]);
+    const typeFilter = tab === 'words' ? 'word' : 'expression';
+    const ofType = allEntries.filter(e => e.type === typeFilter);
+    const total = ofType.length;
+    const known = ofType.filter(e => getLevel(e) >= 4).length;
+    const learning = ofType.filter(e => getLevel(e) === 3).length;
+    return { total, known, learning };
+  }, [allEntries, tab, levelMap]);
 
   const handleExportCSV = useCallback(() => {
     exportToCSV(filteredEntries);
@@ -288,7 +300,6 @@ export default function VocabularyPage() {
 
       <main className="max-w-4xl mx-auto px-4 py-6">
         {isEmpty ? (
-          /* Empty state */
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <BookOpen className="w-12 h-12 text-base-content/20 mb-4" />
             <h2 className="text-lg font-medium text-base-content/70 mb-2">
@@ -312,10 +323,10 @@ export default function VocabularyPage() {
               <span className="text-base-content/30">&middot;</span>
               <StatsBadge label="known" count={stats.known} />
               <span className="text-base-content/30">&middot;</span>
-              <StatsBadge label="recognized" count={stats.recognized} />
+              <StatsBadge label="learning" count={stats.learning} />
             </div>
 
-            {/* Tabs + Filters */}
+            {/* Tabs + Search + Filters */}
             <div className="flex flex-wrap items-center gap-3 mb-4">
               <div role="tablist" className="tabs tabs-boxed tabs-sm">
                 <button
@@ -334,6 +345,18 @@ export default function VocabularyPage() {
                 </button>
               </div>
 
+              <div className="relative flex-1 min-w-[160px] max-w-xs">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-base-content/40" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder="Search words..."
+                  className="input input-xs input-bordered w-full pl-8"
+                  aria-label="Search vocabulary"
+                />
+              </div>
+
               {languages.length > 1 && (
                 <select
                   className="select select-xs select-bordered"
@@ -349,13 +372,15 @@ export default function VocabularyPage() {
 
               <select
                 className="select select-xs select-bordered"
-                value={stateFilter}
-                onChange={e => setStateFilter(e.target.value as KnowledgeState | 'all')}
+                value={levelFilter}
+                onChange={e => setLevelFilter(e.target.value === 'all' ? 'all' : Number(e.target.value) as DisplayLevel)}
               >
-                <option value="all">All states</option>
-                <option value="unknown">Unknown</option>
-                <option value="recognized">Recognized</option>
-                <option value="known">Known</option>
+                <option value="all">All levels</option>
+                <option value="1">1 — New</option>
+                <option value="2">2 — Seen</option>
+                <option value="3">3 — Learning</option>
+                <option value="4">4 — Familiar</option>
+                <option value="5">5 — Known</option>
               </select>
             </div>
 
@@ -372,7 +397,7 @@ export default function VocabularyPage() {
                       className="badge badge-warning badge-outline badge-sm gap-1"
                     >
                       {entry.surfaceForm}
-                      <span className="text-warning/60 tabular-nums">{Math.round(getRetention(entry) * 100)}%</span>
+                      <span className="font-mono text-warning/60">{getLevel(entry)}</span>
                     </span>
                   ))}
                   {reviewSoonEntries.length > 20 && (
@@ -388,36 +413,43 @@ export default function VocabularyPage() {
                 <thead>
                   <tr>
                     <th>Word</th>
-                    <th>Lemma</th>
-                    <th>Language</th>
-                    <th>Encounters</th>
-                    <th>Lookups</th>
-                    <th>F / R</th>
-                    <th>State</th>
-                    <th>Last Seen</th>
+                    <th>Translation</th>
+                    <th>Level</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredEntries.map(entry => (
-                    <VocabRow key={`${entry.surfaceForm}_${entry.language}`} entry={entry} retention={getRetention(entry)} familiarity={getFamiliarity(entry)} />
+                    <VocabRow
+                      key={`${entry.surfaceForm}_${entry.language}`}
+                      entry={entry}
+                      level={getLevel(entry)}
+                    />
                   ))}
                 </tbody>
               </table>
               {filteredEntries.length === 0 && (
                 <p className="text-center text-sm text-base-content/50 py-8">
-                  No entries match your filters.
+                  {debouncedSearch
+                    ? `No words matching "${debouncedSearch}"`
+                    : 'No entries match your filters.'}
                 </p>
               )}
             </div>
 
             {/* Mobile cards */}
-            <div className="md:hidden space-y-2">
+            <div className="md:hidden">
               {filteredEntries.map(entry => (
-                <VocabCard key={`${entry.surfaceForm}_${entry.language}`} entry={entry} retention={getRetention(entry)} familiarity={getFamiliarity(entry)} />
+                <VocabCard
+                  key={`${entry.surfaceForm}_${entry.language}`}
+                  entry={entry}
+                  level={getLevel(entry)}
+                />
               ))}
               {filteredEntries.length === 0 && (
                 <p className="text-center text-sm text-base-content/50 py-8">
-                  No entries match your filters.
+                  {debouncedSearch
+                    ? `No words matching "${debouncedSearch}"`
+                    : 'No entries match your filters.'}
                 </p>
               )}
             </div>
