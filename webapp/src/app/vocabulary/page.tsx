@@ -152,6 +152,7 @@ export default function VocabularyPage() {
   const [showExportMenu, setShowExportMenu] = useState(false);
 
   const vocabMap = useVocabularyStore(s => s.vocabMap);
+  const vocabVersion = useVocabularyStore(s => s.vocabVersion);
   const initialized = useVocabularyStore(s => s.initialized);
 
   useEffect(() => {
@@ -166,14 +167,14 @@ export default function VocabularyPage() {
 
   const allEntries = useMemo(() => {
     return Array.from(vocabMap.values());
-  }, [vocabMap]);
+  }, [vocabMap, vocabVersion]);
 
   const languages = useMemo(() => {
     const langs = new Set(allEntries.map(e => e.language));
     return Array.from(langs).sort();
   }, [allEntries]);
 
-  const now = useMemo(() => Date.now(), [vocabMap]);
+  const now = useMemo(() => Date.now(), [vocabMap, vocabVersion]);
 
   // Pre-compute levels for all entries
   const levelMap = useMemo(() => {
