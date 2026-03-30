@@ -408,7 +408,7 @@ export default function VocabularyPage() {
 
               <button
                 onClick={() => setShowAll(!showAll)}
-                className={`btn btn-xs gap-1 ${showAll ? 'btn-active' : 'btn-ghost'}`}
+                className={`btn btn-ghost btn-xs gap-1 ${showAll ? 'btn-active' : ''}`}
                 title={showAll ? 'Showing all tracked words' : 'Showing words you interacted with'}
               >
                 <Eye className="w-3.5 h-3.5" />
