@@ -392,7 +392,7 @@ export default function VocabularyPage() {
                 value={levelFilter}
                 onChange={e => setLevelFilter(e.target.value === 'all' ? 'all' : Number(e.target.value) as DisplayLevel)}
               >
-                <option value="all">All levels</option>
+                <option value="all">All knowledge levels</option>
                 <option value="1">1 — New</option>
                 <option value="2">2 — Seen</option>
                 <option value="3">3 — Learning</option>
@@ -431,7 +431,7 @@ export default function VocabularyPage() {
                   <tr>
                     <th>Word</th>
                     <th>Translation</th>
-                    <th>Level</th>
+                    <th>Knowledge Level</th>
                   </tr>
                 </thead>
                 <tbody>
