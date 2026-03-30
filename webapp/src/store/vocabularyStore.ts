@@ -12,7 +12,7 @@
  */
 
 import { create } from 'zustand';
-import type { VocabEntry, KnowledgeState } from '@/types/vocabulary';
+import type { VocabEntry, VocabSighting, KnowledgeState } from '@/types/vocabulary';
 import {
   estimateKnowledgeState,
   calculateCoverage,
@@ -90,7 +90,7 @@ interface VocabularyState {
   adjustLevel: (surfaceForm: string, language: string, direction: 'up' | 'down') => void;
   setLevel: (surfaceForm: string, language: string, targetLevel: 1 | 2 | 3 | 4 | 5) => void;
   recordExpressionEncounter: (expressionText: string, language: string, bookId: string) => void;
-  recordHover: (surfaceForm: string, language: string) => void;
+  recordHover: (surfaceForm: string, language: string, context?: string) => void;
   recordCorrection: (surfaceForm: string, language: string) => void;
   getKnowledgeState: (surfaceForm: string, language: string) => KnowledgeState;
   getPageCoverage: (tokens: string[], language: string) => number;
@@ -159,6 +159,27 @@ function addToLemmaIndex(index: Map<string, string[]>, entry: VocabEntry, key: s
 function trimTimestamps(timestamps: number[]): number[] {
   if (timestamps.length <= MAX_TIMESTAMPS) return timestamps;
   return timestamps.sort((a, b) => b - a).slice(0, MAX_TIMESTAMPS);
+}
+
+const MAX_SIGHTINGS = 10;
+
+function appendSighting(existing: VocabSighting[] | undefined, sighting: VocabSighting): VocabSighting[] {
+  const arr = [sighting, ...(existing || [])];
+  return arr.length > MAX_SIGHTINGS ? arr.slice(0, MAX_SIGHTINGS) : arr;
+}
+
+function mergeSightings(a: VocabSighting[] | undefined, b: VocabSighting[] | undefined): VocabSighting[] | undefined {
+  if (!a && !b) return undefined;
+  const merged = [...(a || []), ...(b || [])];
+  // Deduplicate by timestamp, keep most recent
+  const seen = new Set<number>();
+  const unique = merged.filter(s => {
+    if (seen.has(s.timestamp)) return false;
+    seen.add(s.timestamp);
+    return true;
+  });
+  unique.sort((x, y) => y.timestamp - x.timestamp);
+  return unique.slice(0, MAX_SIGHTINGS);
 }
 
 /** Default new VocabEntry fields for entries missing them (migration) */
@@ -319,6 +340,13 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     const { vocabMap, knownSet } = state;
     const existing = vocabMap.get(key);
 
+    const sighting: VocabSighting = {
+      timestamp: now,
+      source: 'lookup',
+      ...(translation && { translation: translation.toLowerCase() }),
+      ...(context && { context }),
+    };
+
     if (existing) {
       const updated: VocabEntry = {
         ...existing,
@@ -326,6 +354,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
         lookupTimestamps: trimTimestamps([now, ...existing.lookupTimestamps]),
         lastLookup: now,
         lastSeen: now,
+        sightings: appendSighting(existing.sightings, sighting),
         ...(lemma && { lemma }),
         ...(context && { lastContext: context }),
         ...(translation && { lastTranslation: translation.toLowerCase() }),
@@ -358,6 +387,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
         firstSeen: now,
         lastSeen: now,
         lastLookup: now,
+        sightings: [sighting],
         ...(lemma && { lemma }),
         ...(context && { lastContext: context }),
         ...(translation && { lastTranslation: translation.toLowerCase() }),
@@ -442,7 +472,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     schedulePersist(get);
   },
 
-  recordHover: (surfaceForm, language) => {
+  recordHover: (surfaceForm, language, context) => {
     const key = vocabKey(surfaceForm, language);
     const state = get();
 
@@ -454,10 +484,16 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     const existing = vocabMap.get(key);
 
     if (existing) {
+      const hoverSighting: VocabSighting = {
+        timestamp: now,
+        source: 'hover',
+        ...(context && { context }),
+      };
       const updated: VocabEntry = {
         ...existing,
         hoverCount: existing.hoverCount + 1,
         hoverTimestamps: trimTimestamps([now, ...existing.hoverTimestamps]),
+        sightings: appendSighting(existing.sightings, hoverSighting),
       };
       vocabMap.set(key, updated);
       dirtyEntries.add(key);
@@ -759,6 +795,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
             frequencyTier: local.frequencyTier ?? raw.frequencyTier ?? null,
             manualAdjustment: local.manualAdjustment ?? raw.manualAdjustment ?? 0,
             lastTranslation: (local.lastTranslation || raw.lastTranslation)?.toLowerCase(),
+            sightings: mergeSightings(local.sightings, raw.sightings),
           };
           vocabMap.set(key, merged);
 

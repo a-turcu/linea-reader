@@ -171,7 +171,7 @@ function AlignedSentence({
                 className={`cursor-pointer ${highlightClass || hoverClass}`}
                 onMouseEnter={() => {
                   setSourceHover(paragraphIdx, sentenceIdx, idx);
-                  onHoverEnter(token);
+                  onHoverEnter(token, original);
                 }}
                 onMouseLeave={() => {
                   setSourceHover(paragraphIdx, sentenceIdx, null);
