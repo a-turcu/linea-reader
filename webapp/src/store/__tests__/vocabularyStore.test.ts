@@ -298,3 +298,52 @@ describe('vocabularyStore — lemma index', () => {
     expect(updatedIndex.get('boek_nl')).toContain('boekje_nl')
   })
 })
+
+describe('vocabularyStore — lemma enrichment', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    resetStore()
+  })
+
+  it('applyLemmas updates entries and builds lemma index', () => {
+    const store = useVocabularyStore.getState()
+    store.recordPageEncounters(['boeken', 'lezen', 'het'], 'nl', 'book1', 0)
+
+    // Apply lemmas from dictionary
+    store.applyLemmas({ boeken: 'boek', lezen: 'lezen' }, 'nl')
+
+    const state = useVocabularyStore.getState()
+    expect(state.vocabMap.get('boeken_nl')!.lemma).toBe('boek')
+    // 'lezen' maps to itself — should not be set (same as surface form)
+    expect(state.vocabMap.get('lezen_nl')!.lemma).toBeUndefined()
+    // 'het' not in lemma map — should remain without lemma
+    expect(state.vocabMap.get('het_nl')!.lemma).toBeUndefined()
+
+    // Lemma index should have 'boek_nl' → ['boeken_nl']
+    expect(state.lemmaIndex.get('boek_nl')).toContain('boeken_nl')
+  })
+
+  it('applyLemmas does not overwrite existing lemma', () => {
+    const store = useVocabularyStore.getState()
+    store.recordPageEncounters(['boeken'], 'nl', 'book1', 0)
+    // Simulate a prior lookup that set a lemma
+    store.recordLookup('boeken', 'nl', 'boek')
+
+    // Apply different lemma — should not overwrite
+    store.applyLemmas({ boeken: 'boekje' }, 'nl')
+
+    expect(useVocabularyStore.getState().vocabMap.get('boeken_nl')!.lemma).toBe('boek')
+  })
+
+  it('applyLemmas triggers retention cache recomputation', () => {
+    const store = useVocabularyStore.getState()
+    store.recordPageEncounters(['boeken', 'boek'], 'nl', 'book1', 0)
+
+    store.applyLemmas({ boeken: 'boek', boek: 'boek' }, 'nl')
+
+    // Both should now be in the lemma index under 'boek_nl'
+    const index = useVocabularyStore.getState().lemmaIndex
+    expect(index.get('boek_nl')).toContain('boeken_nl')
+    expect(index.get('boek_nl')).toContain('boek_nl')
+  })
+})

@@ -99,6 +99,7 @@ interface VocabularyState {
   resetSession: () => void;
   recomputeRetentionCache: (tokens: string[], language: string) => void;
   getSentenceCoverage: (tokens: string[], language: string) => number;
+  applyLemmas: (lemmaMap: Record<string, string>, language: string) => void;
 }
 
 /** Debounce timer for persisting to IndexedDB */
@@ -713,5 +714,47 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
       hoverDedupSet: new Set(),
       sessionId: typeof crypto !== 'undefined' ? crypto.randomUUID() : Math.random().toString(36),
     });
+  },
+
+  applyLemmas: (lemmaMap, language) => {
+    const state = get();
+    const { vocabMap } = state;
+    let updated = false;
+
+    for (const [word, lemma] of Object.entries(lemmaMap)) {
+      const key = vocabKey(word, language);
+      const entry = vocabMap.get(key);
+      if (!entry) continue; // Skip entries not in vocab
+
+      if (lemma === word) {
+        // Canonical form: add to lemma index without setting lemma field
+        const lk = lemmaKey(lemma, language);
+        const existing = state.lemmaIndex.get(lk);
+        if (existing) {
+          if (!existing.includes(key)) {
+            existing.push(key);
+            updated = true;
+          }
+        } else {
+          state.lemmaIndex.set(lk, [key]);
+          updated = true;
+        }
+        continue;
+      }
+
+      if (entry.lemma) continue; // Skip entries that already have a lemma
+
+      const updatedEntry: VocabEntry = { ...entry, lemma };
+      vocabMap.set(key, updatedEntry);
+      addToLemmaIndex(state.lemmaIndex, updatedEntry, key);
+      dirtyEntries.add(key);
+      serverDirtyEntries.add(key);
+      updated = true;
+    }
+
+    if (updated) {
+      set({ vocabVersion: state.vocabVersion + 1 });
+      schedulePersist(get);
+    }
   },
 }));
