@@ -88,6 +88,7 @@ interface VocabularyState {
   recordPageEncounters: (tokens: string[], language: string, bookId: string, pageIndex: number, alignedTranslations?: Map<string, string>) => void;
   recordLookup: (surfaceForm: string, language: string, lemma?: string, context?: string, bookId?: string, translation?: string) => void;
   adjustLevel: (surfaceForm: string, language: string, direction: 'up' | 'down') => void;
+  setLevel: (surfaceForm: string, language: string, targetLevel: 1 | 2 | 3 | 4 | 5) => void;
   recordExpressionEncounter: (expressionText: string, language: string, bookId: string) => void;
   recordHover: (surfaceForm: string, language: string) => void;
   recordCorrection: (surfaceForm: string, language: string) => void;
@@ -534,6 +535,43 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     const updated: VocabEntry = {
       ...existing,
       manualAdjustment: currentAdj + sign * delta,
+    };
+    state.vocabMap.set(key, updated);
+    dirtyEntries.add(key);
+    serverDirtyEntries.add(key);
+
+    set({ vocabVersion: state.vocabVersion + 1 });
+    schedulePersist(get);
+  },
+
+  setLevel: (surfaceForm, language, targetLevel) => {
+    const key = vocabKey(surfaceForm, language);
+    const state = get();
+    const existing = state.vocabMap.get(key);
+    if (!existing) return;
+
+    const now = Date.now();
+    const currentLevel = computeDisplayLevel(existing, now);
+    if (targetLevel === currentLevel) return;
+
+    // Find the adjustment delta that reaches the target level.
+    // Try steps of 5 in the right direction until we hit it.
+    const direction = targetLevel > currentLevel ? 1 : -1;
+    const currentAdj = existing.manualAdjustment ?? 0;
+    let delta = 5;
+    while (delta <= 200) {
+      const trial: VocabEntry = { ...existing, manualAdjustment: currentAdj + direction * delta };
+      const trialLevel = computeDisplayLevel(trial, now);
+      if (trialLevel === targetLevel) break;
+      // If we overshot past the target, back up
+      if (direction > 0 && trialLevel > targetLevel) break;
+      if (direction < 0 && trialLevel < targetLevel) break;
+      delta += 5;
+    }
+
+    const updated: VocabEntry = {
+      ...existing,
+      manualAdjustment: currentAdj + direction * delta,
     };
     state.vocabMap.set(key, updated);
     dirtyEntries.add(key);

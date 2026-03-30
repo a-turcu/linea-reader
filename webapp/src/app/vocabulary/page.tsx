@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Download, BookOpen, ChevronUp, ChevronDown, Search } from 'lucide-react';
+import { ArrowLeft, Download, BookOpen, Search } from 'lucide-react';
 import { useVocabularyStore } from '@/store/vocabularyStore';
 import { computeDisplayLevel, computeRetention, LEVEL_LABELS, type DisplayLevel } from '@/lib/vocabularyUtils';
 import type { VocabEntry } from '@/types/vocabulary';
@@ -61,34 +61,50 @@ function StatsBadge({ label, count }: { label: string; count: number }) {
   );
 }
 
+const ALL_LEVELS: DisplayLevel[] = [1, 2, 3, 4, 5];
+
 function LevelControl({ entry, level }: { entry: VocabEntry; level: DisplayLevel }) {
-  const adjustLevel = useVocabularyStore(s => s.adjustLevel);
+  const setLevel = useVocabularyStore(s => s.setLevel);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Close on outside click
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
 
   return (
-    <div className="flex items-center gap-0.5">
+    <div className="relative" ref={ref}>
       <button
-        onClick={() => adjustLevel(entry.surfaceForm, entry.language, 'down')}
-        disabled={level <= 1}
-        className="btn btn-ghost btn-xs btn-square opacity-0 group-hover/row:opacity-100 md:opacity-0 max-md:opacity-60 disabled:opacity-20 transition-opacity"
-        aria-label="Decrease knowledge level"
-      >
-        <ChevronDown className="w-3.5 h-3.5" />
-      </button>
-      <span
-        className="font-mono text-sm tabular-nums w-5 text-center cursor-default"
-        title={LEVEL_LABELS[level]}
-        aria-label={`Knowledge level ${level} out of 5, ${LEVEL_LABELS[level]}`}
+        onClick={() => setOpen(!open)}
+        className="font-mono text-sm tabular-nums px-1.5 py-0.5 rounded hover:bg-base-200 transition-colors cursor-pointer"
+        title={`${LEVEL_LABELS[level]} — click to change`}
+        aria-label={`Knowledge level ${level} out of 5, ${LEVEL_LABELS[level]}. Click to change.`}
       >
         {level}
-      </span>
-      <button
-        onClick={() => adjustLevel(entry.surfaceForm, entry.language, 'up')}
-        disabled={level >= 5}
-        className="btn btn-ghost btn-xs btn-square opacity-0 group-hover/row:opacity-100 md:opacity-0 max-md:opacity-60 disabled:opacity-20 transition-opacity"
-        aria-label="Increase knowledge level"
-      >
-        <ChevronUp className="w-3.5 h-3.5" />
       </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-1 z-20 bg-base-200 rounded-lg shadow-lg border border-base-300 py-1 min-w-[120px]">
+          {ALL_LEVELS.map(l => (
+            <button
+              key={l}
+              onClick={() => {
+                if (l !== level) setLevel(entry.surfaceForm, entry.language, l);
+                setOpen(false);
+              }}
+              className={`w-full text-left px-3 py-1 text-sm hover:bg-base-300 transition-colors flex items-center gap-2 ${l === level ? 'font-medium' : 'text-base-content/70'}`}
+            >
+              <span className="font-mono w-4">{l}</span>
+              <span>{LEVEL_LABELS[l]}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
