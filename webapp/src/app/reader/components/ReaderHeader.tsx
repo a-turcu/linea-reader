@@ -5,8 +5,6 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Menu,
-  Columns2,
-  AlignLeft,
   Languages,
   RotateCw,
   Settings2,
@@ -14,7 +12,6 @@ import {
   Minimize,
   HelpCircle,
 } from 'lucide-react';
-import { useReaderStore } from '@/store/readerStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import FontSettingsPanel from '@/components/FontSettingsPanel';
 
@@ -44,7 +41,6 @@ export default function ReaderHeader({
   onToggleFullscreen,
   onToggleSidebar,
 }: ReaderHeaderProps) {
-  const { viewMode, setViewMode } = useReaderStore();
   const { startReaderTutorial } = useOnboardingStore();
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
 
@@ -74,19 +70,6 @@ export default function ReaderHeader({
         >
           <ArrowLeft className="w-[18px] h-[18px]" />
         </Link>
-
-        <button
-          className={`btn btn-sm btn-square ${viewMode === 'interlinear' ? 'btn-primary' : 'btn-ghost'}`}
-          onClick={() => setViewMode(viewMode === 'side-by-side' ? 'interlinear' : 'side-by-side')}
-          title={viewMode === 'side-by-side' ? 'Switch to interlinear view (V)' : 'Switch to side-by-side view (V)'}
-          data-tutorial="view-mode"
-        >
-          {viewMode === 'interlinear' ? (
-            <AlignLeft className="w-[18px] h-[18px]" />
-          ) : (
-            <Columns2 className="w-[18px] h-[18px]" />
-          )}
-        </button>
 
       </div>
 
@@ -146,7 +129,7 @@ export default function ReaderHeader({
         <button
           className="btn btn-sm btn-square btn-ghost hover:bg-base-content/15"
           onClick={onToggleFullscreen}
-          title={isFullscreen ? 'Exit fullscreen (F)' : 'Enter fullscreen (F)'}
+          title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
         >
           {isFullscreen ? (
             <Minimize className="w-[18px] h-[18px]" />

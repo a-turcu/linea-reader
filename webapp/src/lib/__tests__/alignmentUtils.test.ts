@@ -18,9 +18,9 @@ describe('getHighlightIntensity', () => {
 })
 
 describe('getHighlightClass', () => {
-  it('returns sienna highlight class', () => {
+  it('returns primary highlight class', () => {
     const cls = getHighlightClass('highlight')
-    expect(cls).toContain('C4611F')
+    expect(cls).toContain('bg-primary/20')
     expect(cls).toContain('rounded-sm')
   })
 

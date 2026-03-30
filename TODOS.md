@@ -5,16 +5,10 @@ Items deferred from the Knowledge Layer feature (CEO review 2026-03-24).
 ## P1 — Next after Knowledge Layer ships
 
 ### L1→L2 Replacement in Translation Column
-- **What:** Replace known L1 words with their L2 equivalents in the translation column. The L1 column gradually becomes L2 text — the learner's eye, when it darts to L1 for help, increasingly finds L2 words there. Truly unknown words remain in L1, standing out against the L2 background.
-- **Why:** Most radical and potentially most powerful fading technique. Trains learners to stop relying on L1 by making the L1 column progressively useless.
-- **Depends on:** Knowledge layer + opacity fading v1 validated with real users.
+- **What:** Replace known English translations with their L2 equivalents in the translation column. Words with retention R > 0.85 show in the target language; words below stay in English. The translation column gradually becomes L2 text.
+- **Why:** Most powerful visual proof of vocabulary growth. The learner's eye, when it darts to L1 for help, increasingly finds L2 words there. Trains learners to stop relying on L1.
+- **Depends on:** Retention-based knowledge model (provides continuous R value for safe replacement thresholds).
 - **Effort:** M (human ~3 weeks / CC ~3-4 days)
-
-### Re-scaffolding Mechanism
-- **What:** Auto-detect difficulty spikes (sudden increase in lookups/page) and re-enable full opacity for affected words. Words that get looked up again after being "known" regress to "learning."
-- **Why:** The scaffolding research warns that automated fading without re-scaffolding leads to poor outcomes (Wu & Pedersen, 2011). Safety net against premature fading.
-- **Depends on:** Opacity fading implemented.
-- **Effort:** S (human ~1 week / CC ~1-2 days)
 
 ### Word List Import (Anki/CSV/LingQ)
 - **What:** Import vocabulary lists from external sources. Seed the knowledge model with words the learner already knows from other tools. Format detection, conflict resolution with existing vocabulary data.
@@ -23,6 +17,12 @@ Items deferred from the Knowledge Layer feature (CEO review 2026-03-24).
 - **Effort:** M (human ~3 weeks / CC ~3-4 days)
 
 ## P2 — Future roadmap
+
+### Model Parameter Validation
+- **What:** Log retention model parameters (BASE_STABILITY, spacing bonus, negative signal weights) alongside user engagement metrics (pages read, lookups/session) to PostHog. Enable parameter tuning via config. Correlate settings with learning outcomes.
+- **Why:** The retention model has 8+ interacting parameters. Without instrumentation, you'll never know which parameters do useful work vs. which are noise.
+- **Depends on:** Retention model + real users providing data.
+- **Effort:** S (human ~1 week / CC ~1-2 days)
 
 ### SRS / Spaced Repetition
 - **What:** Lightweight post-reading review using cloze deletion in original sentence contexts. Interleaved task types (L1→L2, L2→L1, cloze, multiple-choice). Frequency-based prioritization — words in the 2-7 encounter range get review priority.

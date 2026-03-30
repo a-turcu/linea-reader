@@ -76,7 +76,6 @@ const translationLRUCache = new LRUCache<string, ParagraphTranslation>(MAX_CACHE
 interface ReaderState {
   bookId: string | null;
   paragraphs: Paragraph[];
-  viewMode: 'side-by-side' | 'interlinear' | 'overlay' | 'original-only';
   isLoading: boolean;
 
   // Pagination state
@@ -90,7 +89,6 @@ interface ReaderState {
   // Actions
   setBookId: (id: string | null) => void;
   setParagraphs: (paragraphs: Paragraph[]) => void;
-  setViewMode: (mode: ReaderState['viewMode']) => void;
   setLoading: (loading: boolean) => void;
 
   // Pagination actions
@@ -111,7 +109,6 @@ interface ReaderState {
 export const useReaderStore = create<ReaderState>()((set, get) => ({
   bookId: null,
   paragraphs: [],
-  viewMode: 'side-by-side',
   isLoading: false,
   currentPage: 0,
   pageCount: 0,
@@ -124,7 +121,6 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
 
   setParagraphs: (paragraphs) => set({ paragraphs }),
 
-  setViewMode: (mode) => set({ viewMode: mode }),
 
   setLoading: (loading) => set({ isLoading: loading }),
 

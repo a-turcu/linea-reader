@@ -19,7 +19,7 @@ export function getHighlightIntensity(_isConfident: boolean): HighlightIntensity
  */
 export function getHighlightClass(intensity: HighlightIntensity): string {
   if (intensity === 'highlight') {
-    return 'bg-[#C4611F]/20 dark:bg-[#D4722A]/25 rounded-sm';
+    return 'bg-primary/20 rounded-sm';
   }
   return '';
 }

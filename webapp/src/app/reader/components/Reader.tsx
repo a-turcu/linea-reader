@@ -10,6 +10,7 @@ import { translatePage, translatePageFast, alignTranslations, warmupServer } fro
 import { batchLemmatize } from '@/services/definitionService';
 import { storageService, reconstituteMaps } from '@/lib/db';
 import { updateReadingProgress, downloadBookContentFromStorage, downloadTranslationsFromStorage, syncTranslationsToStorage } from '@/lib/db/actions';
+import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
 import { buildTocMapping, type TOCMapping } from '@/lib/tocMapping';
 import { trackEvent } from '@/lib/analytics';
@@ -17,7 +18,6 @@ import { trackEvent } from '@/lib/analytics';
 import ReaderHeader from './ReaderHeader';
 import SidebarMenu from './SidebarMenu';
 import PageView from './PageView';
-import InterlinearView from './InterlinearView';
 import PageNavigation from './PageNavigation';
 import TranslationModal from './TranslationModal';
 import TranslationProgress from './TranslationProgress';
@@ -51,9 +51,6 @@ const SAVE_PAGE_DEBOUNCE = 1000;
 // Number of pages to translate at once when user requests translation
 const PAGES_PER_BATCH = 5;
 
-// Duration of the view-mode merge transition (close → switch → open)
-const VIEW_TRANSITION_MS = 300;
-
 /**
  * Check if a paragraph translation has gaps (empty or missing sentences).
  * A gap is when the translation exists but the t4t field is empty/missing.
@@ -81,6 +78,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Quota exceeded state
   const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [isDev, setIsDev] = useState(false);
 
   // Translation warning state (partial results)
   const [translationWarning, setTranslationWarning] = useState<string | null>(null);
@@ -127,12 +125,8 @@ export default function Reader({ bookId }: ReaderProps) {
   const sessionStartRef = useRef<number>(Date.now());
   const pagesViewedInSessionRef = useRef<Set<number>>(new Set());
 
-  // Analytics: time-in-mode tracking
-  const viewModeStartRef = useRef<number>(Date.now());
-
   // Guard to auto-translate only once on mount
 
-  const { viewMode, setViewMode } = useReaderStore();
   const bgStatus = useLibraryStore(s => s.backgroundStatus.get(bookId) ?? null);
   const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
   const { isFullscreen, toggleFullscreen } = useFullscreen();
@@ -147,49 +141,16 @@ export default function Reader({ bookId }: ReaderProps) {
     }
   }, [prefersReducedMotion]);
 
-  const { readerTutorialSeen, readerTutorialRunning, startReaderTutorial } = useOnboardingStore();
+  const { readerTutorialRunning } = useOnboardingStore();
 
   // Force toolbars visible during tutorial so tooltips can point at buttons
   const effectiveTopVisible = topVisible || readerTutorialRunning;
   const effectiveBottomVisible = bottomVisible || readerTutorialRunning;
 
-  // View transition merge state
-  const [viewClipPath, setViewClipPath] = useState('inset(0 0)');
-  const [renderedViewMode, setRenderedViewMode] = useState(viewMode);
-  const prevViewModeRef = useRef(viewMode);
-
-  // Merge transition: close from sides to center, switch content, open from center
+  // Check dev role on mount
   useEffect(() => {
-    if (viewMode !== prevViewModeRef.current) {
-      const now = Date.now();
-      const durationMs = now - viewModeStartRef.current;
-      viewModeStartRef.current = now;
-      const previousMode = prevViewModeRef.current;
-      prevViewModeRef.current = viewMode;
-      trackEvent('view_mode_changed', { mode: viewMode, previousMode, durationInPreviousModeMs: durationMs });
-      // Close toward center
-      setViewClipPath('inset(0 50%)');
-      const timer = setTimeout(() => {
-        // Switch content
-        setRenderedViewMode(viewMode);
-        // Double rAF ensures browser paints closed state before opening
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            setViewClipPath('inset(0 0)');
-          });
-        });
-      }, VIEW_TRANSITION_MS);
-      return () => clearTimeout(timer);
-    }
-  }, [viewMode]);
-
-  // Auto-start tutorial on first book open (wait until content has loaded so DOM targets exist)
-  useEffect(() => {
-    if (!readerTutorialSeen && !isLoading && book) {
-      const timer = setTimeout(() => startReaderTutorial(), 500);
-      return () => clearTimeout(timer);
-    }
-  }, [readerTutorialSeen, isLoading, book, startReaderTutorial]);
+    getTranslationQuota().then(q => setIsDev(q.isDev)).catch(() => {});
+  }, []);
 
   // Initialize vocabulary store on mount and sync from server
   useEffect(() => {
@@ -631,16 +592,6 @@ export default function Reader({ bookId }: ReaderProps) {
       // Skip letter shortcuts when typing in inputs
       if (isInputFocused) return;
 
-      // View mode toggle
-      if (e.key === 'v' || e.key === 'V') {
-        setViewMode(viewMode === 'side-by-side' ? 'interlinear' : 'side-by-side');
-      }
-
-      // Fullscreen toggle
-      if (e.key === 'f' || e.key === 'F') {
-        toggleFullscreen();
-      }
-
       // Sidebar toggle
       if (e.key === 'm' || e.key === 'M') {
         setIsSidebarOpen(prev => !prev);
@@ -652,7 +603,7 @@ export default function Reader({ bookId }: ReaderProps) {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [currentPage, pages.length, handlePageChange, viewMode, setViewMode, toggleFullscreen, bookId]);
+  }, [currentPage, pages.length, handlePageChange, toggleFullscreen, bookId]);
 
   // Analytics: track reading session on mount/unmount
   useEffect(() => {
@@ -1163,7 +1114,7 @@ export default function Reader({ bookId }: ReaderProps) {
       {/* Auto-hiding top toolbar */}
       <ReaderHeader
         title={book.title}
-        onRetranslate={handleRetranslate}
+        onRetranslate={isDev ? handleRetranslate : undefined}
         isTranslating={isAnyTranslationActive}
         onOpenTranslateModal={() => setIsTranslationModalOpen(true)}
         visible={effectiveTopVisible}
@@ -1257,29 +1208,13 @@ export default function Reader({ bookId }: ReaderProps) {
 
       {/* Main content area - fills entire screen, padded to clear auto-hide toolbars */}
       <main data-tutorial="text-content" className="absolute inset-0 pl-8 pr-0 pt-14 pb-14 overflow-y-auto overflow-x-hidden">
-        <div className={`${renderedViewMode === 'interlinear' ? 'max-w-3xl' : 'max-w-6xl'} mx-auto pr-8 transition-[max-width] duration-300 ease-in-out`}>
-          <div
-            style={{
-              clipPath: viewClipPath,
-              transition: 'clip-path 300ms ease-in-out',
-            }}
-          >
-            {renderedViewMode === 'interlinear' ? (
-              <InterlinearView
-                key={currentPage}
-                sentences={currentPageSentences}
-                isLoading={isCurrentPageLoading}
-                sourceLang={book.sourceLanguage}
-              />
-            ) : (
-              <PageView
-                key={currentPage}
-                sentences={currentPageSentences}
-                isLoading={isCurrentPageLoading}
-                sourceLang={book.sourceLanguage}
-              />
-            )}
-          </div>
+        <div className="max-w-6xl mx-auto pr-8">
+          <PageView
+            key={currentPage}
+            sentences={currentPageSentences}
+            isLoading={isCurrentPageLoading}
+            sourceLang={book.sourceLanguage}
+          />
         </div>
       </main>
 

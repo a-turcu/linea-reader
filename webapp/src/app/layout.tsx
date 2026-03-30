@@ -23,8 +23,12 @@ const literata = Literata({
 export const metadata: Metadata = {
   title: "Linea - Subtitles for Reading",
   description: "Side-by-side translation reader for language learning",
+  icons: [
+    { rel: 'icon', url: '/favicon_white.ico', media: '(prefers-color-scheme: light)' },
+    { rel: 'icon', url: '/favicon_black.ico', media: '(prefers-color-scheme: dark)' },
+  ],
   other: {
-    "apple-mobile-web-app-title": "MyWebSite",
+    "apple-mobile-web-app-title": "Linea",
   },
 };
 

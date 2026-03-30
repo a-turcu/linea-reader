@@ -2,47 +2,119 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { useSettingsStore } from '@/store/settingsStore';
 
-const GREETINGS_WITH_NAME: [string, string][] = [
-  ['Hey ', ', ready to read?'],
-  ['Welcome back, ', '!'],
-  ['Good to see you, ', '.'],
-  ['Happy reading, ', '!'],
-  ['What are we reading today, ', '?'],
-  ['Pick up where you left off, ', '.'],
-  ['Your books missed you, ', '.'],
-  ['Another chapter awaits, ', '.'],
-  ['Dive back in, ', '.'],
-  ['One more page, ', '?'],
-  ["Let's keep reading, ", '.'],
-  ['New words await, ', '.'],
-  ['Time to read, ', '.'],
-  ['Every page counts, ', '.'],
-  ['The next chapter is calling, ', '.'],
-  ['Every sentence teaches something, ', '.'],
-];
-
-const GREETINGS_GENERIC = [
-  'Ready to read?',
-  'Welcome back!',
-  'Happy reading!',
-  'What are we reading today?',
-  'Pick up where you left off.',
-  'Another chapter awaits.',
-  'Dive back in.',
-  'One more page?',
-  'New words await.',
-  'Time to read.',
-  'Every page counts.',
-  'The next chapter is calling.',
-  'Every sentence teaches something.',
-];
+// Greetings in the language being learned — [before_name, after_name]
+const GREETINGS_BY_LANG: Record<string, { withName: [string, string][]; generic: string[] }> = {
+  nl: {
+    withName: [
+      ['Hoi ', ', klaar om te lezen?'],
+      ['Welkom terug, ', '!'],
+      ['Fijn je te zien, ', '.'],
+      ['Veel leesplezier, ', '!'],
+      ['Wat lezen we vandaag, ', '?'],
+      ['Lees verder, ', '.'],
+      ['Nog een bladzijde, ', '?'],
+      ['Nieuwe woorden wachten, ', '.'],
+    ],
+    generic: [
+      'Klaar om te lezen?',
+      'Welkom terug!',
+      'Veel leesplezier!',
+      'Wat lezen we vandaag?',
+      'Lees verder.',
+      'Nog een bladzijde?',
+      'Nieuwe woorden wachten.',
+    ],
+  },
+  it: {
+    withName: [
+      ['Ciao ', ', pronto a leggere?'],
+      ['Bentornato, ', '!'],
+      ['Buona lettura, ', '!'],
+      ['Cosa leggiamo oggi, ', '?'],
+      ['Continua a leggere, ', '.'],
+      ['Ancora una pagina, ', '?'],
+      ['Nuove parole ti aspettano, ', '.'],
+    ],
+    generic: [
+      'Pronto a leggere?',
+      'Bentornato!',
+      'Buona lettura!',
+      'Cosa leggiamo oggi?',
+      'Continua a leggere.',
+      'Ancora una pagina?',
+      'Nuove parole ti aspettano.',
+    ],
+  },
+  de: {
+    withName: [
+      ['Hallo ', ', bereit zu lesen?'],
+      ['Willkommen zurück, ', '!'],
+      ['Viel Spaß beim Lesen, ', '!'],
+      ['Was lesen wir heute, ', '?'],
+      ['Lies weiter, ', '.'],
+      ['Noch eine Seite, ', '?'],
+      ['Neue Wörter warten, ', '.'],
+    ],
+    generic: [
+      'Bereit zu lesen?',
+      'Willkommen zurück!',
+      'Viel Spaß beim Lesen!',
+      'Was lesen wir heute?',
+      'Lies weiter.',
+      'Noch eine Seite?',
+      'Neue Wörter warten.',
+    ],
+  },
+  fr: {
+    withName: [
+      ['Salut ', ', prêt à lire ?'],
+      ['Bon retour, ', ' !'],
+      ['Bonne lecture, ', ' !'],
+      ['Qu\'est-ce qu\'on lit aujourd\'hui, ', ' ?'],
+      ['Continue à lire, ', '.'],
+      ['Encore une page, ', ' ?'],
+      ['De nouveaux mots t\'attendent, ', '.'],
+    ],
+    generic: [
+      'Prêt à lire ?',
+      'Bon retour !',
+      'Bonne lecture !',
+      'Qu\'est-ce qu\'on lit aujourd\'hui ?',
+      'Continue à lire.',
+      'Encore une page ?',
+      'De nouveaux mots t\'attendent.',
+    ],
+  },
+  es: {
+    withName: [
+      ['Hola ', ', ¿listo para leer?'],
+      ['Bienvenido de vuelta, ', '!'],
+      ['Buena lectura, ', '!'],
+      ['¿Qué leemos hoy, ', '?'],
+      ['Sigue leyendo, ', '.'],
+      ['¿Una página más, ', '?'],
+      ['Nuevas palabras te esperan, ', '.'],
+    ],
+    generic: [
+      '¿Listo para leer?',
+      '¡Bienvenido de vuelta!',
+      '¡Buena lectura!',
+      '¿Qué leemos hoy?',
+      'Sigue leyendo.',
+      '¿Una página más?',
+      'Nuevas palabras te esperan.',
+    ],
+  },
+};
 
 const CHAR_DELAY = 28;
 
 export default function LibraryGreeting() {
   const [name, setName] = useState<string | null | undefined>(undefined); // undefined = loading
   const [charIndex, setCharIndex] = useState(0);
+  const sourceLanguage = useSettingsStore(s => s.sourceLanguage);
 
   useEffect(() => {
     const supabase = createClient();
@@ -55,15 +127,21 @@ export default function LibraryGreeting() {
     });
   }, []);
 
-  // Pick greeting once per mount (stable across re-renders)
+  // Pick greeting when name loads or language changes
   const greeting = useMemo(() => {
     if (name === undefined) return null; // still loading
+    const lang = GREETINGS_BY_LANG[sourceLanguage] ?? GREETINGS_BY_LANG.nl;
     if (name) {
-      const [before, after] = GREETINGS_WITH_NAME[Math.floor(Math.random() * GREETINGS_WITH_NAME.length)];
+      const [before, after] = lang.withName[Math.floor(Math.random() * lang.withName.length)];
       return { before, name, after };
     }
-    return { before: GREETINGS_GENERIC[Math.floor(Math.random() * GREETINGS_GENERIC.length)], name: null, after: '' };
-  }, [name]);
+    return { before: lang.generic[Math.floor(Math.random() * lang.generic.length)], name: null, after: '' };
+  }, [name, sourceLanguage]);
+
+  // Reset typewriter when greeting changes
+  useEffect(() => {
+    setCharIndex(0);
+  }, [greeting]);
 
   const fullText = greeting ? greeting.before + (greeting.name ?? '') + greeting.after : '';
 

@@ -118,7 +118,7 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
                 >
                   <span className={`font-medium ${
                     wordHighlighted
-                      ? 'underline decoration-2 decoration-purple-400/80'
+                      ? 'underline decoration-2 decoration-primary/80'
                       : ''
                   }`}>{srcTokens[idx]}</span>
                   {punctMap.afterTokens.find(p => p.afterTokenIndex === idx)?.punct || ''}
@@ -152,7 +152,7 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
         >
           <span className={`font-medium ${
             highlighted
-              ? 'underline decoration-2 decoration-purple-400/80'
+              ? 'underline decoration-2 decoration-primary/80'
               : ''
           }`}>
             {srcTokens[i]}{punct}
