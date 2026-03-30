@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, smallint, real, timestamp, boolean, primaryKey } from 'drizzle-orm/pg-core'
+import { pgTable, uuid, text, integer, smallint, real, timestamp, boolean, jsonb, primaryKey } from 'drizzle-orm/pg-core'
 import { sql, type InferSelectModel } from 'drizzle-orm'
 
 // Book metadata — shared/deduped across users by hash
@@ -108,6 +108,7 @@ export const wordEncounters = pgTable('word_encounters', {
   // Manual adjustment and translation display
   manualAdjustment: integer('manual_adjustment').notNull().default(0),
   lastTranslation: text('last_translation'),
+  sightings: jsonb('sightings').default(sql`'[]'::jsonb`),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   primaryKey({ columns: [table.userId, table.surfaceForm, table.language] }),
