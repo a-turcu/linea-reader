@@ -64,12 +64,19 @@ export const useDefinitionStore = create<DefinitionState>()((set, get) => ({
 
           // Record vocabulary lookup
           const lemma = definition.type === 'word' ? definition.lemma : definition.canonicalForm;
-          useVocabularyStore.getState().recordLookup(
+          const vocabStore = useVocabularyStore.getState();
+          vocabStore.recordLookup(
             request.sourceText,
             request.sourceLang,
             lemma ?? undefined,
             request.sentenceContext,
           );
+
+          // Fire correction if this word was above scaffolding threshold
+          const vocabKey = `${request.sourceText.toLowerCase()}_${request.sourceLang}`;
+          if (vocabStore.scaffoldingCache.get(vocabKey) === true) {
+            vocabStore.recordCorrection(request.sourceText, request.sourceLang);
+          }
         }
       })
       .catch(err => {

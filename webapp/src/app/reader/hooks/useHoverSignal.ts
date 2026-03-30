@@ -38,7 +38,14 @@ export function useHoverSignal(language: string | undefined) {
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
       dedupRef.current.add(key);
-      useVocabularyStore.getState().recordHover(surfaceForm, language);
+
+      const store = useVocabularyStore.getState();
+      store.recordHover(surfaceForm, language);
+
+      // Fire correction if this word was above scaffolding threshold
+      if (store.scaffoldingCache.get(key) === true) {
+        store.recordCorrection(surfaceForm, language);
+      }
     }, HOVER_THRESHOLD_MS);
   }, [language, clearTimer]);
 
