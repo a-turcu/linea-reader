@@ -263,7 +263,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
             : [...existing.bookIds, bookId],
           _lastSessionId: state.sessionId,
           // Store aligned translation if available and no LLM definition yet
-          ...(alignedWord && !existing.lastTranslation && { lastTranslation: alignedWord }),
+          ...(alignedWord && !existing.lastTranslation && { lastTranslation: alignedWord.toLowerCase() }),
         };
         // Backfill frequencyTier if missing
         if (updated.frequencyTier == null) {
@@ -295,7 +295,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
           firstSeen: now,
           lastSeen: now,
           _lastSessionId: state.sessionId,
-          ...(alignedTranslations?.get(token) && { lastTranslation: alignedTranslations.get(token) }),
+          ...(alignedTranslations?.get(token) && { lastTranslation: alignedTranslations.get(token)!.toLowerCase() }),
         };
         vocabMap.set(key, entry);
       }
@@ -328,7 +328,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
         lastSeen: now,
         ...(lemma && { lemma }),
         ...(context && { lastContext: context }),
-        ...(translation && { lastTranslation: translation }),
+        ...(translation && { lastTranslation: translation.toLowerCase() }),
         ...(bookId && !existing.bookIds.includes(bookId) && {
           bookIds: [...existing.bookIds, bookId],
         }),
@@ -360,7 +360,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
         lastLookup: now,
         ...(lemma && { lemma }),
         ...(context && { lastContext: context }),
-        ...(translation && { lastTranslation: translation }),
+        ...(translation && { lastTranslation: translation.toLowerCase() }),
       };
       vocabMap.set(key, entry);
     }
@@ -758,7 +758,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
             correctionCount: Math.max(local.correctionCount ?? 0, raw.correctionCount ?? 0),
             frequencyTier: local.frequencyTier ?? raw.frequencyTier ?? null,
             manualAdjustment: local.manualAdjustment ?? raw.manualAdjustment ?? 0,
-            lastTranslation: local.lastTranslation || raw.lastTranslation,
+            lastTranslation: (local.lastTranslation || raw.lastTranslation)?.toLowerCase(),
           };
           vocabMap.set(key, merged);
 
