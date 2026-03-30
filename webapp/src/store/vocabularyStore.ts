@@ -17,9 +17,15 @@ import {
   estimateKnowledgeState,
   calculateCoverage,
   computeRetention,
+  computeFamiliarity,
   getRetentionState,
+  getKnowledgeState,
   aggregateTimestamps,
   computeSentenceCoverage,
+  getFrequencyTier,
+  loadFrequencyData,
+  TIER_THRESHOLDS,
+  PASSIVE_PATH_REQUIREMENTS,
 } from '@/lib/vocabularyUtils';
 import { storageService } from '@/lib/db';
 import { syncVocabularyToServer, syncVocabularyFromServer } from '@/lib/db/actions';
@@ -61,6 +67,12 @@ interface VocabularyState {
   /** Pre-computed retention values for current page tokens: key → R */
   retentionCache: Map<string, number>;
 
+  /** Pre-computed scaffolding decisions: key → true if word is "known" for scaffolding */
+  scaffoldingCache: Map<string, boolean>;
+
+  /** Tokens to skip in coverage computation (unranked names with no engagement) */
+  scaffoldingSkipSet: Set<string>;
+
   /** Reverse index: lemmaKey → [vocabKey, ...] for fast lemma aggregation */
   lemmaIndex: Map<string, string[]>;
 
@@ -76,6 +88,7 @@ interface VocabularyState {
   recordLookup: (surfaceForm: string, language: string, lemma?: string, context?: string, bookId?: string) => void;
   recordExpressionEncounter: (expressionText: string, language: string, bookId: string) => void;
   recordHover: (surfaceForm: string, language: string) => void;
+  recordCorrection: (surfaceForm: string, language: string) => void;
   getKnowledgeState: (surfaceForm: string, language: string) => KnowledgeState;
   getPageCoverage: (tokens: string[], language: string) => number;
   getNewWordsCount: () => number;
@@ -153,6 +166,8 @@ function ensureNewFields(entry: VocabEntry): VocabEntry {
     lookupTimestamps: entry.lookupTimestamps ?? [],
     hoverCount: entry.hoverCount ?? 0,
     hoverTimestamps: entry.hoverTimestamps ?? [],
+    correctionCount: entry.correctionCount ?? 0,
+    frequencyTier: entry.frequencyTier ?? null,
   };
 }
 
@@ -165,6 +180,8 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
   initialized: false,
   lookedUpThisSession: new Map(),
   retentionCache: new Map(),
+  scaffoldingCache: new Map(),
+  scaffoldingSkipSet: new Set(),
   lemmaIndex: new Map(),
   pageUnknownRatio: 0,
   hoverDedupSet: new Set(),
@@ -175,17 +192,30 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     const entries = await storageService.getAllVocab();
     const vocabMap = new Map<string, VocabEntry>();
     const knownSet = new Set<string>();
+    const languagesSeen = new Set<string>();
 
     for (const raw of entries) {
       const entry = ensureNewFields(raw);
       const key = vocabKey(entry.surfaceForm, entry.language);
       vocabMap.set(key, entry);
-      if (getRetentionState(computeRetention(entry, Date.now())) === 'known') {
-        knownSet.add(key);
-      }
+      languagesSeen.add(entry.language);
     }
 
     const lemmaIndex = buildLemmaIndex(vocabMap);
+
+    // Load frequency data for all languages present in the vocab
+    await Promise.all(Array.from(languagesSeen).map(lang => loadFrequencyData(lang)));
+
+    // Backfill frequencyTier and build knownSet
+    const now = Date.now();
+    for (const [key, entry] of vocabMap) {
+      if (entry.frequencyTier == null) {
+        entry.frequencyTier = getFrequencyTier(entry.surfaceForm, entry.language);
+      }
+      if (getKnowledgeState(entry, now) === 'known') {
+        knownSet.add(key);
+      }
+    }
 
     set({ vocabMap, knownSet, lemmaIndex, initialized: true });
   },
@@ -228,6 +258,10 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
             : [...existing.bookIds, bookId],
           _lastSessionId: state.sessionId,
         };
+        // Backfill frequencyTier if missing
+        if (updated.frequencyTier == null) {
+          updated.frequencyTier = getFrequencyTier(token, language);
+        }
         vocabMap.set(key, updated);
 
         // Update known set
@@ -247,6 +281,8 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
           lookupTimestamps: [],
           hoverCount: 0,
           hoverTimestamps: [],
+          correctionCount: 0,
+          frequencyTier: getFrequencyTier(token, language),
           bookIds: [bookId],
           firstSeen: now,
           lastSeen: now,
@@ -305,6 +341,8 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
         lookupTimestamps: [now],
         hoverCount: 0,
         hoverTimestamps: [],
+        correctionCount: 0,
+        frequencyTier: getFrequencyTier(surfaceForm, language),
         bookIds: bookId ? [bookId] : [],
         firstSeen: now,
         lastSeen: now,
@@ -328,12 +366,17 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     const lookedUpThisSession = new Map(state.lookedUpThisSession);
     lookedUpThisSession.set(key, updatedEntry);
 
-    // Invalidate retention cache for this key
+    // Invalidate retention cache and scaffolding cache for this key
     const retentionCache = new Map(state.retentionCache);
     const R = computeRetention(updatedEntry, now);
     retentionCache.set(key, R);
 
-    set({ lookedUpThisSession, retentionCache, vocabVersion: state.vocabVersion + 1 });
+    const scaffoldingCache = new Map(state.scaffoldingCache);
+    const fam = computeFamiliarity(updatedEntry);
+    const threshold = TIER_THRESHOLDS[updatedEntry.frequencyTier ?? 4];
+    scaffoldingCache.set(key, fam >= threshold && R >= 0.7);
+
+    set({ lookedUpThisSession, retentionCache, scaffoldingCache, vocabVersion: state.vocabVersion + 1 });
     // Persist lookups immediately (not debounced) — they're infrequent and must survive refresh
     get().persistToDB();
   },
@@ -371,6 +414,8 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
         lookupTimestamps: [],
         hoverCount: 0,
         hoverTimestamps: [],
+        correctionCount: 0,
+        frequencyTier: null,
         bookIds: [bookId],
         firstSeen: now,
         lastSeen: now,
@@ -407,20 +452,54 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
 
       // Invalidate retention cache
       const retentionCache = new Map(state.retentionCache);
-      retentionCache.set(key, computeRetention(updated, now));
+      const R = computeRetention(updated, now);
+      retentionCache.set(key, R);
+
+      // Update scaffolding cache
+      const scaffoldingCache = new Map(state.scaffoldingCache);
+      const fam = computeFamiliarity(updated);
+      const threshold = TIER_THRESHOLDS[updated.frequencyTier ?? 4];
+      scaffoldingCache.set(key, fam >= threshold && R >= 0.7);
 
       const hoverDedupSet = new Set(state.hoverDedupSet);
       hoverDedupSet.add(key);
 
-      set({ retentionCache, hoverDedupSet, vocabVersion: state.vocabVersion + 1 });
+      set({ retentionCache, scaffoldingCache, hoverDedupSet, vocabVersion: state.vocabVersion + 1 });
       schedulePersist(get);
     }
+  },
+
+  recordCorrection: (surfaceForm, language) => {
+    const key = vocabKey(surfaceForm, language);
+    const state = get();
+    const existing = state.vocabMap.get(key);
+    if (!existing) return;
+
+    const updated: VocabEntry = {
+      ...existing,
+      correctionCount: (existing.correctionCount ?? 0) + 1,
+    };
+    state.vocabMap.set(key, updated);
+    dirtyEntries.add(key);
+    serverDirtyEntries.add(key);
+
+    const scaffoldingCache = new Map(state.scaffoldingCache);
+    const now = Date.now();
+    const fam = computeFamiliarity(updated);
+    const R = computeRetention(updated, now);
+    const threshold = TIER_THRESHOLDS[updated.frequencyTier ?? 4];
+    scaffoldingCache.set(key, fam >= threshold && R >= 0.7);
+
+    set({ scaffoldingCache, vocabVersion: state.vocabVersion + 1 });
+    schedulePersist(get);
   },
 
   recomputeRetentionCache: (tokens, language) => {
     const state = get();
     const now = Date.now();
     const retentionCache = new Map<string, number>();
+    const scaffoldingCache = new Map<string, boolean>();
+    const scaffoldingSkipSet = new Set<string>();
     const uniqueTokens = new Set(tokens.map(t => t.toLowerCase()));
     let unknownCount = 0;
 
@@ -455,15 +534,38 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
       const R = computeRetention(entryForRetention, now);
       retentionCache.set(key, R);
 
+      // Compute scaffolding decision
+      const fam = computeFamiliarity(entry);
+      const tier = entry.frequencyTier;
+      const threshold = TIER_THRESHOLDS[tier ?? 4];
+
+      // Check passive path qualification
+      let passiveQualified = false;
+      if (entry.lookupCount === 0 && entry.hoverCount === 0 && tier !== null) {
+        const req = PASSIVE_PATH_REQUIREMENTS[tier];
+        if (entry.encounterCount >= req.encounters && entry.encounterTimestamps.length >= req.sessions) {
+          passiveQualified = true;
+        }
+      }
+
+      const meetsThreshold = fam >= threshold || passiveQualified;
+      scaffoldingCache.set(key, meetsThreshold && R >= 0.7);
+
+      // Skip set: unranked names with no engagement but enough encounters
+      if (!tier && entry.lookupCount === 0 && entry.hoverCount === 0 && entry.encounterCount >= 3) {
+        scaffoldingSkipSet.add(key);
+      }
+
       if (R < 0.2) unknownCount++;
     }
 
     const pageUnknownRatio = uniqueTokens.size > 0 ? unknownCount / uniqueTokens.size : 0;
-    set({ retentionCache, pageUnknownRatio });
+    set({ retentionCache, scaffoldingCache, scaffoldingSkipSet, pageUnknownRatio });
   },
 
   getSentenceCoverage: (tokens, language) => {
-    return computeSentenceCoverage(tokens, language, get().retentionCache);
+    const state = get();
+    return computeSentenceCoverage(tokens, language, state.scaffoldingCache, state.scaffoldingSkipSet);
   },
 
   getKnowledgeState: (surfaceForm, language) => {
@@ -566,6 +668,8 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
             lastLookup: Math.max(local.lastLookup ?? 0, raw.lastLookup ?? 0) || undefined,
             lemma: local.lemma || raw.lemma,
             lastContext: local.lastContext || raw.lastContext,
+            correctionCount: Math.max(local.correctionCount ?? 0, raw.correctionCount ?? 0),
+            frequencyTier: local.frequencyTier ?? raw.frequencyTier ?? null,
           };
           vocabMap.set(key, merged);
 
