@@ -22,6 +22,7 @@ import PageNavigation from './PageNavigation';
 import TranslationModal from './TranslationModal';
 import TranslationProgress from './TranslationProgress';
 import ReaderTutorial from './ReaderTutorial';
+import ScaffoldingToast from './ScaffoldingToast';
 import DefinitionPanel from './DefinitionPanel';
 import WordSummaryPanel from './WordSummaryPanel';
 import { useAutoHide } from '../hooks/useAutoHide';
@@ -106,6 +107,9 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Word summary panel
   const [isWordSummaryOpen, setIsWordSummaryOpen] = useState(false);
+
+  // Scaffolding toast: tracks whether current page has blurred sentences
+  const [hasBlurredSentences, setHasBlurredSentences] = useState(false);
 
   // Track which pages are currently being translated (to prevent duplicate requests)
   const translatingPagesRef = useRef<Set<number>>(new Set());
@@ -1214,6 +1218,7 @@ export default function Reader({ bookId }: ReaderProps) {
             sentences={currentPageSentences}
             isLoading={isCurrentPageLoading}
             sourceLang={book.sourceLanguage}
+            onHasBlurredSentences={setHasBlurredSentences}
           />
         </div>
       </main>
@@ -1238,6 +1243,12 @@ export default function Reader({ bookId }: ReaderProps) {
           </div>
         </div>
       )}
+
+      {/* Scaffolding toast: explains blur when it first appears */}
+      <ScaffoldingToast
+        hasBlurredSentences={hasBlurredSentences}
+        bottomBarVisible={effectiveBottomVisible}
+      />
 
       {/* Floating translation progress badge */}
       <TranslationProgress activity={translationActivity} syncActivity={syncActivity} backgroundStatus={bgStatus} />
