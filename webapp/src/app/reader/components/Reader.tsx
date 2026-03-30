@@ -7,6 +7,7 @@ import type { ParagraphTranslation, FlattenedSentence } from '@/types/translatio
 import { useReaderStore } from '@/store/readerStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { translatePage, translatePageFast, alignTranslations, warmupServer } from '@/services/translationService';
+import { batchLemmatize } from '@/services/definitionService';
 import { storageService, reconstituteMaps } from '@/lib/db';
 import { updateReadingProgress, downloadBookContentFromStorage, downloadTranslationsFromStorage, syncTranslationsToStorage } from '@/lib/db/actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
@@ -942,6 +943,12 @@ export default function Reader({ bookId }: ReaderProps) {
           useVocabularyStore.getState().recordPageEncounters(
             allTokens, book.sourceLanguage, bookId, currentPage
           );
+          // Fire-and-forget: enrich passive encounters with dictionary lemmas
+          batchLemmatize(allTokens, book.sourceLanguage).then(lemmaMap => {
+            if (Object.keys(lemmaMap).length > 0) {
+              useVocabularyStore.getState().applyLemmas(lemmaMap, book.sourceLanguage);
+            }
+          });
         }
       }
     }
