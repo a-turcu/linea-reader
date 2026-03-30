@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, real, timestamp, boolean, primaryKey } from 'drizzle-orm/pg-core'
+import { pgTable, uuid, text, integer, smallint, real, timestamp, boolean, primaryKey } from 'drizzle-orm/pg-core'
 import { sql, type InferSelectModel } from 'drizzle-orm'
 
 // Book metadata — shared/deduped across users by hash

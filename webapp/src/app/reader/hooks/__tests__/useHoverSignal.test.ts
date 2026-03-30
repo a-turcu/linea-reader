@@ -7,10 +7,14 @@ import { useHoverSignal } from '../useHoverSignal'
 
 // Mock the vocabulary store
 const mockRecordHover = vi.fn()
+const mockRecordCorrection = vi.fn()
+const mockScaffoldingCache = new Map<string, boolean>()
 vi.mock('@/store/vocabularyStore', () => ({
   useVocabularyStore: {
     getState: () => ({
       recordHover: mockRecordHover,
+      recordCorrection: mockRecordCorrection,
+      scaffoldingCache: mockScaffoldingCache,
     }),
   },
 }))
@@ -19,6 +23,7 @@ describe('useHoverSignal', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.clearAllMocks()
+    mockScaffoldingCache.clear()
   })
 
   afterEach(() => {

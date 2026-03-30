@@ -481,6 +481,8 @@ interface VocabSyncEntry {
   lookupTimestamps: number[]     // last 10 lookup timestamps (ms)
   hoverCount: number
   hoverTimestamps: number[]      // last 10 hover timestamps (ms)
+  correctionCount: number
+  frequencyTier: 1 | 2 | 3 | 4 | null
   bookIds: string[]
   firstSeen: number  // timestamp ms
   lastSeen: number
