@@ -137,7 +137,6 @@ export async function getUserBooks() {
   return db.select({
     bookId: userBooks.bookId,
     lastPage: userBooks.lastPage,
-    translationHidden: userBooks.translationHidden,
     title: books.title,
     author: books.author,
     language: books.language,

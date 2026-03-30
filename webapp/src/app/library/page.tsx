@@ -191,13 +191,27 @@ function LibraryContent() {
               coverImageUrl: sb.coverUrl ?? undefined,
               hash: sb.hash ?? undefined,
               contentStartIndex: sb.contentStartIndex ?? undefined,
-              translationHidden: sb.translationHidden ?? undefined,
             };
 
             await storageService.saveBook(book);
             addBook(book);
           } catch (err) {
             console.error(`Failed to sync book ${sb.bookId}:`, err);
+          }
+        }
+
+        // Phase 4: Remove local books that no longer exist on the server
+        const serverIds = new Set(serverBooks.map(sb => sb.bookId));
+        const serverHashes = new Set(serverBooks.map(sb => sb.hash).filter(Boolean));
+        const staleBooks = localBooks.filter(lb =>
+          !serverIds.has(lb.id) && (!lb.hash || !serverHashes.has(lb.hash))
+        );
+        for (const stale of staleBooks) {
+          try {
+            await storageService.deleteBook(stale.id);
+            removeBook(stale.id);
+          } catch (err) {
+            console.error(`Failed to remove stale book ${stale.id}:`, err);
           }
         }
 
@@ -554,7 +568,6 @@ function LibraryContent() {
         updatedAt: Date.now(),
         progress: 0,
         paragraphCount: paragraphs.length,
-        translationHidden: false,
         format: isEpub ? 'epub' : 'txt',
         coverImageUrl,
         hash,
