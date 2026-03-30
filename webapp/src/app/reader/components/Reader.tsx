@@ -29,6 +29,7 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { useDefinitionStore } from '@/store/definitionStore';
 import { useVocabularyStore } from '@/store/vocabularyStore';
+import { loadFrequencyData } from '@/lib/vocabularyUtils';
 
 interface ReaderProps {
   bookId: string;
@@ -191,6 +192,11 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Initialize vocabulary store on mount and sync from server
   useEffect(() => {
+    // Load frequency data for this book's language (idempotent)
+    if (book?.sourceLanguage) {
+      loadFrequencyData(book.sourceLanguage);
+    }
+
     const vocabStore = useVocabularyStore.getState();
     vocabStore.initialize().then(() => {
       vocabStore.syncFromServer();
