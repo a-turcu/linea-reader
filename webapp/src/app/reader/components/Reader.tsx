@@ -9,6 +9,7 @@ import { useLibraryStore } from '@/store/libraryStore';
 import { translatePage, translatePageFast, alignTranslations, warmupServer } from '@/services/translationService';
 import { storageService, reconstituteMaps } from '@/lib/db';
 import { updateReadingProgress, downloadBookContentFromStorage, downloadTranslationsFromStorage, syncTranslationsToStorage } from '@/lib/db/actions';
+import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
 import { buildTocMapping, type TOCMapping } from '@/lib/tocMapping';
 import { trackEvent } from '@/lib/analytics';
@@ -75,6 +76,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Quota exceeded state
   const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [isDev, setIsDev] = useState(false);
 
   // Translation warning state (partial results)
   const [translationWarning, setTranslationWarning] = useState<string | null>(null);
@@ -142,6 +144,11 @@ export default function Reader({ bookId }: ReaderProps) {
   // Force toolbars visible during tutorial so tooltips can point at buttons
   const effectiveTopVisible = topVisible || readerTutorialRunning;
   const effectiveBottomVisible = bottomVisible || readerTutorialRunning;
+
+  // Check dev role on mount
+  useEffect(() => {
+    getTranslationQuota().then(q => setIsDev(q.isDev)).catch(() => {});
+  }, []);
 
   // Load book data (downloads content from cloud if not cached locally)
   useEffect(() => {
@@ -1068,7 +1075,7 @@ export default function Reader({ bookId }: ReaderProps) {
       {/* Auto-hiding top toolbar */}
       <ReaderHeader
         title={book.title}
-        onRetranslate={handleRetranslate}
+        onRetranslate={isDev ? handleRetranslate : undefined}
         isTranslating={isAnyTranslationActive}
         onOpenTranslateModal={() => setIsTranslationModalOpen(true)}
         visible={effectiveTopVisible}
