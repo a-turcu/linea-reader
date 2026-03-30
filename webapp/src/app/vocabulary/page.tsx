@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Download, BookOpen, Search } from 'lucide-react';
+import { ArrowLeft, Download, BookOpen, Search, Eye } from 'lucide-react';
 import { useVocabularyStore } from '@/store/vocabularyStore';
 import { computeDisplayLevel, computeRetention, LEVEL_LABELS, type DisplayLevel } from '@/lib/vocabularyUtils';
 import type { VocabEntry } from '@/types/vocabulary';
@@ -166,6 +166,7 @@ export default function VocabularyPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [showExportMenu, setShowExportMenu] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const vocabMap = useVocabularyStore(s => s.vocabMap);
   const vocabVersion = useVocabularyStore(s => s.vocabVersion);
@@ -218,10 +219,14 @@ export default function VocabularyPage() {
   const getRetention = (entry: VocabEntry) =>
     retentionMap.get(`${entry.surfaceForm}_${entry.language}`) ?? 0;
 
+  const isActivelyInteracted = (e: VocabEntry) =>
+    e.lookupCount > 0 || e.hoverCount > 0 || e.manualAdjustment !== 0;
+
   const filteredEntries = useMemo(() => {
     const search = debouncedSearch.toLowerCase();
     return allEntries
       .filter(e => {
+        if (!showAll && !isActivelyInteracted(e)) return false;
         if (tab === 'words' && e.type !== 'word') return false;
         if (tab === 'expressions' && e.type !== 'expression') return false;
         if (languageFilter !== 'all' && e.language !== languageFilter) return false;
@@ -235,12 +240,13 @@ export default function VocabularyPage() {
         return true;
       })
       .sort((a, b) => getLevel(a) - getLevel(b));
-  }, [allEntries, tab, languageFilter, levelFilter, debouncedSearch, levelMap]);
+  }, [allEntries, tab, languageFilter, levelFilter, debouncedSearch, levelMap, showAll]);
 
   // Review soon: words with 0.2 < R < 0.4, sorted by R ascending, show level
   const reviewSoonEntries = useMemo(() => {
     return allEntries
       .filter(e => {
+        if (!showAll && !isActivelyInteracted(e)) return false;
         if (tab === 'words' && e.type !== 'word') return false;
         if (tab === 'expressions' && e.type !== 'expression') return false;
         if (languageFilter !== 'all' && e.language !== languageFilter) return false;
@@ -248,16 +254,16 @@ export default function VocabularyPage() {
         return R > 0.2 && R < 0.4;
       })
       .sort((a, b) => getRetention(a) - getRetention(b));
-  }, [allEntries, tab, languageFilter, retentionMap]);
+  }, [allEntries, tab, languageFilter, retentionMap, showAll]);
 
   const stats = useMemo(() => {
     const typeFilter = tab === 'words' ? 'word' : 'expression';
-    const ofType = allEntries.filter(e => e.type === typeFilter);
+    const ofType = allEntries.filter(e => e.type === typeFilter && (showAll || isActivelyInteracted(e)));
     const total = ofType.length;
     const known = ofType.filter(e => getLevel(e) >= 4).length;
     const learning = ofType.filter(e => getLevel(e) === 3).length;
     return { total, known, learning };
-  }, [allEntries, tab, levelMap]);
+  }, [allEntries, tab, levelMap, showAll]);
 
   const handleExportCSV = useCallback(() => {
     exportToCSV(filteredEntries);
@@ -399,6 +405,15 @@ export default function VocabularyPage() {
                 <option value="4">4 — Familiar</option>
                 <option value="5">5 — Known</option>
               </select>
+
+              <button
+                onClick={() => setShowAll(!showAll)}
+                className={`btn btn-xs gap-1 ${showAll ? 'btn-active' : 'btn-ghost'}`}
+                title={showAll ? 'Showing all tracked words' : 'Showing words you interacted with'}
+              >
+                <Eye className="w-3.5 h-3.5" />
+                Full profile
+              </button>
             </div>
 
             {/* Review soon section */}
@@ -448,6 +463,8 @@ export default function VocabularyPage() {
                 <p className="text-center text-sm text-base-content/50 py-8">
                   {debouncedSearch
                     ? `No words matching "${debouncedSearch}"`
+                    : !showAll
+                    ? 'No words looked up or hovered yet. Click or hover words while reading.'
                     : 'No entries match your filters.'}
                 </p>
               )}
@@ -466,6 +483,8 @@ export default function VocabularyPage() {
                 <p className="text-center text-sm text-base-content/50 py-8">
                   {debouncedSearch
                     ? `No words matching "${debouncedSearch}"`
+                    : !showAll
+                    ? 'No words looked up or hovered yet. Click or hover words while reading.'
                     : 'No entries match your filters.'}
                 </p>
               )}
