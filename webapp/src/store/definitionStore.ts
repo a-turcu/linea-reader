@@ -82,10 +82,17 @@ export const useDefinitionStore = create<DefinitionState>()((set, get) => ({
       .catch(err => {
         if (err instanceof Error && err.name === 'AbortError') return;
         if (get().currentSourceText === sourceText) {
-          const is429 = err instanceof Error && err.message.includes('(429)');
-          const errorMsg = is429
-            ? 'Please wait a moment before trying again.'
-            : (err instanceof Error ? err.message : 'Failed to load definition');
+          const msg = err instanceof Error ? err.message : '';
+          let errorMsg: string;
+          if (msg.includes('(429)')) {
+            errorMsg = 'Too many requests — please wait a moment.';
+          } else if (msg.includes('(502)') || msg.includes('(503)')) {
+            errorMsg = 'The definition service is temporarily unavailable.';
+          } else if (msg.includes('(401)')) {
+            errorMsg = 'Please sign in to look up definitions.';
+          } else {
+            errorMsg = 'Couldn\'t load the definition. Try again in a moment.';
+          }
           set({ error: errorMsg, isLoading: false, definition: null });
         }
       });

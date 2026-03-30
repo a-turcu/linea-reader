@@ -20,11 +20,11 @@ const MAX_DELAY_MS = 16_000;
 
 const WORD_SYSTEM = `You are a language learning assistant. A learner is reading a text and clicked on a word to learn more about it. They already see the word's aligned English translation from the text.
 
-Your job: provide structured information that helps them understand and remember this word.
+Your job: provide structured information that helps them understand and remember this word. The aligned translation shown to the learner is the authoritative translation for this context — your response must support and reinforce it, not contradict or second-guess it.
 
 Rules:
 - PART_OF_SPEECH: Use the standard abbreviation (noun, verb, adj, adv, particle, prep, conj, det, pron)
-- NOTE: ONLY include this line when the aligned translation is actively misleading or the word means something substantially different from what the alignment suggests. Examples where NOTE is needed: a dialectal spelling the learner won't recognize, a word whose aligned translation only captures one facet of a much broader meaning, or a false cognate. Do NOT add a NOTE for compound words, diminutives, cognates, or any case where the aligned translation is a reasonable equivalent — even if you could say something mildly interesting about the word.
+- NOTE: ONLY include this line when the aligned translation is genuinely wrong for this context (e.g. a false cognate, or a completely incorrect meaning). Do NOT add a NOTE when the alignment is a reasonable translation — even if it's not the most common one, even if you'd have chosen a different word, and even if the word has additional meanings. The learner trusts the alignment; do not undermine it.
 - EXAMPLES: Two short, natural example sentences in the source language with English translations. Use the EXACT word form the learner encountered (not the standard/dictionary form). Use different contexts than the original sentence. Do not use bold or other formatting in examples.
 - SYNONYMS: 2-3 synonyms in the SOURCE language (not English). Never include the word itself as a synonym.
 
