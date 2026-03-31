@@ -1,34 +1,16 @@
 'use client';
 
 interface TranslationProgressProps {
-  activity: {
-    pageIndex: number;
-    phase: 'translating' | 'aligning';
-  } | null;
-  syncActivity?: {
-    phase: 'downloading' | 'uploading';
-    detail?: string;
-  } | null;
-  backgroundStatus?: string | null;
+  pageIndex: number | null;
 }
 
-export default function TranslationProgress({ activity, syncActivity, backgroundStatus }: TranslationProgressProps) {
-  const text = activity
-    ? (activity.phase === 'translating'
-        ? `Translating page ${activity.pageIndex + 1}`
-        : `Aligning page ${activity.pageIndex + 1}`)
-    : syncActivity
-      ? (syncActivity.phase === 'downloading'
-          ? `Syncing translations${syncActivity.detail ? ` — ${syncActivity.detail}` : ''}...`
-          : `Uploading translations${syncActivity.detail ? ` — ${syncActivity.detail}` : ''}...`)
-      : backgroundStatus ?? null;
-
-  if (!text) return null;
+export default function TranslationProgress({ pageIndex }: TranslationProgressProps) {
+  if (pageIndex === null) return null;
 
   return (
     <div className="fixed bottom-14 right-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-300/90 backdrop-blur-sm shadow-md text-xs text-base-content/70">
       <span className="loading loading-spinner loading-xs"></span>
-      <span>{text}</span>
+      <span>Translating page {pageIndex + 1}</span>
     </div>
   );
 }

@@ -91,17 +91,8 @@ export default function Reader({ bookId }: ReaderProps) {
   const [showSkipBanner, setShowSkipBanner] = useState(false);
   const [contentStartPage, setContentStartPage] = useState(0);
 
-  // Translation activity for header progress indicator
-  const [translationActivity, setTranslationActivity] = useState<{
-    pageIndex: number;
-    phase: 'translating' | 'aligning';
-  } | null>(null);
-
-  // Sync activity for download/upload progress indicator
-  const [syncActivity, setSyncActivity] = useState<{
-    phase: 'downloading' | 'uploading';
-    detail?: string;
-  } | null>(null);
+  // Translation activity for progress indicator
+  const [translatingPageIndex, setTranslatingPageIndex] = useState<number | null>(null);
 
   // Word summary panel
   const [isWordSummaryOpen, setIsWordSummaryOpen] = useState(false);
@@ -126,7 +117,6 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Guard to auto-translate only once on mount
 
-  const bgStatus = useLibraryStore(s => s.backgroundStatus.get(bookId) ?? null);
   const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
   const { isFullscreen, toggleFullscreen } = useFullscreen();
 
@@ -266,8 +256,7 @@ export default function Reader({ bookId }: ReaderProps) {
             setTocMapping(mapping);
           }
 
-          // Download translations from Storage for cross-device sync (background)
-          setSyncActivity({ phase: 'downloading' });
+          // Download translations from Storage for cross-device sync (background, silent)
           downloadTranslationsFromStorage(bookId).then(serverTranslations => {
             if (!serverTranslations || Object.keys(serverTranslations).length === 0) return;
 
@@ -293,8 +282,7 @@ export default function Reader({ bookId }: ReaderProps) {
                 return next;
               });
             }
-          }).catch(err => console.error('Failed to download translations from storage:', err))
-            .finally(() => setSyncActivity(null));
+          }).catch(err => console.error('Failed to download translations from storage:', err));
         }
       } catch (error) {
         console.error('Failed to load book:', error);
@@ -344,7 +332,7 @@ export default function Reader({ bookId }: ReaderProps) {
     setTranslationWarning(null);
     translatingPagesRef.current.add(pageIndex);
     setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'translating'));
-    setTranslationActivity({ pageIndex, phase: 'translating' });
+    setTranslatingPageIndex(pageIndex);
 
     try {
       // Get paragraphs for this page
@@ -419,7 +407,6 @@ export default function Reader({ bookId }: ReaderProps) {
 
       // PHASE 2: Add alignments
       setPageTranslationStates(prev => new Map(prev).set(pageIndex, 'aligning'));
-      setTranslationActivity({ pageIndex, phase: 'aligning' });
 
       const { translations: alignedResults, warnings: alignmentWarnings } = await alignTranslations(
         fastResults,
@@ -483,14 +470,14 @@ export default function Reader({ bookId }: ReaderProps) {
       if (!isRetry && error instanceof TypeError && error.message.includes('fetch')) {
         console.log(`Network error, retrying translation for page ${pageIndex + 1}...`);
         translatingPagesRef.current.delete(pageIndex);
-        setTranslationActivity(prev => prev?.pageIndex === pageIndex ? null : prev);
+        setTranslatingPageIndex(prev => prev === pageIndex ? null : prev);
         await new Promise(r => setTimeout(r, 1500));
         translatePageContent(pageIndex, forceRetranslate, true);
         return;
       }
     } finally {
       translatingPagesRef.current.delete(pageIndex);
-      setTranslationActivity(prev => prev?.pageIndex === pageIndex ? null : prev);
+      setTranslatingPageIndex(prev => prev === pageIndex ? null : prev);
     }
   }, [content, book, pages, bookId, pageTranslationStates, translations]);
 
@@ -1017,7 +1004,7 @@ export default function Reader({ bookId }: ReaderProps) {
   // Only 'translating' shows loading - during 'aligning' we already have text to show
   const currentPageState = pageTranslationStates.get(currentPage);
   const isCurrentPageLoading = currentPageState === 'translating';
-  const isAnyTranslationActive = translationActivity !== null;
+  const isAnyTranslationActive = translatingPageIndex !== null;
 
   // Find the last fully translated page (for end-of-content prompt)
   // A page is "translated" if it has 'translated', 'aligning', or 'complete' state
@@ -1166,7 +1153,7 @@ export default function Reader({ bookId }: ReaderProps) {
       )}
 
       {/* Translate now pill - bottom center (more prominent CTA) */}
-      {currentPageNeedsTranslation && !isCurrentPageLoading && !translationActivity && (
+      {currentPageNeedsTranslation && !isCurrentPageLoading && translatingPageIndex === null && (
         <div
           data-tutorial="translate-prompt"
           className={`fixed left-1/2 z-30 transition-all duration-300 ease-in-out
@@ -1223,7 +1210,7 @@ export default function Reader({ bookId }: ReaderProps) {
       )}
 
       {/* Floating translation progress badge */}
-      <TranslationProgress activity={translationActivity} syncActivity={syncActivity} backgroundStatus={bgStatus} />
+      <TranslationProgress pageIndex={translatingPageIndex} />
 
       {/* Auto-hiding bottom navigation */}
       <PageNavigation
