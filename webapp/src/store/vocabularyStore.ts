@@ -164,7 +164,23 @@ function trimTimestamps(timestamps: number[]): number[] {
 const MAX_SIGHTINGS = 10;
 
 function appendSighting(existing: VocabSighting[] | undefined, sighting: VocabSighting): VocabSighting[] {
-  const arr = [sighting, ...(existing || [])];
+  const prev = existing || [];
+  // Dedupe by context: if same sentence exists, update it in place
+  if (sighting.context) {
+    const idx = prev.findIndex(s => s.context === sighting.context);
+    if (idx !== -1) {
+      const merged: VocabSighting = {
+        ...prev[idx],
+        timestamp: sighting.timestamp,
+        // lookup > hover
+        source: sighting.source === 'lookup' || prev[idx].source === 'lookup' ? 'lookup' : 'hover',
+        ...(sighting.translation && { translation: sighting.translation }),
+      };
+      const updated = [merged, ...prev.slice(0, idx), ...prev.slice(idx + 1)];
+      return updated.length > MAX_SIGHTINGS ? updated.slice(0, MAX_SIGHTINGS) : updated;
+    }
+  }
+  const arr = [sighting, ...prev];
   return arr.length > MAX_SIGHTINGS ? arr.slice(0, MAX_SIGHTINGS) : arr;
 }
 
