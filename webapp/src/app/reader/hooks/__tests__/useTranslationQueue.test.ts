@@ -16,12 +16,21 @@ function createMockConfig(overrides: Partial<QueueConfig> = {}): QueueConfig {
 
 /**
  * Flush microtasks and advance fake timers.
- * Because the queue chains promises with setTimeout in between,
- * we need to alternate between flushing microtasks and advancing timers.
+ * The queue chains promises with setTimeout in between, so we need to
+ * alternate between flushing microtasks and advancing timers multiple times.
  */
 async function flush(ms = 0) {
-  // Flush pending microtasks
-  await vi.advanceTimersByTimeAsync(ms)
+  // Advance timers in small steps, interleaving with microtask flushes
+  const step = Math.max(1, Math.min(ms, 100))
+  let remaining = ms
+  while (remaining > 0) {
+    const advance = Math.min(step, remaining)
+    await vi.advanceTimersByTimeAsync(advance)
+    remaining -= advance
+  }
+  // Final microtask flush
+  await vi.advanceTimersByTimeAsync(0)
+  await vi.advanceTimersByTimeAsync(0)
 }
 
 describe('TranslationQueue', () => {

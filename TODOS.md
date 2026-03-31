@@ -16,6 +16,12 @@ Items deferred from the Knowledge Layer feature (CEO review 2026-03-24).
 - **Depends on:** Vocabulary store schema stable.
 - **Effort:** M (human ~3 weeks / CC ~3-4 days)
 
+### Batch Translate Entire Book (Offline Prep)
+- **What:** "Download for offline" style button that pre-translates the entire book (or remaining pages). Queue-based, runs in background with progress indicator. For users who want to read on a plane or in areas without connectivity.
+- **Why:** Auto-translate handles the normal reading flow (current + next 2 pages), but some users want to pre-translate 100+ pages before going offline. This is a power-user feature, not a launch blocker.
+- **Depends on:** Auto-translation queue (provides the queue infrastructure to build on).
+- **Effort:** S (human ~1 week / CC ~1-2 days) — reuses queue, just adds a "translate all" entry point + progress UI.
+
 ## P2 — Future roadmap
 
 ### Model Parameter Validation

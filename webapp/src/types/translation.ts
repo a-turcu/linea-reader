@@ -2,6 +2,7 @@ export interface ParagraphTranslation {
   sentences: SentenceTranslation[];
   translatedAt: number;
   alignedAt?: number;  // When alignment was completed (if done separately)
+  hasIdioms?: boolean; // true after idiom enrichment (Phase 2), false/undefined after align-only (Phase 1)
   timing?: {
     llm_ms: number;
     alignment_ms: number;
@@ -104,6 +105,23 @@ export interface AlignSentencesRequest {
   target_lang: string;
   book_title?: string;    // For server logging
   page_number?: number;   // For server logging (0-indexed)
+  skip_idioms?: boolean;  // Skip idiom detection (Phase 1 align-only)
+}
+
+// Request/response types for /detect-idioms endpoint (Phase 2)
+export interface DetectIdiomsRequest {
+  sentences: SentenceForAlignment[];
+  source_lang: string;
+  alignment_groups: (SerializedAlignmentGroup | null)[][]; // Per-sentence alignment groups from Phase 1
+}
+
+export interface DetectIdiomsResponse {
+  alignments: {
+    original: string;
+    alignment_groups: (SerializedAlignmentGroup | null)[];
+    idioms?: { indices: number[] }[];
+  }[];
+  timing?: TimingInfo;
 }
 
 export interface SerializedAlignmentGroup {

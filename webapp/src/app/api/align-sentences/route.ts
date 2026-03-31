@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { sentences, source_lang, book_title, page_number } = body;
+  const { sentences, source_lang, book_title, page_number, skip_idioms } = body;
 
   if (!sentences || !Array.isArray(sentences) || sentences.length === 0) {
     return NextResponse.json(
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
   }
 
   const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
+  if (!apiKey && !skip_idioms) {
     return NextResponse.json(
       { error: 'GROQ_API_KEY not configured' },
       { status: 503 }
@@ -112,12 +112,14 @@ export async function POST(request: NextRequest) {
     // SimAlign alignment via Hetzner server (with retry)
     const alignPromise = fetchAlignments(sentences, source_lang, book_title, page_number);
 
-    // LLM idiom detection (still via Groq)
-    const idiomPromise = detectIdiomsBatch(apiKey, sentences.map(s => ({
-      srcTokens: s.src_tokens,
-      sourceLang: source_lang,
-      translation: s.translation,
-    })));
+    // LLM idiom detection (skip if skip_idioms flag is set for Phase 1 align-only)
+    const idiomPromise = skip_idioms
+      ? Promise.resolve(sentences.map(() => [] as { indices: number[] }[]))
+      : detectIdiomsBatch(apiKey!, sentences.map(s => ({
+          srcTokens: s.src_tokens,
+          sourceLang: source_lang,
+          translation: s.translation,
+        })));
 
     const [alignData, idiomResults] = await Promise.all([alignPromise, idiomPromise]);
 
@@ -141,7 +143,7 @@ export async function POST(request: NextRequest) {
         return {
           original: s.original,
           alignment_groups: serializedGroups,
-          idioms: idiomResults[i],
+          idioms: skip_idioms ? undefined : idiomResults[i],
         };
       }),
       timing: {
