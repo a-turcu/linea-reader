@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Menu,
-  Languages,
   RotateCw,
   Settings2,
   Maximize,
@@ -19,7 +18,6 @@ interface ReaderHeaderProps {
   title: string;
   onRetranslate?: () => void;
   isTranslating?: boolean;
-  onOpenTranslateModal?: () => void;
   visible: boolean;
   barProps: {
     onMouseEnter: () => void;
@@ -34,7 +32,6 @@ export default function ReaderHeader({
   title,
   onRetranslate,
   isTranslating,
-  onOpenTranslateModal,
   visible,
   barProps,
   isFullscreen,
@@ -80,18 +77,6 @@ export default function ReaderHeader({
 
       {/* Right tools */}
       <div className="flex items-center gap-1">
-        {onOpenTranslateModal && (
-          <button
-            className="btn btn-sm btn-square btn-ghost hover:bg-base-content/15"
-            onClick={onOpenTranslateModal}
-            disabled={isTranslating}
-            title="Translate pages ahead"
-            data-tutorial="batch-translate"
-          >
-            <Languages className="w-[18px] h-[18px]" />
-          </button>
-        )}
-
         {onRetranslate && (
           <button
             className="btn btn-sm btn-square btn-ghost hover:bg-base-content/15"
