@@ -245,7 +245,8 @@ describe('TranslationQueue', () => {
       expect(translateAborted).toBe(false)
 
       // Clean up
-      translateResolve?.()
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+      ;(translateResolve as (() => void) | null)?.()
       await flush(10)
     })
   })
