@@ -109,7 +109,7 @@ function LibraryContent() {
         if (isSyncingRef.current) return;
         isSyncingRef.current = true;
 
-        // Phase 1: Push local books to server (ensure-synced)
+        // Push local books to server, seed defaults, then fetch authoritative list
         setSyncStatus('Syncing library...');
         const localBooksForSync = localBooks.map(b => ({
           id: b.id,
@@ -124,100 +124,64 @@ function LibraryContent() {
           lastPage: b.lastPage,
         }));
 
-        const [, serverBooks] = await Promise.all([
+        await Promise.all([
           ensureBooksSynced(localBooksForSync),
-          getUserBooks(),
           seedDefaultBooksForUser(),
         ]);
+        const serverBooks = await getUserBooks();
 
-        // Phase 2: Merge server metadata into existing local books
+        // Server is source of truth — rebuild local library to match
         const localById = new Map(localBooks.map(b => [b.id, b]));
         const localByHash = new Map(localBooks.filter(b => b.hash).map(b => [b.hash!, b]));
+        const serverBookIds = new Set<string>();
+
+        const reconciledBooks: Book[] = [];
 
         for (const sb of serverBooks) {
+          // Skip invalid entries (no hash = no content available)
+          if (!sb.hash || !sb.paragraphCount) {
+            removeUserBook(sb.bookId, sb.hash ?? undefined).catch(() => {});
+            continue;
+          }
+
+          serverBookIds.add(sb.bookId);
+          if (sb.hash) serverBookIds.add(sb.hash);
+
           const localBook = localById.get(sb.bookId) || (sb.hash ? localByHash.get(sb.hash) : undefined);
-          if (!localBook) continue;
+          const estimatedPages = Math.max(1, Math.ceil((localBook?.paragraphCount || sb.paragraphCount || 0) / 12));
 
-          const updates: Partial<Book> = {};
+          // Merge: server metadata wins, but keep local content-related fields
+          const book: Book = {
+            id: sb.bookId,
+            title: sb.title ?? localBook?.title ?? 'Untitled',
+            author: sb.author ?? localBook?.author ?? undefined,
+            sourceLanguage: sb.language ?? localBook?.sourceLanguage ?? 'nl',
+            targetLanguage: sb.targetLanguage ?? localBook?.targetLanguage ?? 'en',
+            createdAt: localBook?.createdAt ?? Date.now(),
+            updatedAt: Date.now(),
+            paragraphCount: localBook?.paragraphCount ?? sb.paragraphCount ?? 0,
+            lastPage: Math.max(sb.lastPage ?? 0, localBook?.lastPage ?? 0),
+            progress: 0,
+            format: (sb.format as 'epub' | 'txt') ?? localBook?.format ?? 'txt',
+            coverImageUrl: sb.coverUrl ?? localBook?.coverImageUrl ?? undefined,
+            hash: sb.hash ?? localBook?.hash ?? undefined,
+            contentStartIndex: sb.contentStartIndex ?? localBook?.contentStartIndex ?? undefined,
+          };
+          book.progress = estimatedPages > 1 ? Math.min((book.lastPage ?? 0) / (estimatedPages - 1), 1) : 0;
 
-          // Take higher lastPage (user may have progressed on another device)
-          if ((sb.lastPage ?? 0) > (localBook.lastPage ?? 0)) {
-            updates.lastPage = sb.lastPage ?? 0;
-            const estimatedPages = Math.max(1, Math.ceil((localBook.paragraphCount || sb.paragraphCount || 0) / 12));
-            updates.progress = estimatedPages > 1 ? Math.min(updates.lastPage / (estimatedPages - 1), 1) : 0;
-          }
+          await storageService.saveBook(book);
+          reconciledBooks.push(book);
+        }
 
-          // Prefer non-null contentStartIndex
-          if (sb.contentStartIndex != null && localBook.contentStartIndex == null) {
-            updates.contentStartIndex = sb.contentStartIndex;
-          }
-
-          // Take server coverUrl if local is missing
-          if (sb.coverUrl && !localBook.coverImageUrl) {
-            updates.coverImageUrl = sb.coverUrl;
-          }
-
-          if (Object.keys(updates).length > 0) {
-            const merged = { ...localBook, ...updates, updatedAt: Date.now() };
-            await storageService.saveBook(merged);
-            updateBook(localBook.id, updates);
+        // Remove local books not on the server
+        for (const local of localBooks) {
+          if (!serverBookIds.has(local.id) && (!local.hash || !serverBookIds.has(local.hash))) {
+            await storageService.deleteBook(local.id).catch(() => {});
           }
         }
 
-        // Phase 3: Add server books missing locally (content downloaded lazily on open)
-        const localIds = new Set(localBooks.map(b => b.id));
-        const localHashes = new Set(localBooks.map(b => b.hash).filter(Boolean));
-        const missingBooks = serverBooks.filter(sb =>
-          !localIds.has(sb.bookId) && (!sb.hash || !localHashes.has(sb.hash))
-        );
-
-        for (const sb of missingBooks) {
-          try {
-            if (!sb.hash) {
-              await removeUserBook(sb.bookId, sb.hash ?? undefined).catch(() => {});
-              continue;
-            }
-
-            // Estimate progress without downloading content
-            const estimatedTotalPages = Math.max(1, Math.ceil((sb.paragraphCount ?? 0) / 12));
-            const book: Book = {
-              id: sb.bookId,
-              title: sb.title ?? 'Untitled',
-              author: sb.author ?? undefined,
-              sourceLanguage: sb.language ?? 'nl',
-              targetLanguage: sb.targetLanguage ?? 'en',
-              createdAt: Date.now(),
-              updatedAt: Date.now(),
-              paragraphCount: sb.paragraphCount ?? 0,
-              lastPage: sb.lastPage ?? 0,
-              progress: estimatedTotalPages > 1 ? Math.min((sb.lastPage ?? 0) / (estimatedTotalPages - 1), 1) : 0,
-              format: (sb.format as 'epub' | 'txt') ?? 'txt',
-              coverImageUrl: sb.coverUrl ?? undefined,
-              hash: sb.hash ?? undefined,
-              contentStartIndex: sb.contentStartIndex ?? undefined,
-            };
-
-            await storageService.saveBook(book);
-            addBook(book);
-          } catch (err) {
-            console.error(`Failed to sync book ${sb.bookId}:`, err);
-          }
-        }
-
-        // Phase 4: Remove local books that no longer exist on the server
-        const serverIds = new Set(serverBooks.map(sb => sb.bookId));
-        const serverHashes = new Set(serverBooks.map(sb => sb.hash).filter(Boolean));
-        const staleBooks = localBooks.filter(lb =>
-          !serverIds.has(lb.id) && (!lb.hash || !serverHashes.has(lb.hash))
-        );
-        for (const stale of staleBooks) {
-          try {
-            await storageService.deleteBook(stale.id);
-            removeBook(stale.id);
-          } catch (err) {
-            console.error(`Failed to remove stale book ${stale.id}:`, err);
-          }
-        }
+        // Replace entire library state with reconciled list
+        setBooks(reconciledBooks);
 
         setSyncStatus(null);
       } catch (error) {
@@ -338,28 +302,17 @@ function LibraryContent() {
     try {
       await storageService.deleteBook(book.id);
       removeBook(book.id);
-      // Sync deletion to server
-      try {
-        await removeUserBook(book.id, book.hash);
-      } catch (err) {
-        console.error('Failed to sync deletion to server:', err);
-      }
 
-      // Clean up Storage data
-      if (book.hash) {
-        try {
-          await deleteBookStorageData(book.id, book.hash);
-        } catch (err) {
-          console.error('Failed to delete storage data:', err);
+      // Sync deletion to server — remove userBook, dismiss default, clean storage
+      await Promise.allSettled([
+        removeUserBook(book.id, book.hash),
+        dismissDefaultBookByBookId(book.id),
+        book.hash ? deleteBookStorageData(book.id, book.hash) : Promise.resolve(),
+      ]).then(results => {
+        for (const r of results) {
+          if (r.status === 'rejected') console.error('Failed to sync deletion:', r.reason);
         }
-      }
-
-      // Dismiss default book so it doesn't reappear
-      try {
-        await dismissDefaultBookByBookId(book.id);
-      } catch (err) {
-        console.error('Failed to dismiss default book:', err);
-      }
+      });
     } catch (error) {
       console.error('Failed to delete book:', error);
     }

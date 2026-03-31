@@ -575,10 +575,11 @@ export async function syncVocabularyToServer(entries: VocabSyncEntry[]): Promise
         })
     }
   } catch (err: unknown) {
-    // Table may not exist yet if migration hasn't been run
+    // Table or column may not exist yet if migration hasn't been run
     const msg = err instanceof Error ? err.message : String(err)
-    if (msg.includes('does not exist')) {
-      console.warn('[Vocabulary] word_encounters table not found — run migration 0005')
+    const causeMsg = err instanceof Error && err.cause instanceof Error ? err.cause.message : ''
+    if (msg.includes('does not exist') || causeMsg.includes('does not exist')) {
+      console.warn('[Vocabulary] word_encounters table/column not found — run migration 0005')
       return { serverTimestamp: Date.now() }
     }
     throw err
@@ -606,10 +607,11 @@ export async function syncVocabularyFromServer(since?: number): Promise<VocabSyn
       .from(wordEncounters)
       .where(and(...conditions))
   } catch (err: unknown) {
-    // Table may not exist yet if migration hasn't been run
+    // Table or column may not exist yet if migration hasn't been run
     const msg = err instanceof Error ? err.message : String(err)
-    if (msg.includes('does not exist')) {
-      console.warn('[Vocabulary] word_encounters table not found — run migration 0005')
+    const causeMsg = err instanceof Error && err.cause instanceof Error ? err.cause.message : ''
+    if (msg.includes('does not exist') || causeMsg.includes('does not exist')) {
+      console.warn('[Vocabulary] word_encounters table/column not found — run migration 0005')
       return []
     }
     throw err
