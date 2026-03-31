@@ -119,6 +119,14 @@ function AlignedSentence({
       return 'highlight';
     }
 
+    // Another target word in the same group is hovered
+    if (hoveredTarget?.key === key) {
+      const hoveredGroup = alignmentByTargetIdx.get(hoveredTarget.wordIdx);
+      if (hoveredGroup && hoveredGroup.targetWords.includes(tgtIdx)) {
+        return 'highlight';
+      }
+    }
+
     // A source word that aligns to this target is hovered
     if (hoveredSource?.key === key) {
       const group = alignmentBySourceIdx.get(hoveredSource.wordIdx);

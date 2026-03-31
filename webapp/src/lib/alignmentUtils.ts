@@ -27,9 +27,9 @@ export function getHighlightClass(intensity: HighlightIntensity): string {
 /**
  * Convert raw SimAlign alignments to alignment groups for rendering.
  *
- * Each source word gets its OWN alignment group with its direct targets.
- * NO Union-Find grouping - this prevents cascade highlighting where
- * hovering one word highlights an entire sentence.
+ * Source words that share any target word are merged into a single group
+ * via Union-Find, so hovering any word in the group highlights the whole
+ * mapping (e.g. "aan het" → "is" highlights both source words together).
  */
 export function convertSimAlignToGroups(
   simalignResult: RawAlignment,
@@ -72,32 +72,83 @@ export function convertSimAlignToGroups(
     }
   }
 
-  // Create one alignment group per source word (NO merging)
+  // Build reverse map: target -> source words that align to it
+  const targetToSources = new Map<number, number[]>();
+  for (const [srcIdx, targets] of sourceToTargets.entries()) {
+    for (const tgtIdx of targets) {
+      if (!targetToSources.has(tgtIdx)) {
+        targetToSources.set(tgtIdx, []);
+      }
+      targetToSources.get(tgtIdx)!.push(srcIdx);
+    }
+  }
+
+  // Union-Find to merge source words that share any target word
+  const parent = new Map<number, number>();
+  const find = (x: number): number => {
+    if (!parent.has(x)) parent.set(x, x);
+    if (parent.get(x) !== x) parent.set(x, find(parent.get(x)!));
+    return parent.get(x)!;
+  };
+  const union = (a: number, b: number) => {
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) parent.set(ra, rb);
+  };
+
+  // Initialize all source indices
+  for (const srcIdx of sourceToTargets.keys()) {
+    parent.set(srcIdx, srcIdx);
+  }
+
+  // Merge source words that share a target word
+  for (const sources of targetToSources.values()) {
+    for (let i = 1; i < sources.length; i++) {
+      union(sources[0], sources[i]);
+    }
+  }
+
+  // Group source words by their root
+  const componentMap = new Map<number, number[]>();
+  for (const srcIdx of sourceToTargets.keys()) {
+    const root = find(srcIdx);
+    if (!componentMap.has(root)) componentMap.set(root, []);
+    componentMap.get(root)!.push(srcIdx);
+  }
+
+  // Create one alignment group per connected component
   const groups: AlignmentGroup[] = [];
   let groupId = 0;
 
-  for (const [srcIdx, targets] of sourceToTargets.entries()) {
-    const allTargets = new Set(targets);
+  for (const srcIndices of componentMap.values()) {
+    const sortedSrcIndices = srcIndices.sort((a, b) => a - b);
 
-    // Build pairInfo map for this source word
+    // Collect all target words and pairInfo for this component
+    const allTargets = new Set<number>();
     const pairInfo = new Map<string, AlignmentPairInfo>();
-    for (const tgtIdx of allTargets) {
-      const key = `${srcIdx}-${tgtIdx}`;
-      const info = gradedInfo.get(key);
-      if (info !== undefined) {
-        pairInfo.set(key, info);
+
+    for (const srcIdx of sortedSrcIndices) {
+      for (const tgtIdx of sourceToTargets.get(srcIdx)!) {
+        allTargets.add(tgtIdx);
+        const pairKey = `${srcIdx}-${tgtIdx}`;
+        const info = gradedInfo.get(pairKey);
+        if (info !== undefined) {
+          pairInfo.set(pairKey, info);
+        }
       }
     }
 
     const group: AlignmentGroup = {
-      sourceWords: [srcIdx],  // Only this source word
+      sourceWords: sortedSrcIndices,
       targetWords: Array.from(allTargets).sort((a, b) => a - b),
       groupId: groupId++,
       color: highlightColor,
       pairInfo
     };
 
-    groups[srcIdx] = group;
+    // Store at every source index in this component (same reference)
+    for (const srcIdx of sortedSrcIndices) {
+      groups[srcIdx] = group;
+    }
   }
 
   return groups;
