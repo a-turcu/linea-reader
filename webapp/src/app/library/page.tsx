@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon, FiSearch, FiBook } from 'react-icons/fi';
+import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon, FiSearch } from 'react-icons/fi';
 import { useSettingsStore, SUPPORTED_LANGUAGES } from '@/store/settingsStore';
 import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
@@ -25,6 +25,9 @@ import DuplicateBookDialog from './components/DuplicateBookDialog';
 import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
 import BookZoomTransition from '@/components/BookZoomTransition';
+import VocabularyContent from '@/app/vocabulary/VocabularyContent';
+
+type ActiveTab = 'library' | 'vocabulary';
 
 function ThemeToggle() {
   const { theme, setTheme } = useSettingsStore();
@@ -62,6 +65,7 @@ function LibraryContent() {
   const searchParams = useSearchParams();
   const [animateEntrance, setAnimateEntrance] = useState(false);
   const [zoomingBook, setZoomingBook] = useState<{ book: Book; rect: DOMRect; coverUrl?: string } | null>(null);
+  const [activeTab, setActiveTab] = useState<ActiveTab>('library');
 
   // Close language dropdown on click outside
   useEffect(() => {
@@ -732,91 +736,106 @@ function LibraryContent() {
 
   return (
     <div className="min-h-screen bg-base-100">
-      {/* Header */}
+      {/* Fixed header */}
       <header
-        className={`navbar bg-base-200 px-4 ${animateEntrance ? 'animate-header-fade' : ''}`}
+        className={`sticky top-0 z-20 bg-base-200 ${animateEntrance ? 'animate-header-fade' : ''}`}
         style={animateEntrance ? { animation: 'headerFadeIn 300ms ease-out forwards' } : undefined}
       >
-        <div className="flex-1 flex items-center gap-3">
-          <Logo variant="wordmark" height={56} />
-          {quota && <QuotaBadge used={quota.used} limit={quota.limit} isPro={quota.isPro} isDev={quota.isDev} />}
-          <div className="relative" ref={langDropdownRef}>
-            <button
-              type="button"
-              className="flex items-center gap-1.5 text-sm text-base-content/50 hover:text-base-content transition-colors cursor-pointer"
-              onClick={() => setLangDropdownOpen(!langDropdownOpen)}
-            >
-              <span>I&apos;m learning</span>
-              <span className="font-medium text-base-content">{SUPPORTED_LANGUAGES.find(l => l.code === sourceLanguage)?.name ?? sourceLanguage}</span>
-              <svg className={`w-3 h-3 text-base-content/40 transition-transform ${langDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
-            </button>
-            {langDropdownOpen && (
-              <div className="absolute top-full left-0 mt-1 py-1 bg-base-200 border border-base-content/8 rounded-xl shadow-lg z-20 min-w-[160px]">
-                {SUPPORTED_LANGUAGES.filter(l => l.code !== 'en').map(({ code, name, flagCode }) => (
-                  <button
-                    key={code}
-                    className={`flex items-center gap-2 w-full px-4 py-2 text-sm text-left hover:bg-base-content/5 transition-colors ${sourceLanguage === code ? 'text-primary font-medium' : 'text-base-content'}`}
-                    onClick={() => { setSourceLanguage(code); setFilterAnimKey(k => k + 1); setLangDropdownOpen(false); }}
-                  >
-                    <span className={`fi fi-${flagCode}`} />
-                    {name}
-                  </button>
-                ))}
-              </div>
+        <div className="navbar px-4">
+          <div className="flex-1 flex items-center gap-3">
+            <Logo variant="wordmark" height={56} />
+            {quota && <QuotaBadge used={quota.used} limit={quota.limit} isPro={quota.isPro} isDev={quota.isDev} />}
+            <div className="relative" ref={langDropdownRef}>
+              <button
+                type="button"
+                className="flex items-center gap-1.5 text-sm text-base-content/50 hover:text-base-content transition-colors cursor-pointer"
+                onClick={() => setLangDropdownOpen(!langDropdownOpen)}
+              >
+                <span>I&apos;m learning</span>
+                <span className="font-medium text-base-content">{SUPPORTED_LANGUAGES.find(l => l.code === sourceLanguage)?.name ?? sourceLanguage}</span>
+                <svg className={`w-3 h-3 text-base-content/40 transition-transform ${langDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
+              </button>
+              {langDropdownOpen && (
+                <div className="absolute top-full left-0 mt-1 py-1 bg-base-200 border border-base-content/8 rounded-xl shadow-lg z-20 min-w-[160px]">
+                  {SUPPORTED_LANGUAGES.filter(l => l.code !== 'en').map(({ code, name, flagCode }) => (
+                    <button
+                      key={code}
+                      className={`flex items-center gap-2 w-full px-4 py-2 text-sm text-left hover:bg-base-content/5 transition-colors ${sourceLanguage === code ? 'text-primary font-medium' : 'text-base-content'}`}
+                      onClick={() => { setSourceLanguage(code); setFilterAnimKey(k => k + 1); setLangDropdownOpen(false); }}
+                    >
+                      <span className={`fi fi-${flagCode}`} />
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="flex-none gap-2">
+            {activeTab === 'library' && (
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => setIsImportOpen(true)}
+              >
+                <FiPlus className="w-4 h-4" />
+                Import
+              </button>
             )}
+            <ThemeToggle />
+            <button
+              className="btn btn-ghost btn-sm hover:bg-base-content/15"
+              onClick={() => router.push('/settings')}
+              title="Account settings"
+            >
+              <FiSettings className="w-4 h-4" />
+            </button>
+            <button
+              className="btn btn-ghost btn-sm hover:bg-base-content/15"
+              onClick={() => setIsSignOutOpen(true)}
+              title="Sign out"
+            >
+              <FiLogOut className="w-4 h-4" />
+            </button>
           </div>
         </div>
-        <div className="flex-none gap-2">
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={() => setIsImportOpen(true)}
-          >
-            <FiPlus className="w-4 h-4" />
-            Import
-          </button>
-          <ThemeToggle />
-          <button
-            className="btn btn-ghost btn-sm hover:bg-base-content/15"
-            onClick={() => router.push('/vocabulary')}
-            title="Vocabulary"
-          >
-            <FiBook className="w-4 h-4" />
-          </button>
-          <button
-            className="btn btn-ghost btn-sm hover:bg-base-content/15"
-            onClick={() => router.push('/settings')}
-            title="Account settings"
-          >
-            <FiSettings className="w-4 h-4" />
-          </button>
-          <button
-            className="btn btn-ghost btn-sm hover:bg-base-content/15"
-            onClick={() => setIsSignOutOpen(true)}
-            title="Sign out"
-          >
-            <FiLogOut className="w-4 h-4" />
-          </button>
+        {/* Tab bar */}
+        <div className="border-b border-base-content/8 px-4">
+          <div className="flex gap-0">
+            <button
+              className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${activeTab === 'library' ? 'border-primary text-primary' : 'border-transparent text-base-content/50 hover:text-base-content/70'}`}
+              onClick={() => setActiveTab('library')}
+            >
+              Library
+            </button>
+            <button
+              className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${activeTab === 'vocabulary' ? 'border-primary text-primary' : 'border-transparent text-base-content/50 hover:text-base-content/70'}`}
+              onClick={() => setActiveTab('vocabulary')}
+            >
+              Vocabulary
+            </button>
+          </div>
         </div>
       </header>
 
       {/* Main content */}
-      <main className="container mx-auto p-4">
-        <LibraryGreeting />
-        {books.length > 0 && (
-          <div className="flex items-center gap-2 mb-6">
-            <div className="relative max-w-xs flex-1">
-              <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/30" />
-              <input
-                type="text"
-                placeholder="Search books..."
-                className="w-full py-2 pl-10 pr-4 rounded-full bg-base-200 border border-base-content/8 text-sm text-base-content placeholder:text-base-content/30 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
+      {activeTab === 'library' ? (
+        <main className="container mx-auto p-4">
+          <LibraryGreeting />
+          {books.length > 0 && (
+            <div className="flex items-center gap-2 mb-6">
+              <div className="relative max-w-xs flex-1">
+                <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/30" />
+                <input
+                  type="text"
+                  placeholder="Search books..."
+                  className="w-full py-2 pl-10 pr-4 rounded-full bg-base-200 border border-base-content/8 text-sm text-base-content placeholder:text-base-content/30 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
             </div>
-          </div>
-        )}
-        <BookGrid
+          )}
+          <BookGrid
           key={filterAnimKey}
           animate={animateEntrance || filterAnimKey > 0}
           books={books.filter((b) => {
@@ -840,7 +859,10 @@ function LibraryContent() {
           processingStatus={processingStatus}
           isSearchResult={searchQuery.trim().length > 0}
         />
-      </main>
+        </main>
+      ) : (
+        <VocabularyContent onNavigateToLibrary={() => setActiveTab('library')} />
+      )}
 
       {/* Floating status pill (processing or background translation) */}
       {(() => {

@@ -469,6 +469,13 @@ export async function resetVocabulary() {
 
 // ─── Vocabulary Sync ───────────────────────────────────────────────
 
+interface VocabSyncSighting {
+  translation?: string
+  context?: string
+  timestamp: number
+  source: 'lookup' | 'hover'
+}
+
 interface VocabSyncEntry {
   surfaceForm: string
   language: string
@@ -482,6 +489,9 @@ interface VocabSyncEntry {
   hoverTimestamps: number[]      // last 10 hover timestamps (ms)
   correctionCount: number
   frequencyTier: 1 | 2 | 3 | 4 | null
+  manualAdjustment: number
+  lastTranslation?: string
+  sightings?: VocabSyncSighting[]
   bookIds: string[]
   firstSeen: number  // timestamp ms
   lastSeen: number
@@ -518,6 +528,9 @@ export async function syncVocabularyToServer(entries: VocabSyncEntry[]): Promise
         hoverTimestamps: (e.hoverTimestamps ?? []).map(ts => new Date(ts)),
         correctionCount: e.correctionCount ?? 0,
         frequencyTier: e.frequencyTier ?? null,
+        manualAdjustment: e.manualAdjustment ?? 0,
+        lastTranslation: e.lastTranslation ?? null,
+        sightings: JSON.stringify(e.sightings ?? []),
         bookIds: e.bookIds,
         firstSeen: new Date(e.firstSeen),
         lastSeen: new Date(e.lastSeen),
@@ -546,6 +559,17 @@ export async function syncVocabularyToServer(entries: VocabSyncEntry[]): Promise
             lastSeen: sql`GREATEST(${wordEncounters.lastSeen}, EXCLUDED.last_seen)`,
             lastLookup: sql`GREATEST(${wordEncounters.lastLookup}, EXCLUDED.last_lookup)`,
             lastContext: sql`COALESCE(EXCLUDED.last_context, ${wordEncounters.lastContext})`,
+            manualAdjustment: sql`EXCLUDED.manual_adjustment`,
+            lastTranslation: sql`COALESCE(EXCLUDED.last_translation, ${wordEncounters.lastTranslation})`,
+            sightings: sql`(
+              SELECT COALESCE(jsonb_agg(s ORDER BY (s->>'timestamp')::bigint DESC), '[]'::jsonb)
+              FROM (
+                SELECT DISTINCT ON ((s->>'timestamp')::bigint) s
+                FROM jsonb_array_elements(COALESCE(${wordEncounters.sightings}, '[]'::jsonb) || COALESCE(EXCLUDED.sightings, '[]'::jsonb)) AS s
+                ORDER BY (s->>'timestamp')::bigint DESC
+                LIMIT 10
+              ) sub
+            )`,
             updatedAt: sql`EXCLUDED.updated_at`,
           },
         })
@@ -604,6 +628,9 @@ export async function syncVocabularyFromServer(since?: number): Promise<VocabSyn
     hoverTimestamps: (row.hoverTimestamps ?? []).map(ts => ts.getTime()),
     correctionCount: row.correctionCount ?? 0,
     frequencyTier: row.frequencyTier as 1 | 2 | 3 | 4 | null ?? null,
+    manualAdjustment: row.manualAdjustment ?? 0,
+    lastTranslation: row.lastTranslation ?? undefined,
+    sightings: (row.sightings as VocabSyncSighting[] | null) ?? undefined,
     bookIds: row.bookIds,
     firstSeen: row.firstSeen.getTime(),
     lastSeen: row.lastSeen.getTime(),

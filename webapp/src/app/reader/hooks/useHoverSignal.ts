@@ -24,7 +24,7 @@ export function useHoverSignal(language: string | undefined) {
     }
   }, []);
 
-  const onMouseEnter = useCallback((surfaceForm: string) => {
+  const onMouseEnter = useCallback((surfaceForm: string, context?: string, translation?: string) => {
     if (!language) return;
 
     // Clear any existing timer
@@ -40,7 +40,7 @@ export function useHoverSignal(language: string | undefined) {
       dedupRef.current.add(key);
 
       const store = useVocabularyStore.getState();
-      store.recordHover(surfaceForm, language);
+      store.recordHover(surfaceForm, language, context, translation);
 
       // Fire correction if this word was above scaffolding threshold
       if (store.scaffoldingCache.get(key) === true) {

@@ -12,7 +12,7 @@
  */
 
 import { create } from 'zustand';
-import type { VocabEntry, KnowledgeState } from '@/types/vocabulary';
+import type { VocabEntry, VocabSighting, KnowledgeState } from '@/types/vocabulary';
 import {
   estimateKnowledgeState,
   calculateCoverage,
@@ -26,6 +26,7 @@ import {
   loadFrequencyData,
   TIER_THRESHOLDS,
   PASSIVE_PATH_REQUIREMENTS,
+  computeDisplayLevel,
 } from '@/lib/vocabularyUtils';
 import { storageService } from '@/lib/db';
 import { syncVocabularyToServer, syncVocabularyFromServer } from '@/lib/db/actions';
@@ -84,10 +85,12 @@ interface VocabularyState {
 
   // Actions
   initialize: () => Promise<void>;
-  recordPageEncounters: (tokens: string[], language: string, bookId: string, pageIndex: number) => void;
-  recordLookup: (surfaceForm: string, language: string, lemma?: string, context?: string, bookId?: string) => void;
+  recordPageEncounters: (tokens: string[], language: string, bookId: string, pageIndex: number, alignedTranslations?: Map<string, string>) => void;
+  recordLookup: (surfaceForm: string, language: string, lemma?: string, context?: string, bookId?: string, translation?: string) => void;
+  adjustLevel: (surfaceForm: string, language: string, direction: 'up' | 'down') => void;
+  setLevel: (surfaceForm: string, language: string, targetLevel: 1 | 2 | 3 | 4 | 5) => void;
   recordExpressionEncounter: (expressionText: string, language: string, bookId: string) => void;
-  recordHover: (surfaceForm: string, language: string) => void;
+  recordHover: (surfaceForm: string, language: string, context?: string, translation?: string) => void;
   recordCorrection: (surfaceForm: string, language: string) => void;
   getKnowledgeState: (surfaceForm: string, language: string) => KnowledgeState;
   getPageCoverage: (tokens: string[], language: string) => number;
@@ -159,6 +162,43 @@ function trimTimestamps(timestamps: number[]): number[] {
   return timestamps.sort((a, b) => b - a).slice(0, MAX_TIMESTAMPS);
 }
 
+const MAX_SIGHTINGS = 10;
+
+function appendSighting(existing: VocabSighting[] | undefined, sighting: VocabSighting): VocabSighting[] {
+  const prev = existing || [];
+  // Dedupe by context: if same sentence exists, update it in place
+  if (sighting.context) {
+    const idx = prev.findIndex(s => s.context === sighting.context);
+    if (idx !== -1) {
+      const merged: VocabSighting = {
+        ...prev[idx],
+        timestamp: sighting.timestamp,
+        // lookup > hover
+        source: sighting.source === 'lookup' || prev[idx].source === 'lookup' ? 'lookup' : 'hover',
+        ...(sighting.translation && { translation: sighting.translation }),
+      };
+      const updated = [merged, ...prev.slice(0, idx), ...prev.slice(idx + 1)];
+      return updated.length > MAX_SIGHTINGS ? updated.slice(0, MAX_SIGHTINGS) : updated;
+    }
+  }
+  const arr = [sighting, ...prev];
+  return arr.length > MAX_SIGHTINGS ? arr.slice(0, MAX_SIGHTINGS) : arr;
+}
+
+function mergeSightings(a: VocabSighting[] | undefined, b: VocabSighting[] | undefined): VocabSighting[] | undefined {
+  if (!a && !b) return undefined;
+  const merged = [...(a || []), ...(b || [])];
+  // Deduplicate by timestamp, keep most recent
+  const seen = new Set<number>();
+  const unique = merged.filter(s => {
+    if (seen.has(s.timestamp)) return false;
+    seen.add(s.timestamp);
+    return true;
+  });
+  unique.sort((x, y) => y.timestamp - x.timestamp);
+  return unique.slice(0, MAX_SIGHTINGS);
+}
+
 /** Default new VocabEntry fields for entries missing them (migration) */
 function ensureNewFields(entry: VocabEntry): VocabEntry {
   return {
@@ -169,6 +209,7 @@ function ensureNewFields(entry: VocabEntry): VocabEntry {
     hoverTimestamps: entry.hoverTimestamps ?? [],
     correctionCount: entry.correctionCount ?? 0,
     frequencyTier: entry.frequencyTier ?? null,
+    manualAdjustment: entry.manualAdjustment ?? 0,
   };
 }
 
@@ -221,7 +262,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     set({ vocabMap, knownSet, lemmaIndex, initialized: true });
   },
 
-  recordPageEncounters: (tokens, language, bookId, pageIndex) => {
+  recordPageEncounters: (tokens, language, bookId, pageIndex, alignedTranslations) => {
     const state = get();
     const pageKey = `${bookId}:${pageIndex}`;
 
@@ -249,6 +290,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
           ? trimTimestamps([now, ...existing.encounterTimestamps])
           : existing.encounterTimestamps;
 
+        const alignedWord = alignedTranslations?.get(token);
         const updated: VocabEntry & { _lastSessionId?: string } = {
           ...existing,
           encounterCount: existing.encounterCount + 1,
@@ -258,6 +300,8 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
             ? existing.bookIds
             : [...existing.bookIds, bookId],
           _lastSessionId: state.sessionId,
+          // Store aligned translation if available and no LLM definition yet
+          ...(alignedWord && !existing.lastTranslation && { lastTranslation: alignedWord.toLowerCase() }),
         };
         // Backfill frequencyTier if missing
         if (updated.frequencyTier == null) {
@@ -283,11 +327,13 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
           hoverCount: 0,
           hoverTimestamps: [],
           correctionCount: 0,
+          manualAdjustment: 0,
           frequencyTier: getFrequencyTier(token, language),
           bookIds: [bookId],
           firstSeen: now,
           lastSeen: now,
           _lastSessionId: state.sessionId,
+          ...(alignedTranslations?.get(token) && { lastTranslation: alignedTranslations.get(token)!.toLowerCase() }),
         };
         vocabMap.set(key, entry);
       }
@@ -304,12 +350,19 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     schedulePersist(get);
   },
 
-  recordLookup: (surfaceForm, language, lemma, context, bookId) => {
+  recordLookup: (surfaceForm, language, lemma, context, bookId, translation) => {
     const now = Date.now();
     const key = vocabKey(surfaceForm, language);
     const state = get();
     const { vocabMap, knownSet } = state;
     const existing = vocabMap.get(key);
+
+    const sighting: VocabSighting = {
+      timestamp: now,
+      source: 'lookup',
+      ...(translation && { translation: translation.toLowerCase() }),
+      ...(context && { context }),
+    };
 
     if (existing) {
       const updated: VocabEntry = {
@@ -318,8 +371,10 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
         lookupTimestamps: trimTimestamps([now, ...existing.lookupTimestamps]),
         lastLookup: now,
         lastSeen: now,
+        sightings: appendSighting(existing.sightings, sighting),
         ...(lemma && { lemma }),
         ...(context && { lastContext: context }),
+        ...(translation && { lastTranslation: translation.toLowerCase() }),
         ...(bookId && !existing.bookIds.includes(bookId) && {
           bookIds: [...existing.bookIds, bookId],
         }),
@@ -343,13 +398,16 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
         hoverCount: 0,
         hoverTimestamps: [],
         correctionCount: 0,
+        manualAdjustment: 0,
         frequencyTier: getFrequencyTier(surfaceForm, language),
         bookIds: bookId ? [bookId] : [],
         firstSeen: now,
         lastSeen: now,
         lastLookup: now,
+        sightings: [sighting],
         ...(lemma && { lemma }),
         ...(context && { lastContext: context }),
+        ...(translation && { lastTranslation: translation.toLowerCase() }),
       };
       vocabMap.set(key, entry);
     }
@@ -416,6 +474,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
         hoverCount: 0,
         hoverTimestamps: [],
         correctionCount: 0,
+        manualAdjustment: 0,
         frequencyTier: null,
         bookIds: [bookId],
         firstSeen: now,
@@ -430,7 +489,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     schedulePersist(get);
   },
 
-  recordHover: (surfaceForm, language) => {
+  recordHover: (surfaceForm, language, context, translation) => {
     const key = vocabKey(surfaceForm, language);
     const state = get();
 
@@ -442,10 +501,17 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     const existing = vocabMap.get(key);
 
     if (existing) {
+      const hoverSighting: VocabSighting = {
+        timestamp: now,
+        source: 'hover',
+        ...(context && { context }),
+        ...(translation && { translation }),
+      };
       const updated: VocabEntry = {
         ...existing,
         hoverCount: existing.hoverCount + 1,
         hoverTimestamps: trimTimestamps([now, ...existing.hoverTimestamps]),
+        sightings: appendSighting(existing.sightings, hoverSighting),
       };
       vocabMap.set(key, updated);
       dirtyEntries.add(key);
@@ -492,6 +558,80 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     scaffoldingCache.set(key, fam >= threshold && R >= 0.7);
 
     set({ scaffoldingCache, vocabVersion: state.vocabVersion + 1 });
+    schedulePersist(get);
+  },
+
+  adjustLevel: (surfaceForm, language, direction) => {
+    const key = vocabKey(surfaceForm, language);
+    const state = get();
+    const existing = state.vocabMap.get(key);
+    if (!existing) return;
+
+    const now = Date.now();
+    const currentLevel = computeDisplayLevel(existing, now);
+
+    // Don't go beyond boundaries
+    if (direction === 'up' && currentLevel >= 5) return;
+    if (direction === 'down' && currentLevel <= 1) return;
+
+    // Adaptive step: find the minimum adjustment that moves exactly one level.
+    // Try increments of 5 up to 100 until the level changes.
+    const sign = direction === 'up' ? 1 : -1;
+    const currentAdj = existing.manualAdjustment ?? 0;
+    let delta = 5;
+    while (delta <= 100) {
+      const trial: VocabEntry = { ...existing, manualAdjustment: currentAdj + sign * delta };
+      const trialLevel = computeDisplayLevel(trial, now);
+      if (trialLevel !== currentLevel) break;
+      delta += 5;
+    }
+
+    const updated: VocabEntry = {
+      ...existing,
+      manualAdjustment: currentAdj + sign * delta,
+    };
+    state.vocabMap.set(key, updated);
+    dirtyEntries.add(key);
+    serverDirtyEntries.add(key);
+
+    set({ vocabVersion: state.vocabVersion + 1 });
+    schedulePersist(get);
+  },
+
+  setLevel: (surfaceForm, language, targetLevel) => {
+    const key = vocabKey(surfaceForm, language);
+    const state = get();
+    const existing = state.vocabMap.get(key);
+    if (!existing) return;
+
+    const now = Date.now();
+    const currentLevel = computeDisplayLevel(existing, now);
+    if (targetLevel === currentLevel) return;
+
+    // Find the adjustment delta that reaches the target level.
+    // Try steps of 5 in the right direction until we hit it.
+    const direction = targetLevel > currentLevel ? 1 : -1;
+    const currentAdj = existing.manualAdjustment ?? 0;
+    let delta = 5;
+    while (delta <= 200) {
+      const trial: VocabEntry = { ...existing, manualAdjustment: currentAdj + direction * delta };
+      const trialLevel = computeDisplayLevel(trial, now);
+      if (trialLevel === targetLevel) break;
+      // If we overshot past the target, back up
+      if (direction > 0 && trialLevel > targetLevel) break;
+      if (direction < 0 && trialLevel < targetLevel) break;
+      delta += 5;
+    }
+
+    const updated: VocabEntry = {
+      ...existing,
+      manualAdjustment: currentAdj + direction * delta,
+    };
+    state.vocabMap.set(key, updated);
+    dirtyEntries.add(key);
+    serverDirtyEntries.add(key);
+
+    set({ vocabVersion: state.vocabVersion + 1 });
     schedulePersist(get);
   },
 
@@ -671,6 +811,9 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
             lastContext: local.lastContext || raw.lastContext,
             correctionCount: Math.max(local.correctionCount ?? 0, raw.correctionCount ?? 0),
             frequencyTier: local.frequencyTier ?? raw.frequencyTier ?? null,
+            manualAdjustment: local.manualAdjustment ?? raw.manualAdjustment ?? 0,
+            lastTranslation: (local.lastTranslation || raw.lastTranslation)?.toLowerCase(),
+            sightings: mergeSightings(local.sightings, raw.sightings),
           };
           vocabMap.set(key, merged);
 

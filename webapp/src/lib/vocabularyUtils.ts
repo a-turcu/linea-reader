@@ -80,14 +80,15 @@ export function getFrequencyTier(word: string, language: string): 1 | 2 | 3 | 4 
 // ─── Familiarity ────────────────────────────────────────────────────
 
 /**
- * Compute familiarity score from encounter signals.
- * Formula: min(100, max(0, encounterCount*1 + lookupCount*5 + hoverCount*3 - correctionCount*3))
+ * Compute familiarity score from encounter signals + manual adjustment.
+ * Formula: min(100, max(0, encounterCount*1 + lookupCount*5 + hoverCount*3 - correctionCount*3 + manualAdjustment))
  */
 export function computeFamiliarity(entry: VocabEntry): number {
   const raw = entry.encounterCount * 1
     + entry.lookupCount * 5
     + entry.hoverCount * 3
-    - entry.correctionCount * 3;
+    - entry.correctionCount * 3
+    + (entry.manualAdjustment ?? 0);
   return Math.min(100, Math.max(0, raw));
 }
 
@@ -244,4 +245,57 @@ export function computeSentenceCoverage(
 
   if (countedTokens === 0) return 0;
   return knownCount / countedTokens;
+}
+
+// ─── Display Level ─────────────────────────────────────────────────
+
+export type DisplayLevel = 1 | 2 | 3 | 4 | 5;
+
+export const LEVEL_LABELS: Record<DisplayLevel, string> = {
+  1: 'New',
+  2: 'Seen',
+  3: 'Learning',
+  4: 'Familiar',
+  5: 'Known',
+};
+
+/**
+ * Map familiarity + retention directly to a user-facing 1-5 level.
+ *
+ *   1 (New)       — barely any engagement (fam < 5 and never looked up)
+ *   2 (Seen)      — some passive exposure (fam < 20)
+ *   3 (Learning)  — meaningful engagement but not solid yet (fam < 40, or retention fading)
+ *   4 (Familiar)  — good familiarity, reasonable retention (fam < 60 or R < 0.7)
+ *   5 (Known)     — strong familiarity and fresh retention (fam >= 60 and R >= 0.7)
+ *
+ * Passive path: high-frequency words seen across multiple sessions without any
+ * lookups or hovers get a floor of level 4 (if R >= 0.7) or level 3 (if fading).
+ * The learner never needed help — that's strong evidence of knowledge.
+ */
+export function computeDisplayLevel(entry: VocabEntry, now: number): DisplayLevel {
+  const fam = computeFamiliarity(entry);
+  const R = computeRetention(entry, now);
+
+  // Passive path: common word, many sessions, never looked up or hovered.
+  // Floor at level 4 (or 3 if retention is fading).
+  if (qualifiesViaPassivePath(entry)) {
+    if (R >= 0.7) return 4;
+    if (R >= 0.2) return 3;
+    // Very old passive word — still "Seen" at minimum
+  }
+
+  // Level 1: brand new, minimal engagement
+  if (fam < 5 && entry.lookupCount === 0) return 1;
+
+  // Level 2: some exposure but low familiarity
+  if (fam < 20) return 2;
+
+  // Level 3: meaningful engagement but retention is weak, or familiarity still building
+  if (fam < 40 || R < 0.4) return 3;
+
+  // Level 4: solid familiarity but retention not fully fresh
+  if (fam < 60 || R < 0.7) return 4;
+
+  // Level 5: high familiarity and strong retention
+  return 5;
 }

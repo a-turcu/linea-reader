@@ -8,6 +8,8 @@ import {
   aggregateTimestamps,
   calculateCoverage,
   computeSentenceCoverage,
+  computeDisplayLevel,
+  LEVEL_LABELS,
   TIER_THRESHOLDS,
   PASSIVE_PATH_REQUIREMENTS,
 } from '../vocabularyUtils'
@@ -29,6 +31,7 @@ function makeEntry(overrides: Partial<VocabEntry> = {}): VocabEntry {
     lastSeen: Date.now(),
     correctionCount: 0,
     frequencyTier: null,
+    manualAdjustment: 0,
     ...overrides,
   }
 }
@@ -488,5 +491,119 @@ describe('constants', () => {
     expect(PASSIVE_PATH_REQUIREMENTS[2]).toEqual({ encounters: 10, sessions: 3 })
     expect(PASSIVE_PATH_REQUIREMENTS[3]).toEqual({ encounters: 15, sessions: 3 })
     expect(PASSIVE_PATH_REQUIREMENTS[4]).toEqual({ encounters: 20, sessions: 4 })
+  })
+})
+
+// ─── computeFamiliarity with manualAdjustment ─────────────────────
+
+describe('computeFamiliarity with manualAdjustment', () => {
+  it('adds manualAdjustment to familiarity', () => {
+    expect(computeFamiliarity(makeEntry({
+      encounterCount: 10,
+      manualAdjustment: 15,
+    }))).toBe(25)
+  })
+
+  it('negative manualAdjustment reduces familiarity', () => {
+    expect(computeFamiliarity(makeEntry({
+      encounterCount: 10,
+      manualAdjustment: -5,
+    }))).toBe(5)
+  })
+
+  it('clamps to 0 with large negative adjustment', () => {
+    expect(computeFamiliarity(makeEntry({
+      encounterCount: 5,
+      manualAdjustment: -20,
+    }))).toBe(0)
+  })
+
+  it('treats undefined manualAdjustment as 0', () => {
+    const entry = makeEntry({ encounterCount: 10 })
+    delete (entry as Record<string, unknown>).manualAdjustment
+    expect(computeFamiliarity(entry)).toBe(10)
+  })
+})
+
+// ─── computeDisplayLevel ──────────────────────────────────────────
+
+describe('computeDisplayLevel', () => {
+  const now = Date.now()
+
+  it('returns 1 (New) for low familiarity, no lookups', () => {
+    // fam=1, lookups=0 → level 1
+    const entry = makeEntry({ encounterCount: 1, lastSeen: now })
+    expect(computeDisplayLevel(entry, now)).toBe(1)
+  })
+
+  it('returns 2 (Seen) for looked-up word even with low encounters', () => {
+    // fam = 1 + 5 = 6, lookupCount > 0 → not level 1, fam < 20 → level 2
+    const entry = makeEntry({ encounterCount: 1, lookupCount: 1, lastSeen: now })
+    expect(computeDisplayLevel(entry, now)).toBe(2)
+  })
+
+  it('returns 2 (Seen) for moderate passive encounters', () => {
+    // fam=10, lookups=0 → fam >= 5 so not level 1, fam < 20 → level 2
+    const entry = makeEntry({ encounterCount: 10, lastSeen: now })
+    expect(computeDisplayLevel(entry, now)).toBe(2)
+  })
+
+  it('returns 3 (Learning) for fam 20-39 with fresh retention', () => {
+    // fam=25, R~1.0 → fam >= 20 so not level 2, fam < 40 → level 3
+    const entry = makeEntry({ encounterCount: 25, lastSeen: now })
+    expect(computeDisplayLevel(entry, now)).toBe(3)
+  })
+
+  it('returns 3 (Learning) for high familiarity but low retention', () => {
+    // fam=45, but seen 30 days ago → R very low (< 0.4) → level 3
+    const entry = makeEntry({ encounterCount: 30, lookupCount: 3, lastSeen: now - 30 * DAY })
+    expect(computeDisplayLevel(entry, now)).toBe(3)
+  })
+
+  it('returns 4 (Familiar) for fam 40-59 with decent retention', () => {
+    // fam=45, R~1.0 → level 4
+    const entry = makeEntry({ encounterCount: 30, lookupCount: 3, lastSeen: now })
+    expect(computeFamiliarity(entry)).toBe(45)
+    expect(computeDisplayLevel(entry, now)).toBe(4)
+  })
+
+  it('returns 5 (Known) for fam >= 60 and R >= 0.7', () => {
+    // fam = 50 + 25 = 75, R~1.0 → level 5
+    const entry = makeEntry({ encounterCount: 50, lookupCount: 5, lastSeen: now })
+    expect(computeFamiliarity(entry)).toBeGreaterThanOrEqual(60)
+    expect(computeDisplayLevel(entry, now)).toBe(5)
+  })
+
+  it('manualAdjustment can promote a word to higher level', () => {
+    // fam = 5 + 50 = 55, R=1.0 → fam < 60 → level 4
+    const entry = makeEntry({
+      encounterCount: 5,
+      manualAdjustment: 50,
+      lastSeen: now,
+    })
+    expect(computeDisplayLevel(entry, now)).toBeGreaterThanOrEqual(4)
+  })
+
+  it('manualAdjustment can demote a word to lower level', () => {
+    // fam = 50 + 50 - 80 = 20, R=1.0 → fam < 40 → level 3
+    const entry = makeEntry({
+      encounterCount: 50,
+      lookupCount: 10,
+      manualAdjustment: -80,
+      lastSeen: now,
+    })
+    expect(computeDisplayLevel(entry, now)).toBeLessThanOrEqual(3)
+  })
+})
+
+// ─── LEVEL_LABELS ─────────────────────────────────────────────────
+
+describe('LEVEL_LABELS', () => {
+  it('has labels for all 5 levels', () => {
+    expect(LEVEL_LABELS[1]).toBe('New')
+    expect(LEVEL_LABELS[2]).toBe('Seen')
+    expect(LEVEL_LABELS[3]).toBe('Learning')
+    expect(LEVEL_LABELS[4]).toBe('Familiar')
+    expect(LEVEL_LABELS[5]).toBe('Known')
   })
 })

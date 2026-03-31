@@ -62,14 +62,17 @@ export const useDefinitionStore = create<DefinitionState>()((set, get) => ({
         if (get().currentSourceText === sourceText) {
           set({ definition, isLoading: false });
 
-          // Record vocabulary lookup
+          // Record vocabulary lookup with translation/meaning
           const lemma = definition.type === 'word' ? definition.lemma : definition.canonicalForm;
+          const translation = definition.type === 'word' ? definition.translation : definition.meaning;
           const vocabStore = useVocabularyStore.getState();
           vocabStore.recordLookup(
             request.sourceText,
             request.sourceLang,
             lemma ?? undefined,
             request.sentenceContext,
+            undefined,
+            translation ?? undefined,
           );
 
           // Fire correction if this word was above scaffolding threshold

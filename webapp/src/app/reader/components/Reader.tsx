@@ -825,11 +825,31 @@ export default function Reader({ bookId }: ReaderProps) {
       const range = getParagraphsForPage(pages, currentPage);
       if (range) {
         const allTokens: string[] = [];
+        const alignedTranslations = new Map<string, string>();
         for (let i = range.start; i < range.end; i++) {
           const trans = translations.get(i);
           if (trans?.sentences) {
             for (const sentence of trans.sentences) {
               allTokens.push(...sentence.srcTokens);
+              // Extract aligned translations from alignment groups
+              if (sentence.t4tAlignments && sentence.t4tTokens) {
+                for (const group of sentence.t4tAlignments) {
+                  if (!group || group.isIdiom) continue;
+                  // Map each source token to its aligned target word(s)
+                  const targetText = group.targetWords
+                    .map(idx => sentence.t4tTokens[idx])
+                    .filter(Boolean)
+                    .join(' ');
+                  if (targetText) {
+                    for (const srcIdx of group.sourceWords) {
+                      const srcToken = sentence.srcTokens[srcIdx]?.toLowerCase();
+                      if (srcToken && !alignedTranslations.has(srcToken)) {
+                        alignedTranslations.set(srcToken, targetText);
+                      }
+                    }
+                  }
+                }
+              }
             }
             // Record expression encounters from alignment data
             for (const sentence of trans.sentences) {
@@ -852,7 +872,8 @@ export default function Reader({ bookId }: ReaderProps) {
         }
         if (allTokens.length > 0) {
           useVocabularyStore.getState().recordPageEncounters(
-            allTokens, book.sourceLanguage, bookId, currentPage
+            allTokens, book.sourceLanguage, bookId, currentPage,
+            alignedTranslations.size > 0 ? alignedTranslations : undefined
           );
           // Fire-and-forget: enrich passive encounters with dictionary lemmas
           batchLemmatize(allTokens, book.sourceLanguage).then(lemmaMap => {

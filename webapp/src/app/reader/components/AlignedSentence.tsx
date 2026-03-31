@@ -171,7 +171,11 @@ function AlignedSentence({
                 className={`cursor-pointer ${highlightClass || hoverClass}`}
                 onMouseEnter={() => {
                   setSourceHover(paragraphIdx, sentenceIdx, idx);
-                  onHoverEnter(token);
+                  const group = alignmentBySourceIdx.get(idx);
+                  const alignedTranslation = group
+                    ? group.targetWords.map(i => t4tTokens[i]).join(' ')
+                    : undefined;
+                  onHoverEnter(token, original, alignedTranslation);
                 }}
                 onMouseLeave={() => {
                   setSourceHover(paragraphIdx, sentenceIdx, null);
