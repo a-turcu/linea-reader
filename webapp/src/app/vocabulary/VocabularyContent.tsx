@@ -66,34 +66,19 @@ function timeAgo(ts: number): string {
   return new Date(ts).toLocaleDateString();
 }
 
-function HighlightedContext({ context, word }: { context: string; word: string }) {
-  const regex = new RegExp(`(${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-  const parts = context.split(regex);
-
-  return (
-    <p className="text-base-content/70 italic leading-relaxed">
-      &ldquo;{parts.map((part, i) =>
-        regex.test(part)
-          ? <mark key={i} className="bg-transparent not-italic font-semibold text-primary">{part}</mark>
-          : part
-      )}&rdquo;
-    </p>
-  );
-}
-
-function SightingsPanel({ sightings, word }: { sightings: VocabSighting[]; word: string }) {
+function SightingsPanel({ sightings }: { sightings: VocabSighting[] }) {
   if (sightings.length === 0) {
-    return <p className="text-xs text-base-content/40 italic py-1">No sentence context recorded</p>;
+    return <p className="text-xs text-base-content/40 italic py-1">No translations recorded</p>;
   }
 
   return (
     <div className="flex flex-col gap-2 py-1">
       {sightings.map((s, i) => (
         <div key={i} className="text-sm">
-          {s.context ? (
-            <HighlightedContext context={s.context} word={word} />
+          {s.translation ? (
+            <p className="text-base-content/70">{s.translation}</p>
           ) : (
-            <p className="text-base-content/30 italic">No sentence context</p>
+            <p className="text-base-content/30 italic">No translation</p>
           )}
           <p className="text-xs text-base-content/40 mt-0.5">
             {s.source === 'lookup' ? 'Looked up' : 'Hovered'} {timeAgo(s.timestamp)}
@@ -179,7 +164,7 @@ function VocabRow({ entry, level, expanded, onToggle }: { entry: VocabEntry; lev
       {expanded && hasSightings && (
         <tr className="bg-base-200/30">
           <td colSpan={3} className="px-8 py-2">
-            <SightingsPanel sightings={entry.sightings!} word={entry.surfaceForm} />
+            <SightingsPanel sightings={entry.sightings!} />
           </td>
         </tr>
       )}
@@ -217,7 +202,7 @@ function VocabCard({ entry, level, expanded, onToggle }: { entry: VocabEntry; le
       </div>
       {expanded && hasSightings && (
         <div className="pl-5 pt-2">
-          <SightingsPanel sightings={entry.sightings!} word={entry.surfaceForm} />
+          <SightingsPanel sightings={entry.sightings!} />
         </div>
       )}
     </div>

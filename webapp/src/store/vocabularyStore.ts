@@ -90,7 +90,7 @@ interface VocabularyState {
   adjustLevel: (surfaceForm: string, language: string, direction: 'up' | 'down') => void;
   setLevel: (surfaceForm: string, language: string, targetLevel: 1 | 2 | 3 | 4 | 5) => void;
   recordExpressionEncounter: (expressionText: string, language: string, bookId: string) => void;
-  recordHover: (surfaceForm: string, language: string, context?: string) => void;
+  recordHover: (surfaceForm: string, language: string, context?: string, translation?: string) => void;
   recordCorrection: (surfaceForm: string, language: string) => void;
   getKnowledgeState: (surfaceForm: string, language: string) => KnowledgeState;
   getPageCoverage: (tokens: string[], language: string) => number;
@@ -488,7 +488,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     schedulePersist(get);
   },
 
-  recordHover: (surfaceForm, language, context) => {
+  recordHover: (surfaceForm, language, context, translation) => {
     const key = vocabKey(surfaceForm, language);
     const state = get();
 
@@ -504,6 +504,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
         timestamp: now,
         source: 'hover',
         ...(context && { context }),
+        ...(translation && { translation }),
       };
       const updated: VocabEntry = {
         ...existing,
