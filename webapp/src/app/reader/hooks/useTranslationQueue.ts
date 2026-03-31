@@ -330,6 +330,7 @@ export function useTranslationQueue(params: {
   bookId: string
   currentPage: number
   totalPages: number
+  enabled: boolean // false until initial cloud sync completes
   getPageState: (page: number) => PageTranslationState
   translatePage: (page: number, signal: AbortSignal) => Promise<void>
   alignPage: (page: number, signal: AbortSignal) => Promise<void>
@@ -387,10 +388,10 @@ export function useTranslationQueue(params: {
     }
   }, [params.bookId, params.totalPages])
 
-  // Debounced page change -> reprioritize
+  // Debounced page change -> reprioritize (only when enabled, i.e. sync complete)
   useEffect(() => {
     const queue = queueRef.current
-    if (!queue) return
+    if (!queue || !params.enabled) return
 
     const timer = setTimeout(() => {
       queue.reprioritize(params.currentPage)
@@ -399,7 +400,7 @@ export function useTranslationQueue(params: {
     }, 1000)
 
     return () => clearTimeout(timer)
-  }, [params.currentPage])
+  }, [params.currentPage, params.enabled])
 
   // Visibility change -> pause/resume
   useEffect(() => {

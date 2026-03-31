@@ -79,6 +79,9 @@ export default function Reader({ bookId }: ReaderProps) {
   const [contentStartPage, setContentStartPage] = useState(0);
 
 
+  // Whether initial cloud sync has finished (queue waits for this)
+  const [syncComplete, setSyncComplete] = useState(false);
+
   // Sync activity for download/upload progress indicator
   const [syncActivity, setSyncActivity] = useState<{
     phase: 'downloading' | 'uploading';
@@ -317,9 +320,42 @@ export default function Reader({ bookId }: ReaderProps) {
                 }
                 return next;
               });
+
+              // Recompute page states for pages affected by synced translations
+              setPageTranslationStates(prev => {
+                const next = new Map(prev);
+                for (const [idx] of updates) {
+                  // Find which page this paragraph belongs to
+                  for (let p = 0; p < calculatedPages.length; p++) {
+                    const range = getParagraphsForPage(calculatedPages, p);
+                    if (range && idx >= range.start && idx < range.end) {
+                      // Re-derive state for this page
+                      let allTranslated = true;
+                      let allAligned = true;
+                      let hasGaps = false;
+                      let allEnriched = true;
+                      for (let j = range.start; j < range.end; j++) {
+                        const t = updates.get(j) ?? cachedTranslations.get(j);
+                        if (!t) { allTranslated = false; allAligned = false; allEnriched = false; continue; }
+                        if (hasTranslationGaps(t)) { hasGaps = true; allTranslated = false; }
+                        if (!t.sentences.some(s => s.t4tAlignments !== null)) { allAligned = false; allEnriched = false; }
+                        if (!t.hasIdioms) allEnriched = false;
+                      }
+                      if (allTranslated && !hasGaps && allAligned && allEnriched) next.set(p, 'complete');
+                      else if (allTranslated && !hasGaps && allAligned) next.set(p, 'wordAligned');
+                      else if (allTranslated && !hasGaps) next.set(p, 'translated');
+                      break;
+                    }
+                  }
+                }
+                return next;
+              });
             }
           }).catch(err => console.error('Failed to download translations from storage:', err))
-            .finally(() => setSyncActivity(null));
+            .finally(() => {
+              setSyncActivity(null);
+              setSyncComplete(true);
+            });
         }
       } catch (error) {
         console.error('Failed to load book:', error);
@@ -479,6 +515,7 @@ export default function Reader({ bookId }: ReaderProps) {
     bookId,
     currentPage,
     totalPages: pages.length,
+    enabled: syncComplete,
     getPageState: (page) => pageTranslationStates.get(page) || 'untranslated',
     translatePage: translatePageForQueue,
     alignPage: alignPageForQueue,
