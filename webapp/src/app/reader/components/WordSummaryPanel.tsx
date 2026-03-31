@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo } from 'react';
-import { X } from 'lucide-react';
+import { X, MousePointerClick, ScanEye } from 'lucide-react';
 import { useVocabularyStore } from '@/store/vocabularyStore';
 import type { VocabEntry } from '@/types/vocabulary';
 
@@ -11,21 +11,26 @@ interface WordSummaryPanelProps {
 }
 
 function WordCard({ entry }: { entry: VocabEntry }) {
+  // Determine if this was a hover-only entry (no lookups this session)
+  const wasLookedUp = entry.lookupCount > 0 && entry.lastLookup != null;
+  const translation = entry.lastTranslation;
+
   return (
     <div className="py-2 border-b border-base-300 last:border-b-0">
-      <div className="flex items-baseline gap-2">
+      <div className="flex items-center gap-2">
         <span className="font-medium text-base-content">{entry.surfaceForm}</span>
-        {entry.lemma && entry.lemma !== entry.surfaceForm && (
-          <span className="text-xs text-base-content/50">({entry.lemma})</span>
+        {translation && (
+          <span className="text-sm text-base-content/60">{translation}</span>
         )}
-        {entry.type === 'expression' && (
-          <span className="badge badge-xs badge-outline">expr</span>
-        )}
+        <span className="ml-auto flex-shrink-0" title={wasLookedUp ? 'Looked up' : 'Hovered'}>
+          {wasLookedUp
+            ? <MousePointerClick className="w-3 h-3 text-base-content/30" />
+            : <ScanEye className="w-3 h-3 text-base-content/30" />
+          }
+        </span>
       </div>
-      {entry.lastContext && (
-        <p className="text-xs text-base-content/60 mt-1 line-clamp-2 italic">
-          {entry.lastContext}
-        </p>
+      {entry.type === 'expression' && (
+        <span className="badge badge-xs badge-outline mt-1">expr</span>
       )}
     </div>
   );
@@ -74,7 +79,7 @@ export default function WordSummaryPanel({ isOpen, onClose }: WordSummaryPanelPr
         <div className="px-4 py-2">
           {newWords.length === 0 ? (
             <p className="text-sm text-base-content/50 py-4 text-center">
-              Click any word while reading to look it up.
+              Click or hover on words while reading to track them here.
             </p>
           ) : (
             newWords.map((entry) => (

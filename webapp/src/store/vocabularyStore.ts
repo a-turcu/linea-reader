@@ -512,6 +512,8 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
         hoverCount: existing.hoverCount + 1,
         hoverTimestamps: trimTimestamps([now, ...existing.hoverTimestamps]),
         sightings: appendSighting(existing.sightings, hoverSighting),
+        // Store aligned translation if we don't already have a better one from a lookup
+        ...(!existing.lastTranslation && translation && { lastTranslation: translation.toLowerCase() }),
       };
       vocabMap.set(key, updated);
       dirtyEntries.add(key);
@@ -531,7 +533,11 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
       const hoverDedupSet = new Set(state.hoverDedupSet);
       hoverDedupSet.add(key);
 
-      set({ retentionCache, scaffoldingCache, hoverDedupSet, vocabVersion: state.vocabVersion + 1 });
+      // Track hovered words in session summary
+      const lookedUpThisSession = new Map(state.lookedUpThisSession);
+      lookedUpThisSession.set(key, updated);
+
+      set({ lookedUpThisSession, retentionCache, scaffoldingCache, hoverDedupSet, vocabVersion: state.vocabVersion + 1 });
       schedulePersist(get);
     }
   },
