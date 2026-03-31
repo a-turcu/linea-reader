@@ -68,7 +68,7 @@ function timeAgo(ts: number): string {
 
 function SightingsPanel({ sightings }: { sightings: VocabSighting[] }) {
   if (sightings.length === 0) {
-    return <p className="text-xs text-base-content/40 italic py-1">No translations recorded</p>;
+    return <p className="text-xs text-base-content/40 italic py-1">No translations recorded (v2)</p>;
   }
 
   return (
