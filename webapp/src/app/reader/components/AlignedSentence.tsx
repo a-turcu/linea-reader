@@ -1,15 +1,15 @@
 'use client';
 
-import React, { useMemo, useCallback } from 'react';
+import React, { useMemo } from 'react';
 import { useHoverStore } from '@/store/hoverStore';
 import { useDefinitionStore } from '@/store/definitionStore';
 import type { SentenceTranslation, AlignmentGroup } from '@/types/translation';
 import {
   extractPunctuation,
-  getHighlightIntensity,
   getHighlightClass,
   HighlightIntensity
 } from '@/lib/alignmentUtils';
+import { useHoverSignal } from '@/app/reader/hooks/useHoverSignal';
 
 interface AlignedSentenceProps {
   sentence: SentenceTranslation;
@@ -30,6 +30,7 @@ function AlignedSentence({
 }: AlignedSentenceProps) {
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
   const lookedUpWords = useDefinitionStore(s => s.lookedUpWords);
+  const { onMouseEnter: onHoverEnter, onMouseLeave: onHoverLeave, suppressHover } = useHoverSignal(sourceLang);
   const { original, t4t, srcTokens, t4tTokens, t4tAlignments } = sentence;
 
   // Extract punctuation from original texts to restore in display
@@ -81,62 +82,56 @@ function AlignedSentence({
     return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
   }, [t4tAlignments]);
 
-  // Get highlight intensity for a source word (gap-based confidence)
+  // Get highlight intensity for a source word
   const getSourceHighlightIntensity = (srcIdx: number): HighlightIntensity => {
-    // No highlight for words without alignment
-    if (!alignmentBySourceIdx.has(srcIdx)) {
-      return 'none';
-    }
+    if (!alignmentBySourceIdx.has(srcIdx)) return 'none';
 
-    // Direct hover on this word = always strong
+    // Direct hover on this word
     if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) {
-      return 'strong';
+      return 'highlight';
     }
 
-    // Check if another source word in the same group is hovered (idiom grouping)
+    // Another source word in the same group is hovered (idiom grouping)
     if (hoveredSource?.key === key) {
       const hoveredGroup = alignmentBySourceIdx.get(hoveredSource.wordIdx);
       if (hoveredGroup && hoveredGroup.sourceWords.includes(srcIdx)) {
-        return 'strong';
+        return 'highlight';
       }
     }
 
-    // Check if a target word in the same alignment group is hovered
+    // A target word in the same alignment group is hovered
     if (hoveredTarget?.key === key) {
       const hoveredTargetGroup = alignmentByTargetIdx.get(hoveredTarget.wordIdx);
       if (hoveredTargetGroup && hoveredTargetGroup.sourceWords.includes(srcIdx)) {
-        // Get info for this source->hovered target pair
-        const pairKey = `${srcIdx}-${hoveredTarget.wordIdx}`;
-        const info = hoveredTargetGroup.pairInfo?.get(pairKey);
-        // Default to confident for backward compat or missing data
-        return getHighlightIntensity(info?.confident ?? true);
+        return 'highlight';
       }
     }
 
     return 'none';
   };
 
-  // Get highlight intensity for a target word (gap-based confidence)
+  // Get highlight intensity for a target word
   const getTargetHighlightIntensity = (tgtIdx: number): HighlightIntensity => {
-    // No highlight for words without alignment
-    if (!alignmentByTargetIdx.has(tgtIdx)) {
-      return 'none';
-    }
+    if (!alignmentByTargetIdx.has(tgtIdx)) return 'none';
 
-    // Direct hover on this word = always strong
+    // Direct hover on this word
     if (hoveredTarget?.key === key && hoveredTarget.wordIdx === tgtIdx) {
-      return 'strong';
+      return 'highlight';
     }
 
-    // Check if a source word that aligns to this target is hovered
+    // Another target word in the same group is hovered
+    if (hoveredTarget?.key === key) {
+      const hoveredGroup = alignmentByTargetIdx.get(hoveredTarget.wordIdx);
+      if (hoveredGroup && hoveredGroup.targetWords.includes(tgtIdx)) {
+        return 'highlight';
+      }
+    }
+
+    // A source word that aligns to this target is hovered
     if (hoveredSource?.key === key) {
       const group = alignmentBySourceIdx.get(hoveredSource.wordIdx);
       if (group && group.targetWords.includes(tgtIdx)) {
-        // Get info for hovered source -> this target pair
-        const pairKey = `${hoveredSource.wordIdx}-${tgtIdx}`;
-        const info = group.pairInfo?.get(pairKey);
-        // Default to confident for backward compat or missing data
-        return getHighlightIntensity(info?.confident ?? true);
+        return 'highlight';
       }
     }
 
@@ -176,21 +171,27 @@ function AlignedSentence({
           const intensity = getSourceHighlightIntensity(idx);
           const highlightClass = getHighlightClass(intensity);
           const hasAlignment = alignmentBySourceIdx.has(idx);
-          // Grey hover for words with no alignment, normal hover for aligned words
           const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-base-content/10 rounded-sm';
-          const isLookedUp = lookedUpWords.some(
-            l => l.paragraphIdx === paragraphIdx && l.sentenceIdx === sentenceIdx && l.tokenIndices.includes(idx)
-          );
-          const lookedUpClass = isLookedUp ? 'underline decoration-dotted decoration-2 decoration-primary underline-offset-4' : '';
           return (
             <span key={idx}>
               {punctBefore}
               <span
-                className={`cursor-pointer ${lookedUpClass} ${highlightClass || hoverClass}`}
-                onMouseEnter={() => setSourceHover(paragraphIdx, sentenceIdx, idx)}
-                onMouseLeave={() => setSourceHover(paragraphIdx, sentenceIdx, null)}
+                className={`cursor-pointer ${highlightClass || hoverClass}`}
+                onMouseEnter={() => {
+                  setSourceHover(paragraphIdx, sentenceIdx, idx);
+                  const group = alignmentBySourceIdx.get(idx);
+                  const alignedTranslation = group
+                    ? group.targetWords.map(i => t4tTokens[i]).join(' ')
+                    : undefined;
+                  onHoverEnter(token, original, alignedTranslation);
+                }}
+                onMouseLeave={() => {
+                  setSourceHover(paragraphIdx, sentenceIdx, null);
+                  onHoverLeave();
+                }}
                 onClick={() => {
                   if (!sourceLang) return;
+                  suppressHover();
                   const group = alignmentBySourceIdx.get(idx);
 
                   const sourceText = group?.isIdiom
@@ -260,7 +261,6 @@ function AlignedSentence({
         const intensity = getTargetHighlightIntensity(idx);
         const highlightClass = getHighlightClass(intensity);
         const hasAlignment = alignmentByTargetIdx.has(idx);
-        // Grey hover for words with no alignment, normal hover for aligned words
         const hoverClass = hasAlignment ? 'hover:bg-base-300/30' : 'hover:bg-base-content/10 rounded-sm';
         return (
           <span key={idx}>

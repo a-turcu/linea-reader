@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { Definition, DefineRequest } from '@/types/definition';
 import { fetchDefinition } from '@/services/definitionService';
+import { useVocabularyStore } from './vocabularyStore';
 
 export interface WordLocation {
   paragraphIdx: number;
@@ -60,15 +61,41 @@ export const useDefinitionStore = create<DefinitionState>()((set, get) => ({
       .then(definition => {
         if (get().currentSourceText === sourceText) {
           set({ definition, isLoading: false });
+
+          // Record vocabulary lookup with translation/meaning
+          const lemma = definition.type === 'word' ? definition.lemma : definition.canonicalForm;
+          const translation = definition.type === 'word' ? definition.translation : definition.meaning;
+          const vocabStore = useVocabularyStore.getState();
+          vocabStore.recordLookup(
+            request.sourceText,
+            request.sourceLang,
+            lemma ?? undefined,
+            request.sentenceContext,
+            undefined,
+            translation ?? undefined,
+          );
+
+          // Fire correction if this word was above scaffolding threshold
+          const vocabKey = `${request.sourceText.toLowerCase()}_${request.sourceLang}`;
+          if (vocabStore.scaffoldingCache.get(vocabKey) === true) {
+            vocabStore.recordCorrection(request.sourceText, request.sourceLang);
+          }
         }
       })
       .catch(err => {
         if (err instanceof Error && err.name === 'AbortError') return;
         if (get().currentSourceText === sourceText) {
-          const is429 = err instanceof Error && err.message.includes('(429)');
-          const errorMsg = is429
-            ? 'Please wait a moment before trying again.'
-            : (err instanceof Error ? err.message : 'Failed to load definition');
+          const msg = err instanceof Error ? err.message : '';
+          let errorMsg: string;
+          if (msg.includes('(429)')) {
+            errorMsg = 'Too many requests — please wait a moment.';
+          } else if (msg.includes('(502)') || msg.includes('(503)')) {
+            errorMsg = 'The definition service is temporarily unavailable.';
+          } else if (msg.includes('(401)')) {
+            errorMsg = 'Please sign in to look up definitions.';
+          } else {
+            errorMsg = 'Couldn\'t load the definition. Try again in a moment.';
+          }
           set({ error: errorMsg, isLoading: false, definition: null });
         }
       });

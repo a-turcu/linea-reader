@@ -16,22 +16,10 @@ export default function Logo({
   height?: number;
   className?: string;
 }) {
-  if (variant === 'icon') {
-    return (
-      <Image
-        src="/branding/icon_no_bg.svg"
-        alt="linea"
-        height={height}
-        width={height}
-        className={className}
-        priority
-      />
-    );
-  }
-
   const sources = {
-    full: { light: '/branding/full_black.svg', dark: '/branding/full_white.svg', ratio: 412 / 173 },
-    wordmark: { light: '/branding/wordmark_black_no_bg.svg', dark: '/branding/wordmark_white_no_bg.svg', ratio: 248 / 75 },
+    full: { light: '/branding/full_white.svg', dark: '/branding/full_black.svg', ratio: 343 / 188 },
+    wordmark: { light: '/branding/wordmark_white.svg', dark: '/branding/wordmark_black.svg', ratio: 343 / 170 },
+    icon: { light: '/branding/icon_white.svg', dark: '/branding/icon_black.svg', ratio: 648 / 652 },
   };
 
   const { light, dark, ratio } = sources[variant];

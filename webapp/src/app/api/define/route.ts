@@ -95,11 +95,15 @@ export async function POST(request: NextRequest) {
 
     // Unaligned word — no cache, use dedicated prompt
     if (!alignedText) {
+      const lemma = await lemmatize(sourceText, sourceLang);
       const result = await defineUnalignedWord(apiKey, sourceText, sourceLang, sentenceContext, sentenceTranslation);
 
       logUsage(user.id, 'define', result.usage, user.email).catch(err =>
         console.error('Failed to log usage:', err)
       );
+
+      // Set lemma from dictionary
+      result.definition.lemma = lemma;
 
       return NextResponse.json(result.definition);
     }
@@ -110,6 +114,8 @@ export async function POST(request: NextRequest) {
     const cached = await getCachedDefinition(lemma, alignedText, sourceLang);
     if (cached) {
       console.log(`Definition cache hit: "${sourceText}" → lemma "${lemma}"`);
+      // Ensure dictionary lemma is on cached response
+      cached.lemma = lemma;
       return NextResponse.json(cached);
     }
 
@@ -120,10 +126,12 @@ export async function POST(request: NextRequest) {
       console.error('Failed to log usage:', err)
     );
 
+    // Set lemma from dictionary (LLM no longer provides it)
+    result.definition.lemma = lemma;
+
     // Cache if no note (note indicates unusual alignment, not universally cacheable)
     if (result.definition.note === null) {
-      const cacheLemma = result.definition.lemma?.toLowerCase() ?? lemma;
-      cacheDefinition(cacheLemma, alignedText, sourceLang, result.definition).catch(err =>
+      cacheDefinition(lemma, alignedText, sourceLang, result.definition).catch(err =>
         console.error('Failed to cache definition:', err)
       );
     }

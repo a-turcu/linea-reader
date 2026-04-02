@@ -3,7 +3,7 @@
 interface TranslationProgressProps {
   activity: {
     pageIndex: number;
-    phase: 'translating' | 'aligning';
+    phase: 'translating' | 'aligning' | 'enriching';
   } | null;
   syncActivity?: {
     phase: 'downloading' | 'uploading';
@@ -16,7 +16,9 @@ export default function TranslationProgress({ activity, syncActivity, background
   const text = activity
     ? (activity.phase === 'translating'
         ? `Translating page ${activity.pageIndex + 1}`
-        : `Aligning page ${activity.pageIndex + 1}`)
+        : activity.phase === 'aligning'
+          ? `Aligning page ${activity.pageIndex + 1}`
+          : `Detecting expressions on page ${activity.pageIndex + 1}`)
     : syncActivity
       ? (syncActivity.phase === 'downloading'
           ? `Syncing translations${syncActivity.detail ? ` — ${syncActivity.detail}` : ''}...`

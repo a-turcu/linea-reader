@@ -3,43 +3,68 @@
   themes: light --default, dark --prefersdark;
 }
 
-/* Custom soft-dark theme — overrides DaisyUI dark defaults */
+/* Linea light theme — warm literary palette */
+@plugin "daisyui/theme" {
+  name: "light";
+  color-scheme: light;
+
+  --color-base-100: #F5F1EB;
+  --color-base-200: #EDE8E0;
+  --color-base-300: #D6D0C8;
+  --color-base-content: #1C1917;
+  --color-primary: #C4611F;
+  --color-primary-content: #FFFFFF;
+  --color-secondary: #6B6560;
+  --color-secondary-content: #F5F1EB;
+  --color-accent: #A89E96;
+  --color-accent-content: #1C1917;
+  --color-neutral: #1C1917;
+  --color-neutral-content: #EDE8E0;
+  --color-info: #7A8B6B;
+  --color-info-content: #FFFFFF;
+  --color-success: #6B8B5E;
+  --color-success-content: #FFFFFF;
+  --color-warning: #C49A1F;
+  --color-warning-content: #1C1917;
+  --color-error: #B84233;
+  --color-error-content: #FFFFFF;
+}
+
+/* Linea dark theme — warm near-black */
 @plugin "daisyui/theme" {
   name: "dark";
   color-scheme: dark;
 
-  --color-base-100: oklch(20% 0.02 260);
-  --color-base-200: oklch(17% 0.02 260);
-  --color-base-300: oklch(24% 0.02 260);
-  --color-base-content: oklch(90% 0.01 260);
-  --color-primary: oklch(65% 0.22 270);
-  --color-primary-content: oklch(98% 0.01 270);
-  --color-secondary: oklch(60% 0.18 300);
-  --color-secondary-content: oklch(98% 0.01 300);
-  --color-accent: oklch(65% 0.2 180);
-  --color-accent-content: oklch(98% 0.01 180);
-  --color-neutral: oklch(35% 0.02 260);
-  --color-neutral-content: oklch(90% 0.01 260);
-  --color-info: oklch(70% 0.18 230);
-  --color-info-content: oklch(98% 0.01 230);
-  --color-success: oklch(65% 0.2 150);
-  --color-success-content: oklch(98% 0.01 150);
-  --color-warning: oklch(80% 0.18 85);
-  --color-warning-content: oklch(20% 0.05 85);
-  --color-error: oklch(65% 0.25 25);
-  --color-error-content: oklch(98% 0.01 25);
+  --color-base-100: #151311;
+  --color-base-200: #1E1B18;
+  --color-base-300: #2E2A26;
+  --color-base-content: #EDE8E0;
+  --color-primary: #D4722A;
+  --color-primary-content: #FFFFFF;
+  --color-secondary: #7A7068;
+  --color-secondary-content: #151311;
+  --color-accent: #5C5550;
+  --color-accent-content: #EDE8E0;
+  --color-neutral: #2E2A26;
+  --color-neutral-content: #EDE8E0;
+  --color-info: #8A9B7B;
+  --color-info-content: #FFFFFF;
+  --color-success: #7B9B6E;
+  --color-success-content: #FFFFFF;
+  --color-warning: #D4AA2F;
+  --color-warning-content: #1C1917;
+  --color-error: #C85243;
+  --color-error-content: #FFFFFF;
 }
 
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-sora: var(--font-sora);
   --font-literata: var(--font-literata);
-  --font-inter: var(--font-inter);
 }
 
 body {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
   background-color: var(--color-base-100);
   color: var(--color-base-content);
 }
@@ -92,4 +117,3 @@ body {
     transform: none !important;
   }
 }
-

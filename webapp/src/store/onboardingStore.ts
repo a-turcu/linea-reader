@@ -1,46 +1,31 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
-import { updateUserPreference } from '@/lib/db/actions';
 
 interface OnboardingState {
-  readerTutorialSeen: boolean;
   readerTutorialRunning: boolean;
-
-  setReaderTutorialSeen: () => void;
   startReaderTutorial: () => void;
   stopReaderTutorial: () => void;
-  resetOnboarding: () => void;
-  hydrateFromServer: (prefs: { readerTutorialSeen: boolean }) => void;
+  // Scaffolding toast: "Translations fade as you learn"
+  scaffoldingToastDismissedForever: boolean;
+  scaffoldingToastShownThisSession: boolean;
+  dismissScaffoldingToast: () => void;
+  dismissScaffoldingToastForever: () => void;
 }
 
-export const useOnboardingStore = create<OnboardingState>()(
-  persist(
-    (set) => ({
-      readerTutorialSeen: false,
-      readerTutorialRunning: false,
+const SCAFFOLDING_TOAST_KEY = 'linea-scaffolding-toast-dismissed';
 
-      setReaderTutorialSeen: () => {
-        set({ readerTutorialSeen: true });
-        updateUserPreference('readerTutorialSeen', true).catch(console.error);
-      },
-      startReaderTutorial: () => set({ readerTutorialRunning: true }),
-      stopReaderTutorial: () => {
-        set({ readerTutorialRunning: false, readerTutorialSeen: true });
-        updateUserPreference('readerTutorialSeen', true).catch(console.error);
-      },
-      resetOnboarding: () => {
-        set({ readerTutorialSeen: false, readerTutorialRunning: false });
-        updateUserPreference('readerTutorialSeen', false).catch(console.error);
-      },
-      hydrateFromServer: (prefs) => set({
-        readerTutorialSeen: prefs.readerTutorialSeen,
-      }),
-    }),
-    {
-      name: 'onboarding-storage',
-      partialize: (state) => ({
-        readerTutorialSeen: state.readerTutorialSeen,
-      }),
+export const useOnboardingStore = create<OnboardingState>()((set) => ({
+  readerTutorialRunning: false,
+  startReaderTutorial: () => set({ readerTutorialRunning: true }),
+  stopReaderTutorial: () => set({ readerTutorialRunning: false }),
+  scaffoldingToastDismissedForever: typeof window !== 'undefined'
+    ? localStorage.getItem(SCAFFOLDING_TOAST_KEY) === 'true'
+    : false,
+  scaffoldingToastShownThisSession: false,
+  dismissScaffoldingToast: () => set({ scaffoldingToastShownThisSession: true }),
+  dismissScaffoldingToastForever: () => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(SCAFFOLDING_TOAST_KEY, 'true');
     }
-  )
-);
+    set({ scaffoldingToastDismissedForever: true, scaffoldingToastShownThisSession: true });
+  },
+}));

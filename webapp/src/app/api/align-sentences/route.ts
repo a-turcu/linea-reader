@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { detectIdiomsBatch } from '@/lib/translation/detectIdioms';
+import { convertSimAlignToGroups, mergeIdiomGroups } from '@/lib/alignmentUtils';
 import type {
   AlignSentencesRequest,
   AlignSentencesResponse,
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { sentences, source_lang, book_title, page_number } = body;
+  const { sentences, source_lang, book_title, page_number, skip_idioms } = body;
 
   if (!sentences || !Array.isArray(sentences) || sentences.length === 0) {
     return NextResponse.json(
@@ -98,7 +99,7 @@ export async function POST(request: NextRequest) {
   }
 
   const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
+  if (!apiKey && !skip_idioms) {
     return NextResponse.json(
       { error: 'GROQ_API_KEY not configured' },
       { status: 503 }
@@ -111,23 +112,40 @@ export async function POST(request: NextRequest) {
     // SimAlign alignment via Hetzner server (with retry)
     const alignPromise = fetchAlignments(sentences, source_lang, book_title, page_number);
 
-    // LLM idiom detection (still via Groq)
-    const idiomPromise = detectIdiomsBatch(apiKey, sentences.map(s => ({
-      srcTokens: s.src_tokens,
-      sourceLang: source_lang,
-      translation: s.translation,
-    })));
+    // LLM idiom detection (skip if skip_idioms flag is set for Phase 1 align-only)
+    const idiomPromise = skip_idioms
+      ? Promise.resolve(sentences.map(() => [] as { indices: number[] }[]))
+      : detectIdiomsBatch(apiKey!, sentences.map(s => ({
+          srcTokens: s.src_tokens,
+          sourceLang: source_lang,
+          translation: s.translation,
+        })));
 
     const [alignData, idiomResults] = await Promise.all([alignPromise, idiomPromise]);
 
     const totalMs = performance.now() - startTime;
 
     const response: AlignSentencesResponse = {
-      alignments: sentences.map((s, i) => ({
-        original: s.original,
-        t4t_alignments: alignData?.alignments[i]?.t4t_alignments ?? { fwd: [], primary: [], graded: [] },
-        idioms: idiomResults[i],
-      })),
+      alignments: sentences.map((s, i) => {
+        const rawAlignment = alignData?.alignments[i]?.t4t_alignments ?? { fwd: [], primary: [], graded: [] };
+        let groups = convertSimAlignToGroups(rawAlignment, s.src_tokens, s.tgt_tokens);
+        const idioms = idiomResults[i] ?? [];
+        if (idioms.length > 0) {
+          groups = mergeIdiomGroups(groups, idioms);
+        }
+        const serializedGroups = groups.map(g => {
+          if (!g) return null;
+          return {
+            ...g,
+            pairInfo: g.pairInfo ? Object.fromEntries(g.pairInfo) : undefined,
+          };
+        });
+        return {
+          original: s.original,
+          alignment_groups: serializedGroups,
+          idioms: skip_idioms ? undefined : idiomResults[i],
+        };
+      }),
       timing: {
         llm_ms: 0,
         alignment_ms: alignData?.timing?.alignment_ms ?? 0,

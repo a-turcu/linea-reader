@@ -5,41 +5,31 @@
 
 import { AlignmentGroup, RawAlignment, GradedPair, AlignmentPairInfo } from '@/types/translation';
 
-export type HighlightIntensity = 'strong' | 'weak' | 'none';
+export type HighlightIntensity = 'highlight' | 'none';
 
 /**
- * Get highlight intensity from gap-based confidence.
- * - confident (large gap) → strong highlight
- * - uncertain (small gap) → weak highlight (warns learner this might be wrong)
+ * Get highlight intensity — unified, no confidence split.
  */
-export function getHighlightIntensity(isConfident: boolean): HighlightIntensity {
-  return isConfident ? 'strong' : 'weak';
+export function getHighlightIntensity(_isConfident: boolean): HighlightIntensity {
+  return 'highlight';
 }
 
 /**
- * Get Tailwind CSS classes for highlight intensity (background-based)
+ * Get CSS classes for alignment highlight (sienna accent from DESIGN.md)
  */
 export function getHighlightClass(intensity: HighlightIntensity): string {
-  switch (intensity) {
-    case 'strong':
-      return 'bg-purple-400/40 rounded-sm';
-    case 'weak':
-      return 'bg-yellow-300/40 rounded-sm';
-    default:
-      return '';
+  if (intensity === 'highlight') {
+    return 'bg-primary/20 rounded-sm';
   }
+  return '';
 }
 
 /**
  * Convert raw SimAlign alignments to alignment groups for rendering.
  *
- * Each source word gets its OWN alignment group with its direct targets.
- * NO Union-Find grouping - this prevents cascade highlighting where
- * hovering one word highlights an entire sentence.
- *
- * Graded alignment info uses gap-based confidence:
- * - confident=true (gap >= 0.05) → strong highlight (purple)
- * - confident=false (gap < 0.05) → weak highlight (yellow, warns learner)
+ * Source words that share any target word are merged into a single group
+ * via Union-Find, so hovering any word in the group highlights the whole
+ * mapping (e.g. "aan het" → "is" highlights both source words together).
  */
 export function convertSimAlignToGroups(
   simalignResult: RawAlignment,
@@ -48,8 +38,8 @@ export function convertSimAlignToGroups(
 ): AlignmentGroup[] {
   const { fwd = [], primary = [], graded = [] } = simalignResult;
 
-  // Single highlight color for all alignment groups
-  const highlightColor = 'rgba(139, 107, 183, 0.3)'; // Purple highlight
+  // Single highlight color for all alignment groups (sienna accent)
+  const highlightColor = 'rgba(196, 97, 31, 0.2)';
 
   // Build graded info map for fast lookup: "srcIdx-tgtIdx" -> {score, gap, confident}
   const gradedInfo = new Map<string, AlignmentPairInfo>();
@@ -82,32 +72,83 @@ export function convertSimAlignToGroups(
     }
   }
 
-  // Create one alignment group per source word (NO merging)
+  // Build reverse map: target -> source words that align to it
+  const targetToSources = new Map<number, number[]>();
+  for (const [srcIdx, targets] of sourceToTargets.entries()) {
+    for (const tgtIdx of targets) {
+      if (!targetToSources.has(tgtIdx)) {
+        targetToSources.set(tgtIdx, []);
+      }
+      targetToSources.get(tgtIdx)!.push(srcIdx);
+    }
+  }
+
+  // Union-Find to merge source words that share any target word
+  const parent = new Map<number, number>();
+  const find = (x: number): number => {
+    if (!parent.has(x)) parent.set(x, x);
+    if (parent.get(x) !== x) parent.set(x, find(parent.get(x)!));
+    return parent.get(x)!;
+  };
+  const union = (a: number, b: number) => {
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) parent.set(ra, rb);
+  };
+
+  // Initialize all source indices
+  for (const srcIdx of sourceToTargets.keys()) {
+    parent.set(srcIdx, srcIdx);
+  }
+
+  // Merge source words that share a target word
+  for (const sources of targetToSources.values()) {
+    for (let i = 1; i < sources.length; i++) {
+      union(sources[0], sources[i]);
+    }
+  }
+
+  // Group source words by their root
+  const componentMap = new Map<number, number[]>();
+  for (const srcIdx of sourceToTargets.keys()) {
+    const root = find(srcIdx);
+    if (!componentMap.has(root)) componentMap.set(root, []);
+    componentMap.get(root)!.push(srcIdx);
+  }
+
+  // Create one alignment group per connected component
   const groups: AlignmentGroup[] = [];
   let groupId = 0;
 
-  for (const [srcIdx, targets] of sourceToTargets.entries()) {
-    const allTargets = new Set(targets);
+  for (const srcIndices of componentMap.values()) {
+    const sortedSrcIndices = srcIndices.sort((a, b) => a - b);
 
-    // Build pairInfo map for this source word
+    // Collect all target words and pairInfo for this component
+    const allTargets = new Set<number>();
     const pairInfo = new Map<string, AlignmentPairInfo>();
-    for (const tgtIdx of allTargets) {
-      const key = `${srcIdx}-${tgtIdx}`;
-      const info = gradedInfo.get(key);
-      if (info !== undefined) {
-        pairInfo.set(key, info);
+
+    for (const srcIdx of sortedSrcIndices) {
+      for (const tgtIdx of sourceToTargets.get(srcIdx)!) {
+        allTargets.add(tgtIdx);
+        const pairKey = `${srcIdx}-${tgtIdx}`;
+        const info = gradedInfo.get(pairKey);
+        if (info !== undefined) {
+          pairInfo.set(pairKey, info);
+        }
       }
     }
 
     const group: AlignmentGroup = {
-      sourceWords: [srcIdx],  // Only this source word
+      sourceWords: sortedSrcIndices,
       targetWords: Array.from(allTargets).sort((a, b) => a - b),
       groupId: groupId++,
       color: highlightColor,
       pairInfo
     };
 
-    groups[srcIdx] = group;
+    // Store at every source index in this component (same reference)
+    for (const srcIdx of sortedSrcIndices) {
+      groups[srcIdx] = group;
+    }
   }
 
   return groups;

@@ -8,24 +8,26 @@ import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService, clearAllLocalData, ensureLocalDataBelongsToUser } from '@/lib/db';
 import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
-import { translatePage, alignTranslations, warmupServer, waitForServer, detectContentStart } from '@/services/translationService';
+import { translatePage, alignTranslations, warmupServer, waitForServer } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent } from '@/lib/analytics';
-import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, deleteBookStorageData, dismissDefaultBookByBookId, ensureBooksSynced, updateBookContentStartIndex, getUserPreferences } from '@/lib/db/actions';
-import { useOnboardingStore } from '@/store/onboardingStore';
+import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, deleteBookStorageData, dismissDefaultBookByBookId, ensureBooksSynced } from '@/lib/db/actions';
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph, TOCItem } from '@/types/book';
 import Logo from '@/components/Logo';
+import LibraryGreeting from './components/LibraryGreeting';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
 import DeleteConfirmDialog from './components/DeleteConfirmDialog';
 import DuplicateBookDialog from './components/DuplicateBookDialog';
 import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
-import LibraryGreeting from './components/LibraryGreeting';
 import BookZoomTransition from '@/components/BookZoomTransition';
+import VocabularyContent from '@/app/vocabulary/VocabularyContent';
+
+type ActiveTab = 'library' | 'vocabulary';
 
 function ThemeToggle() {
   const { theme, setTheme } = useSettingsStore();
@@ -49,20 +51,21 @@ function LibraryContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
-  const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean } | null>(null);
+  const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean; isDev: boolean } | null>(null);
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
-  const [languageFilter, setLanguageFilter] = useState<string>('all');
   const [filterAnimKey, setFilterAnimKey] = useState(0);
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const langDropdownRef = useRef<HTMLDivElement>(null);
-  const isSyncingRef = useRef(false);
+  const { sourceLanguage, setSourceLanguage } = useSettingsStore();
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const isSyncingRef = useRef(false);
 
   const searchParams = useSearchParams();
   const [animateEntrance, setAnimateEntrance] = useState(false);
   const [zoomingBook, setZoomingBook] = useState<{ book: Book; rect: DOMRect; coverUrl?: string } | null>(null);
+  const [activeTab, setActiveTab] = useState<ActiveTab>('library');
 
   // Close language dropdown on click outside
   useEffect(() => {
@@ -106,7 +109,7 @@ function LibraryContent() {
         if (isSyncingRef.current) return;
         isSyncingRef.current = true;
 
-        // Phase 1: Push local books to server (ensure-synced)
+        // Push local books to server, seed defaults, then fetch authoritative list
         setSyncStatus('Syncing library...');
         const localBooksForSync = localBooks.map(b => ({
           id: b.id,
@@ -117,98 +120,68 @@ function LibraryContent() {
           hash: b.hash,
           format: b.format ?? 'txt',
           paragraphCount: b.paragraphCount,
-          contentStartIndex: b.contentStartIndex,
           lastPage: b.lastPage,
         }));
 
-        const [, serverBooks,, serverPrefs] = await Promise.all([
+        await Promise.all([
           ensureBooksSynced(localBooksForSync),
-          getUserBooks(),
           seedDefaultBooksForUser(),
-          getUserPreferences(),
         ]);
+        const serverBooks = await getUserBooks();
 
-        // Hydrate onboarding state from server
-        if (serverPrefs) {
-          useOnboardingStore.getState().hydrateFromServer(serverPrefs);
-        }
-
-        // Phase 2: Merge server metadata into existing local books
+        // Server is source of truth — rebuild local library to match
         const localById = new Map(localBooks.map(b => [b.id, b]));
         const localByHash = new Map(localBooks.filter(b => b.hash).map(b => [b.hash!, b]));
+        const serverBookIds = new Set<string>();
+
+        const reconciledBooks: Book[] = [];
 
         for (const sb of serverBooks) {
+          // Skip invalid entries (no hash = no content available)
+          if (!sb.hash || !sb.paragraphCount) {
+            removeUserBook(sb.bookId, sb.hash ?? undefined).catch(() => {});
+            continue;
+          }
+
+          serverBookIds.add(sb.bookId);
+          if (sb.hash) serverBookIds.add(sb.hash);
+
           const localBook = localById.get(sb.bookId) || (sb.hash ? localByHash.get(sb.hash) : undefined);
-          if (!localBook) continue;
+          const estimatedPages = Math.max(1, Math.ceil((localBook?.paragraphCount || sb.paragraphCount || 0) / 12));
 
-          const updates: Partial<Book> = {};
+          // Merge: server metadata wins, but keep local content-related fields
+          const book: Book = {
+            id: sb.bookId,
+            title: sb.title ?? localBook?.title ?? 'Untitled',
+            author: sb.author ?? localBook?.author ?? undefined,
+            sourceLanguage: sb.language ?? localBook?.sourceLanguage ?? 'nl',
+            targetLanguage: sb.targetLanguage ?? localBook?.targetLanguage ?? 'en',
+            createdAt: localBook?.createdAt ?? Date.now(),
+            updatedAt: Date.now(),
+            paragraphCount: localBook?.paragraphCount ?? sb.paragraphCount ?? 0,
+            lastPage: Math.max(sb.lastPage ?? 0, localBook?.lastPage ?? 0),
+            progress: 0,
+            format: (sb.format as 'epub' | 'txt') ?? localBook?.format ?? 'txt',
+            coverImageUrl: sb.coverUrl ?? localBook?.coverImageUrl ?? undefined,
+            hash: sb.hash ?? localBook?.hash ?? undefined,
+          };
+          book.progress = estimatedPages > 1 ? Math.min((book.lastPage ?? 0) / (estimatedPages - 1), 1) : 0;
 
-          // Take higher lastPage (user may have progressed on another device)
-          if ((sb.lastPage ?? 0) > (localBook.lastPage ?? 0)) {
-            updates.lastPage = sb.lastPage ?? 0;
-            const estimatedPages = Math.max(1, Math.ceil((localBook.paragraphCount || sb.paragraphCount || 0) / 12));
-            updates.progress = estimatedPages > 1 ? Math.min(updates.lastPage / (estimatedPages - 1), 1) : 0;
-          }
+          await storageService.saveBook(book);
+          reconciledBooks.push(book);
+        }
 
-          // Prefer non-null contentStartIndex
-          if (sb.contentStartIndex != null && localBook.contentStartIndex == null) {
-            updates.contentStartIndex = sb.contentStartIndex;
-          }
-
-          // Take server coverUrl if local is missing
-          if (sb.coverUrl && !localBook.coverImageUrl) {
-            updates.coverImageUrl = sb.coverUrl;
-          }
-
-          if (Object.keys(updates).length > 0) {
-            const merged = { ...localBook, ...updates, updatedAt: Date.now() };
-            await storageService.saveBook(merged);
-            updateBook(localBook.id, updates);
+        // Remove local books not on the server
+        for (const local of localBooks) {
+          if (!serverBookIds.has(local.id) && (!local.hash || !serverBookIds.has(local.hash))) {
+            await storageService.deleteBook(local.id).catch(() => {});
           }
         }
 
-        // Phase 3: Add server books missing locally (content downloaded lazily on open)
-        const localIds = new Set(localBooks.map(b => b.id));
-        const localHashes = new Set(localBooks.map(b => b.hash).filter(Boolean));
-        const missingBooks = serverBooks.filter(sb =>
-          !localIds.has(sb.bookId) && (!sb.hash || !localHashes.has(sb.hash))
-        );
+        // Replace entire library state with reconciled list
+        setBooks(reconciledBooks);
 
-        for (const sb of missingBooks) {
-          try {
-            if (!sb.hash) {
-              await removeUserBook(sb.bookId, sb.hash ?? undefined).catch(() => {});
-              continue;
-            }
 
-            // Estimate progress without downloading content
-            const estimatedTotalPages = Math.max(1, Math.ceil((sb.paragraphCount ?? 0) / 12));
-            const book: Book = {
-              id: sb.bookId,
-              title: sb.title ?? 'Untitled',
-              author: sb.author ?? undefined,
-              sourceLanguage: sb.language ?? 'nl',
-              targetLanguage: sb.targetLanguage ?? 'en',
-              createdAt: Date.now(),
-              updatedAt: Date.now(),
-              paragraphCount: sb.paragraphCount ?? 0,
-              lastPage: sb.lastPage ?? 0,
-              progress: estimatedTotalPages > 1 ? Math.min((sb.lastPage ?? 0) / (estimatedTotalPages - 1), 1) : 0,
-              format: (sb.format as 'epub' | 'txt') ?? 'txt',
-              coverImageUrl: sb.coverUrl ?? undefined,
-              hash: sb.hash ?? undefined,
-              contentStartIndex: sb.contentStartIndex ?? undefined,
-              translationHidden: sb.translationHidden ?? undefined,
-            };
-
-            await storageService.saveBook(book);
-            addBook(book);
-          } catch (err) {
-            console.error(`Failed to sync book ${sb.bookId}:`, err);
-          }
-        }
-
-        setSyncStatus(null);
       } catch (error) {
         console.error('Failed to load books:', error);
         // Fallback: show whatever local books we have
@@ -219,7 +192,7 @@ function LibraryContent() {
           // Nothing we can do
         }
       } finally {
-        setSyncStatus(null);
+
         setIsLoading(false);
       }
     }
@@ -253,13 +226,10 @@ function LibraryContent() {
 
           const paragraphs = content.paragraphs;
           const pages = calculatePages(paragraphs);
-          const contentStartPage = book.contentStartIndex
-            ? Math.max(0, pages.findIndex(p => p.endParagraphIdx > book.contentStartIndex!))
-            : 0;
 
           // Find first page without translations to resume from
-          let resumeFromPage = contentStartPage;
-          for (let i = contentStartPage; i < Math.min(contentStartPage + INITIAL_PAGES_TO_TRANSLATE, pages.length); i++) {
+          let resumeFromPage = 0;
+          for (let i = 0; i < Math.min(INITIAL_PAGES_TO_TRANSLATE, pages.length); i++) {
             const range = getParagraphsForPage(pages, i);
             if (!range) continue;
             const firstParaIndex = paragraphs[range.start]?.index;
@@ -269,7 +239,7 @@ function LibraryContent() {
             resumeFromPage = i + 1;
           }
 
-          const endPage = Math.min(contentStartPage + INITIAL_PAGES_TO_TRANSLATE, pages.length);
+          const endPage = Math.min(INITIAL_PAGES_TO_TRANSLATE, pages.length);
           if (resumeFromPage >= endPage) {
             // All pages already translated — just clear the flag
             book.processing = false;
@@ -327,28 +297,17 @@ function LibraryContent() {
     try {
       await storageService.deleteBook(book.id);
       removeBook(book.id);
-      // Sync deletion to server
-      try {
-        await removeUserBook(book.id, book.hash);
-      } catch (err) {
-        console.error('Failed to sync deletion to server:', err);
-      }
 
-      // Clean up Storage data
-      if (book.hash) {
-        try {
-          await deleteBookStorageData(book.id, book.hash);
-        } catch (err) {
-          console.error('Failed to delete storage data:', err);
+      // Sync deletion to server — remove userBook, dismiss default, clean storage
+      await Promise.allSettled([
+        removeUserBook(book.id, book.hash),
+        dismissDefaultBookByBookId(book.id),
+        book.hash ? deleteBookStorageData(book.id, book.hash) : Promise.resolve(),
+      ]).then(results => {
+        for (const r of results) {
+          if (r.status === 'rejected') console.error('Failed to sync deletion:', r.reason);
         }
-      }
-
-      // Dismiss default book so it doesn't reappear
-      try {
-        await dismissDefaultBookByBookId(book.id);
-      } catch (err) {
-        console.error('Failed to dismiss default book:', err);
-      }
+      });
     } catch (error) {
       console.error('Failed to delete book:', error);
     }
@@ -561,7 +520,6 @@ function LibraryContent() {
         updatedAt: Date.now(),
         progress: 0,
         paragraphCount: paragraphs.length,
-        translationHidden: false,
         format: isEpub ? 'epub' : 'txt',
         coverImageUrl,
         hash,
@@ -626,66 +584,11 @@ function LibraryContent() {
         );
       }
 
-      // Detect content start + background translate (async, don't block import)
+      // Background translate (async, don't block import)
       const postImportWork = async () => {
         try {
-          // Detect content start for EPUB files
-          let contentStartPage = 0;
-          if (isEpub && paragraphs.length >= 10) {
-            updateStatus(book.id, 'Preparing book...');
-            try {
-              const tocLabels: string[] = [];
-              function flattenToc(items: TOCItem[]) {
-                for (const item of items) {
-                  tocLabels.push(item.label);
-                  if (item.subitems) flattenToc(item.subitems);
-                }
-              }
-              if (toc) flattenToc(toc);
-
-              let detectParagraphs: { index: number; text: string; elementType?: string }[];
-
-              if (tocLabels.length > 0) {
-                detectParagraphs = paragraphs.slice(0, 500)
-                  .filter(p => p.elementType === 'heading' || p.elementType === 'title')
-                  .map(p => ({
-                    index: p.index,
-                    text: p.originalText,
-                    elementType: p.elementType
-                  }));
-              } else {
-                detectParagraphs = paragraphs.slice(0, 80).map(p => ({
-                  index: p.index,
-                  text: p.originalText.slice(0, 150),
-                  elementType: p.elementType
-                }));
-              }
-
-              const result = await detectContentStart(detectParagraphs, tocLabels);
-
-              if (result.contentStartIndex > 0) {
-                book.contentStartIndex = result.contentStartIndex;
-                await storageService.saveBook(book);
-                updateBook(book.id, { contentStartIndex: result.contentStartIndex });
-                updateBookContentStartIndex(book.id, result.contentStartIndex).catch(err =>
-                  console.error('Failed to sync contentStartIndex:', err)
-                );
-
-                const allPages = calculatePages(paragraphs);
-                contentStartPage = allPages.findIndex(
-                  p => p.endParagraphIdx > result.contentStartIndex
-                );
-                if (contentStartPage < 0) contentStartPage = 0;
-
-                console.log(`[Import] Content starts at paragraph ${result.contentStartIndex} (page ${contentStartPage + 1}): "${result.label}"`);
-              }
-            } catch (error) {
-              console.warn('[Import] Content start detection failed, using page 1:', error);
-            }
-          }
-
           // Translate + align first pages (clears card lock after first page)
-          await startBackgroundTranslation(book, paragraphs, contentStartPage);
+          await startBackgroundTranslation(book, paragraphs, 0);
         } catch (error) {
           console.error('[Import] Post-import work failed:', error);
         } finally {
@@ -714,121 +617,116 @@ function LibraryContent() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <span className="loading loading-spinner loading-lg"></span>
-        {syncStatus && (
-          <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-300/90 backdrop-blur-sm shadow-md text-xs text-base-content/70">
-            <span className="loading loading-spinner loading-xs"></span>
-            <span>{syncStatus}</span>
-          </div>
-        )}
       </div>
     );
   }
 
   return (
     <div className="min-h-screen bg-base-100">
-      {/* Header */}
+      {/* Fixed header */}
       <header
-        className={`navbar bg-base-200 px-4 ${animateEntrance ? 'animate-header-fade' : ''}`}
+        className={`sticky top-0 z-20 bg-base-200 ${animateEntrance ? 'animate-header-fade' : ''}`}
         style={animateEntrance ? { animation: 'headerFadeIn 300ms ease-out forwards' } : undefined}
       >
-        <div className="flex-1 flex items-center gap-3">
-          <Logo variant="wordmark" height={24} />
-          {quota && <QuotaBadge used={quota.used} limit={quota.limit} isPro={quota.isPro} />}
+        <div className="navbar px-4">
+          <div className="flex-1 flex items-center gap-3">
+            <Logo variant="wordmark" height={56} />
+            {quota && <QuotaBadge used={quota.used} limit={quota.limit} isPro={quota.isPro} isDev={quota.isDev} />}
+            <div className="relative" ref={langDropdownRef}>
+              <button
+                type="button"
+                className="flex items-center gap-1.5 text-sm text-base-content/50 hover:text-base-content transition-colors cursor-pointer"
+                onClick={() => setLangDropdownOpen(!langDropdownOpen)}
+              >
+                <span>I&apos;m learning</span>
+                <span className="font-medium text-base-content">{SUPPORTED_LANGUAGES.find(l => l.code === sourceLanguage)?.name ?? sourceLanguage}</span>
+                <svg className={`w-3 h-3 text-base-content/40 transition-transform ${langDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
+              </button>
+              {langDropdownOpen && (
+                <div className="absolute top-full left-0 mt-1 py-1 bg-base-200 border border-base-content/8 rounded-xl shadow-lg z-20 min-w-[160px]">
+                  {SUPPORTED_LANGUAGES.filter(l => l.code !== 'en').map(({ code, name, flagCode }) => (
+                    <button
+                      key={code}
+                      className={`flex items-center gap-2 w-full px-4 py-2 text-sm text-left hover:bg-base-content/5 transition-colors ${sourceLanguage === code ? 'text-primary font-medium' : 'text-base-content'}`}
+                      onClick={() => { setSourceLanguage(code); setFilterAnimKey(k => k + 1); setLangDropdownOpen(false); }}
+                    >
+                      <span className={`fi fi-${flagCode}`} />
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="flex-none gap-2">
+            {activeTab === 'library' && (
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => setIsImportOpen(true)}
+              >
+                <FiPlus className="w-4 h-4" />
+                Import
+              </button>
+            )}
+            <ThemeToggle />
+            <button
+              className="btn btn-ghost btn-sm hover:bg-base-content/15"
+              onClick={() => router.push('/settings')}
+              title="Account settings"
+            >
+              <FiSettings className="w-4 h-4" />
+            </button>
+            <button
+              className="btn btn-ghost btn-sm hover:bg-base-content/15"
+              onClick={() => setIsSignOutOpen(true)}
+              title="Sign out"
+            >
+              <FiLogOut className="w-4 h-4" />
+            </button>
+          </div>
         </div>
-        <div className="flex-none gap-2">
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={() => setIsImportOpen(true)}
-          >
-            <FiPlus className="w-4 h-4" />
-            Import
-          </button>
-          <ThemeToggle />
-          <button
-            className="btn btn-ghost btn-sm hover:bg-base-content/15"
-            onClick={() => router.push('/settings')}
-            title="Account settings"
-          >
-            <FiSettings className="w-4 h-4" />
-          </button>
-          <button
-            className="btn btn-ghost btn-sm hover:bg-base-content/15"
-            onClick={() => setIsSignOutOpen(true)}
-            title="Sign out"
-          >
-            <FiLogOut className="w-4 h-4" />
-          </button>
+        {/* Tab bar */}
+        <div className="border-b border-base-content/8 px-4">
+          <div className="flex gap-0">
+            <button
+              className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${activeTab === 'library' ? 'border-primary text-primary' : 'border-transparent text-base-content/50 hover:text-base-content/70'}`}
+              onClick={() => setActiveTab('library')}
+            >
+              Library
+            </button>
+            <button
+              className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${activeTab === 'vocabulary' ? 'border-primary text-primary' : 'border-transparent text-base-content/50 hover:text-base-content/70'}`}
+              onClick={() => setActiveTab('vocabulary')}
+            >
+              Vocabulary
+            </button>
+          </div>
         </div>
       </header>
 
       {/* Main content */}
-      <main className="container mx-auto p-4">
-        <LibraryGreeting />
-        {books.length > 0 && (
-          <div className="flex items-center gap-2 mb-6">
-            <div className="relative max-w-xs flex-1">
-              <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/30" />
-              <input
-                type="text"
-                placeholder="Search books..."
-                className="w-full py-2 pl-10 pr-4 rounded-full bg-base-200 border border-base-content/8 text-sm text-base-content placeholder:text-base-content/30 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
+      {activeTab === 'library' ? (
+        <main className="container mx-auto p-4">
+          <LibraryGreeting />
+          {books.length > 0 && (
+            <div className="flex items-center gap-2 mb-6">
+              <div className="relative max-w-xs flex-1">
+                <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/30" />
+                <input
+                  type="text"
+                  placeholder="Search books..."
+                  className="w-full py-2 pl-10 pr-4 rounded-full bg-base-200 border border-base-content/8 text-sm text-base-content placeholder:text-base-content/30 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
             </div>
-            {(() => {
-              const langs = [...new Set(books.map(b => b.sourceLanguage))];
-              if (langs.length <= 1) return null;
-              const selectedLang = SUPPORTED_LANGUAGES.find(l => l.code === languageFilter);
-              return (
-                <div className="relative" ref={langDropdownRef}>
-                  <button
-                    type="button"
-                    className="flex items-center gap-2 py-2 pl-4 pr-3 rounded-full bg-base-200 border border-base-content/8 text-sm text-base-content focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all cursor-pointer"
-                    onClick={() => setLangDropdownOpen(!langDropdownOpen)}
-                  >
-                    {selectedLang ? (
-                      <span className={`fi fi-${selectedLang.flagCode}`} />
-                    ) : (
-                      <span className="w-4 h-3 rounded-sm bg-base-content/15" />
-                    )}
-                    <span>{selectedLang ? selectedLang.name : 'All languages'}</span>
-                    <svg className={`w-3.5 h-3.5 text-base-content/40 transition-transform ${langDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
-                  </button>
-                  {langDropdownOpen && (
-                    <div className="absolute top-full left-0 mt-1 py-1 bg-base-200 border border-base-content/8 rounded-xl shadow-lg z-20 min-w-full">
-                      <button
-                        className={`flex items-center gap-2 w-full px-4 py-2 text-sm text-left hover:bg-base-content/5 transition-colors ${languageFilter === 'all' ? 'text-primary font-medium' : 'text-base-content'}`}
-                        onClick={() => { setLanguageFilter('all'); setFilterAnimKey(k => k + 1); setLangDropdownOpen(false); }}
-                      >
-                        <span className="w-4 h-3 rounded-sm bg-base-content/15" />
-                        All languages
-                      </button>
-                      {langs.map(code => {
-                        const lang = SUPPORTED_LANGUAGES.find(l => l.code === code);
-                        return (
-                          <button
-                            key={code}
-                            className={`flex items-center gap-2 w-full px-4 py-2 text-sm text-left hover:bg-base-content/5 transition-colors ${languageFilter === code ? 'text-primary font-medium' : 'text-base-content'}`}
-                            onClick={() => { setLanguageFilter(code); setFilterAnimKey(k => k + 1); setLangDropdownOpen(false); }}
-                          >
-                            {lang && <span className={`fi fi-${lang.flagCode}`} />}
-                            {lang ? lang.name : code.toUpperCase()}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-          </div>
-        )}
-        <BookGrid
+          )}
+          <BookGrid
           key={filterAnimKey}
           animate={animateEntrance || filterAnimKey > 0}
           books={books.filter((b) => {
-            if (languageFilter !== 'all' && b.sourceLanguage !== languageFilter) return false;
+            if (b.sourceLanguage !== sourceLanguage) return false;
             if (!searchQuery.trim()) return true;
             const q = searchQuery.toLowerCase();
             const langName = SUPPORTED_LANGUAGES.find(l => l.code === b.sourceLanguage)?.name.toLowerCase() ?? '';
@@ -846,20 +744,21 @@ function LibraryContent() {
           onOpenBook={handleOpenBook}
           onDeleteBook={handleDeleteBook}
           processingStatus={processingStatus}
-          isSearchResult={searchQuery.trim().length > 0 || languageFilter !== 'all'}
+          isSearchResult={searchQuery.trim().length > 0}
         />
-      </main>
+        </main>
+      ) : (
+        <VocabularyContent onNavigateToLibrary={() => setActiveTab('library')} />
+      )}
 
-      {/* Floating status pill (processing or background translation) */}
+      {/* Floating status pill (book import only) */}
       {(() => {
         const processingEntry = Array.from(processingStatus.entries())[0];
-        const backgroundEntry = Array.from(backgroundStatus.entries())[0];
-        const statusText = processingEntry?.[1] ?? backgroundEntry?.[1] ?? syncStatus;
-        if (!statusText) return null;
+        if (!processingEntry) return null;
         return (
           <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-300/90 backdrop-blur-sm shadow-md text-xs text-base-content/70">
             <span className="loading loading-spinner loading-xs"></span>
-            <span>{statusText}</span>
+            <span>{processingEntry[1]}</span>
           </div>
         );
       })()}
