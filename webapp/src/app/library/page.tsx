@@ -59,8 +59,8 @@ function LibraryContent() {
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const langDropdownRef = useRef<HTMLDivElement>(null);
   const { sourceLanguage, setSourceLanguage } = useSettingsStore();
-  const isSyncingRef = useRef(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const isSyncingRef = useRef(false);
 
   const searchParams = useSearchParams();
   const [animateEntrance, setAnimateEntrance] = useState(false);
@@ -181,7 +181,7 @@ function LibraryContent() {
         // Replace entire library state with reconciled list
         setBooks(reconciledBooks);
 
-        setSyncStatus(null);
+
       } catch (error) {
         console.error('Failed to load books:', error);
         // Fallback: show whatever local books we have
@@ -192,7 +192,7 @@ function LibraryContent() {
           // Nothing we can do
         }
       } finally {
-        setSyncStatus(null);
+
         setIsLoading(false);
       }
     }
@@ -617,12 +617,6 @@ function LibraryContent() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <span className="loading loading-spinner loading-lg"></span>
-        {syncStatus && (
-          <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-300/90 backdrop-blur-sm shadow-md text-xs text-base-content/70">
-            <span className="loading loading-spinner loading-xs"></span>
-            <span>{syncStatus}</span>
-          </div>
-        )}
       </div>
     );
   }
@@ -757,16 +751,14 @@ function LibraryContent() {
         <VocabularyContent onNavigateToLibrary={() => setActiveTab('library')} />
       )}
 
-      {/* Floating status pill (processing or background translation) */}
+      {/* Floating status pill (book import only) */}
       {(() => {
         const processingEntry = Array.from(processingStatus.entries())[0];
-        const backgroundEntry = Array.from(backgroundStatus.entries())[0];
-        const statusText = processingEntry?.[1] ?? backgroundEntry?.[1] ?? syncStatus;
-        if (!statusText) return null;
+        if (!processingEntry) return null;
         return (
           <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-300/90 backdrop-blur-sm shadow-md text-xs text-base-content/70">
             <span className="loading loading-spinner loading-xs"></span>
-            <span>{statusText}</span>
+            <span>{processingEntry[1]}</span>
           </div>
         );
       })()}

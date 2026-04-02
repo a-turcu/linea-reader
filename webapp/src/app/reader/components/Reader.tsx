@@ -104,7 +104,6 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Guard to auto-translate only once on mount
 
-  const bgStatus = useLibraryStore(s => s.backgroundStatus.get(bookId) ?? null);
   const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
   const { isFullscreen, toggleFullscreen } = useFullscreen();
 
@@ -276,8 +275,7 @@ export default function Reader({ bookId }: ReaderProps) {
             setTocMapping(mapping);
           }
 
-          // Download translations from Storage for cross-device sync (background)
-          setSyncActivity({ phase: 'downloading' });
+          // Download translations from Storage for cross-device sync (background, silent)
           downloadTranslationsFromStorage(bookId).then(serverTranslations => {
             if (!serverTranslations || Object.keys(serverTranslations).length === 0) return;
 
@@ -1075,7 +1073,7 @@ export default function Reader({ bookId }: ReaderProps) {
       />
 
       {/* Floating translation progress badge */}
-      <TranslationProgress activity={translationActivity} syncActivity={syncActivity} backgroundStatus={bgStatus} />
+      <TranslationProgress activity={translationActivity} syncActivity={syncActivity} />
 
       {/* Auto-hiding bottom navigation */}
       <PageNavigation
