@@ -74,11 +74,6 @@ export default function Reader({ bookId }: ReaderProps) {
   const [toc, setToc] = useState<TOCItem[]>([]);
   const [tocMapping, setTocMapping] = useState<Map<number, TOCMapping>>(new Map());
 
-  // Content start skip banner
-  const [showSkipBanner, setShowSkipBanner] = useState(false);
-  const [contentStartPage, setContentStartPage] = useState(0);
-
-
   // Whether initial cloud sync has finished (queue waits for this)
   const [syncComplete, setSyncComplete] = useState(false);
 
@@ -213,19 +208,6 @@ export default function Reader({ bookId }: ReaderProps) {
           if (Math.abs((bookData.progress ?? 0) - accurateProgress) > 0.01) {
             storageService.updateLastPage(bookId, startPage, accurateProgress);
             useLibraryStore.getState().updateBook(bookId, { progress: accurateProgress });
-          }
-
-          // Show skip-to-content banner when viewing front matter pages
-          if (bookData.contentStartIndex && bookData.contentStartIndex > 0) {
-            const contentPage = calculatedPages.findIndex(
-              p => p.endParagraphIdx > bookData.contentStartIndex!
-            );
-            if (contentPage > 0) {
-              setContentStartPage(contentPage);
-              if (validPage < contentPage) {
-                setShowSkipBanner(true);
-              }
-            }
           }
 
           // Initialize translation states based on cached translations
@@ -537,9 +519,6 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Shared page save logic — debounced save to IndexedDB + server sync
   const savePageProgress = useCallback((newPage: number) => {
-    if (contentStartPage > 0) {
-      setShowSkipBanner(newPage < contentStartPage);
-    }
     if (savePageTimerRef.current) {
       clearTimeout(savePageTimerRef.current);
     }
@@ -551,7 +530,7 @@ export default function Reader({ bookId }: ReaderProps) {
         console.error('Failed to sync reading progress:', err)
       );
     }, SAVE_PAGE_DEBOUNCE);
-  }, [pages.length, bookId, contentStartPage]);
+  }, [pages.length, bookId]);
 
   // Handle page change
   const handlePageChange = useCallback((newPage: number) => {
@@ -989,10 +968,6 @@ export default function Reader({ bookId }: ReaderProps) {
   const isCurrentPageLoading = currentPageState === 'translating';
   const isAnyTranslationActive = translationActivity !== null;
 
-  const handleSkipToContent = useCallback(() => {
-    handlePageChange(contentStartPage);
-  }, [contentStartPage, handlePageChange]);
-
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -1042,27 +1017,6 @@ export default function Reader({ bookId }: ReaderProps) {
         onToggleFullscreen={toggleFullscreen}
         onToggleSidebar={toggleSidebar}
       />
-
-      {/* Skip to content pill - top center */}
-      {showSkipBanner && (
-        <div
-          className={`fixed left-1/2 z-30 transition-all duration-300 ease-in-out
-            ${effectiveTopVisible ? 'top-14' : 'top-3'}`}
-          style={{ animation: 'pillIn 0.3s ease-out forwards' }}
-        >
-          <div className="flex items-center gap-3 px-5 py-2.5 rounded-full bg-base-300/88 backdrop-blur-lg border border-base-content/8 shadow-lg">
-            <span className="text-sm text-base-content/75 whitespace-nowrap">
-              You might be looking at the preface. First chapter starts on page {contentStartPage + 1}
-            </span>
-            <button
-              className="px-4 py-1.5 rounded-full bg-accent text-accent-content text-xs font-medium whitespace-nowrap hover:brightness-110 transition-all"
-              onClick={handleSkipToContent}
-            >
-              Skip to content
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Quota exceeded banner - stays as full-width bar (different category: error/warning) */}
       {quotaExceeded && (
