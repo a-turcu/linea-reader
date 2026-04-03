@@ -131,7 +131,7 @@ export default function DemoSurface() {
   }, [activeSourceWord, lang.paragraphs]);
 
   // Blur when scaffolding AND ≥85% of words in the paragraph have been seen
-  const SCAFFOLDING_COVERAGE_THRESHOLD = 0.85;
+  const SCAFFOLDING_COVERAGE_THRESHOLD = 0.5;
   const paragraphBlurred = useMemo(() => {
     if (step !== 'scaffolding') return new Set<number>();
     const blurredParas = new Set<number>();
