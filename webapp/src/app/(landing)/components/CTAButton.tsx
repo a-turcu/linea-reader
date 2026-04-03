@@ -13,9 +13,6 @@ export default function CTAButton() {
       >
         Start reading
       </Link>
-      <p className="mt-2 font-sans text-xs text-accent">
-        Free — 50 pages/month
-      </p>
     </div>
   );
 }
