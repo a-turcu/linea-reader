@@ -56,16 +56,14 @@ export default function LandingPage() {
         <section className="pt-16 md:pt-24 pb-12 text-center px-6">
           <div className="flex justify-center mb-6">
             <Image
-              src="/branding/icon_black.svg"
-              alt="Linea"
-              width={48}
-              height={48}
-              className="rounded-xl"
+              src="/branding/full_white.svg"
+              alt="Linea — Subtitles for Reading"
+              width={240}
+              height={132}
+              className="rounded-2xl"
+              priority
             />
           </div>
-          <h1 className="font-literata text-[32px] md:text-5xl tracking-[-0.01em] text-base-content mb-3">
-            Subtitles for reading
-          </h1>
           <p className="font-sans text-base text-secondary max-w-md mx-auto">
             Start reading real books in a new language.
           </p>
