@@ -35,19 +35,6 @@ export const DEMO_LANGUAGES: DemoLanguage[] = [
           8: [7], 9: [8], 10: [9], 11: [10], 12: [11], 13: [12], 14: [13], 15: [14], 16: [15],
         },
       },
-      {
-        source: {
-          text: 'Serge en Babette liepen een paar passen voor ons uit.',
-          tokens: ['Serge', 'en', 'Babette', 'liepen', 'een', 'paar', 'passen', 'voor', 'ons', 'uit'],
-        },
-        translation: {
-          text: 'Serge and Babette walked a few steps ahead of us.',
-          tokens: ['Serge', 'and', 'Babette', 'walked', 'a', 'few', 'steps', 'ahead', 'of', 'us'],
-        },
-        alignments: {
-          0: [0], 1: [1], 2: [2], 3: [3], 4: [4], 5: [5], 6: [6], 7: [7, 8], 8: [9], 9: [7],
-        },
-      },
     ],
   },
   {
@@ -71,19 +58,6 @@ export const DEMO_LANGUAGES: DemoLanguage[] = [
           9: [8], 10: [9], 11: [11], 12: [10], 13: [11], 14: [12], 15: [13], 16: [13], 17: [14],
         },
       },
-      {
-        source: {
-          text: 'Ma era scomparsa senza lasciare traccia e io volevo dimenticarla.',
-          tokens: ['Ma', 'era', 'scomparsa', 'senza', 'lasciare', 'traccia', 'e', 'io', 'volevo', 'dimenticarla'],
-        },
-        translation: {
-          text: 'But she had disappeared without leaving a trace and I wanted to forget her.',
-          tokens: ['But', 'she', 'had', 'disappeared', 'without', 'leaving', 'a', 'trace', 'and', 'I', 'wanted', 'to', 'forget', 'her'],
-        },
-        alignments: {
-          0: [0], 1: [1, 2], 2: [3], 3: [4], 4: [5], 5: [6, 7], 6: [8], 7: [9], 8: [10], 9: [11, 12, 13],
-        },
-      },
     ],
   },
   {
@@ -104,19 +78,6 @@ export const DEMO_LANGUAGES: DemoLanguage[] = [
         },
         alignments: {
           0: [0], 1: [1], 2: [2], 3: [2], 4: [3], 5: [4], 6: [5], 7: [6], 8: [7], 9: [8], 10: [7],
-        },
-      },
-      {
-        source: {
-          text: "J'ai reçu un télégramme de l'asile: «Mère décédée.»",
-          tokens: ["J'ai", 'reçu', 'un', 'télégramme', 'de', "l'asile", 'Mère', 'décédée'],
-        },
-        translation: {
-          text: 'I received a telegram from the home: "Mother deceased."',
-          tokens: ['I', 'received', 'a', 'telegram', 'from', 'the', 'home', 'Mother', 'deceased'],
-        },
-        alignments: {
-          0: [0], 1: [1], 2: [2], 3: [3], 4: [4], 5: [5, 6], 6: [7], 7: [8],
         },
       },
     ],
@@ -142,19 +103,6 @@ export const DEMO_LANGUAGES: DemoLanguage[] = [
           9: [9], 10: [10], 11: [11], 12: [12], 13: [13], 14: [14], 15: [15],
         },
       },
-      {
-        source: {
-          text: 'Ich lag wochenlang im Bett und las Bücher.',
-          tokens: ['Ich', 'lag', 'wochenlang', 'im', 'Bett', 'und', 'las', 'Bücher'],
-        },
-        translation: {
-          text: 'I lay in bed for weeks and read books.',
-          tokens: ['I', 'lay', 'in', 'bed', 'for', 'weeks', 'and', 'read', 'books'],
-        },
-        alignments: {
-          0: [0], 1: [1], 2: [4, 5], 3: [2], 4: [3], 5: [6], 6: [7], 7: [8],
-        },
-      },
     ],
   },
   {
@@ -176,20 +124,6 @@ export const DEMO_LANGUAGES: DemoLanguage[] = [
         alignments: {
           0: [1], 1: [0, 2], 2: [3], 3: [4], 4: [5], 5: [5], 6: [6], 7: [7], 8: [9], 9: [8],
           10: [10], 11: [12], 12: [13], 13: [14], 14: [15], 15: [16], 16: [17], 17: [18], 18: [19], 19: [20], 20: [19],
-        },
-      },
-      {
-        source: {
-          text: 'Yo era entonces un muchacho de diez años que languidecía en las sombras de una ciudad gris.',
-          tokens: ['Yo', 'era', 'entonces', 'un', 'muchacho', 'de', 'diez', 'años', 'que', 'languidecía', 'en', 'las', 'sombras', 'de', 'una', 'ciudad', 'gris'],
-        },
-        translation: {
-          text: 'I was then a boy of ten years who languished in the shadows of a grey city.',
-          tokens: ['I', 'was', 'then', 'a', 'boy', 'of', 'ten', 'years', 'who', 'languished', 'in', 'the', 'shadows', 'of', 'a', 'grey', 'city'],
-        },
-        alignments: {
-          0: [0], 1: [1], 2: [2], 3: [3], 4: [4], 5: [5], 6: [6], 7: [7], 8: [8],
-          9: [9], 10: [10], 11: [11], 12: [12], 13: [13], 14: [14], 15: [16], 16: [15],
         },
       },
     ],

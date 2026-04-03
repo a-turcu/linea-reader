@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import DemoSurface from './components/DemoSurface';
 import CTAButton from './components/CTAButton';
 import Link from 'next/link';
@@ -53,9 +54,15 @@ export default function LandingPage() {
       <main className="min-h-screen">
         {/* Zone 1: Title Block */}
         <section className="pt-16 md:pt-24 pb-12 text-center px-6">
-          <p className="font-literata text-base text-base-content/60 mb-4">
-            Linea
-          </p>
+          <div className="flex justify-center mb-6">
+            <Image
+              src="/branding/icon_black.svg"
+              alt="Linea"
+              width={48}
+              height={48}
+              className="rounded-xl"
+            />
+          </div>
           <h1 className="font-literata text-[32px] md:text-5xl tracking-[-0.01em] text-base-content mb-3">
             Subtitles for reading
           </h1>

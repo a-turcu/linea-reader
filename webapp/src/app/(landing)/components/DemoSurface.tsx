@@ -71,10 +71,7 @@ export default function DemoSurface() {
       });
     }
 
-    // Record hovers from paragraph 0 for step progression
-    if (paraIdx === 0) {
-      recordHover(wordIdx);
-    }
+    recordHover(wordIdx);
   }, [demoStarted, lang.code, lang.paragraphs, recordHover]);
 
   const handleSourceLeave = useCallback(() => {
