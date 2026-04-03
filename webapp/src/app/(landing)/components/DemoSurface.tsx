@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { DEMO_LANGUAGES, type DemoLanguage, type DemoParagraph } from './demoData';
 import { useDemoSteps } from './useDemoSteps';
 import { trackEvent } from '@/lib/analytics';
@@ -15,6 +15,12 @@ export default function DemoSurface() {
     paraIdx: number;
     wordIdx: number;
   } | null>(null);
+
+  const [isTouch, setIsTouch] = useState(false);
+
+  useEffect(() => {
+    setIsTouch('ontouchstart' in window || navigator.maxTouchPoints > 0);
+  }, []);
 
   // Analytics: track demo_started once
   const [demoStarted, setDemoStarted] = useState(false);
@@ -103,10 +109,10 @@ export default function DemoSurface() {
 
   // Hint text based on step
   const hintText = step === 'idle' || step === 'alignment'
-    ? 'Hover over a word to see its translation'
+    ? isTouch ? 'Tap a word to see its translation' : 'Hover over a word to see its translation'
     : step === 'knowledge'
     ? 'Linea tracks every word you encounter'
-    : 'Known words fade. Hover to reveal.';
+    : isTouch ? 'Known words fade. Tap to reveal.' : 'Known words fade. Hover to reveal.';
 
   return (
     <div className="w-full max-w-[960px] mx-auto">
