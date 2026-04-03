@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
 import DemoSurface from './components/DemoSurface';
 import CTAButton from './components/CTAButton';
 import Logo from '@/components/Logo';
@@ -26,7 +28,10 @@ export const metadata: Metadata = {
   },
 };
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (user) redirect('/library');
   return (
     <>
       {/* JSON-LD Structured Data */}
