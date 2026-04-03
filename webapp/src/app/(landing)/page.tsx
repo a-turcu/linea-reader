@@ -57,7 +57,7 @@ export default function LandingPage() {
         {/* Zone 1: Title Block */}
         <section className="pt-16 md:pt-24 pb-12 text-center px-6">
           <div className="flex justify-center mb-6">
-            <Logo variant="full" height={80} />
+            <Logo variant="full" height={160} />
           </div>
           <p className="font-sans text-base text-secondary max-w-md mx-auto">
             Start reading real books in a new language.
