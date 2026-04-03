@@ -244,7 +244,7 @@ export function extractPunctuation(
     beforeTokens: Array<{ beforeTokenIndex: number; punct: string }>;
   } = { beforeFirst: '', afterTokens: [], beforeTokens: [] };
 
-  if (tokens.length === 0) return punctuationMap;
+  if (!tokens || tokens.length === 0) return punctuationMap;
 
   // Normalize text for matching (handles curly vs straight quote differences)
   const normalizedText = normalizeForMatching(text);
