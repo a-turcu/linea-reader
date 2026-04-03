@@ -206,7 +206,7 @@ export default function DemoSurface() {
       </div>
 
       {/* Vocabulary panel — appears at knowledge step */}
-      {(step === 'knowledge' || step === 'scaffolding') && sortedTrackedWords.length > 0 && (
+      {sortedTrackedWords.length > 0 && (
         <VocabularyPanel words={sortedTrackedWords} step={step} />
       )}
 
