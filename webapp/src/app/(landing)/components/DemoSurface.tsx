@@ -153,12 +153,13 @@ export default function DemoSurface() {
   // Reveal blur when hovering the corresponding paragraph's source
   const revealingPara = activeSourceWord?.paraIdx ?? null;
 
-  // Hint text based on step
-  const hintText = step === 'idle' || step === 'alignment'
+  // Hint text — only show "known words fade" when blurring is actually visible
+  const isAnyBlurred = paragraphBlurred.size > 0;
+  const hintText = isAnyBlurred
+    ? isTouch ? 'Known words fade. Tap to reveal.' : 'Known words fade. Hover to reveal.'
+    : step === 'idle' || step === 'alignment'
     ? isTouch ? 'Tap a word to see its translation' : 'Hover over a word to see its translation'
-    : step === 'knowledge'
-    ? 'Linea tracks every word you encounter'
-    : isTouch ? 'Known words fade. Tap to reveal.' : 'Known words fade. Hover to reveal.';
+    : 'Linea tracks every word you encounter';
 
   // Sorted tracked words for the vocabulary panel
   const sortedTrackedWords = useMemo(() =>
