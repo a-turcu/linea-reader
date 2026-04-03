@@ -15,12 +15,14 @@ export const metadata: Metadata = {
     url: 'https://readlinea.com',
     siteName: 'Linea',
     type: 'website',
+    images: [{ url: '/branding/full_white.svg', width: 343, height: 188, alt: 'Linea' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Linea — Subtitles for Reading',
     description:
       'Start reading real books in a new language. Translations and word alignments that adapt to what you know.',
+    images: ['/branding/full_white.svg'],
   },
 };
 
