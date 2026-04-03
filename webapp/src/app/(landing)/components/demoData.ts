@@ -41,21 +41,34 @@ export const DEMO_LANGUAGES: DemoLanguage[] = [
     code: 'it',
     name: 'Italian',
     flag: 'it',
-    bookTitle: "L'amica geniale",
-    bookAuthor: 'Elena Ferrante',
+    bookTitle: 'Io non ho paura',
+    bookAuthor: 'Niccolò Ammaniti',
     paragraphs: [
       {
         source: {
-          text: 'La mia amica si chiamava Lila e io ero sicura che non avrebbe mai fatto nulla di male.',
-          tokens: ['La', 'mia', 'amica', 'si', 'chiamava', 'Lila', 'e', 'io', 'ero', 'sicura', 'che', 'non', 'avrebbe', 'mai', 'fatto', 'nulla', 'di', 'male'],
+          text: 'Stavo correndo attraverso il grano e il sole mi batteva sulla testa come un martello.',
+          tokens: ['Stavo', 'correndo', 'attraverso', 'il', 'grano', 'e', 'il', 'sole', 'mi', 'batteva', 'sulla', 'testa', 'come', 'un', 'martello'],
         },
         translation: {
-          text: 'My friend was called Lila and I was certain she would never do anything bad.',
-          tokens: ['My', 'friend', 'was', 'called', 'Lila', 'and', 'I', 'was', 'certain', 'she', 'would', 'never', 'do', 'anything', 'bad'],
+          text: 'I was running through the wheat and the sun beat down on my head like a hammer.',
+          tokens: ['I', 'was', 'running', 'through', 'the', 'wheat', 'and', 'the', 'sun', 'beat', 'down', 'on', 'my', 'head', 'like', 'a', 'hammer'],
         },
         alignments: {
-          0: [0], 1: [0], 2: [1], 3: [2], 4: [3], 5: [4], 6: [5], 7: [6], 8: [7],
-          9: [8], 10: [9], 11: [11], 12: [10], 13: [11], 14: [12], 15: [13], 16: [13], 17: [14],
+          0: [0, 1],     // Stavo -> I was
+          1: [2],        // correndo -> running
+          2: [3],        // attraverso -> through
+          3: [4],        // il -> the
+          4: [5],        // grano -> wheat
+          5: [6],        // e -> and
+          6: [7],        // il -> the
+          7: [8],        // sole -> sun
+          8: [12],       // mi -> my
+          9: [9, 10],    // batteva -> beat down
+          10: [11],      // sulla -> on
+          11: [13],      // testa -> head
+          12: [14],      // come -> like
+          13: [15],      // un -> a
+          14: [16],      // martello -> hammer
         },
       },
     ],
@@ -64,20 +77,32 @@ export const DEMO_LANGUAGES: DemoLanguage[] = [
     code: 'fr',
     name: 'French',
     flag: 'fr',
-    bookTitle: "L'Étranger",
-    bookAuthor: 'Albert Camus',
+    bookTitle: 'Le Petit Prince',
+    bookAuthor: 'Antoine de Saint-Exupéry',
     paragraphs: [
       {
         source: {
-          text: "Aujourd'hui, maman est morte. Ou peut-être hier, je ne sais pas.",
-          tokens: ["Aujourd'hui", 'maman', 'est', 'morte', 'Ou', 'peut-être', 'hier', 'je', 'ne', 'sais', 'pas'],
+          text: "On ne voit bien qu'avec le cœur, l'essentiel est invisible pour les yeux.",
+          tokens: ['On', 'ne', 'voit', 'bien', "qu'avec", 'le', 'cœur', "l'essentiel", 'est', 'invisible', 'pour', 'les', 'yeux'],
         },
         translation: {
-          text: "Today, mother died. Or maybe yesterday, I don't know.",
-          tokens: ['Today', 'mother', 'died', 'Or', 'maybe', 'yesterday', 'I', "don't", 'know'],
+          text: 'One sees clearly only with the heart, what is essential is invisible to the eyes.',
+          tokens: ['One', 'sees', 'clearly', 'only', 'with', 'the', 'heart', 'what', 'is', 'essential', 'is', 'invisible', 'to', 'the', 'eyes'],
         },
         alignments: {
-          0: [0], 1: [1], 2: [2], 3: [2], 4: [3], 5: [4], 6: [5], 7: [6], 8: [7], 9: [8], 10: [7],
+          0: [0],        // On -> One
+          1: [3],        // ne -> only (part of ne...que)
+          2: [1],        // voit -> sees
+          3: [2],        // bien -> clearly
+          4: [4, 5],     // qu'avec -> with the (only with)
+          5: [5],        // le -> the
+          6: [6],        // cœur -> heart
+          7: [7, 8, 9],  // l'essentiel -> what is essential
+          8: [10],       // est -> is
+          9: [11],       // invisible -> invisible
+          10: [12],      // pour -> to
+          11: [13],      // les -> the
+          12: [14],      // yeux -> eyes
         },
       },
     ],
@@ -86,21 +111,37 @@ export const DEMO_LANGUAGES: DemoLanguage[] = [
     code: 'de',
     name: 'German',
     flag: 'de',
-    bookTitle: 'Der Vorleser',
-    bookAuthor: 'Bernhard Schlink',
+    bookTitle: 'Die unendliche Geschichte',
+    bookAuthor: 'Michael Ende',
     paragraphs: [
       {
         source: {
-          text: 'Als ich fünfzehn war, hatte ich Gelbsucht. Die Krankheit begann im Herbst und endete im Frühling.',
-          tokens: ['Als', 'ich', 'fünfzehn', 'war', 'hatte', 'ich', 'Gelbsucht', 'Die', 'Krankheit', 'begann', 'im', 'Herbst', 'und', 'endete', 'im', 'Frühling'],
+          text: 'Es war einmal ein Junge, der hieß Bastian Balthasar Bux, und er war alles andere als ein Held.',
+          tokens: ['Es', 'war', 'einmal', 'ein', 'Junge', 'der', 'hieß', 'Bastian', 'Balthasar', 'Bux', 'und', 'er', 'war', 'alles', 'andere', 'als', 'ein', 'Held'],
         },
         translation: {
-          text: 'When I was fifteen, I had jaundice. The illness began in autumn and ended in spring.',
-          tokens: ['When', 'I', 'was', 'fifteen', 'I', 'had', 'jaundice', 'The', 'illness', 'began', 'in', 'autumn', 'and', 'ended', 'in', 'spring'],
+          text: 'Once upon a time there was a boy called Bastian Balthasar Bux, and he was anything but a hero.',
+          tokens: ['Once', 'upon', 'a', 'time', 'there', 'was', 'a', 'boy', 'called', 'Bastian', 'Balthasar', 'Bux', 'and', 'he', 'was', 'anything', 'but', 'a', 'hero'],
         },
         alignments: {
-          0: [0], 1: [1], 2: [3], 3: [2], 4: [5], 5: [4], 6: [6], 7: [7], 8: [8],
-          9: [9], 10: [10], 11: [11], 12: [12], 13: [13], 14: [14], 15: [15],
+          0: [4],        // Es -> there
+          1: [5],        // war -> was
+          2: [0, 1, 2, 3], // einmal -> Once upon a time
+          3: [6],        // ein -> a
+          4: [7],        // Junge -> boy
+          5: [8],        // der -> called (relative pronoun)
+          6: [8],        // hieß -> called
+          7: [9],        // Bastian -> Bastian
+          8: [10],       // Balthasar -> Balthasar
+          9: [11],       // Bux -> Bux
+          10: [12],      // und -> and
+          11: [13],      // er -> he
+          12: [14],      // war -> was
+          13: [15],      // alles -> anything
+          14: [16],      // andere -> but
+          15: [16],      // als -> but
+          16: [17],      // ein -> a
+          17: [18],      // Held -> hero
         },
       },
     ],
@@ -109,21 +150,47 @@ export const DEMO_LANGUAGES: DemoLanguage[] = [
     code: 'es',
     name: 'Spanish',
     flag: 'es',
-    bookTitle: 'La sombra del viento',
-    bookAuthor: 'Carlos Ruiz Zafón',
+    bookTitle: 'Cien años de soledad',
+    bookAuthor: 'Gabriel García Márquez',
     paragraphs: [
       {
         source: {
-          text: 'Todavía recuerdo aquel amanecer en que mi padre me llevó por primera vez a visitar el Cementerio de los Libros Olvidados.',
-          tokens: ['Todavía', 'recuerdo', 'aquel', 'amanecer', 'en', 'que', 'mi', 'padre', 'me', 'llevó', 'por', 'primera', 'vez', 'a', 'visitar', 'el', 'Cementerio', 'de', 'los', 'Libros', 'Olvidados'],
+          text: 'Muchos años después, frente al pelotón de fusilamiento, el coronel Aureliano Buendía había de recordar aquella tarde remota en que su padre lo llevó a conocer el hielo.',
+          tokens: ['Muchos', 'años', 'después', 'frente', 'al', 'pelotón', 'de', 'fusilamiento', 'el', 'coronel', 'Aureliano', 'Buendía', 'había', 'de', 'recordar', 'aquella', 'tarde', 'remota', 'en', 'que', 'su', 'padre', 'lo', 'llevó', 'a', 'conocer', 'el', 'hielo'],
         },
         translation: {
-          text: 'I still remember that dawn when my father took me for the first time to visit the Cemetery of Forgotten Books.',
-          tokens: ['I', 'still', 'remember', 'that', 'dawn', 'when', 'my', 'father', 'took', 'me', 'for', 'the', 'first', 'time', 'to', 'visit', 'the', 'Cemetery', 'of', 'Forgotten', 'Books'],
+          text: 'Many years later, facing the firing squad, Colonel Aureliano Buendía was to remember that distant afternoon when his father took him to discover ice.',
+          tokens: ['Many', 'years', 'later', 'facing', 'the', 'firing', 'squad', 'Colonel', 'Aureliano', 'Buendía', 'was', 'to', 'remember', 'that', 'distant', 'afternoon', 'when', 'his', 'father', 'took', 'him', 'to', 'discover', 'ice'],
         },
         alignments: {
-          0: [1], 1: [0, 2], 2: [3], 3: [4], 4: [5], 5: [5], 6: [6], 7: [7], 8: [9], 9: [8],
-          10: [10], 11: [12], 12: [13], 13: [14], 14: [15], 15: [16], 16: [17], 17: [18], 18: [19], 19: [20], 20: [19],
+          0: [0],        // Muchos -> Many
+          1: [1],        // años -> years
+          2: [2],        // después -> later
+          3: [3],        // frente -> facing
+          4: [4],        // al -> the
+          5: [5, 6],     // pelotón -> firing squad
+          6: [5],        // de -> firing (part of pelotón de fusilamiento)
+          7: [5, 6],     // fusilamiento -> firing squad
+          8: [7],        // el -> Colonel (article before title)
+          9: [7],        // coronel -> Colonel
+          10: [8],       // Aureliano -> Aureliano
+          11: [9],       // Buendía -> Buendía
+          12: [10],      // había -> was
+          13: [11],      // de -> to
+          14: [12],      // recordar -> remember
+          15: [13],      // aquella -> that
+          16: [15],      // tarde -> afternoon
+          17: [14],      // remota -> distant
+          18: [16],      // en -> when
+          19: [16],      // que -> when
+          20: [17],      // su -> his
+          21: [18],      // padre -> father
+          22: [20],      // lo -> him
+          23: [19],      // llevó -> took
+          24: [21],      // a -> to
+          25: [22],      // conocer -> discover
+          26: [23],      // el -> ice (article)
+          27: [23],      // hielo -> ice
         },
       },
     ],

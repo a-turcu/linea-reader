@@ -205,7 +205,17 @@ export default function DemoSurface() {
         ))}
       </div>
 
-      {/* Vocabulary panel — appears at knowledge step */}
+      {/* Book citation */}
+      <div className="px-8 pb-2 text-right">
+        <span className="font-literata text-xs italic text-accent">
+          {lang.bookTitle}
+        </span>
+        <span className="font-sans text-xs text-accent">
+          {' '}— {lang.bookAuthor}
+        </span>
+      </div>
+
+      {/* Vocabulary panel */}
       {sortedTrackedWords.length > 0 && (
         <VocabularyPanel words={sortedTrackedWords} step={step} />
       )}
