@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import DemoSurface from './components/DemoSurface';
 import CTAButton from './components/CTAButton';
+import Logo from '@/components/Logo';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
@@ -55,14 +55,7 @@ export default function LandingPage() {
         {/* Zone 1: Title Block */}
         <section className="pt-16 md:pt-24 pb-12 text-center px-6">
           <div className="flex justify-center mb-6">
-            <Image
-              src="/branding/full_white.svg"
-              alt="Linea — Subtitles for Reading"
-              width={240}
-              height={132}
-              className="rounded-2xl"
-              priority
-            />
+            <Logo variant="full" height={80} />
           </div>
           <p className="font-sans text-base text-secondary max-w-md mx-auto">
             Start reading real books in a new language.
