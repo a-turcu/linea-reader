@@ -28,6 +28,9 @@ Usage:
 
     # Specify languages and number of sentences
     uv run python ../experiments/simalign/evaluate_alignments.py --evaluate --langs nl it --n-sentences 20
+
+    # Compare multiple alignment methods on real book passages
+    uv run python ../experiments/simalign/evaluate_alignments.py --compare --langs nl it --n-sentences 10
 """
 
 import argparse
@@ -91,12 +94,213 @@ LANG_BOOK_MAP = {
     "nl": "Oorlogswinter (Terlouw Jan) (Z-Library).epub",
     "de": "Die Verwandlung - Franz Kafka.epub",
     "it": "Dopo il divorzio - Grazia Deledda.epub",
-    "es": "El sombrero de tres picos - Pedro Antonio de Alarcon.epub",
+    "es": "Dona Perfecta - Benito Perez Galdos.epub",
     "fr": "Le tour du monde en quatre-vingts jours - Jules Verne.epub",
+}
+
+# Tuned constants from server.py
+STRONG_ANCHOR_GAP = 0.08
+
+
+# ─── Local Alignment Methods ────────────────────────────────────────────────
+# These run on the sim_matrix returned by Hetzner, no server call needed.
+
+def _current_rev(sim_matrix: np.ndarray) -> list[tuple[int, int]]:
+    """Each target picks its best source. F1=0.968, 94% coverage."""
+    m, n = sim_matrix.shape
+    return sorted({(int(np.argmax(sim_matrix[:, j])), j) for j in range(n)})
+
+
+def _fwd_boost(sim_matrix: np.ndarray, boost_val: float = 0.02) -> list[tuple[int, int]]:
+    """Forward boost + reverse. F1=0.969, 94% coverage."""
+    m, n = sim_matrix.shape
+    fwd_best = [int(np.argmax(sim_matrix[i, :])) for i in range(m)]
+    boosted = sim_matrix.copy()
+    for i in range(m):
+        boosted[i, fwd_best[i]] += boost_val
+    return sorted({(int(np.argmax(boosted[:, j])), j) for j in range(n)})
+
+
+def _fwd_boost_sel_dep(
+    sim_matrix: np.ndarray,
+    tgt_tokens: list[str],
+    fwd_boost_val: float = 0.02,
+    dep_boost: float = 0.05,
+    gap_threshold: float = 0.04,
+) -> list[tuple[int, int]]:
+    """Forward boost + selective dependency. F1=0.971, 94% coverage. Requires spaCy."""
+    m, n = sim_matrix.shape
+
+    # Step 1: Forward boost
+    fwd_best = [int(np.argmax(sim_matrix[i, :])) for i in range(m)]
+    boosted = sim_matrix.copy()
+    for i in range(m):
+        boosted[i, fwd_best[i]] += fwd_boost_val
+
+    # Step 2: Find strong anchors (mutual fwd-rev agreement)
+    rev_aligns = {(int(np.argmax(boosted[:, j])), j) for j in range(n)}
+    tgt_to_src = {j: i for i, j in rev_aligns}
+    strong_anchors = {}
+    for i in range(m):
+        j = fwd_best[i]
+        if tgt_to_src.get(j) == i:
+            col = boosted[:, j]
+            sorted_vals = np.sort(col)[::-1]
+            gap = sorted_vals[0] - sorted_vals[1] if len(sorted_vals) > 1 else 1.0
+            if gap >= STRONG_ANCHOR_GAP:
+                strong_anchors[j] = i
+
+    # Step 3: Selective dep propagation using spaCy
+    nlp = get_nlp("en")
+    if nlp:
+        doc = nlp(" ".join(tgt_tokens))
+        tgt_features = []
+        for token in doc:
+            is_function = token.pos_ in FUNCTION_POS
+            head_idx = token.head.i if token.head.i != token.i else -1
+            tgt_features.append({"is_function": is_function, "head_idx": head_idx})
+        # Pad if spaCy tokenized differently
+        while len(tgt_features) < n:
+            tgt_features.append({"is_function": False, "head_idx": -1})
+        tgt_features = tgt_features[:n]
+
+        for j in range(n):
+            feat = tgt_features[j]
+            if not feat["is_function"]:
+                continue
+            head_idx = feat["head_idx"]
+            if head_idx < 0 or head_idx not in strong_anchors:
+                continue
+            col = boosted[:, j]
+            sorted_vals = np.sort(col)[::-1]
+            current_gap = sorted_vals[0] - sorted_vals[1] if len(sorted_vals) > 1 else 1.0
+            if current_gap < gap_threshold:
+                boosted[strong_anchors[head_idx], j] += dep_boost
+
+    return sorted({(int(np.argmax(boosted[:, j])), j) for j in range(n)})
+
+
+def _optimal_bidirectional(sim_matrix: np.ndarray) -> list[tuple[int, int]]:
+    """Reverse + forward fallback when src<=tgt. F1=0.958, 97% coverage."""
+    m, n = sim_matrix.shape
+    alignment_set = set()
+    for j in range(n):
+        i = int(np.argmax(sim_matrix[:, j]))
+        alignment_set.add((i, j))
+    if m <= n:
+        covered_src = {i for i, j in alignment_set}
+        for i in range(m):
+            if i not in covered_src:
+                j = int(np.argmax(sim_matrix[i, :]))
+                alignment_set.add((i, j))
+    return sorted(alignment_set)
+
+
+def _forward_reverse_union(sim_matrix: np.ndarray, fwd_threshold: float = 0.85) -> list[tuple[int, int]]:
+    """Union of forward (with threshold) and reverse. F1=0.962, 96% coverage."""
+    m, n = sim_matrix.shape
+    alignment_set = set()
+    for i in range(m):
+        j = int(np.argmax(sim_matrix[i, :]))
+        if sim_matrix[i, j] >= fwd_threshold:
+            alignment_set.add((i, j))
+    for j in range(n):
+        i = int(np.argmax(sim_matrix[:, j]))
+        alignment_set.add((i, j))
+    return sorted(alignment_set)
+
+
+def _intersection(sim_matrix: np.ndarray) -> list[tuple[int, int]]:
+    """Intersection of forward and reverse. Highest precision, lowest coverage."""
+    m, n = sim_matrix.shape
+    fwd = set()
+    for i in range(m):
+        j = int(np.argmax(sim_matrix[i, :]))
+        fwd.add((i, j))
+    rev = set()
+    for j in range(n):
+        i = int(np.argmax(sim_matrix[:, j]))
+        rev.add((i, j))
+    return sorted(fwd & rev)
+
+
+def _rev_gap_filtered(sim_matrix: np.ndarray, min_gap: float = 0.03) -> list[tuple[int, int]]:
+    """
+    Reverse alignment but skip columns where the gap between best and
+    second-best source is too small (uncertain alignment).
+    Trades coverage for precision — fewer alignments, more correct.
+    """
+    m, n = sim_matrix.shape
+    alignments = set()
+    for j in range(n):
+        col = sim_matrix[:, j]
+        sorted_vals = np.sort(col)[::-1]
+        gap = sorted_vals[0] - sorted_vals[1] if len(sorted_vals) > 1 else 1.0
+        if gap >= min_gap:
+            i = int(np.argmax(col))
+            alignments.add((i, j))
+    return sorted(alignments)
+
+
+# Method registry for comparison mode
+COMPARE_METHODS = {
+    "fwd_boost_sel_dep": {
+        "fn": _fwd_boost_sel_dep,
+        "needs_tgt_tokens": True,
+        "label": "fwd_boost+sel_dep (production)",
+        "f1": 0.971,
+    },
+    "fwd_boost": {
+        "fn": _fwd_boost,
+        "needs_tgt_tokens": False,
+        "label": "fwd_boost (no spaCy)",
+        "f1": 0.969,
+    },
+    "current_rev": {
+        "fn": _current_rev,
+        "needs_tgt_tokens": False,
+        "label": "current_rev (simple baseline)",
+        "f1": 0.968,
+    },
+    "fwd_rev_union": {
+        "fn": _forward_reverse_union,
+        "needs_tgt_tokens": False,
+        "label": "fwd_rev_union (balanced)",
+        "f1": 0.962,
+    },
+    "optimal": {
+        "fn": _optimal_bidirectional,
+        "needs_tgt_tokens": False,
+        "label": "optimal (max coverage)",
+        "f1": 0.958,
+    },
+    "intersection": {
+        "fn": _intersection,
+        "needs_tgt_tokens": False,
+        "label": "intersection (max precision)",
+        "f1": None,
+    },
+    "rev_gap_filtered": {
+        "fn": _rev_gap_filtered,
+        "needs_tgt_tokens": False,
+        "label": "rev_gap_filtered (fewer but safer)",
+        "f1": None,
+    },
 }
 
 
 # ─── EPUB Extraction ─────────────────────────────────────────────────────────
+
+def _is_glossary_entry(text: str) -> bool:
+    """Filter out dictionary/glossary entries common in Project Gutenberg EPUBs."""
+    # Entries like "anticuado, da, adj., antiquated" or "lavar, v. a., to wash"
+    if re.match(r'^[a-záéíóúñü]+,\s+(da|do|sa|so|ra|ro|m\.|f\.|v\.|adj\.|adv\.)', text, re.IGNORECASE):
+        return True
+    # Numbered reference entries like "80, 3. cachorrillos."
+    if re.match(r'^\d+,\s+\d+\.', text):
+        return True
+    return False
+
 
 def extract_sentences(book_path: Path, n_sentences: int, min_words: int = 5, max_words: int = 25) -> list[str]:
     """
@@ -119,7 +323,7 @@ def extract_sentences(book_path: Path, n_sentences: int, min_words: int = 5, max
                         for p in soup.find_all("p"):
                             text = re.sub(r"\s+", " ", p.get_text().strip())
                             words = text.split()
-                            if min_words <= len(words) <= max_words and not text.startswith(("©", "ISBN")):
+                            if min_words <= len(words) <= max_words and not text.startswith(("©", "ISBN")) and not _is_glossary_entry(text):
                                 candidates.append(text)
         except Exception as e:
             print(f"  [WARN] Failed to read EPUB {book_path.name}: {e}")
@@ -141,7 +345,7 @@ def extract_sentences(book_path: Path, n_sentences: int, min_words: int = 5, max
             # Clean up whitespace
             text = re.sub(r"\s+", " ", text)
             words = text.split()
-            if min_words <= len(words) <= max_words and not text.startswith(("©", "ISBN")):
+            if min_words <= len(words) <= max_words and not text.startswith(("©", "ISBN")) and not _is_glossary_entry(text):
                 candidates.append(text)
 
     if not candidates:
@@ -183,10 +387,100 @@ def call_hetzner_align(
 
 # ─── Groq LLM Translation ────────────────────────────────────────────────────
 
-def translate_sentence(sentence: str, source_lang: str, api_key: str) -> str | None:
+TRANSLATION_PROMPTS = {
+    "natural": {
+        "label": "Natural English",
+        "system": "Translate the following {lang} sentence to English. Output ONLY the translation, nothing else.",
+    },
+    "structural": {
+        "label": "Structural (production)",
+        "system": (
+            "You are a translator helping language learners. The reader sees your translation "
+            "alongside the original, so make it easy to see how the two correspond.\n\n"
+            "Priorities:\n"
+            "1. Accuracy — meaning must be correct\n"
+            "2. Structural closeness — mirror source sentence structure where English allows\n"
+            "3. Cognate preference — pick English words closer to source (e.g. 'restaurant' not 'eatery')\n"
+            "4. Natural English — must still read as correct English\n\n"
+            "Translate the following {lang} sentence. Output ONLY the translation, nothing else."
+        ),
+    },
+    "literal": {
+        "label": "Literal word-order",
+        "system": (
+            "Translate the following {lang} sentence to English as literally as possible. "
+            "Keep the same word order as the source wherever grammatically possible in English. "
+            "Prefer one English word per source word. Keep function words (articles, prepositions) "
+            "even if they sound slightly awkward. The translation must still be understandable English, "
+            "but prioritize word-for-word correspondence over natural flow.\n\n"
+            "Output ONLY the translation, nothing else."
+        ),
+    },
+    "alignment_optimized": {
+        "label": "Alignment-optimized",
+        "system": (
+            "You are translating for a bilingual reader app that highlights word-to-word correspondences. "
+            "Your translation will be automatically word-aligned with the source, so:\n\n"
+            "1. Use one English word for each source content word when possible\n"
+            "2. Keep the same word order as the source where English allows\n"
+            "3. Prefer cognates and transparent translations (e.g. 'difficult' not 'hard', "
+            "'commence' not 'start' if the source uses a Romance-origin word)\n"
+            "4. Avoid English phrasal verbs — use single-word equivalents "
+            "(e.g. 'discover' not 'find out', 'extinguish' not 'put out')\n"
+            "5. The translation must be accurate and understandable English\n\n"
+            "Translate the following {lang} sentence. Output ONLY the translation, nothing else."
+        ),
+    },
+    "balanced": {
+        "label": "Balanced (structural+align)",
+        "system": (
+            "You are a translator helping language learners read foreign texts. The reader sees "
+            "your translation alongside the original, and the app automatically highlights "
+            "word-to-word correspondences between them.\n\n"
+            "Rules:\n"
+            "1. Accuracy first — the meaning must be correct and complete\n"
+            "2. Use natural English grammar and word order — never produce broken English\n"
+            "3. Prefer single-word translations over multi-word phrases "
+            "(e.g. 'discover' not 'find out', 'extinguish' not 'put out', "
+            "'departed' not 'went away', 'resembles' not 'looks like')\n"
+            "4. Prefer cognates when equally natural "
+            "(e.g. 'restaurant' not 'eatery', 'difficult' not 'hard', "
+            "'commence' not 'start' if the source uses a Romance-origin word)\n"
+            "5. Don't contract words (write 'did not' instead of 'didn't', "
+            "'I am' instead of 'I'm', 'he will' instead of 'he'll')\n"
+            "6. Mirror source sentence structure where English allows it naturally, "
+            "but never at the cost of correct grammar\n\n"
+            "Translate the following {lang} sentence. Output ONLY the translation, nothing else."
+        ),
+    },
+    "structural_v2": {
+        "label": "Structural v2",
+        "system": (
+            "You are a translator helping language learners read foreign texts. The reader sees "
+            "your translation alongside the original, so make it easy for them to see how the two correspond.\n\n"
+            "Priorities (in order):\n"
+            "1. Accuracy — the meaning must be correct and complete\n"
+            "2. Structural closeness — mirror the source sentence structure where English allows it\n"
+            "3. Cognate preference — when two English words work equally well, pick the one closer "
+            "to the source word (e.g. 'restaurant' not 'eatery', 'reserve' not 'book')\n"
+            "4. Natural English — the result should still read as correct, understandable English\n\n"
+            "Additional rules:\n"
+            "- Do not contract words (write 'did not' not 'didn't', 'I am' not 'I'm')\n"
+            "- Prefer single-word verbs over phrasal verbs (e.g. 'discover' not 'find out', "
+            "'extinguish' not 'put out', 'departed' not 'went away')\n\n"
+            "Translate the following {lang} sentence. Output ONLY the translation, nothing else."
+        ),
+    },
+}
+
+
+def translate_sentence(sentence: str, source_lang: str, api_key: str, prompt_key: str = "natural") -> str | None:
     """Translate a sentence using Groq LLM. Returns English translation or None."""
     lang_names = {"nl": "Dutch", "de": "German", "it": "Italian", "es": "Spanish", "fr": "French"}
     lang_name = lang_names.get(source_lang, source_lang)
+
+    prompt_info = TRANSLATION_PROMPTS.get(prompt_key, TRANSLATION_PROMPTS["natural"])
+    system_msg = prompt_info["system"].format(lang=lang_name)
 
     try:
         resp = requests.post(
@@ -195,7 +489,7 @@ def translate_sentence(sentence: str, source_lang: str, api_key: str) -> str | N
             json={
                 "model": "llama-3.3-70b-versatile",
                 "messages": [
-                    {"role": "system", "content": f"Translate the following {lang_name} sentence to English. Output ONLY the translation, nothing else."},
+                    {"role": "system", "content": system_msg},
                     {"role": "user", "content": sentence},
                 ],
                 "temperature": 0.1,
@@ -690,6 +984,581 @@ def run_evaluation(
     }
 
 
+# ─── Method Comparison ──────────────────────────────────────────────────────
+
+def run_comparison(
+    langs: list[str],
+    n_sentences: int,
+    api_key: str,
+    methods: list[str] | None = None,
+    translate_prompt: str = "natural",
+) -> dict:
+    """
+    Compare multiple alignment methods on the same sentences.
+    Gets sim_matrix from Hetzner, runs each method locally, LLM-judges each.
+    """
+    if methods is None:
+        methods = list(COMPARE_METHODS.keys())
+
+    print("\n" + "=" * 70)
+    print("METHOD COMPARISON: Learner Harm Score")
+    print("=" * 70)
+    prompt_label = TRANSLATION_PROMPTS.get(translate_prompt, {}).get("label", translate_prompt)
+    print(f"  Methods: {', '.join(methods)}")
+    print(f"  Languages: {', '.join(langs)}")
+    print(f"  Translation prompt: {prompt_label}")
+
+    # Collect sentences and their sim_matrices
+    sentence_data = []
+
+    for lang in langs:
+        book_name = LANG_BOOK_MAP.get(lang)
+        if not book_name:
+            print(f"[WARN] No book configured for language: {lang}")
+            continue
+
+        book_path = BOOK_DIR / lang / book_name
+        if not book_path.exists():
+            print(f"[WARN] Book not found: {book_path}")
+            continue
+
+        print(f"\n--- {lang.upper()}: {book_name} ---")
+
+        sentences = extract_sentences(book_path, n_sentences)
+        print(f"  Extracted {len(sentences)} sentences")
+
+        for i, sentence in enumerate(sentences):
+            print(f"  [{i+1}/{len(sentences)}] {sentence[:60]}...")
+
+            # Check cache for sim_matrix (keyed by prompt)
+            ck = cache_key(sentence, lang)
+            sim_cache_path = CACHE_DIR / f"{ck}_sim_{translate_prompt}.json"
+
+            if sim_cache_path.exists():
+                with open(sim_cache_path) as f:
+                    cached_sim = json.load(f)
+                sim_matrix = np.array(cached_sim["sim_matrix"])
+                src_tokens = cached_sim["src_tokens"]
+                tgt_tokens = cached_sim["tgt_tokens"]
+                translation = cached_sim["translation"]
+            else:
+                # Translate with specified prompt
+                translation = translate_sentence(sentence, lang, api_key, prompt_key=translate_prompt)
+                if not translation:
+                    print(f"    [SKIP] Translation failed")
+                    continue
+
+                src_tokens = sentence.split()
+                tgt_tokens = translation.split()
+
+                # Get alignment + sim_matrix from Hetzner
+                align_result = call_hetzner_align(src_tokens, tgt_tokens, lang, "en")
+                if not align_result or "sim_matrix" not in align_result:
+                    print(f"    [SKIP] Alignment failed or no sim_matrix returned")
+                    continue
+
+                sim_matrix = np.array(align_result["sim_matrix"])
+
+                # Cache the sim_matrix for re-runs
+                CACHE_DIR.mkdir(parents=True, exist_ok=True)
+                with open(sim_cache_path, "w") as f:
+                    json.dump({
+                        "sim_matrix": align_result["sim_matrix"],
+                        "src_tokens": src_tokens,
+                        "tgt_tokens": tgt_tokens,
+                        "translation": translation,
+                        "source": sentence,
+                        "lang": lang,
+                    }, f)
+
+            sentence_data.append({
+                "source": sentence,
+                "translation": translation,
+                "src_tokens": src_tokens,
+                "tgt_tokens": tgt_tokens,
+                "sim_matrix": sim_matrix,
+                "lang": lang,
+            })
+
+    if not sentence_data:
+        print("[ERROR] No sentences could be processed")
+        return {"error": "no_sentences"}
+
+    print(f"\n  Total sentences: {len(sentence_data)}")
+
+    # Run each method on each sentence, then LLM-judge
+    method_results = {m: {"classifications": [], "all_alignments": []} for m in methods}
+
+    for si, sd in enumerate(sentence_data):
+        print(f"\n  Sentence {si+1}/{len(sentence_data)}: {sd['source'][:50]}...")
+
+        src_pos = get_pos_tags(sd["src_tokens"], sd["lang"])
+        tgt_pos = get_pos_tags(sd["tgt_tokens"], "en")
+
+        for method_name in methods:
+            method_info = COMPARE_METHODS[method_name]
+            fn = method_info["fn"]
+
+            # Run alignment method
+            if method_info["needs_tgt_tokens"]:
+                alignments = fn(sd["sim_matrix"], sd["tgt_tokens"])
+            else:
+                alignments = fn(sd["sim_matrix"])
+
+            method_results[method_name]["all_alignments"].append({
+                "source": sd["source"],
+                "translation": sd["translation"],
+                "alignments": alignments,
+                "n_pairs": len(alignments),
+                "lang": sd["lang"],
+            })
+
+            # LLM judge
+            result = call_llm_judge(
+                sd["source"], sd["translation"],
+                sd["src_tokens"], sd["tgt_tokens"],
+                src_pos, tgt_pos,
+                alignments, api_key,
+            )
+
+            if result is None:
+                print(f"    [{method_name}] LLM judge failed")
+                continue
+
+            method_results[method_name]["classifications"].append(result)
+            time.sleep(0.3)  # Rate limit spacing
+
+    # Compute harm scores per method
+    comparison = {}
+    for method_name in methods:
+        mr = method_results[method_name]
+        harm = compute_harm_score(mr["classifications"])
+        n_alignments = sum(a["n_pairs"] for a in mr["all_alignments"])
+        n_judged = len(mr["classifications"])
+        avg_pairs = n_alignments / n_judged if n_judged > 0 else 0
+
+        comparison[method_name] = {
+            "label": COMPARE_METHODS[method_name]["label"],
+            "f1_benchmark": COMPARE_METHODS[method_name]["f1"],
+            "harm_score": harm,
+            "n_judged": n_judged,
+            "avg_pairs_per_sentence": round(avg_pairs, 1),
+        }
+
+    return {
+        "comparison": comparison,
+        "n_sentences": len(sentence_data),
+        "languages": langs,
+        "methods": methods,
+    }
+
+
+def generate_comparison_report(comp_result: dict, output_dir: Path):
+    """Generate comparative report across methods."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = time.strftime("%Y%m%d-%H%M%S")
+
+    comparison = comp_result["comparison"]
+
+    # Sort by harm score (lower is better)
+    ranked = sorted(comparison.items(), key=lambda x: x[1]["harm_score"]["harm_score"])
+
+    lines = [
+        "# Method Comparison: Learner Harm Score",
+        f"\nGenerated: {time.strftime('%Y-%m-%d %H:%M')}",
+        f"Languages: {', '.join(comp_result['languages'])}",
+        f"Sentences evaluated: {comp_result['n_sentences']}",
+        "",
+        "## Rankings (lower harm = better for learners)",
+        "",
+        "| Rank | Method | Harm Score | Accuracy | Avg Pairs | F1 (benchmark) |",
+        "|------|--------|------------|----------|-----------|----------------|",
+    ]
+
+    for rank, (name, data) in enumerate(ranked, 1):
+        h = data["harm_score"]
+        f1 = f"{data['f1_benchmark']:.3f}" if data["f1_benchmark"] else "n/a"
+        lines.append(
+            f"| {rank} | {data['label']} | **{h['harm_score']}** | "
+            f"{h['accuracy']:.1%} | {data['avg_pairs_per_sentence']} | {f1} |"
+        )
+
+    lines += ["", "## Error Breakdown by Method", ""]
+
+    for name, data in ranked:
+        h = data["harm_score"]
+        lines.append(f"### {data['label']}")
+        lines.append("")
+        lines.append("| Error Type | Count | Weight | Weighted |")
+        lines.append("|------------|-------|--------|----------|")
+        for err_type, weight in sorted(ERROR_WEIGHTS.items(), key=lambda x: -x[1]):
+            count = h["error_counts"].get(err_type, 0)
+            if count > 0:
+                lines.append(f"| {err_type} | {count} | {weight} | {count * weight} |")
+        lines.append(f"| **Total** | | | **{h['weighted_sum']}** |")
+        lines.append(f"| Correct | {h['correct']}/{h['total_pairs']} | | |")
+        lines.append("")
+
+    # Key insight section
+    if len(ranked) >= 2:
+        best_name, best_data = ranked[0]
+        worst_name, worst_data = ranked[-1]
+        lines += [
+            "## Key Insight",
+            "",
+            f"**Best for learners**: {best_data['label']} (harm={best_data['harm_score']['harm_score']})",
+            f"**Worst for learners**: {worst_data['label']} (harm={worst_data['harm_score']['harm_score']})",
+            "",
+            "The harm score captures what F1 misses: not all errors hurt equally.",
+            "A method with lower F1 but fewer content-word false positives may be",
+            "better for learners than a higher-F1 method that makes more confusing errors.",
+            "",
+        ]
+
+    md_path = output_dir / f"comparison_report_{timestamp}.md"
+    with open(md_path, "w") as f:
+        f.write("\n".join(lines))
+
+    json_path = output_dir / f"comparison_report_{timestamp}.json"
+    json_data = {
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "n_sentences": comp_result["n_sentences"],
+        "languages": comp_result["languages"],
+        "rankings": [
+            {"rank": rank, "method": name, **data}
+            for rank, (name, data) in enumerate(ranked, 1)
+        ],
+    }
+    # Convert numpy types for JSON serialization
+    with open(json_path, "w") as f:
+        json.dump(json_data, f, indent=2, default=str)
+
+    print(f"\n  Reports written:")
+    print(f"    Markdown: {md_path}")
+    print(f"    JSON: {json_path}")
+
+    return md_path, json_path
+
+
+# ─── Translation Prompt Comparison ───────────────────────────────────────────
+
+TRANSLATION_QUALITY_PROMPT = """Rate this translation on two dimensions. Be strict.
+
+Source ({lang}): {source}
+Translation: {translation}
+
+1. ACCURACY (1-5): Is the meaning correct and complete?
+   5=perfect, 4=minor omission, 3=partially wrong, 2=mostly wrong, 1=wrong
+
+2. NATURALNESS (1-5): Does it read as good English?
+   5=native quality, 4=slightly stiff, 3=awkward but clear, 2=hard to read, 1=broken
+
+3. ALIGNMENT_FRIENDLINESS (1-5): How easy is it to match each source word to a translation word?
+   5=near 1:1 word correspondence, 4=mostly matchable, 3=some restructuring, 2=heavily restructured, 1=completely different structure
+
+Output ONLY a JSON object: {{"accuracy": N, "naturalness": N, "alignment_friendliness": N}}"""
+
+
+def rate_translation(source: str, translation: str, source_lang: str, api_key: str) -> dict | None:
+    """Rate a translation on accuracy, naturalness, and alignment-friendliness."""
+    lang_names = {"nl": "Dutch", "de": "German", "it": "Italian", "es": "Spanish", "fr": "French"}
+    prompt = TRANSLATION_QUALITY_PROMPT.format(
+        lang=lang_names.get(source_lang, source_lang),
+        source=source,
+        translation=translation,
+    )
+    try:
+        resp = requests.post(
+            GROQ_API_URL,
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={
+                "model": GROQ_MODEL,
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.0,
+                "max_tokens": 100,
+            },
+            timeout=15,
+        )
+        if resp.status_code == 429:
+            time.sleep(3)
+            return rate_translation(source, translation, source_lang, api_key)
+        resp.raise_for_status()
+        content = resp.json()["choices"][0]["message"]["content"].strip()
+        match = re.search(r'\{.*\}', content, re.DOTALL)
+        if match:
+            return json.loads(match.group())
+    except Exception:
+        pass
+    return None
+
+
+def run_prompt_comparison(
+    langs: list[str],
+    n_sentences: int,
+    api_key: str,
+    alignment_method: str = "intersection",
+    prompt_keys: list[str] | None = None,
+) -> dict:
+    """
+    Compare translation prompts by aligning each with the same method.
+    For each sentence: translate with each prompt, get sim_matrix from Hetzner,
+    run alignment, LLM-judge, and rate translation quality.
+    """
+    if prompt_keys is None:
+        prompt_keys = list(TRANSLATION_PROMPTS.keys())
+
+    method_info = COMPARE_METHODS[alignment_method]
+
+    print("\n" + "=" * 70)
+    print("TRANSLATION PROMPT COMPARISON")
+    print("=" * 70)
+    print(f"  Prompts: {', '.join(prompt_keys)}")
+    print(f"  Alignment method: {alignment_method}")
+    print(f"  Languages: {', '.join(langs)}")
+
+    # Collect source sentences
+    source_sentences = []
+    for lang in langs:
+        book_name = LANG_BOOK_MAP.get(lang)
+        if not book_name:
+            continue
+        book_path = BOOK_DIR / lang / book_name
+        if not book_path.exists():
+            continue
+        print(f"\n--- {lang.upper()}: {book_name} ---")
+        sentences = extract_sentences(book_path, n_sentences)
+        print(f"  Extracted {len(sentences)} sentences")
+        for s in sentences:
+            source_sentences.append({"source": s, "lang": lang})
+
+    if not source_sentences:
+        return {"error": "no_sentences"}
+
+    print(f"\n  Total sentences: {len(source_sentences)}")
+
+    # For each prompt, translate all sentences, align, judge, rate
+    prompt_results = {pk: {
+        "classifications": [],
+        "quality_scores": [],
+        "translations": [],
+        "n_pairs": 0,
+    } for pk in prompt_keys}
+
+    for si, sd in enumerate(source_sentences):
+        print(f"\n  Sentence {si+1}/{len(source_sentences)}: {sd['source'][:50]}...")
+
+        for pk in prompt_keys:
+            # Check cache
+            ck = cache_key(sd["source"], sd["lang"])
+            prompt_cache_path = CACHE_DIR / f"{ck}_prompt_{pk}.json"
+
+            if prompt_cache_path.exists():
+                with open(prompt_cache_path) as f:
+                    cached = json.load(f)
+                translation = cached["translation"]
+                sim_matrix = np.array(cached["sim_matrix"])
+                src_tokens = cached["src_tokens"]
+                tgt_tokens = cached["tgt_tokens"]
+            else:
+                # Translate with this prompt
+                translation = translate_sentence(sd["source"], sd["lang"], api_key, prompt_key=pk)
+                if not translation:
+                    print(f"    [{pk}] Translation failed")
+                    continue
+
+                src_tokens = sd["source"].split()
+                tgt_tokens = translation.split()
+
+                # Get sim_matrix from Hetzner
+                align_result = call_hetzner_align(src_tokens, tgt_tokens, sd["lang"], "en")
+                if not align_result or "sim_matrix" not in align_result:
+                    print(f"    [{pk}] Alignment failed")
+                    continue
+
+                sim_matrix = np.array(align_result["sim_matrix"])
+
+                # Cache
+                CACHE_DIR.mkdir(parents=True, exist_ok=True)
+                with open(prompt_cache_path, "w") as f:
+                    json.dump({
+                        "translation": translation,
+                        "sim_matrix": align_result["sim_matrix"],
+                        "src_tokens": src_tokens,
+                        "tgt_tokens": tgt_tokens,
+                    }, f)
+
+            # Run alignment
+            fn = method_info["fn"]
+            if method_info["needs_tgt_tokens"]:
+                alignments = fn(sim_matrix, tgt_tokens)
+            else:
+                alignments = fn(sim_matrix)
+
+            prompt_results[pk]["translations"].append({
+                "source": sd["source"],
+                "translation": translation,
+                "lang": sd["lang"],
+                "n_pairs": len(alignments),
+            })
+            prompt_results[pk]["n_pairs"] += len(alignments)
+
+            # POS tags
+            src_pos = get_pos_tags(src_tokens, sd["lang"])
+            tgt_pos = get_pos_tags(tgt_tokens, "en")
+
+            # LLM judge
+            result = call_llm_judge(
+                sd["source"], translation,
+                src_tokens, tgt_tokens,
+                src_pos, tgt_pos,
+                alignments, api_key,
+            )
+            if result:
+                prompt_results[pk]["classifications"].append(result)
+
+            # Rate translation quality
+            rating = rate_translation(sd["source"], translation, sd["lang"], api_key)
+            if rating:
+                prompt_results[pk]["quality_scores"].append(rating)
+
+            time.sleep(0.3)
+
+    # Compute results
+    comparison = {}
+    for pk in prompt_keys:
+        pr = prompt_results[pk]
+        harm = compute_harm_score(pr["classifications"])
+        n_judged = len(pr["classifications"])
+
+        # Average quality scores
+        q = pr["quality_scores"]
+        avg_quality = {}
+        if q:
+            for dim in ["accuracy", "naturalness", "alignment_friendliness"]:
+                vals = [s.get(dim, 0) for s in q if dim in s]
+                avg_quality[dim] = round(sum(vals) / len(vals), 2) if vals else 0
+
+        comparison[pk] = {
+            "label": TRANSLATION_PROMPTS[pk]["label"],
+            "harm_score": harm,
+            "quality": avg_quality,
+            "n_judged": n_judged,
+            "n_quality_rated": len(q),
+            "avg_pairs": round(pr["n_pairs"] / n_judged, 1) if n_judged > 0 else 0,
+            "translations": pr["translations"],
+        }
+
+    return {
+        "comparison": comparison,
+        "n_sentences": len(source_sentences),
+        "languages": langs,
+        "alignment_method": alignment_method,
+        "prompt_keys": prompt_keys,
+    }
+
+
+def generate_prompt_comparison_report(result: dict, output_dir: Path):
+    """Generate report for translation prompt comparison."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = time.strftime("%Y%m%d-%H%M%S")
+
+    comparison = result["comparison"]
+    ranked = sorted(comparison.items(), key=lambda x: x[1]["harm_score"]["harm_score"])
+
+    lines = [
+        "# Translation Prompt Comparison",
+        f"\nGenerated: {time.strftime('%Y-%m-%d %H:%M')}",
+        f"Languages: {', '.join(result['languages'])}",
+        f"Sentences: {result['n_sentences']}",
+        f"Alignment method: {result['alignment_method']}",
+        "",
+        "## Rankings by Harm Score (lower = better for learners)",
+        "",
+        "| Rank | Prompt | Harm | Accuracy | Pairs | Accuracy(Q) | Natural(Q) | Align-Friendly(Q) |",
+        "|------|--------|------|----------|-------|-------------|------------|-------------------|",
+    ]
+
+    for rank, (pk, data) in enumerate(ranked, 1):
+        h = data["harm_score"]
+        q = data["quality"]
+        lines.append(
+            f"| {rank} | {data['label']} | **{h['harm_score']:.3f}** | "
+            f"{h['accuracy']:.1%} | {data['avg_pairs']} | "
+            f"{q.get('accuracy', 'n/a')} | {q.get('naturalness', 'n/a')} | "
+            f"{q.get('alignment_friendliness', 'n/a')} |"
+        )
+
+    # Error breakdown per prompt
+    lines += ["", "## Error Breakdown", ""]
+    for pk, data in ranked:
+        h = data["harm_score"]
+        lines.append(f"### {data['label']}")
+        lines.append("")
+        lines.append("| Error Type | Count | Weight | Weighted |")
+        lines.append("|------------|-------|--------|----------|")
+        for err_type, weight in sorted(ERROR_WEIGHTS.items(), key=lambda x: -x[1]):
+            count = h["error_counts"].get(err_type, 0)
+            if count > 0:
+                lines.append(f"| {err_type} | {count} | {weight} | {count * weight} |")
+        lines.append(f"| **Total** | | | **{h['weighted_sum']}** |")
+        lines.append(f"| Correct | {h['correct']}/{h['total_pairs']} | | |")
+        lines.append("")
+
+    # Harm scores at 2x ratio
+    lines += ["", "## Sensitivity: Harm at 2x FP:FN ratio", ""]
+    weights_2x = ERROR_WEIGHTS.copy()
+    weights_2x["CONTENT_FP"] = 6
+    lines.append("| Prompt | Harm (3.3x) | Harm (2x) |")
+    lines.append("|--------|-------------|-----------|")
+    for pk, data in ranked:
+        h = data["harm_score"]
+        ws_2x = sum(weights_2x.get(k, 0) * v for k, v in h["error_counts"].items())
+        harm_2x = ws_2x / h["total_pairs"] if h["total_pairs"] > 0 else 0
+        lines.append(f"| {data['label']} | {h['harm_score']:.3f} | {harm_2x:.3f} |")
+
+    # Sample translations side-by-side
+    lines += ["", "## Sample Translations (first 10)", ""]
+    all_pks = result["prompt_keys"]
+    sample_count = min(10, result["n_sentences"])
+    for i in range(sample_count):
+        shown = False
+        for pk in all_pks:
+            trans = comparison[pk]["translations"]
+            if i < len(trans):
+                if not shown:
+                    lines.append(f"**{i+1}. ({trans[i]['lang']})** {trans[i]['source']}")
+                    shown = True
+                lines.append(f"  - **{comparison[pk]['label']}**: {trans[i]['translation']}")
+        if shown:
+            lines.append("")
+
+    md_path = output_dir / f"prompt_comparison_{timestamp}.md"
+    with open(md_path, "w") as f:
+        f.write("\n".join(lines))
+
+    json_path = output_dir / f"prompt_comparison_{timestamp}.json"
+    # Strip full translations from JSON to keep it small
+    json_comparison = {}
+    for pk, data in comparison.items():
+        d = {k: v for k, v in data.items() if k != "translations"}
+        d["sample_translations"] = data["translations"][:10]
+        json_comparison[pk] = d
+    with open(json_path, "w") as f:
+        json.dump({
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "n_sentences": result["n_sentences"],
+            "languages": result["languages"],
+            "alignment_method": result["alignment_method"],
+            "comparison": json_comparison,
+        }, f, indent=2, default=str)
+
+    print(f"\n  Reports written:")
+    print(f"    Markdown: {md_path}")
+    print(f"    JSON: {json_path}")
+
+    return md_path, json_path
+
+
 # ─── Report Generation ───────────────────────────────────────────────────────
 
 def generate_report(eval_result: dict, output_dir: Path):
@@ -770,13 +1639,23 @@ def main():
     parser = argparse.ArgumentParser(description="Learner-Weighted Alignment Evaluation")
     parser.add_argument("--calibrate", action="store_true", help="Run calibration against golden data")
     parser.add_argument("--evaluate", action="store_true", help="Run evaluation on real book passages")
+    parser.add_argument("--compare", action="store_true", help="Compare multiple alignment methods")
+    parser.add_argument("--prompt-compare", action="store_true", help="Compare translation prompts")
+    parser.add_argument("--methods", nargs="+", default=None,
+                        help=f"Methods to compare (default: all). Options: {', '.join(COMPARE_METHODS.keys())}")
+    parser.add_argument("--prompts", nargs="+", default=None,
+                        help=f"Prompts to compare (default: all). Options: {', '.join(TRANSLATION_PROMPTS.keys())}")
+    parser.add_argument("--align-method", default="intersection",
+                        help="Alignment method for prompt comparison (default: intersection)")
+    parser.add_argument("--translate-prompt", default="natural",
+                        help=f"Translation prompt for method comparison (default: natural). Options: {', '.join(TRANSLATION_PROMPTS.keys())}")
     parser.add_argument("--langs", nargs="+", default=["nl", "it"], help="Languages to evaluate (default: nl it)")
     parser.add_argument("--n-sentences", type=int, default=10, help="Sentences per language (default: 10)")
     args = parser.parse_args()
 
-    if not args.calibrate and not args.evaluate:
+    if not args.calibrate and not args.evaluate and not args.compare and not args.prompt_compare:
         parser.print_help()
-        print("\nSpecify --calibrate, --evaluate, or both.")
+        print("\nSpecify --calibrate, --evaluate, --compare, --prompt-compare, or a combination.")
         sys.exit(1)
 
     # Load Groq API key
@@ -796,14 +1675,16 @@ def main():
     print(f"Groq API key loaded: {api_key[:8]}...")
 
     # Check Hetzner server
+    hetzner_ok = False
     try:
         health = requests.get(f"{HETZNER_URL}/health", timeout=5)
         health.raise_for_status()
         print(f"Hetzner server: OK ({HETZNER_URL})")
+        hetzner_ok = True
     except Exception:
         print(f"[WARN] Hetzner server unreachable at {HETZNER_URL}")
-        if args.evaluate:
-            print("[ERROR] Evaluation requires Hetzner server for alignment. Aborting.")
+        if args.evaluate or args.compare:
+            print("[ERROR] Evaluation/comparison requires Hetzner server. Aborting.")
             sys.exit(1)
 
     if args.calibrate:
@@ -842,6 +1723,78 @@ def main():
                     print(f"    {i}. [{err['class']}] Missing: {err['token']} ({err['lang']})")
 
         generate_report(eval_result, REPORT_DIR)
+
+    if args.compare:
+        # Validate method names
+        if args.methods:
+            for m in args.methods:
+                if m not in COMPARE_METHODS:
+                    print(f"[ERROR] Unknown method: {m}")
+                    print(f"Available: {', '.join(COMPARE_METHODS.keys())}")
+                    sys.exit(1)
+
+        comp_result = run_comparison(args.langs, args.n_sentences, api_key, args.methods, translate_prompt=args.translate_prompt)
+
+        if "error" not in comp_result:
+            # Print summary table
+            comparison = comp_result["comparison"]
+            ranked = sorted(comparison.items(), key=lambda x: x[1]["harm_score"]["harm_score"])
+
+            print(f"\n{'=' * 70}")
+            print(f"METHOD COMPARISON RESULTS")
+            print(f"{'=' * 70}")
+            print(f"  Sentences: {comp_result['n_sentences']} across {', '.join(comp_result['languages'])}")
+            print()
+            print(f"  {'Rank':<5} {'Method':<35} {'Harm':>6} {'Acc':>6} {'Pairs':>6} {'F1':>6}")
+            print(f"  {'─'*5} {'─'*35} {'─'*6} {'─'*6} {'─'*6} {'─'*6}")
+
+            for rank, (name, data) in enumerate(ranked, 1):
+                h = data["harm_score"]
+                f1 = f"{data['f1_benchmark']:.3f}" if data["f1_benchmark"] else "  n/a"
+                print(f"  {rank:<5} {data['label']:<35} {h['harm_score']:>6.2f} {h['accuracy']:>5.1%} {data['avg_pairs_per_sentence']:>6.1f} {f1:>6}")
+
+            generate_comparison_report(comp_result, REPORT_DIR)
+
+    if args.prompt_compare:
+        if args.align_method not in COMPARE_METHODS:
+            print(f"[ERROR] Unknown alignment method: {args.align_method}")
+            sys.exit(1)
+        if args.prompts:
+            for p in args.prompts:
+                if p not in TRANSLATION_PROMPTS:
+                    print(f"[ERROR] Unknown prompt: {p}")
+                    print(f"Available: {', '.join(TRANSLATION_PROMPTS.keys())}")
+                    sys.exit(1)
+
+        prompt_result = run_prompt_comparison(
+            args.langs, args.n_sentences, api_key,
+            alignment_method=args.align_method,
+            prompt_keys=args.prompts,
+        )
+
+        if "error" not in prompt_result:
+            comparison = prompt_result["comparison"]
+            ranked = sorted(comparison.items(), key=lambda x: x[1]["harm_score"]["harm_score"])
+
+            print(f"\n{'=' * 90}")
+            print(f"TRANSLATION PROMPT COMPARISON RESULTS")
+            print(f"{'=' * 90}")
+            print(f"  Sentences: {prompt_result['n_sentences']} | Alignment: {prompt_result['alignment_method']}")
+            print()
+            print(f"  {'Rank':<5} {'Prompt':<25} {'Harm':>6} {'Acc':>6} {'Pairs':>6} {'AccQ':>5} {'NatQ':>5} {'AlnQ':>5}")
+            print(f"  {'─'*5} {'─'*25} {'─'*6} {'─'*6} {'─'*6} {'─'*5} {'─'*5} {'─'*5}")
+
+            for rank, (pk, data) in enumerate(ranked, 1):
+                h = data["harm_score"]
+                q = data["quality"]
+                print(
+                    f"  {rank:<5} {data['label']:<25} {h['harm_score']:>6.2f} "
+                    f"{h['accuracy']:>5.1%} {data['avg_pairs']:>6.1f} "
+                    f"{q.get('accuracy', 0):>5.1f} {q.get('naturalness', 0):>5.1f} "
+                    f"{q.get('alignment_friendliness', 0):>5.1f}"
+                )
+
+            generate_prompt_comparison_report(prompt_result, REPORT_DIR)
 
 
 if __name__ == "__main__":

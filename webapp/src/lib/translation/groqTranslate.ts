@@ -41,6 +41,8 @@ Specific rules:
 - Preserve source text exactly, even if it contains typos, OCR errors, or stray numbers — do NOT comment on errors, just translate
 - Idioms and fixed expressions: translate to their English equivalent, NOT word-by-word
 - Word order: follow the source order when English grammar permits, but never produce ungrammatical English
+- Do not contract words (write "did not" not "didn't", "I am" not "I'm", "he will" not "he'll")
+- Prefer single-word verbs over phrasal verbs (e.g. "discover" not "find out", "extinguish" not "put out", "departed" not "went away")
 - Keep dialogue with its attribution as one sentence
 - Abbreviations (Dr., Prof., etc.) are not sentence boundaries
 - Use straight quotes (' and ") in translations
