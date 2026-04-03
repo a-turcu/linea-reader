@@ -25,6 +25,7 @@ export interface WordDefinition {
 export interface ExpressionDefinition {
   type: 'expression';
   canonicalForm: string | null;
+  translation: string | null;
   meaning: string;
   examples: DefinitionExample[];
   similarExpressions: string[];

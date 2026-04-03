@@ -15,7 +15,7 @@ const ALIGN_RETRY_DELAY_MS = 1000;
 export const maxDuration = 300;
 
 interface HetznerAlignResponse {
-  alignments: { original: string; t4t_alignments: RawAlignment }[];
+  alignments: { original: string; alignments: RawAlignment }[];
   timing?: { alignment_ms: number; total_ms: number };
 }
 
@@ -127,7 +127,7 @@ export async function POST(request: NextRequest) {
 
     const response: AlignSentencesResponse = {
       alignments: sentences.map((s, i) => {
-        const rawAlignment = alignData?.alignments[i]?.t4t_alignments ?? { fwd: [], primary: [], graded: [] };
+        const rawAlignment = alignData?.alignments[i]?.alignments ?? { fwd: [], primary: [], graded: [] };
         let groups = convertSimAlignToGroups(rawAlignment, s.src_tokens, s.tgt_tokens);
         const idioms = idiomResults[i] ?? [];
         if (idioms.length > 0) {

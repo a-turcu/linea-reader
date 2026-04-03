@@ -8,14 +8,29 @@ import type { ParagraphTranslation, AlignmentPairInfo } from '@/types/translatio
 import type { VocabEntry } from '@/types/vocabulary';
 
 /**
- * Reconstitute Map objects that were serialized to plain objects by IndexedDB.
- * pairInfo is stored as a Map<string, AlignmentPairInfo> but IndexedDB's
- * structured clone may convert it to a plain object in some environments.
+ * Reconstitute Map objects that were serialized to plain objects by IndexedDB,
+ * and migrate legacy field names (t4t → translation, t4tTokens → translationTokens,
+ * t4tAlignments → alignments) from cached data.
  */
 export function reconstituteMaps(data: ParagraphTranslation): ParagraphTranslation {
   for (const sentence of data.sentences) {
-    if (sentence?.t4tAlignments) {
-      for (const group of sentence.t4tAlignments) {
+    // Migrate legacy t4t field names from cached IndexedDB data
+    const s = sentence as unknown as Record<string, unknown>;
+    if (s.t4t !== undefined && s.translation === undefined) {
+      (sentence as { translation: string }).translation = s.t4t as string;
+      delete s.t4t;
+    }
+    if (s.t4tTokens !== undefined && s.translationTokens === undefined) {
+      (sentence as { translationTokens: string[] }).translationTokens = s.t4tTokens as string[];
+      delete s.t4tTokens;
+    }
+    if (s.t4tAlignments !== undefined && s.alignments === undefined) {
+      (sentence as { alignments: unknown }).alignments = s.t4tAlignments;
+      delete s.t4tAlignments;
+    }
+
+    if (sentence?.alignments) {
+      for (const group of sentence.alignments) {
         if (group?.pairInfo && !(group.pairInfo instanceof Map)) {
           const entries = Object.entries(group.pairInfo as unknown as Record<string, AlignmentPairInfo>);
           group.pairInfo = new Map(entries);

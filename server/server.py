@@ -421,10 +421,10 @@ class GradedPair(BaseModel):
 
 class SentenceResult(BaseModel):
     original: str
-    t4t: str  # T4T (thought-for-thought) translation
+    translation: str
     src_tokens: List[str]
-    t4t_tokens: List[str]
-    t4t_alignments: Optional[Dict[str, Any]] = None  # fwd, primary, and graded (None if skip_alignment)
+    translation_tokens: List[str]
+    alignments: Optional[Dict[str, Any]] = None  # fwd, primary, and graded (None if skip_alignment)
 
 
 class TimingInfo(BaseModel):
@@ -1005,14 +1005,14 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
             for i, orig in enumerate(sentences):
                 translation = translations[i] if i < len(translations) else ""
                 src_tokens = tokenize(orig)
-                t4t_tokens = tokenize(translation)
+                tgt_tokens = tokenize(translation)
 
                 results.append(SentenceResult(
                     original=orig,
-                    t4t=translation,
+                    translation=translation,
                     src_tokens=src_tokens,
-                    t4t_tokens=t4t_tokens,
-                    t4t_alignments=None  # No alignment
+                    translation_tokens=tgt_tokens,
+                    alignments=None  # No alignment
                 ))
             alignment_time_ms = 0.0
         else:
@@ -1021,17 +1021,17 @@ async def translate_paragraph(request: ParagraphTranslateRequest):
                 translation = translations[i] if i < len(translations) else ""
 
                 src_tokens = tokenize(orig)
-                t4t_tokens = tokenize(translation)
+                tgt_tokens = tokenize(translation)
 
                 # Get alignments (pass languages for spaCy feature extraction)
-                t4t_align = align_words_internal(src_tokens, t4t_tokens, request.source_lang, request.target_lang)
+                raw_alignments = align_words_internal(src_tokens, tgt_tokens, request.source_lang, request.target_lang)
 
                 results.append(SentenceResult(
                     original=orig,
-                    t4t=translation,
+                    translation=translation,
                     src_tokens=src_tokens,
-                    t4t_tokens=t4t_tokens,
-                    t4t_alignments=t4t_align
+                    translation_tokens=tgt_tokens,
+                    alignments=raw_alignments
                 ))
             alignment_time_ms = (time.perf_counter() - align_start) * 1000
 
@@ -1083,7 +1083,7 @@ class AlignSentencesRequest(BaseModel):
 class AlignedSentenceResult(BaseModel):
     """Result of aligning a single sentence."""
     original: str
-    t4t_alignments: Dict[str, Any]
+    alignments: Dict[str, Any]
 
 
 class AlignSentencesResponse(BaseModel):
@@ -1145,7 +1145,7 @@ async def align_sentences(request: AlignSentencesRequest):
 
             results.append(AlignedSentenceResult(
                 original=sent.original,
-                t4t_alignments=alignments
+                alignments=alignments
             ))
 
         total_time_ms = (time.perf_counter() - total_start) * 1000

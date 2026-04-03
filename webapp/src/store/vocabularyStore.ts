@@ -18,7 +18,6 @@ import {
   calculateCoverage,
   computeRetention,
   computeFamiliarity,
-  getRetentionState,
   getKnowledgeState,
   aggregateTimestamps,
   computeSentenceCoverage,
@@ -310,9 +309,10 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
         vocabMap.set(key, updated);
 
         // Update known set
-        const R = computeRetention(updated, now);
-        if (getRetentionState(R) === 'known') {
+        if (getKnowledgeState(updated, now) === 'known') {
           knownSet.add(key);
+        } else {
+          knownSet.delete(key);
         }
       } else {
         // First encounter of this word
@@ -382,8 +382,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
       vocabMap.set(key, updated);
 
       // Lookups can demote from known → learning
-      const R = computeRetention(updated, now);
-      if (getRetentionState(R) !== 'known') {
+      if (getKnowledgeState(updated, now) !== 'known') {
         knownSet.delete(key);
       }
     } else {
@@ -459,8 +458,10 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
       };
       vocabMap.set(key, updated);
 
-      if (getRetentionState(computeRetention(updated, now)) === 'known') {
+      if (getKnowledgeState(updated, now) === 'known') {
         knownSet.add(key);
+      } else {
+        knownSet.delete(key);
       }
     } else {
       const entry: VocabEntry = {
@@ -823,7 +824,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
           };
           vocabMap.set(key, merged);
 
-          if (getRetentionState(computeRetention(merged, now)) === 'known') {
+          if (getKnowledgeState(merged, now) === 'known') {
             knownSet.add(key);
           } else {
             knownSet.delete(key);
@@ -832,7 +833,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
           // New from server
           vocabMap.set(key, raw);
 
-          if (getRetentionState(computeRetention(raw, now)) === 'known') {
+          if (getKnowledgeState(raw, now) === 'known') {
             knownSet.add(key);
           }
         }

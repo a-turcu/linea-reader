@@ -42,13 +42,13 @@ const SAVE_PAGE_DEBOUNCE = 1000;
 
 /**
  * Check if a paragraph translation has gaps (empty or missing sentences).
- * A gap is when the translation exists but the t4t field is empty/missing.
+ * A gap is when the translation exists but the translation field is empty/missing.
  */
 function hasTranslationGaps(translation: ParagraphTranslation): boolean {
   if (!translation.sentences || translation.sentences.length === 0) {
     return true;
   }
-  return translation.sentences.some(s => !s.t4t || s.t4t.trim() === '');
+  return translation.sentences.some(s => !s.translation || s.translation.trim() === '');
 }
 
 export default function Reader({ bookId }: ReaderProps) {
@@ -232,7 +232,7 @@ export default function Reader({ bookId }: ReaderProps) {
                     allTranslated = false;
                   }
                   // Check if aligned (any sentence has alignments)
-                  const hasAlignments = translation.sentences.some(s => s.t4tAlignments !== null);
+                  const hasAlignments = translation.sentences.some(s => s.alignments !== null);
                   if (!hasAlignments) {
                     allAligned = false;
                   }
@@ -318,7 +318,7 @@ export default function Reader({ bookId }: ReaderProps) {
                         const t = updates.get(j) ?? cachedTranslations.get(j);
                         if (!t) { allTranslated = false; allAligned = false; allEnriched = false; continue; }
                         if (hasTranslationGaps(t)) { hasGaps = true; allTranslated = false; }
-                        if (!t.sentences.some(s => s.t4tAlignments !== null)) { allAligned = false; allEnriched = false; }
+                        if (!t.sentences.some(s => s.alignments !== null)) { allAligned = false; allEnriched = false; }
                         if (!t.hasIdioms) allEnriched = false;
                       }
                       if (allTranslated && !hasGaps && allAligned && allEnriched) next.set(p, 'complete');
@@ -680,7 +680,7 @@ export default function Reader({ bookId }: ReaderProps) {
               else {
                 hasAny = true;
                 if (hasTranslationGaps(t)) { hasGaps = true; allTranslated = false; }
-                if (!t.sentences.some(s => s.t4tAlignments !== null)) { allAligned = false; allEnriched = false; }
+                if (!t.sentences.some(s => s.alignments !== null)) { allAligned = false; allEnriched = false; }
                 else if (!t.hasIdioms) { allEnriched = false; }
               }
             }
@@ -760,7 +760,7 @@ export default function Reader({ bookId }: ReaderProps) {
         hasAllTranslations = false;
         break;
       }
-      if (!trans.sentences.some(s => s.t4tAlignments !== null)) {
+      if (!trans.sentences.some(s => s.alignments !== null)) {
         allAligned = false;
         allEnriched = false;
       } else if (!trans.hasIdioms) {
@@ -809,12 +809,12 @@ export default function Reader({ bookId }: ReaderProps) {
             for (const sentence of trans.sentences) {
               allTokens.push(...sentence.srcTokens);
               // Extract aligned translations from alignment groups
-              if (sentence.t4tAlignments && sentence.t4tTokens) {
-                for (const group of sentence.t4tAlignments) {
+              if (sentence.alignments && sentence.translationTokens) {
+                for (const group of sentence.alignments) {
                   if (!group || group.isIdiom) continue;
                   // Map each source token to its aligned target word(s)
                   const targetText = group.targetWords
-                    .map(idx => sentence.t4tTokens[idx])
+                    .map(idx => sentence.translationTokens[idx])
                     .filter(Boolean)
                     .join(' ');
                   if (targetText) {
@@ -830,9 +830,9 @@ export default function Reader({ bookId }: ReaderProps) {
             }
             // Record expression encounters from alignment data
             for (const sentence of trans.sentences) {
-              if (sentence.t4tAlignments) {
+              if (sentence.alignments) {
                 const seenGroupIds = new Set<number>();
-                for (const group of sentence.t4tAlignments) {
+                for (const group of sentence.alignments) {
                   if (group?.isIdiom && !seenGroupIds.has(group.groupId)) {
                     seenGroupIds.add(group.groupId);
                     const expressionText = group.sourceWords
