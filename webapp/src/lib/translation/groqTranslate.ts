@@ -331,6 +331,7 @@ export function findUncoveredText(
   for (const original of matchedOriginals) {
     const normalizedOrig = normalizeQuotes(original);
     let idx = normalizedPara.indexOf(normalizedOrig, searchPos);
+    let coverLength = normalizedOrig.length;
 
     // Fallback: try matching with inline page/line references stripped
     if (idx === -1) {
@@ -342,14 +343,14 @@ export function findUncoveredText(
         const firstWord = normalizedOrig.split(/\s+/)[0];
         if (firstWord) {
           idx = normalizedPara.indexOf(firstWord, searchPos);
+          // Paragraph may contain inline refs not in the original — add buffer
+          coverLength = normalizedOrig.length + 30;
         }
       }
     }
 
     if (idx !== -1) {
-      // Cover from matched position through enough characters to account for inline refs
-      const coverEnd = Math.min(normalizedPara.length,
-        idx + normalizedOrig.length + 30); // Extra buffer for stripped refs
+      const coverEnd = Math.min(normalizedPara.length, idx + coverLength);
       for (let i = idx; i < coverEnd; i++) {
         covered[i] = true;
       }

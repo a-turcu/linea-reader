@@ -161,6 +161,53 @@ Translation and alignment run as **Vercel functions** (serverless), using Groq L
 
 This prevents redundant API calls when re-translating partially completed content.
 
+## Knowledge Layer — Vocabulary Model
+
+The knowledge layer tracks every word the learner encounters and computes how well they know it. Two underlying signals, one user-facing display.
+
+### Underlying Model (familiarity + retention)
+
+**Familiarity** (0-100): accumulated engagement score.
+```
+familiarity = encounters×1 + lookups×5 + hovers×3 - corrections×3 + manualAdjustment
+```
+
+**Retention** (0-1): memory decay since last seen (Ebbinghaus-inspired).
+```
+S = BASE_STABILITY × (1 + familiarity/10)^1.5
+R = e^(-elapsed / S)
+```
+Higher familiarity → slower decay. `BASE_STABILITY` = 1 day.
+
+### Display Levels (1-5)
+
+The vocabulary page shows a simplified 1-5 level computed directly from familiarity and retention (`computeDisplayLevel` in `vocabularyUtils.ts`):
+
+| Level | Label | Criteria |
+|-------|-------|----------|
+| 1 | New | familiarity < 5 AND no lookups |
+| 2 | Seen | familiarity < 20 |
+| 3 | Learning | familiarity < 40, OR retention < 0.4 |
+| 4 | Familiar | familiarity < 60, OR retention < 0.7 |
+| 5 | Known | familiarity >= 60 AND retention >= 0.7 |
+
+**Passive path override:** High-frequency words (with a frequency tier) that meet encounter + session thresholds without any lookups or hovers get a floor of level 4 (if R >= 0.7) or level 3 (if fading). This classifies common words the learner never needed help with.
+
+**Manual promote/demote:** Users can adjust levels via up/down chevrons on the vocabulary page. This modifies `manualAdjustment` on the VocabEntry, which feeds into the familiarity formula. The adjustment is adaptive (one click always moves one visible level). Retention still decays naturally.
+
+### Scaffolding
+
+The knowledge layer drives translation scaffolding — fading or hiding translations for words the learner knows. Scaffolding decisions should correlate with the display levels (level 4+ words are candidates for reduced scaffolding).
+
+### Key Files
+
+| File | Purpose |
+|------|---------|
+| `lib/vocabularyUtils.ts` | `computeFamiliarity()`, `computeRetention()`, `computeDisplayLevel()`, passive path, tier thresholds |
+| `store/vocabularyStore.ts` | Zustand store: encounter tracking, lookup recording, manual adjustment, server sync |
+| `types/vocabulary.ts` | `VocabEntry` type with all signal fields |
+| `app/vocabulary/page.tsx` | Vocabulary page UI: 3-column table (Word, Translation, Level), search, promote/demote |
+
 ## Webapp Structure (webapp/src/)
 
 ### Reader Components (app/reader/components/)

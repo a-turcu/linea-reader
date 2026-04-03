@@ -1,0 +1,35 @@
+# Linea — Subtitles for Reading
+
+## What is Linea?
+
+Linea is a web-based reading application for language learners. It provides sentence-level translations and word-level alignments that help learners read real books in a new language earlier in their learning journey.
+
+## How it works
+
+Users import EPUB or text files in their target language. Linea uses LLM-powered translation to provide side-by-side translations with word-level alignments. The system tracks which words the learner knows and progressively fades translations for familiar vocabulary, adapting the reading experience to each individual's knowledge level.
+
+## Supported languages
+
+- Dutch to English
+- Italian to English
+- French to English
+- German to English
+- Spanish to English
+
+## Key features
+
+- Side-by-side translation view with word-level alignment highlighting
+- Vocabulary tracking that adapts translations to what you know (scaffolding)
+- Click any word for LLM-generated definitions with examples and synonyms
+- Expression and idiom detection
+- EPUB and plain text import
+- Reading progress sync across devices
+
+## Pricing
+
+- Free tier: 50 translated pages per month
+- Pro tier: Unlimited translations
+
+## URL
+
+https://readlinea.com

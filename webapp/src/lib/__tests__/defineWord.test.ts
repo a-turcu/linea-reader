@@ -71,6 +71,21 @@ SYNONYMS: daar, hier`
     expect(result.synonyms).toEqual(['daar', 'hier'])
   })
 
+  it('parses word response without LEMMA line', () => {
+    const raw = `PART_OF_SPEECH: verb
+NOTE: "mot" is a dialectal form of "moet".
+EXAMPLE_1: Je mot nu gaan slapen. ||| You have to go to sleep now.
+EXAMPLE_2: Hij mot de deur dichtdoen. ||| He has to close the door.
+SYNONYMS: dient te, verplicht zijn`
+
+    const result = parseWordResponse(raw)
+    expect(result.lemma).toBeNull()
+    expect(result.partOfSpeech).toBe('verb')
+    expect(result.note).toBe('"mot" is a dialectal form of "moet".')
+    expect(result.examples).toHaveLength(2)
+    expect(result.synonyms).toEqual(['dient te', 'verplicht zijn'])
+  })
+
   it('handles LLM markdown formatting in examples', () => {
     const raw = `LEMMA: moeten
 PART_OF_SPEECH: verb

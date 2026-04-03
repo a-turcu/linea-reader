@@ -11,22 +11,17 @@ import {
 import type { RawAlignment, AlignmentGroup } from '@/types/translation'
 
 describe('getHighlightIntensity', () => {
-  it('returns strong for confident alignments', () => {
-    expect(getHighlightIntensity(true)).toBe('strong')
-  })
-
-  it('returns weak for uncertain alignments', () => {
-    expect(getHighlightIntensity(false)).toBe('weak')
+  it('returns highlight for any alignment', () => {
+    expect(getHighlightIntensity(true)).toBe('highlight')
+    expect(getHighlightIntensity(false)).toBe('highlight')
   })
 })
 
 describe('getHighlightClass', () => {
-  it('returns purple classes for strong', () => {
-    expect(getHighlightClass('strong')).toContain('purple')
-  })
-
-  it('returns yellow classes for weak', () => {
-    expect(getHighlightClass('weak')).toContain('yellow')
+  it('returns primary highlight class', () => {
+    const cls = getHighlightClass('highlight')
+    expect(cls).toContain('bg-primary/20')
+    expect(cls).toContain('rounded-sm')
   })
 
   it('returns empty string for none', () => {

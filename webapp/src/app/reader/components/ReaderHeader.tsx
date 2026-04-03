@@ -5,18 +5,12 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Menu,
-  Columns2,
-  AlignLeft,
-  Eye,
-  EyeOff,
-  Languages,
   RotateCw,
   Settings2,
   Maximize,
   Minimize,
   HelpCircle,
 } from 'lucide-react';
-import { useReaderStore } from '@/store/readerStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import FontSettingsPanel from '@/components/FontSettingsPanel';
 
@@ -24,7 +18,6 @@ interface ReaderHeaderProps {
   title: string;
   onRetranslate?: () => void;
   isTranslating?: boolean;
-  onOpenTranslateModal?: () => void;
   visible: boolean;
   barProps: {
     onMouseEnter: () => void;
@@ -39,14 +32,12 @@ export default function ReaderHeader({
   title,
   onRetranslate,
   isTranslating,
-  onOpenTranslateModal,
   visible,
   barProps,
   isFullscreen,
   onToggleFullscreen,
   onToggleSidebar,
 }: ReaderHeaderProps) {
-  const { translationHidden, toggleTranslationHidden, viewMode, setViewMode } = useReaderStore();
   const { startReaderTutorial } = useOnboardingStore();
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
 
@@ -77,31 +68,6 @@ export default function ReaderHeader({
           <ArrowLeft className="w-[18px] h-[18px]" />
         </Link>
 
-        <button
-          className={`btn btn-sm btn-square ${viewMode === 'interlinear' ? 'btn-primary' : 'btn-ghost'}`}
-          onClick={() => setViewMode(viewMode === 'side-by-side' ? 'interlinear' : 'side-by-side')}
-          title={viewMode === 'side-by-side' ? 'Switch to interlinear view (V)' : 'Switch to side-by-side view (V)'}
-          data-tutorial="view-mode"
-        >
-          {viewMode === 'interlinear' ? (
-            <AlignLeft className="w-[18px] h-[18px]" />
-          ) : (
-            <Columns2 className="w-[18px] h-[18px]" />
-          )}
-        </button>
-
-        <button
-          className={`btn btn-sm btn-square ${translationHidden ? 'btn-ghost' : 'btn-primary'}`}
-          onClick={toggleTranslationHidden}
-          title={translationHidden ? 'Show translations (T)' : 'Hide translations (T)'}
-          data-tutorial="translation-toggle"
-        >
-          {translationHidden ? (
-            <EyeOff className="w-[18px] h-[18px]" />
-          ) : (
-            <Eye className="w-[18px] h-[18px]" />
-          )}
-        </button>
       </div>
 
       {/* Center title */}
@@ -111,18 +77,6 @@ export default function ReaderHeader({
 
       {/* Right tools */}
       <div className="flex items-center gap-1">
-        {onOpenTranslateModal && (
-          <button
-            className="btn btn-sm btn-square btn-ghost hover:bg-base-content/15"
-            onClick={onOpenTranslateModal}
-            disabled={isTranslating}
-            title="Translate pages ahead"
-            data-tutorial="batch-translate"
-          >
-            <Languages className="w-[18px] h-[18px]" />
-          </button>
-        )}
-
         {onRetranslate && (
           <button
             className="btn btn-sm btn-square btn-ghost hover:bg-base-content/15"
@@ -160,7 +114,7 @@ export default function ReaderHeader({
         <button
           className="btn btn-sm btn-square btn-ghost hover:bg-base-content/15"
           onClick={onToggleFullscreen}
-          title={isFullscreen ? 'Exit fullscreen (F)' : 'Enter fullscreen (F)'}
+          title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
         >
           {isFullscreen ? (
             <Minimize className="w-[18px] h-[18px]" />

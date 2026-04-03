@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getUsage, DEFAULT_MONTHLY_LIMIT } from '@/lib/quota'
 import { lemonSqueezySetup, createCheckout } from '@lemonsqueezy/lemonsqueezy.js'
 import { db } from './drizzle'
-import { subscriptions } from './schema'
+import { subscriptions, userPreferences } from './schema'
 import { eq } from 'drizzle-orm'
 
 async function getAuthenticatedUser() {
@@ -14,13 +14,19 @@ async function getAuthenticatedUser() {
   return user
 }
 
-/** Check if user has an active Pro subscription */
+/** Check if user has an active Pro subscription or dev role */
 export async function hasActiveSubscription(userId: string): Promise<boolean> {
-  const result = await db.select({ status: subscriptions.status })
+  const [sub] = await db.select({ status: subscriptions.status })
     .from(subscriptions)
     .where(eq(subscriptions.userId, userId))
     .limit(1)
-  return result.length > 0 && result[0].status === 'active'
+  if (sub?.status === 'active') return true
+
+  // Dev users get unlimited translations
+  const [prefs] = await db.select({ role: userPreferences.role })
+    .from(userPreferences)
+    .where(eq(userPreferences.userId, userId))
+  return prefs?.role === 'dev'
 }
 
 /** Get current quota status for the authenticated user */
@@ -29,13 +35,21 @@ export async function getTranslationQuota(): Promise<{
   limit: number
   remaining: number
   isPro: boolean
+  isDev: boolean
 }> {
   const user = await getAuthenticatedUser()
-  const isPro = await hasActiveSubscription(user.id)
+
+  // Check dev role
+  const [prefs] = await db.select({ role: userPreferences.role })
+    .from(userPreferences)
+    .where(eq(userPreferences.userId, user.id))
+  const isDev = prefs?.role === 'dev'
+
+  const isPro = isDev || await hasActiveSubscription(user.id)
   const used = await getUsage(user.id)
 
   if (isPro) {
-    return { used, limit: Infinity, remaining: Infinity, isPro: true }
+    return { used, limit: Infinity, remaining: Infinity, isPro: true, isDev }
   }
 
   return {
@@ -43,6 +57,7 @@ export async function getTranslationQuota(): Promise<{
     limit: DEFAULT_MONTHLY_LIMIT,
     remaining: Math.max(0, DEFAULT_MONTHLY_LIMIT - used),
     isPro: false,
+    isDev,
   }
 }
 

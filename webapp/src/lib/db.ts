@@ -5,6 +5,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import type { ParagraphTranslation, AlignmentPairInfo } from '@/types/translation';
+import type { VocabEntry } from '@/types/vocabulary';
 
 /**
  * Reconstitute Map objects that were serialized to plain objects by IndexedDB.
@@ -42,6 +43,7 @@ class ReaderDatabase extends Dexie {
   books!: Table<Book>;
   bookContents!: Table<BookContentRecord>;
   translations!: Table<TranslationRecord>;
+  wordVocab!: Table<VocabEntry>;
 
   constructor() {
     super('ReaderDB');
@@ -59,6 +61,14 @@ class ReaderDatabase extends Dexie {
       bookContents: 'bookId',
       translations: 'key'
     });
+
+    // Version 3: Add vocabulary tracking table
+    this.version(3).stores({
+      books: 'id, title, createdAt, updatedAt, hash',
+      bookContents: 'bookId',
+      translations: 'key',
+      wordVocab: '[surfaceForm+language], language, lastSeen'
+    });
   }
 }
 
@@ -75,6 +85,7 @@ export async function clearAllLocalData(): Promise<void> {
   // Clear persisted Zustand stores
   localStorage.removeItem('library-storage');
   localStorage.removeItem('onboarding-storage');
+  localStorage.removeItem('vocabulary-storage');
   // Clear the stored user ID
   localStorage.removeItem('reader-local-user-id');
 }
@@ -256,13 +267,28 @@ export const storageService = {
     return book?.lastPage ?? 0;
   },
 
-  /**
-   * Update translation hidden state for a book (for self-testing mode)
-   */
-  async updateTranslationHidden(bookId: string, hidden: boolean): Promise<void> {
-    await db.books.update(bookId, {
-      translationHidden: hidden,
-      updatedAt: Date.now()
-    });
-  }
+  // Vocabulary
+  async getVocabEntry(surfaceForm: string, language: string): Promise<VocabEntry | undefined> {
+    return db.wordVocab.get([surfaceForm, language]);
+  },
+
+  async putVocabEntry(entry: VocabEntry): Promise<void> {
+    await db.wordVocab.put(entry);
+  },
+
+  async putVocabEntries(entries: VocabEntry[]): Promise<void> {
+    await db.wordVocab.bulkPut(entries);
+  },
+
+  async getAllVocab(): Promise<VocabEntry[]> {
+    return db.wordVocab.toArray();
+  },
+
+  async getVocabByLanguage(language: string): Promise<VocabEntry[]> {
+    return db.wordVocab.where('language').equals(language).toArray();
+  },
+
+  async getVocabCount(): Promise<number> {
+    return db.wordVocab.count();
+  },
 };

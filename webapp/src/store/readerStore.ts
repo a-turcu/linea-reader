@@ -76,8 +76,6 @@ const translationLRUCache = new LRUCache<string, ParagraphTranslation>(MAX_CACHE
 interface ReaderState {
   bookId: string | null;
   paragraphs: Paragraph[];
-  translationHidden: boolean;
-  viewMode: 'side-by-side' | 'interlinear' | 'overlay' | 'original-only';
   isLoading: boolean;
 
   // Pagination state
@@ -91,9 +89,6 @@ interface ReaderState {
   // Actions
   setBookId: (id: string | null) => void;
   setParagraphs: (paragraphs: Paragraph[]) => void;
-  toggleTranslationHidden: () => void;
-  setTranslationHidden: (hidden: boolean) => void;
-  setViewMode: (mode: ReaderState['viewMode']) => void;
   setLoading: (loading: boolean) => void;
 
   // Pagination actions
@@ -114,10 +109,6 @@ interface ReaderState {
 export const useReaderStore = create<ReaderState>()((set, get) => ({
   bookId: null,
   paragraphs: [],
-  translationHidden: typeof window !== 'undefined'
-    ? (localStorage.getItem('translationHidden') ?? 'true') === 'true'
-    : true,
-  viewMode: 'side-by-side',
   isLoading: false,
   currentPage: 0,
   pageCount: 0,
@@ -130,18 +121,6 @@ export const useReaderStore = create<ReaderState>()((set, get) => ({
 
   setParagraphs: (paragraphs) => set({ paragraphs }),
 
-  toggleTranslationHidden: () => set((state) => {
-    const next = !state.translationHidden;
-    localStorage.setItem('translationHidden', String(next));
-    return { translationHidden: next };
-  }),
-
-  setTranslationHidden: (hidden) => {
-    localStorage.setItem('translationHidden', String(hidden));
-    set({ translationHidden: hidden });
-  },
-
-  setViewMode: (mode) => set({ viewMode: mode }),
 
   setLoading: (loading) => set({ isLoading: loading }),
 
