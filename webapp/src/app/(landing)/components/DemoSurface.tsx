@@ -125,8 +125,25 @@ export default function DemoSurface() {
     return sources;
   }, [activeSourceWord, lang.paragraphs]);
 
-  // Both paragraphs blur in scaffolding step
-  const blurred = step === 'scaffolding';
+  // Blur when scaffolding AND ≥85% of words in the paragraph have been seen
+  const SCAFFOLDING_COVERAGE_THRESHOLD = 0.85;
+  const paragraphBlurred = useMemo(() => {
+    if (step !== 'scaffolding') return new Set<number>();
+    const blurredParas = new Set<number>();
+    for (let paraIdx = 0; paraIdx < lang.paragraphs.length; paraIdx++) {
+      const para = lang.paragraphs[paraIdx];
+      const totalWords = para.source.tokens.length;
+      let seenCount = 0;
+      for (let i = 0; i < totalWords; i++) {
+        if (trackedWords.has(`${paraIdx}-${i}`)) seenCount++;
+      }
+      if (seenCount / totalWords >= SCAFFOLDING_COVERAGE_THRESHOLD) {
+        blurredParas.add(paraIdx);
+      }
+    }
+    return blurredParas;
+  }, [step, lang.paragraphs, trackedWords]);
+
   // Reveal blur when hovering the corresponding paragraph's source
   const revealingPara = activeSourceWord?.paraIdx ?? null;
 
@@ -174,7 +191,7 @@ export default function DemoSurface() {
             paraIdx={paraIdx}
             highlightedSources={highlightedSources}
             highlightedTargets={highlightedTargets}
-            blurred={blurred}
+            blurred={paragraphBlurred.has(paraIdx)}
             revealing={revealingPara === paraIdx}
             onSourceHover={handleSourceHover}
             onSourceLeave={handleSourceLeave}
