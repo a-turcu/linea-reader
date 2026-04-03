@@ -17,14 +17,14 @@ export const metadata: Metadata = {
     url: 'https://readlinea.com',
     siteName: 'Linea',
     type: 'website',
-    images: [{ url: '/branding/full_white.svg', width: 343, height: 188, alt: 'Linea' }],
+    images: [{ url: '/branding/og-image.png', width: 1200, height: 630, alt: 'Linea — Subtitles for Reading' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Linea — Subtitles for Reading',
     description:
       'Start reading real books in a new language. Translations and word alignments that adapt to what you know.',
-    images: ['/branding/full_white.svg'],
+    images: ['/branding/og-image.png'],
   },
 };
 
@@ -59,8 +59,18 @@ export default async function LandingPage() {
       />
 
       <main className="min-h-screen">
+        {/* Top nav */}
+        <nav className="flex justify-end px-6 pt-4">
+          <Link
+            href="/login"
+            className="inline-block bg-primary text-primary-content font-sans text-sm font-medium px-5 py-2.5 rounded-md hover:opacity-90 transition-opacity"
+          >
+            Log in
+          </Link>
+        </nav>
+
         {/* Zone 1: Title Block */}
-        <section className="pt-16 md:pt-24 pb-12 text-center px-6">
+        <section className="pt-8 md:pt-16 pb-12 text-center px-6">
           <div className="flex justify-center mb-6">
             <Logo variant="full" height={160} />
           </div>
@@ -74,6 +84,23 @@ export default async function LandingPage() {
           <DemoSurface />
         </section>
 
+        {/* How it feels */}
+        <section className="pb-10 px-6">
+          <div className="max-w-md mx-auto space-y-3 text-center">
+            <p className="font-literata text-[15px] text-base-content/70">
+              Hover a word you don&apos;t know. Its translation appears instantly.
+            </p>
+            <p className="font-literata text-[15px] text-base-content/70">
+              Keep reading. Linea quietly learns which words you&apos;ve seen
+              before — and which ones still trip you up.
+            </p>
+            <p className="font-literata text-[15px] text-base-content/70">
+              As words become familiar, the translations step aside.
+              Eventually, you&apos;re just... reading.
+            </p>
+          </div>
+        </section>
+
         {/* Zone 4: CTA */}
         <section className="pb-16">
           <CTAButton />
@@ -83,9 +110,9 @@ export default async function LandingPage() {
         <section className="border-t border-base-300 pt-12 pb-16 px-6">
           <div className="max-w-2xl mx-auto text-center">
             <p className="font-sans text-sm text-secondary mb-6">
-              LLM-powered translations and word-level alignments that adapt to
-              what you know. Import any EPUB or text file and start reading with
-              full vocabulary support — no flashcards, no exercises, just reading.
+              Translations and word alignments that adapt to what you know.
+              Import any book and start reading — no flashcards, no exercises,
+              just reading. Free to start, 50 pages a month.
             </p>
 
             {/* Language pills */}
@@ -108,6 +135,16 @@ export default async function LandingPage() {
             </div>
 
             <CTAButton />
+
+            <p className="mt-4 font-sans text-sm text-accent">
+              Already have an account?{' '}
+              <Link
+                href="/login"
+                className="text-primary hover:text-secondary transition-colors"
+              >
+                Log in
+              </Link>
+            </p>
 
             {/* Footer links */}
             <div className="mt-12 flex justify-center gap-4">

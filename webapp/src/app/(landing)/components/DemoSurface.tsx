@@ -216,25 +216,25 @@ export default function DemoSurface() {
         </span>
       </div>
 
-      {/* Vocabulary panel */}
-      {sortedTrackedWords.length > 0 && (
-        <VocabularyPanel words={sortedTrackedWords} step={step} />
-      )}
-
       {/* Hint bar + Try again */}
       <div className="text-center px-8 pb-4 pt-3">
-        <span className="inline-block font-sans text-sm text-primary bg-primary/10 border border-primary/20 px-4 py-1.5 rounded-md">
+        <span className="font-sans text-[13px] text-base-content/50">
           {hintText}
         </span>
         {step === 'scaffolding' && (
           <button
             onClick={handleReset}
-            className="ml-3 font-sans text-sm text-primary/70 hover:text-primary transition-colors"
+            className="ml-3 font-sans text-[13px] text-primary/70 hover:text-primary transition-colors"
           >
             Try again
           </button>
         )}
       </div>
+
+      {/* Vocabulary panel */}
+      {sortedTrackedWords.length > 0 && (
+        <VocabularyPanel words={sortedTrackedWords} step={step} />
+      )}
     </div>
   );
 }

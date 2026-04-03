@@ -24,11 +24,11 @@ export const DEMO_LANGUAGES: DemoLanguage[] = [
       {
         source: {
           text: 'We hadden kunnen gaan lopen, maar het was een warme avond en het restaurant was niet ver.',
-          tokens: ['We', 'hadden', 'kunnen', 'gaan', 'lopen', 'maar', 'het', 'was', 'een', 'warme', 'avond', 'en', 'het', 'restaurant', 'was', 'niet', 'ver'],
+          tokens: ['We', 'hadden', 'kunnen', 'gaan', 'lopen,', 'maar', 'het', 'was', 'een', 'warme', 'avond', 'en', 'het', 'restaurant', 'was', 'niet', 'ver.'],
         },
         translation: {
           text: 'We could have walked, but it was a warm evening and the restaurant was not far.',
-          tokens: ['We', 'could', 'have', 'walked', 'but', 'it', 'was', 'a', 'warm', 'evening', 'and', 'the', 'restaurant', 'was', 'not', 'far'],
+          tokens: ['We', 'could', 'have', 'walked,', 'but', 'it', 'was', 'a', 'warm', 'evening', 'and', 'the', 'restaurant', 'was', 'not', 'far.'],
         },
         alignments: {
           0: [0], 1: [1, 2], 2: [1, 2], 3: [3], 4: [3], 5: [4], 6: [5], 7: [6],
@@ -47,11 +47,11 @@ export const DEMO_LANGUAGES: DemoLanguage[] = [
       {
         source: {
           text: 'Stavo correndo attraverso il grano e il sole mi batteva sulla testa come un martello.',
-          tokens: ['Stavo', 'correndo', 'attraverso', 'il', 'grano', 'e', 'il', 'sole', 'mi', 'batteva', 'sulla', 'testa', 'come', 'un', 'martello'],
+          tokens: ['Stavo', 'correndo', 'attraverso', 'il', 'grano', 'e', 'il', 'sole', 'mi', 'batteva', 'sulla', 'testa', 'come', 'un', 'martello.'],
         },
         translation: {
           text: 'I was running through the wheat and the sun beat down on my head like a hammer.',
-          tokens: ['I', 'was', 'running', 'through', 'the', 'wheat', 'and', 'the', 'sun', 'beat', 'down', 'on', 'my', 'head', 'like', 'a', 'hammer'],
+          tokens: ['I', 'was', 'running', 'through', 'the', 'wheat', 'and', 'the', 'sun', 'beat', 'down', 'on', 'my', 'head', 'like', 'a', 'hammer.'],
         },
         alignments: {
           0: [0, 1],     // Stavo -> I was
@@ -83,11 +83,11 @@ export const DEMO_LANGUAGES: DemoLanguage[] = [
       {
         source: {
           text: "On ne voit bien qu'avec le cœur, l'essentiel est invisible pour les yeux.",
-          tokens: ['On', 'ne', 'voit', 'bien', "qu'avec", 'le', 'cœur', "l'essentiel", 'est', 'invisible', 'pour', 'les', 'yeux'],
+          tokens: ['On', 'ne', 'voit', 'bien', "qu'avec", 'le', 'cœur,', "l'essentiel", 'est', 'invisible', 'pour', 'les', 'yeux.'],
         },
         translation: {
           text: 'One sees clearly only with the heart, what is essential is invisible to the eyes.',
-          tokens: ['One', 'sees', 'clearly', 'only', 'with', 'the', 'heart', 'what', 'is', 'essential', 'is', 'invisible', 'to', 'the', 'eyes'],
+          tokens: ['One', 'sees', 'clearly', 'only', 'with', 'the', 'heart,', 'what', 'is', 'essential', 'is', 'invisible', 'to', 'the', 'eyes.'],
         },
         alignments: {
           0: [0],        // On -> One
@@ -117,11 +117,11 @@ export const DEMO_LANGUAGES: DemoLanguage[] = [
       {
         source: {
           text: 'Es war einmal ein Junge, der hieß Bastian Balthasar Bux, und er war alles andere als ein Held.',
-          tokens: ['Es', 'war', 'einmal', 'ein', 'Junge', 'der', 'hieß', 'Bastian', 'Balthasar', 'Bux', 'und', 'er', 'war', 'alles', 'andere', 'als', 'ein', 'Held'],
+          tokens: ['Es', 'war', 'einmal', 'ein', 'Junge,', 'der', 'hieß', 'Bastian', 'Balthasar', 'Bux,', 'und', 'er', 'war', 'alles', 'andere', 'als', 'ein', 'Held.'],
         },
         translation: {
           text: 'Once upon a time there was a boy called Bastian Balthasar Bux, and he was anything but a hero.',
-          tokens: ['Once', 'upon', 'a', 'time', 'there', 'was', 'a', 'boy', 'called', 'Bastian', 'Balthasar', 'Bux', 'and', 'he', 'was', 'anything', 'but', 'a', 'hero'],
+          tokens: ['Once', 'upon', 'a', 'time', 'there', 'was', 'a', 'boy', 'called', 'Bastian', 'Balthasar', 'Bux,', 'and', 'he', 'was', 'anything', 'but', 'a', 'hero.'],
         },
         alignments: {
           0: [4],        // Es -> there
@@ -156,11 +156,11 @@ export const DEMO_LANGUAGES: DemoLanguage[] = [
       {
         source: {
           text: 'Muchos años después, frente al pelotón de fusilamiento, el coronel Aureliano Buendía había de recordar aquella tarde remota en que su padre lo llevó a conocer el hielo.',
-          tokens: ['Muchos', 'años', 'después', 'frente', 'al', 'pelotón', 'de', 'fusilamiento', 'el', 'coronel', 'Aureliano', 'Buendía', 'había', 'de', 'recordar', 'aquella', 'tarde', 'remota', 'en', 'que', 'su', 'padre', 'lo', 'llevó', 'a', 'conocer', 'el', 'hielo'],
+          tokens: ['Muchos', 'años', 'después,', 'frente', 'al', 'pelotón', 'de', 'fusilamiento,', 'el', 'coronel', 'Aureliano', 'Buendía', 'había', 'de', 'recordar', 'aquella', 'tarde', 'remota', 'en', 'que', 'su', 'padre', 'lo', 'llevó', 'a', 'conocer', 'el', 'hielo.'],
         },
         translation: {
           text: 'Many years later, facing the firing squad, Colonel Aureliano Buendía was to remember that distant afternoon when his father took him to discover ice.',
-          tokens: ['Many', 'years', 'later', 'facing', 'the', 'firing', 'squad', 'Colonel', 'Aureliano', 'Buendía', 'was', 'to', 'remember', 'that', 'distant', 'afternoon', 'when', 'his', 'father', 'took', 'him', 'to', 'discover', 'ice'],
+          tokens: ['Many', 'years', 'later,', 'facing', 'the', 'firing', 'squad,', 'Colonel', 'Aureliano', 'Buendía', 'was', 'to', 'remember', 'that', 'distant', 'afternoon', 'when', 'his', 'father', 'took', 'him', 'to', 'discover', 'ice.'],
         },
         alignments: {
           0: [0],        // Muchos -> Many
