@@ -33,6 +33,10 @@ function AlignedSentence({
   const { onMouseEnter: onHoverEnter, onMouseLeave: onHoverLeave, suppressHover } = useHoverSignal(sourceLang);
   const { original, t4t, srcTokens, t4tTokens, t4tAlignments } = sentence;
 
+  // If tokens are missing, fall back to plain text
+  if (!srcTokens && side === 'original') return <span>{original}</span>;
+  if (!t4tTokens && side !== 'original') return <span>{t4t}</span>;
+
   // Extract punctuation from original texts to restore in display
   const srcPunctuation = useMemo(() => extractPunctuation(original, srcTokens), [original, srcTokens]);
   const tgtPunctuation = useMemo(() => extractPunctuation(t4t, t4tTokens), [t4t, t4tTokens]);
