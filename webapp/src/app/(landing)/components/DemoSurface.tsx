@@ -211,14 +211,14 @@ export default function DemoSurface() {
       )}
 
       {/* Hint bar + Try again */}
-      <div className="text-center px-8 pb-4 border-t border-base-300 pt-3">
-        <span className="font-sans text-sm text-secondary">
+      <div className="text-center px-8 pb-4 pt-3">
+        <span className="inline-block font-sans text-sm text-primary bg-primary/10 border border-primary/20 px-4 py-1.5 rounded-md">
           {hintText}
         </span>
         {step === 'scaffolding' && (
           <button
             onClick={handleReset}
-            className="ml-4 font-sans text-xs text-accent hover:text-secondary transition-colors"
+            className="ml-3 font-sans text-sm text-primary/70 hover:text-primary transition-colors"
           >
             Try again
           </button>
