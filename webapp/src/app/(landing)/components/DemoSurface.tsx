@@ -9,6 +9,7 @@ interface TrackedWord {
   token: string;
   translation: string;
   order: number;
+  hoverCount: number;
 }
 
 export default function DemoSurface() {
@@ -64,9 +65,13 @@ export default function DemoSurface() {
       const key = `${paraIdx}-${wordIdx}`;
 
       setTrackedWords(prev => {
-        if (prev.has(key)) return prev;
         const next = new Map(prev);
-        next.set(key, { token, translation, order: orderRef.current++ });
+        const existing = prev.get(key);
+        if (existing) {
+          next.set(key, { ...existing, hoverCount: existing.hoverCount + 1 });
+        } else {
+          next.set(key, { token, translation, order: orderRef.current++, hoverCount: 1 });
+        }
         return next;
       });
     }
@@ -135,7 +140,8 @@ export default function DemoSurface() {
       const totalWords = para.source.tokens.length;
       let seenCount = 0;
       for (let i = 0; i < totalWords; i++) {
-        if (trackedWords.has(`${paraIdx}-${i}`)) seenCount++;
+        const tw = trackedWords.get(`${paraIdx}-${i}`);
+        if (tw && tw.hoverCount >= 2) seenCount++;
       }
       if (seenCount / totalWords >= SCAFFOLDING_COVERAGE_THRESHOLD) {
         blurredParas.add(paraIdx);
@@ -238,28 +244,31 @@ function VocabularyPanel({ words, step }: { words: TrackedWord[]; step: string }
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        {words.map((word, i) => (
-          <div
-            key={`${word.token}-${i}`}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-base-200 animate-[fadeIn_0.3s_ease-out]"
-            style={{ animationDelay: `${i * 80}ms`, animationFillMode: 'backwards' }}
-          >
-            <span className="font-literata text-sm text-base-content">
-              {word.token}
-            </span>
-            <span className="font-sans text-[10px] text-accent">→</span>
-            <span className="font-literata text-sm text-secondary">
-              {word.translation}
-            </span>
-            <span className={`font-sans text-[10px] font-medium px-1.5 py-0.5 rounded transition-colors duration-300 ${
-              step === 'scaffolding'
-                ? 'bg-primary/15 text-primary'
-                : 'bg-base-300 text-accent'
-            }`}>
-              {step === 'scaffolding' ? 'Seen' : 'New'}
-            </span>
-          </div>
-        ))}
+        {words.map((word, i) => {
+          const isFamiliar = word.hoverCount >= 2;
+          return (
+            <div
+              key={`${word.token}-${i}`}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-base-200 animate-[fadeIn_0.3s_ease-out]"
+              style={{ animationDelay: `${i * 80}ms`, animationFillMode: 'backwards' }}
+            >
+              <span className="font-literata text-sm text-base-content">
+                {word.token}
+              </span>
+              <span className="font-sans text-[10px] text-accent">→</span>
+              <span className="font-literata text-sm text-secondary">
+                {word.translation}
+              </span>
+              <span className={`font-sans text-[10px] font-medium px-1.5 py-0.5 rounded transition-colors duration-300 ${
+                isFamiliar
+                  ? 'bg-primary/15 text-primary'
+                  : 'bg-base-300 text-accent'
+              }`}>
+                {isFamiliar ? 'Familiar' : 'New'}
+              </span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
