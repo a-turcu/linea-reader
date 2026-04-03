@@ -1,9 +1,15 @@
 'use client';
 
-import { useState, useCallback, useMemo, useEffect } from 'react';
-import { DEMO_LANGUAGES, type DemoLanguage, type DemoParagraph } from './demoData';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { DEMO_LANGUAGES, type DemoParagraph } from './demoData';
 import { useDemoSteps } from './useDemoSteps';
 import { trackEvent } from '@/lib/analytics';
+
+interface TrackedWord {
+  token: string;
+  translation: string;
+  order: number;
+}
 
 export default function DemoSurface() {
   const [langIndex, setLangIndex] = useState(0);
@@ -15,6 +21,10 @@ export default function DemoSurface() {
     paraIdx: number;
     wordIdx: number;
   } | null>(null);
+
+  // Track words the user has interacted with (for vocabulary panel)
+  const [trackedWords, setTrackedWords] = useState<Map<string, TrackedWord>>(new Map());
+  const orderRef = useRef(0);
 
   const [isTouch, setIsTouch] = useState(false);
 
@@ -30,6 +40,8 @@ export default function DemoSurface() {
     reset();
     setActiveSourceWord(null);
     setDemoStarted(false);
+    setTrackedWords(new Map());
+    orderRef.current = 0;
     trackEvent('language_switched', { language: DEMO_LANGUAGES[index].code });
   }, [reset]);
 
@@ -41,15 +53,29 @@ export default function DemoSurface() {
       trackEvent('demo_started', { language: lang.code });
     }
 
-    // Only record hovers from paragraph 0 for step progression
-    if (paraIdx === 0) {
-      const prevStep = step;
-      recordHover(wordIdx);
-      // Check if we just hit scaffolding (recordHover is async via setState,
-      // so we track via effect in the hook — but we can track knowledge->scaffolding
-      // completion when step changes)
+    // Track the word for the vocabulary panel
+    const para = lang.paragraphs[paraIdx];
+    if (para) {
+      const token = para.source.tokens[wordIdx];
+      const tgtIndices = para.alignments[wordIdx];
+      const translation = tgtIndices
+        ? tgtIndices.map(i => para.translation.tokens[i]).join(' ')
+        : '';
+      const key = `${paraIdx}-${wordIdx}`;
+
+      setTrackedWords(prev => {
+        if (prev.has(key)) return prev;
+        const next = new Map(prev);
+        next.set(key, { token, translation, order: orderRef.current++ });
+        return next;
+      });
     }
-  }, [demoStarted, lang.code, step, recordHover]);
+
+    // Record hovers from paragraph 0 for step progression
+    if (paraIdx === 0) {
+      recordHover(wordIdx);
+    }
+  }, [demoStarted, lang.code, lang.paragraphs, recordHover]);
 
   const handleSourceLeave = useCallback(() => {
     setActiveSourceWord(null);
@@ -59,6 +85,8 @@ export default function DemoSurface() {
     reset();
     setActiveSourceWord(null);
     setDemoStarted(false);
+    setTrackedWords(new Map());
+    orderRef.current = 0;
   }, [reset]);
 
   // Track demo_completed when reaching scaffolding
@@ -83,8 +111,7 @@ export default function DemoSurface() {
     return new Set(tgtIndices.map(i => `${activeSourceWord.paraIdx}-${i}`));
   }, [activeSourceWord, lang.paragraphs]);
 
-  // Compute which source words to highlight (multi-word alignment: if source word A
-  // maps to target T, and source word B also maps to target T, both A and B highlight)
+  // Compute which source words to highlight (multi-word alignment)
   const highlightedSources = useMemo(() => {
     if (!activeSourceWord) return new Set<string>();
     const para = lang.paragraphs[activeSourceWord.paraIdx];
@@ -93,7 +120,6 @@ export default function DemoSurface() {
     if (!tgtIndices) return new Set(`${activeSourceWord.paraIdx}-${activeSourceWord.wordIdx}`);
 
     const sources = new Set<string>();
-    // Find all source words that share any target with the hovered word
     for (const [srcIdxStr, tgts] of Object.entries(para.alignments)) {
       if (tgts.some(t => tgtIndices.includes(t))) {
         sources.add(`${activeSourceWord.paraIdx}-${srcIdxStr}`);
@@ -102,10 +128,10 @@ export default function DemoSurface() {
     return sources;
   }, [activeSourceWord, lang.paragraphs]);
 
-  // Should second paragraph translation be blurred?
-  const para2Blurred = step === 'scaffolding';
-  // Is second paragraph being hovered? (reveal blur)
-  const para2Revealing = activeSourceWord?.paraIdx === 1;
+  // Both paragraphs blur in scaffolding step
+  const blurred = step === 'scaffolding';
+  // Reveal blur when hovering the corresponding paragraph's source
+  const revealingPara = activeSourceWord?.paraIdx ?? null;
 
   // Hint text based on step
   const hintText = step === 'idle' || step === 'alignment'
@@ -113,6 +139,12 @@ export default function DemoSurface() {
     : step === 'knowledge'
     ? 'Linea tracks every word you encounter'
     : isTouch ? 'Known words fade. Tap to reveal.' : 'Known words fade. Hover to reveal.';
+
+  // Sorted tracked words for the vocabulary panel
+  const sortedTrackedWords = useMemo(() =>
+    Array.from(trackedWords.values()).sort((a, b) => a.order - b.order),
+    [trackedWords]
+  );
 
   return (
     <div className="w-full max-w-[960px] mx-auto">
@@ -143,17 +175,20 @@ export default function DemoSurface() {
             key={`${lang.code}-${paraIdx}`}
             para={para}
             paraIdx={paraIdx}
-            step={step}
-            hoveredWordIndices={hoveredWordIndices}
             highlightedSources={highlightedSources}
             highlightedTargets={highlightedTargets}
-            blurred={paraIdx === 1 && para2Blurred}
-            revealing={paraIdx === 1 && para2Revealing}
+            blurred={blurred}
+            revealing={revealingPara === paraIdx}
             onSourceHover={handleSourceHover}
             onSourceLeave={handleSourceLeave}
           />
         ))}
       </div>
+
+      {/* Vocabulary panel — appears at knowledge step */}
+      {(step === 'knowledge' || step === 'scaffolding') && sortedTrackedWords.length > 0 && (
+        <VocabularyPanel words={sortedTrackedWords} step={step} />
+      )}
 
       {/* Hint bar + Try again */}
       <div className="text-center px-8 pb-4 border-t border-base-300 pt-3">
@@ -173,13 +208,54 @@ export default function DemoSurface() {
   );
 }
 
+// --- Vocabulary Panel ---
+
+function VocabularyPanel({ words, step }: { words: TrackedWord[]; step: string }) {
+  return (
+    <div className="mx-8 mb-4 animate-[fadeIn_0.3s_ease-out]">
+      <div className="flex items-center gap-2 mb-3">
+        <span className="font-sans text-[11px] font-medium uppercase tracking-[0.08em] text-accent">
+          Vocabulary
+        </span>
+        {step === 'scaffolding' && (
+          <span className="font-sans text-[11px] text-accent">
+            — translations fade as you learn
+          </span>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {words.map((word, i) => (
+          <div
+            key={`${word.token}-${i}`}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-base-200 animate-[fadeIn_0.3s_ease-out]"
+            style={{ animationDelay: `${i * 80}ms`, animationFillMode: 'backwards' }}
+          >
+            <span className="font-literata text-sm text-base-content">
+              {word.token}
+            </span>
+            <span className="font-sans text-[10px] text-accent">→</span>
+            <span className="font-literata text-sm text-secondary">
+              {word.translation}
+            </span>
+            <span className={`font-sans text-[10px] font-medium px-1.5 py-0.5 rounded transition-colors duration-300 ${
+              step === 'scaffolding'
+                ? 'bg-primary/15 text-primary'
+                : 'bg-base-300 text-accent'
+            }`}>
+              {step === 'scaffolding' ? 'Seen' : 'New'}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // --- Paragraph Row ---
 
 function ParagraphRow({
   para,
   paraIdx,
-  step,
-  hoveredWordIndices,
   highlightedSources,
   highlightedTargets,
   blurred,
@@ -189,8 +265,6 @@ function ParagraphRow({
 }: {
   para: DemoParagraph;
   paraIdx: number;
-  step: string;
-  hoveredWordIndices: Set<number>;
   highlightedSources: Set<string>;
   highlightedTargets: Set<string>;
   blurred: boolean;
@@ -205,10 +279,9 @@ function ParagraphRow({
         {para.source.tokens.map((token, idx) => {
           const key = `${paraIdx}-${idx}`;
           const isHighlighted = highlightedSources.has(key);
-          const showBadge = step === 'knowledge' && paraIdx === 0 && hoveredWordIndices.has(idx);
 
           return (
-            <span key={idx} className="relative">
+            <span key={idx}>
               <span
                 className={`cursor-pointer rounded-sm transition-colors duration-100 px-px ${
                   isHighlighted
@@ -220,11 +293,6 @@ function ParagraphRow({
               >
                 {token}
               </span>
-              {showBadge && (
-                <span className="absolute -top-5 left-0 font-sans text-[10px] text-accent whitespace-nowrap animate-[fadeIn_0.3s_ease-out]">
-                  New → Seen
-                </span>
-              )}
               {idx < para.source.tokens.length - 1 && ' '}
             </span>
           );
