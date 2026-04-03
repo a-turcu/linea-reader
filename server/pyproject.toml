@@ -15,9 +15,11 @@ dependencies = [
     "networkx>=2.0",
     "simalign",
     "python-dotenv>=1.0.0",
-
     "groq>=1.0.0",
     "spacy>=3.8.0",
+    "ebooklib>=0.20",
+    "beautifulsoup4>=4.14.3",
+    "spacy-lookups-data>=1.0.5",
 ]
 
 [tool.uv.sources]
