@@ -212,7 +212,7 @@ export default function DemoSurface() {
 
       {/* Hint bar + Try again */}
       <div className="text-center px-8 pb-4 border-t border-base-300 pt-3">
-        <span className="font-sans text-sm text-accent">
+        <span className="font-sans text-sm text-secondary">
           {hintText}
         </span>
         {step === 'scaffolding' && (
