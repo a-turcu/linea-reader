@@ -85,6 +85,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const SUPPORTED_LANGS = ['nl', 'it', 'de', 'fr', 'es'];
+    if (!SUPPORTED_LANGS.includes(source_lang)) {
+      return NextResponse.json(
+        { error: `Unsupported source language: ${source_lang}` },
+        { status: 400 }
+      );
+    }
+
+    if (text.length > 50000) {
+      return NextResponse.json(
+        { error: 'Text too long (max 50,000 characters)' },
+        { status: 400 }
+      );
+    }
+
     const logContext = book_title ? ` [${book_title} p${page_number}]` : '';
     console.log(`Translating ${source_lang}→${target_lang}${logContext} (${text.length} chars)`);
 

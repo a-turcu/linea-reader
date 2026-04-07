@@ -41,6 +41,8 @@ Specific rules:
 - Preserve source text exactly, even if it contains typos, OCR errors, or stray numbers — do NOT comment on errors, just translate
 - Idioms and fixed expressions: translate to their English equivalent, NOT word-by-word
 - Word order: follow the source order when English grammar permits, but never produce ungrammatical English
+- Do not contract words (write "did not" not "didn't", "I am" not "I'm", "he will" not "he'll")
+- Prefer single-word verbs over phrasal verbs (e.g. "discover" not "find out", "extinguish" not "put out", "departed" not "went away")
 - Keep dialogue with its attribution as one sentence
 - Abbreviations (Dr., Prof., etc.) are not sentence boundaries
 - Use straight quotes (' and ") in translations
@@ -144,14 +146,14 @@ function stripInlineRefs(text: string): string {
 export function mapSentencesToParagraphs(
   sentences: ParsedSentence[],
   paragraphs: { index: number; text: string }[]
-): Map<number, { sentences: Array<{ original: string; t4t: string; srcTokens: string[]; t4tTokens: string[]; t4tAlignments: null }> }> {
+): Map<number, { sentences: Array<{ original: string; translation: string; srcTokens: string[]; translationTokens: string[]; alignments: null }> }> {
   // Build normalized paragraph text with ranges
   const normalizedParas = paragraphs.map(p => ({
     index: p.index,
     text: normalizeQuotes(p.text),
   }));
 
-  const result = new Map<number, { sentences: Array<{ original: string; t4t: string; srcTokens: string[]; t4tTokens: string[]; t4tAlignments: null }> }>();
+  const result = new Map<number, { sentences: Array<{ original: string; translation: string; srcTokens: string[]; translationTokens: string[]; alignments: null }> }>();
   for (const p of paragraphs) {
     result.set(p.index, { sentences: [] });
   }
@@ -183,10 +185,10 @@ export function mapSentencesToParagraphs(
       if (pos >= range.start && pos < range.end) {
         result.get(range.index)!.sentences.push({
           original: normalizedOriginal,
-          t4t: normalizedTranslation,
+          translation: normalizedTranslation,
           srcTokens: tokenize(normalizedOriginal),
-          t4tTokens: tokenize(normalizedTranslation),
-          t4tAlignments: null,
+          translationTokens: tokenize(normalizedTranslation),
+          alignments: null,
         });
         break;
       }
@@ -212,10 +214,10 @@ export function mapSentencesToParagraphs(
         if (cleanedPara.includes(cleanedOriginal)) {
           result.get(para.index)!.sentences.push({
             original: normalizedOriginal,
-            t4t: normalizedTranslation,
+            translation: normalizedTranslation,
             srcTokens: tokenize(normalizedOriginal),
-            t4tTokens: tokenize(normalizedTranslation),
-            t4tAlignments: null,
+            translationTokens: tokenize(normalizedTranslation),
+            alignments: null,
           });
           matched.add(i);
           break;
@@ -470,10 +472,10 @@ export async function translateWithGroq(
       if (retriedCoversGap && retried) {
         paraData.sentences.push({
           original: retried.original,
-          t4t: retried.translation,
+          translation: retried.translation,
           srcTokens: tokenize(retried.original),
-          t4tTokens: tokenize(retried.translation),
-          t4tAlignments: null,
+          translationTokens: tokenize(retried.translation),
+          alignments: null,
         });
       } else {
         warnings.push(`Could not translate gap: "${gap.slice(0, 60)}${gap.length > 60 ? '…' : ''}"`);
@@ -489,10 +491,10 @@ export async function translateWithGroq(
       for (const s of paraSentences.sentences) {
         allSentences.push({
           original: s.original,
-          t4t: s.t4t,
+          translation: s.translation,
           src_tokens: s.srcTokens,
-          t4t_tokens: s.t4tTokens,
-          t4t_alignments: null,
+          translation_tokens: s.translationTokens,
+          alignments: null,
         });
       }
     }

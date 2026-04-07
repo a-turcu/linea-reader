@@ -86,7 +86,7 @@ export default function PageNavigation({
         className="absolute left-4 text-xs text-base-content/60 tabular-nums whitespace-nowrap"
         title="Approximate vocabulary coverage on this page"
       >
-        {coverage != null && coverage > 0 ? `~${Math.round(coverage * 100)}%` : ''}
+        {coverage != null && coverage > 0 ? `~${Math.round(coverage * 100)}% known` : ''}
       </span>
 
       {/* Centered navigation controls */}

@@ -17,12 +17,11 @@ interface T4TOverlayProps {
 }
 
 /**
- * Shows T4T (thought-for-thought) translations above each source word.
- * Uses t4t alignments/tokens.
+ * Shows translations above each source word using alignment data.
  */
 function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
   const { hoveredSource, hoveredTarget, setSourceHover } = useHoverStore();
-  const { srcTokens, t4tTokens, t4tAlignments } = sentence;
+  const { srcTokens, translationTokens, alignments } = sentence;
 
   const punctMap = useMemo(
     () => extractPunctuation(sentence.original, srcTokens),
@@ -31,19 +30,19 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
 
   const key = `${paragraphIdx}-${sentenceIdx}`;
 
-  // Build t4t alignment lookups
+  // Build alignment lookups
   const { alignmentBySourceIdx, alignmentByTargetIdx } = useMemo(() => {
     const bySourceIdx = new Map<number, AlignmentGroup>();
     const byTargetIdx = new Map<number, AlignmentGroup>();
 
     // Handle null alignments (translation complete, alignment pending)
-    if (!t4tAlignments) {
+    if (!alignments) {
       return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
     }
 
     const seenGroupIds = new Set<number>();
 
-    for (const group of t4tAlignments) {
+    for (const group of alignments) {
       if (group && !seenGroupIds.has(group.groupId)) {
         seenGroupIds.add(group.groupId);
         for (const srcIdx of group.sourceWords) {
@@ -56,7 +55,7 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
     }
 
     return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
-  }, [t4tAlignments]);
+  }, [alignments]);
 
   const isSourceHighlighted = (srcIdx: number): boolean => {
     if (hoveredSource?.key === key && hoveredSource.wordIdx === srcIdx) return true;
@@ -99,7 +98,7 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
 
     if (isConsecutiveGroupStart && group) {
       const indices = group.sourceWords;
-      const translationText = group.targetWords.map(ti => t4tTokens[ti]).join(' ');
+      const translationText = group.targetWords.map(ti => translationTokens[ti]).join(' ');
 
       elements.push(
         <span
@@ -137,7 +136,7 @@ function T4TOverlay({ sentence, paragraphIdx, sentenceIdx }: T4TOverlayProps) {
       i = indices[indices.length - 1] + 1;
     } else {
       const translationText = group
-        ? group.targetWords.map(ti => t4tTokens[ti]).join(' ')
+        ? group.targetWords.map(ti => translationTokens[ti]).join(' ')
         : '-';
       const highlighted = isSourceHighlighted(i);
       const currentIdx = i;

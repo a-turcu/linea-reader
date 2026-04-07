@@ -173,7 +173,7 @@ describe('translateWithGroq validation', () => {
     await vi.runAllTimersAsync()
     const result = await promise
     expect(result.sentences).toHaveLength(2)
-    expect(result.sentences[1].t4t).toBe('It is tasty.')
+    expect(result.sentences[1].translation).toBe('It is tasty.')
   })
 
   it('returns partial results with warnings when retries exhausted', async () => {
@@ -189,7 +189,7 @@ describe('translateWithGroq validation', () => {
     await vi.runAllTimersAsync()
     const result = await promise
     expect(result.sentences.length).toBeGreaterThanOrEqual(1)
-    expect(result.sentences[0].t4t).toBe('I eat bread.')
+    expect(result.sentences[0].translation).toBe('I eat bread.')
     expect(result.warnings).toBeDefined()
     expect(result.warnings!.length).toBeGreaterThan(0)
   })

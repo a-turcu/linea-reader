@@ -23,7 +23,7 @@ export async function syncBookToServer(bookData: {
   format: string
   paragraphCount?: number
   contentStartIndex?: number
-}) {
+}): Promise<{ bookId: string }> {
   const user = await getAuthenticatedUser()
 
   // Upsert book metadata (may skip if hash already exists with different ID)
@@ -39,7 +39,9 @@ export async function syncBookToServer(bookData: {
     contentStartIndex: bookData.contentStartIndex,
   }).onConflictDoNothing()
 
-  // Resolve the actual book ID (may differ if hash matched an existing book)
+  // Resolve the canonical book ID. Hash-based dedup may map this import to
+  // an existing row with a different UUID — in that case the caller must
+  // use the resolved id for any further references.
   let serverBookId = bookData.id
   if (bookData.hash) {
     const existing = await db.select({ id: books.id })
@@ -56,68 +58,8 @@ export async function syncBookToServer(bookData: {
     userId: user.id,
     bookId: serverBookId,
   }).onConflictDoNothing()
-}
 
-/**
- * Ensure multiple books exist on the server.
- * Accepts an array of book metadata from local IndexedDB and upserts any missing ones.
- */
-export async function ensureBooksSynced(localBooks: Array<{
-  id: string
-  title: string
-  author?: string
-  language: string
-  targetLanguage: string
-  hash?: string
-  format: string
-  paragraphCount?: number
-  contentStartIndex?: number
-  lastPage?: number
-}>) {
-  const user = await getAuthenticatedUser()
-
-  for (const bookData of localBooks) {
-    // Upsert book metadata
-    await db.insert(books).values({
-      id: bookData.id,
-      title: bookData.title,
-      author: bookData.author,
-      language: bookData.language,
-      targetLanguage: bookData.targetLanguage,
-      hash: bookData.hash,
-      format: bookData.format,
-      paragraphCount: bookData.paragraphCount,
-      contentStartIndex: bookData.contentStartIndex,
-    }).onConflictDoNothing()
-
-    // Resolve actual book ID (hash dedup may map to different ID)
-    let serverBookId = bookData.id
-    if (bookData.hash) {
-      const existing = await db.select({ id: books.id, contentStartIndex: books.contentStartIndex })
-        .from(books)
-        .where(eq(books.hash, bookData.hash))
-        .limit(1)
-      if (existing.length > 0) {
-        serverBookId = existing[0].id
-        // Backfill contentStartIndex if local has it but server doesn't
-        if (bookData.contentStartIndex != null && existing[0].contentStartIndex == null) {
-          await db.update(books)
-            .set({ contentStartIndex: bookData.contentStartIndex })
-            .where(eq(books.id, serverBookId))
-        }
-      }
-    }
-
-    // Create or update user-book association (push lastPage if local is ahead)
-    await db.insert(userBooks).values({
-      userId: user.id,
-      bookId: serverBookId,
-      lastPage: bookData.lastPage ?? 0,
-    }).onConflictDoUpdate({
-      target: [userBooks.userId, userBooks.bookId],
-      set: { lastPage: sql`GREATEST(${userBooks.lastPage}, ${bookData.lastPage ?? 0})` },
-    })
-  }
+  return { bookId: serverBookId }
 }
 
 export async function updateReadingProgress(bookId: string, lastPage: number) {
@@ -128,9 +70,6 @@ export async function updateReadingProgress(bookId: string, lastPage: number) {
     .where(and(eq(userBooks.userId, user.id), eq(userBooks.bookId, bookId)))
 }
 
-// TODO: Use for cross-device sync — merge server-side book list with local IndexedDB
-// when user logs in on a new device. Book content stays in IndexedDB; this provides
-// the metadata to know which books the user has on the server.
 export async function getUserBooks() {
   const user = await getAuthenticatedUser()
 
@@ -151,6 +90,35 @@ export async function getUserBooks() {
   .from(userBooks)
   .innerJoin(books, eq(userBooks.bookId, books.id))
   .where(eq(userBooks.userId, user.id))
+}
+
+/**
+ * Single-book lookup. Returns the joined row for a bookId owned by the current user,
+ * or null if no such userBook exists. Used by the reader on mount.
+ */
+export async function getUserBook(bookId: string) {
+  const user = await getAuthenticatedUser()
+
+  const [row] = await db.select({
+    bookId: userBooks.bookId,
+    lastPage: userBooks.lastPage,
+    title: books.title,
+    author: books.author,
+    language: books.language,
+    targetLanguage: books.targetLanguage,
+    format: books.format,
+    paragraphCount: books.paragraphCount,
+    contentStartIndex: books.contentStartIndex,
+    hash: books.hash,
+    coverUrl: books.coverUrl,
+    addedAt: userBooks.createdAt,
+  })
+  .from(userBooks)
+  .innerJoin(books, eq(userBooks.bookId, books.id))
+  .where(and(eq(userBooks.userId, user.id), eq(userBooks.bookId, bookId)))
+  .limit(1)
+
+  return row ?? null
 }
 
 export async function removeUserBook(bookId: string, bookHash?: string) {

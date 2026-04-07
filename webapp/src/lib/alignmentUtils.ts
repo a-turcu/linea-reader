@@ -252,8 +252,6 @@ export function mergeIdiomGroups(
       pairInfo: allPairInfo.size > 0 ? allPairInfo : undefined,
     };
 
-    console.log(`[idiom-merge] src=[${sortedSourceWords}] → tgt=[${sortedTargetWords}] pairInfo=${allPairInfo.size} keys`, mergedGroup);
-
     for (const idx of sortedSourceWords) {
       merged[idx] = mergedGroup;
       assignedGroup.set(idx, mergedGroup);
@@ -285,7 +283,7 @@ export function extractPunctuation(
     beforeTokens: Array<{ beforeTokenIndex: number; punct: string }>;
   } = { beforeFirst: '', afterTokens: [], beforeTokens: [] };
 
-  if (tokens.length === 0) return punctuationMap;
+  if (!tokens || tokens.length === 0) return punctuationMap;
 
   // Normalize text for matching (handles curly vs straight quote differences)
   const normalizedText = normalizeForMatching(text);

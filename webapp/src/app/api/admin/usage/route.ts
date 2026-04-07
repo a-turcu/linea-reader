@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getCostsByUser, getCostsByEndpoint, getCurrentMonthCost } from '@/lib/db/usage-actions';
-
-// Admin-only endpoint. Checks that the requesting user exists (authenticated).
-// For a small team this is sufficient — add role checks if needed later.
+import { getUserRole } from '@/lib/db/actions';
 
 export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const role = await getUserRole();
+  if (role !== 'dev') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
   const view = request.nextUrl.searchParams.get('view') ?? 'summary';

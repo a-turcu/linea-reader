@@ -1,7 +1,7 @@
 /**
  * Translation Service - API client for the server
  *
- * Uses Groq LLM for T4T (thought-for-thought) translations.
+ * Uses Groq LLM for translations.
  */
 
 import type {
@@ -67,19 +67,19 @@ function mergeOrphanedPunctuationSentences(sentences: RawSentence[]): RawSentenc
 
         // If this sentence lost its translation (orphan stole it), recover
         // from the orphan and strip any leaked number prefix
-        if (!sent.t4t && pendingOrphan.t4t) {
-          sent.t4t = pendingOrphan.t4t.replace(/^\d+[.)]?\s+/, '');
-          sent.t4t_tokens = pendingOrphan.t4t_tokens.filter(t => !/^\d+[.)]?$/.test(t));
-          sent.t4t_alignments = pendingOrphan.t4t_alignments;
+        if (!sent.translation && pendingOrphan.translation) {
+          sent.translation = pendingOrphan.translation.replace(/^\d+[.)]?\s+/, '');
+          sent.translation_tokens = pendingOrphan.translation_tokens.filter(t => !/^\d+[.)]?$/.test(t));
+          sent.alignments = pendingOrphan.alignments;
         }
 
         // Shift source alignment indices to account for prepended tokens
-        if (sent.t4t_alignments && offset > 0) {
-          sent.t4t_alignments = {
-            ...sent.t4t_alignments,
-            fwd: sent.t4t_alignments.fwd.map(([s, t]) => [s + offset, t] as [number, number]),
-            primary: sent.t4t_alignments.primary.map(([s, t]) => [s + offset, t] as [number, number]),
-            graded: sent.t4t_alignments.graded?.map(p => ({ ...p, src: p.src + offset })),
+        if (sent.alignments && offset > 0) {
+          sent.alignments = {
+            ...sent.alignments,
+            fwd: sent.alignments.fwd.map(([s, t]) => [s + offset, t] as [number, number]),
+            primary: sent.alignments.primary.map(([s, t]) => [s + offset, t] as [number, number]),
+            graded: sent.alignments.graded?.map(p => ({ ...p, src: p.src + offset })),
           };
         }
         pendingOrphan = null;
@@ -157,11 +157,11 @@ export async function translateParagraph(
   // Convert raw response to our internal format with alignment groups (or null)
   const sentences: SentenceTranslation[] = data.sentences.map(s => ({
     original: s.original,
-    t4t: s.t4t,
+    translation: s.translation,
     srcTokens: s.src_tokens,
-    t4tTokens: s.t4t_tokens,
-    t4tAlignments: s.t4t_alignments
-      ? convertSimAlignToGroups(s.t4t_alignments, s.src_tokens, s.t4t_tokens)
+    translationTokens: s.translation_tokens,
+    alignments: s.alignments
+      ? convertSimAlignToGroups(s.alignments, s.src_tokens, s.translation_tokens)
       : null
   }));
 
@@ -172,7 +172,7 @@ export async function translateParagraph(
   };
 
   // Set alignedAt only if alignments are actually present in the response
-  const hasAlignments = sentences.some(s => s.t4tAlignments !== null);
+  const hasAlignments = sentences.some(s => s.alignments !== null);
   if (hasAlignments) {
     result.alignedAt = Date.now();
   }
@@ -350,10 +350,10 @@ function createPassthroughTranslation(text: string): ParagraphTranslation {
 
   const sentence: SentenceTranslation = {
     original: text.trim(),
-    t4t: text.trim(),        // Same as original (no translation)
+    translation: text.trim(),        // Same as original (no translation)
     srcTokens: tokens,
-    t4tTokens: tokens,       // Same tokens
-    t4tAlignments: alignments,
+    translationTokens: tokens,       // Same tokens
+    alignments: alignments,
   };
 
   return {
@@ -660,8 +660,8 @@ function matchSentencesToParagraphs(
         if (closingQuoteChars.has(nextChar)) {
           sentence.original = sentence.original + nextChar;
           // Add the quote to translation if it doesn't already end with one
-          if (sentence.t4t && !closingQuoteChars.has(sentence.t4t[sentence.t4t.length - 1])) {
-            sentence.t4t = sentence.t4t + nextChar;
+          if (sentence.translation && !closingQuoteChars.has(sentence.translation[sentence.translation.length - 1])) {
+            sentence.translation = sentence.translation + nextChar;
           }
         }
       }
@@ -835,8 +835,8 @@ export async function translatePage(
       const origTrailingQuote = getTrailingQuote(sentence.original);
       if (origTrailingQuote) {
         // Add the quote to translation if it doesn't already end with one
-        if (sentence.t4t && !endsWithQuote(sentence.t4t)) {
-          sentence.t4t = sentence.t4t + origTrailingQuote;
+        if (sentence.translation && !endsWithQuote(sentence.translation)) {
+          sentence.translation = sentence.translation + origTrailingQuote;
         }
       }
     }
@@ -938,12 +938,12 @@ export async function alignTranslations(
     for (let i = 0; i < para.sentences.length; i++) {
       const sentence = para.sentences[i];
       // Only align sentences that don't have alignments yet
-      if (sentence.t4tAlignments === null) {
+      if (sentence.alignments === null) {
         sentencesToAlign.push({
           original: sentence.original,
-          translation: sentence.t4t,
+          translation: sentence.translation,
           src_tokens: sentence.srcTokens,
-          tgt_tokens: sentence.t4tTokens
+          tgt_tokens: sentence.translationTokens
         });
         sentenceMapping.push({ paraIndex, sentenceIndex: i });
       }
@@ -1010,7 +1010,7 @@ export async function alignTranslations(
       });
       para.sentences[mapping.sentenceIndex] = {
         ...sentence,
-        t4tAlignments: groups as AlignmentGroup[],
+        alignments: groups as AlignmentGroup[],
       };
     }
   }
@@ -1036,12 +1036,12 @@ export async function alignOnly(
   for (const [paraIndex, para] of translations) {
     for (let i = 0; i < para.sentences.length; i++) {
       const sentence = para.sentences[i];
-      if (sentence.t4tAlignments === null) {
+      if (sentence.alignments === null) {
         sentencesToAlign.push({
           original: sentence.original,
-          translation: sentence.t4t,
+          translation: sentence.translation,
           src_tokens: sentence.srcTokens,
-          tgt_tokens: sentence.t4tTokens
+          tgt_tokens: sentence.translationTokens
         });
         sentenceMapping.push({ paraIndex, sentenceIndex: i });
       }
@@ -1102,7 +1102,7 @@ export async function alignOnly(
       });
       para.sentences[mapping.sentenceIndex] = {
         ...sentence,
-        t4tAlignments: groups as AlignmentGroup[],
+        alignments: groups as AlignmentGroup[],
       };
     }
   }
@@ -1129,15 +1129,15 @@ export async function detectIdiomsForPage(
   for (const [paraIndex, para] of translations) {
     for (let i = 0; i < para.sentences.length; i++) {
       const sentence = para.sentences[i];
-      if (sentence.t4tAlignments) {
+      if (sentence.alignments) {
         sentencesForIdioms.push({
           original: sentence.original,
-          translation: sentence.t4t,
+          translation: sentence.translation,
           src_tokens: sentence.srcTokens,
-          tgt_tokens: sentence.t4tTokens,
+          tgt_tokens: sentence.translationTokens,
         });
         // Serialize alignment groups for the request
-        const serialized = sentence.t4tAlignments.map(g => {
+        const serialized = sentence.alignments.map(g => {
           if (!g) return null;
           return {
             ...g,
@@ -1199,7 +1199,7 @@ export async function detectIdiomsForPage(
       });
       para.sentences[mapping.sentenceIndex] = {
         ...sentence,
-        t4tAlignments: groups as AlignmentGroup[],
+        alignments: groups as AlignmentGroup[],
       };
     }
   }
