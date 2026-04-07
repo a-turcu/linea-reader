@@ -107,9 +107,25 @@ body {
   to { opacity: 1; }
 }
 
+@keyframes demoHintPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(196, 97, 31, 0.45);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(196, 97, 31, 0);
+    transform: scale(1.03);
+  }
+}
+
+.animate-demo-pulse {
+  animation: demoHintPulse 1.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-book-rise,
   .animate-header-fade,
+  .animate-demo-pulse,
   .book-zoom-overlay {
     animation: none !important;
     transition: none !important;
