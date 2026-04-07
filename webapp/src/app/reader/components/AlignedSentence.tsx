@@ -35,7 +35,7 @@ function AlignedSentence({
 
   // If tokens are missing, fall back to plain text
   if (!srcTokens && side === 'original') return <span>{original}</span>;
-  if (!t4tTokens && side !== 'original') return <span>{t4t}</span>;
+  if (!translationTokens && side !== 'original') return <span>{translation}</span>;
 
   // Extract punctuation from original texts to restore in display
   const srcPunctuation = useMemo(() => extractPunctuation(original, srcTokens), [original, srcTokens]);
