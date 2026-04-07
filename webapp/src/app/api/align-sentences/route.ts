@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { translationRateLimit } from '@/lib/rateLimit';
 import { detectIdiomsBatch } from '@/lib/translation/detectIdioms';
 import { convertSimAlignToGroups, mergeIdiomGroups } from '@/lib/alignmentUtils';
 import type {
@@ -8,7 +9,7 @@ import type {
   RawAlignment,
 } from '@/types/translation';
 
-const HETZNER_SERVER_URL = process.env.HETZNER_SERVER_URL || 'http://204.168.162.105';
+const HETZNER_SERVER_URL = process.env.HETZNER_SERVER_URL;
 const ALIGN_MAX_RETRIES = 2;
 const ALIGN_RETRY_DELAY_MS = 1000;
 
@@ -72,6 +73,25 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  // Rate limit (skip gracefully if Redis is unavailable)
+  try {
+    const { success, remaining, reset } = await translationRateLimit.limit(user.id);
+    if (!success) {
+      return NextResponse.json(
+        { error: 'Rate limit exceeded. Try again later.' },
+        {
+          status: 429,
+          headers: {
+            'X-RateLimit-Remaining': remaining.toString(),
+            'X-RateLimit-Reset': reset.toString(),
+          },
+        }
+      );
+    }
+  } catch (err) {
+    console.error('Rate limit check failed, proceeding without:', err);
+  }
+
   let body: AlignSentencesRequest;
   try {
     body = await request.json();
@@ -102,6 +122,13 @@ export async function POST(request: NextRequest) {
   if (!apiKey && !skip_idioms) {
     return NextResponse.json(
       { error: 'GROQ_API_KEY not configured' },
+      { status: 503 }
+    );
+  }
+
+  if (!HETZNER_SERVER_URL) {
+    return NextResponse.json(
+      { error: 'HETZNER_SERVER_URL not configured' },
       { status: 503 }
     );
   }
