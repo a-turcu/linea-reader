@@ -32,4 +32,4 @@ Users import EPUB or text files in their target language. Linea uses LLM-powered
 
 ## URL
 
-https://readlinea.com
+https://www.readlinea.com
