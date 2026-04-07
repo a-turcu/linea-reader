@@ -1,9 +1,15 @@
 /**
- * IndexedDB setup using Dexie
+ * IndexedDB setup using Dexie.
+ *
+ * IDB is a CACHE, not a source of truth. The book list lives in Postgres
+ * (see lib/db/actions.ts). IDB holds only:
+ *   - bookContents — keyed by hash (so re-imports reuse the cache)
+ *   - translations — keyed by `${bookId}-${paragraphIndex}`
+ *   - wordVocab   — local mirror for offline vocab reads
  */
 
 import Dexie, { type Table } from 'dexie';
-import type { Book, BookContent, Paragraph } from '@/types/book';
+import type { BookContent, Paragraph } from '@/types/book';
 import type { ParagraphTranslation, AlignmentPairInfo } from '@/types/translation';
 import type { VocabEntry } from '@/types/vocabulary';
 
@@ -46,8 +52,13 @@ interface TranslationRecord {
   data: ParagraphTranslation;
 }
 
-// Database-specific type to avoid Dexie's recursive type issue with TOCItem
+/**
+ * Book content record. Keyed by `hash` so the same file imported by any user
+ * (or re-imported after delete) shares one cached blob. `bookId` is kept as a
+ * denormalized field for convenience but is not the primary key.
+ */
 interface BookContentRecord {
+  hash: string;
   bookId: string;
   paragraphs: Paragraph[];
   // TOC stored as JSON blob to avoid recursive type issues
@@ -55,7 +66,6 @@ interface BookContentRecord {
 }
 
 class ReaderDatabase extends Dexie {
-  books!: Table<Book>;
   bookContents!: Table<BookContentRecord>;
   translations!: Table<TranslationRecord>;
   wordVocab!: Table<VocabEntry>;
@@ -63,24 +73,37 @@ class ReaderDatabase extends Dexie {
   constructor() {
     super('ReaderDB');
 
-    // Version 1: Initial schema
+    // Version 1-3: legacy schemas kept for upgrade path
     this.version(1).stores({
       books: 'id, title, createdAt, updatedAt',
       bookContents: 'bookId',
       translations: 'key'
     });
 
-    // Version 2: Add hash index for deduplication
     this.version(2).stores({
       books: 'id, title, createdAt, updatedAt, hash',
       bookContents: 'bookId',
       translations: 'key'
     });
 
-    // Version 3: Add vocabulary tracking table
     this.version(3).stores({
       books: 'id, title, createdAt, updatedAt, hash',
       bookContents: 'bookId',
+      translations: 'key',
+      wordVocab: '[surfaceForm+language], language, lastSeen'
+    });
+
+    // Version 4: server-authoritative book list.
+    // - Drop the `books` store (Postgres is source of truth).
+    // - Re-key bookContents by hash (shareable, survives delete+re-import).
+    // Existing v3 bookContents rows (keyed by bookId) become orphaned. That's
+    // acceptable — they'll be re-populated on next open or pruned by Dexie's
+    // storage-pressure eviction. We don't migrate them: we don't have the hash
+    // at migration time without reading the books table, and by the time this
+    // migration runs we want the books table gone.
+    this.version(4).stores({
+      books: null,
+      bookContents: 'hash',
       translations: 'key',
       wordVocab: '[surfaceForm+language], language, lastSeen'
     });
@@ -90,8 +113,8 @@ class ReaderDatabase extends Dexie {
 export const db = new ReaderDatabase();
 
 /**
- * Clear all local data (IndexedDB + localStorage).
- * Called on sign-out so the next user doesn't see stale books.
+ * Clear all local cache data (IndexedDB + localStorage).
+ * Called on sign-out so the next user doesn't see stale content.
  */
 export async function clearAllLocalData(): Promise<void> {
   await db.delete();
@@ -120,44 +143,28 @@ export async function ensureLocalDataBelongsToUser(userId: string): Promise<void
 
 // Storage service functions
 export const storageService = {
-  // Books
-  async saveBook(book: Book): Promise<void> {
-    await db.books.put(book);
-  },
-
-  async getBook(id: string): Promise<Book | undefined> {
-    return db.books.get(id);
-  },
-
-  async getBookByHash(hash: string): Promise<Book | undefined> {
-    return db.books.where('hash').equals(hash).first();
-  },
-
-  async getAllBooks(): Promise<Book[]> {
-    return db.books.orderBy('createdAt').toArray();
-  },
-
-  async deleteBook(id: string): Promise<void> {
-    await db.transaction('rw', [db.books, db.bookContents, db.translations], async () => {
-      await db.books.delete(id);
-      await db.bookContents.delete(id);
-      // Delete all translations for this book
-      const translationKeys = await db.translations
-        .where('key')
-        .startsWith(`${id}-`)
-        .primaryKeys();
-      await db.translations.bulkDelete(translationKeys);
+  // Book Content (keyed by hash)
+  async saveBookContentByHash(hash: string, content: BookContent): Promise<void> {
+    await db.bookContents.put({
+      hash,
+      bookId: content.bookId,
+      paragraphs: content.paragraphs,
+      toc: content.toc,
     });
   },
 
-  // Book Content
-  async saveBookContent(content: BookContent): Promise<void> {
-    await db.bookContents.put(content as BookContentRecord);
+  async getBookContentByHash(hash: string): Promise<BookContent | undefined> {
+    const record = await db.bookContents.get(hash);
+    if (!record) return undefined;
+    return {
+      bookId: record.bookId,
+      paragraphs: record.paragraphs,
+      toc: record.toc,
+    } as BookContent;
   },
 
-  async getBookContent(bookId: string): Promise<BookContent | undefined> {
-    const record = await db.bookContents.get(bookId);
-    return record as BookContent | undefined;
+  async deleteBookContentByHash(hash: string): Promise<void> {
+    await db.bookContents.delete(hash);
   },
 
   // Translations
@@ -234,52 +241,6 @@ export const storageService = {
     });
 
     return results;
-  },
-
-  /**
-   * Get book content with pagination - for lazy loading large books
-   * Returns a subset of paragraphs without loading entire book into memory
-   */
-  async getBookContentPage(
-    bookId: string,
-    startIndex: number,
-    count: number
-  ): Promise<{ paragraphs: BookContent['paragraphs']; totalCount: number } | undefined> {
-    const content = await db.bookContents.get(bookId);
-    if (!content) return undefined;
-
-    const totalCount = content.paragraphs.length;
-    const endIndex = Math.min(startIndex + count, totalCount);
-    const paragraphs = content.paragraphs.slice(startIndex, endIndex);
-
-    return { paragraphs, totalCount };
-  },
-
-  /**
-   * Get book paragraph count without loading full content
-   */
-  async getBookParagraphCount(bookId: string): Promise<number> {
-    const content = await db.bookContents.get(bookId);
-    return content?.paragraphs.length ?? 0;
-  },
-
-  /**
-   * Update last viewed page for a book (for restoring reading position)
-   */
-  async updateLastPage(bookId: string, pageIndex: number, progress?: number): Promise<void> {
-    await db.books.update(bookId, {
-      lastPage: pageIndex,
-      ...(progress !== undefined && { progress }),
-      updatedAt: Date.now()
-    });
-  },
-
-  /**
-   * Get last viewed page for a book
-   */
-  async getLastPage(bookId: string): Promise<number> {
-    const book = await db.books.get(bookId);
-    return book?.lastPage ?? 0;
   },
 
   // Vocabulary

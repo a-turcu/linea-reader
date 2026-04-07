@@ -9,7 +9,7 @@ import { useLibraryStore } from '@/store/libraryStore';
 import { translatePageFast, alignOnly, detectIdiomsForPage, warmupServer } from '@/services/translationService';
 import { batchLemmatize } from '@/services/definitionService';
 import { storageService, reconstituteMaps } from '@/lib/db';
-import { updateReadingProgress, downloadBookContentFromStorage, downloadTranslationsFromStorage, syncTranslationsToStorage } from '@/lib/db/actions';
+import { updateReadingProgress, downloadBookContentFromStorage, downloadTranslationsFromStorage, syncTranslationsToStorage, getUserBook } from '@/lib/db/actions';
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
 import { buildTocMapping, type TOCMapping } from '@/lib/tocMapping';
@@ -56,6 +56,7 @@ export default function Reader({ bookId }: ReaderProps) {
   const [content, setContent] = useState<BookContent | null>(null);
   const [translations, setTranslations] = useState<Map<number, ParagraphTranslation>>(new Map());
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<'not_found' | 'content_unavailable' | null>(null);
 
   // Page state
   const [pages, setPages] = useState<PageBoundary[]>([]);
@@ -159,28 +160,67 @@ export default function Reader({ bookId }: ReaderProps) {
     };
   }, []);
 
-  // Load book data (downloads content from cloud if not cached locally)
+  // Load book data.
+  // 1) Server is source of truth for book metadata — fetch via getUserBook.
+  // 2) Content is cached in IDB by hash; on miss, download from Supabase Storage.
+  // 3) "Not found" means metadata is genuinely missing (deleted / bad URL).
+  //    "Content unavailable" means metadata exists but we can't get the text.
   useEffect(() => {
     warmupServer();
     async function loadBook() {
       setIsLoading(true);
+      setLoadError(null);
       try {
-        const [bookData, localContent, cachedTranslations] = await Promise.all([
-          storageService.getBook(bookId),
-          storageService.getBookContent(bookId),
-          storageService.getAllTranslationsForBook(bookId)
-        ]);
+        const row = await getUserBook(bookId);
+        if (!row) {
+          setLoadError('not_found');
+          return;
+        }
 
-        // Download content from cloud if not cached locally
-        let contentData = localContent;
-        if (bookData && !contentData && bookData.hash) {
-          const cloudContent = await downloadBookContentFromStorage(bookData.hash);
-          if (cloudContent) {
-            const typed = cloudContent as BookContent;
-            typed.bookId = bookId;
-            await storageService.saveBookContent(typed);
-            contentData = typed;
+        const estimatedPages = Math.max(1, Math.ceil((row.paragraphCount ?? 0) / 12));
+        const lastPage = row.lastPage ?? 0;
+        const bookData: Book = {
+          id: row.bookId,
+          title: row.title ?? 'Untitled',
+          author: row.author ?? undefined,
+          sourceLanguage: row.language ?? 'nl',
+          targetLanguage: row.targetLanguage ?? 'en',
+          createdAt: row.addedAt?.getTime?.() ?? Date.now(),
+          updatedAt: Date.now(),
+          paragraphCount: row.paragraphCount ?? 0,
+          lastPage,
+          progress: estimatedPages > 1 ? Math.min(lastPage / (estimatedPages - 1), 1) : 0,
+          format: (row.format as 'epub' | 'txt') ?? 'txt',
+          coverImageUrl: row.coverUrl ?? undefined,
+          hash: row.hash ?? undefined,
+          contentStartIndex: row.contentStartIndex ?? undefined,
+        };
+
+        // Cache lookup by hash, falling back to cloud download.
+        let contentData: BookContent | undefined;
+        if (bookData.hash) {
+          contentData = await storageService.getBookContentByHash(bookData.hash);
+          if (!contentData) {
+            const cloudContent = await downloadBookContentFromStorage(bookData.hash);
+            if (cloudContent) {
+              const typed = cloudContent as BookContent;
+              typed.bookId = bookId;
+              await storageService.saveBookContentByHash(bookData.hash, typed);
+              contentData = typed;
+            }
+          } else {
+            // Cache hit — rewrite bookId in case the same file was re-imported
+            // under a new bookId since the last cache write.
+            contentData.bookId = bookId;
           }
+        }
+
+        const cachedTranslations = await storageService.getAllTranslationsForBook(bookId);
+
+        if (!contentData) {
+          setLoadError('content_unavailable');
+          setBook(bookData);
+          return;
         }
 
         if (bookData && contentData) {
@@ -205,8 +245,10 @@ export default function Reader({ bookId }: ReaderProps) {
             ? Math.min(startPage / (calculatedPages.length - 1), 1)
             : 0;
           if (Math.abs((bookData.progress ?? 0) - accurateProgress) > 0.01) {
-            storageService.updateLastPage(bookId, startPage, accurateProgress);
             useLibraryStore.getState().updateBook(bookId, { progress: accurateProgress });
+            updateReadingProgress(bookId, startPage).catch(err =>
+              console.error('Failed to sync reading progress:', err)
+            );
           }
 
           // Initialize translation states based on cached translations
@@ -522,7 +564,6 @@ export default function Reader({ bookId }: ReaderProps) {
     }
     savePageTimerRef.current = setTimeout(() => {
       const progress = pages.length > 1 ? newPage / (pages.length - 1) : 0;
-      storageService.updateLastPage(bookId, newPage, progress);
       useLibraryStore.getState().updateBook(bookId, { progress, lastPage: newPage });
       updateReadingProgress(bookId, newPage).catch(err =>
         console.error('Failed to sync reading progress:', err)
@@ -612,7 +653,6 @@ export default function Reader({ bookId }: ReaderProps) {
         const page = currentPageRef.current;
         const total = pagesLengthRef.current;
         const progress = total > 1 ? Math.min(page / (total - 1), 1) : 0;
-        storageService.updateLastPage(bookId, page, progress);
         useLibraryStore.getState().updateBook(bookId, { progress, lastPage: page });
         updateReadingProgress(bookId, page).catch(err =>
           console.error('Failed to sync reading progress on close:', err)
@@ -974,10 +1014,36 @@ export default function Reader({ bookId }: ReaderProps) {
     );
   }
 
-  if (!book || !content) {
+  if (loadError === 'not_found' || (!book && !isLoading)) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4">
+        <p className="text-error">Book not found</p>
+        <button className="btn btn-sm" onClick={() => window.location.assign('/library')}>
+          Back to library
+        </button>
+      </div>
+    );
+  }
+
+  if (loadError === 'content_unavailable' || !content) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <p className="text-error">Book content unavailable</p>
+        <p className="text-sm text-base-content/60 max-w-md">
+          The book metadata is there but the text couldn&apos;t be loaded. Try re-importing
+          the file, or go back to your library.
+        </p>
+        <button className="btn btn-sm" onClick={() => window.location.assign('/library')}>
+          Back to library
+        </button>
+      </div>
+    );
+  }
+
+  if (!book) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-error">Book not found</p>
+        <span className="loading loading-spinner loading-lg"></span>
       </div>
     );
   }
