@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { headers } from 'next/headers'
 
-const BETA_INVITE_CODE = 'TESTING03'
+const BETA_INVITE_CODE = process.env.BETA_INVITE_CODE || ''
 
 export async function signupWithInviteCode(
   email: string,

@@ -1,9 +1,12 @@
 /**
- * Library Store - manages the collection of books
+ * Library Store - in-memory collection of books.
+ *
+ * Books are NOT persisted to localStorage. The server (Postgres) is the
+ * source of truth; the library page hydrates this store from getUserBooks()
+ * on every mount.
  */
 
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 import type { Book } from '@/types/book';
 
 interface LibraryState {
@@ -26,57 +29,44 @@ interface LibraryState {
   clearBackgroundStatus: (bookId: string) => void;
 }
 
-export const useLibraryStore = create<LibraryState>()(
-  persist(
-    (set, get) => ({
-      books: [],
-      selectedBookId: null,
-      isLoading: false,
-      backgroundStatus: new Map(),
+export const useLibraryStore = create<LibraryState>()((set, get) => ({
+  books: [],
+  selectedBookId: null,
+  isLoading: false,
+  backgroundStatus: new Map(),
 
-      setBooks: (books) => set({ books }),
+  setBooks: (books) => set({ books }),
 
-      addBook: (book) => set((state) => ({
-        books: [...state.books, book]
-      })),
+  addBook: (book) => set((state) => ({
+    books: [...state.books, book]
+  })),
 
-      removeBook: (id) => set((state) => ({
-        books: state.books.filter(b => b.id !== id),
-        selectedBookId: state.selectedBookId === id ? null : state.selectedBookId
-      })),
+  removeBook: (id) => set((state) => ({
+    books: state.books.filter(b => b.id !== id),
+    selectedBookId: state.selectedBookId === id ? null : state.selectedBookId
+  })),
 
-      updateBook: (id, updates) => set((state) => ({
-        books: state.books.map(b =>
-          b.id === id ? { ...b, ...updates, updatedAt: Date.now() } : b
-        )
-      })),
+  updateBook: (id, updates) => set((state) => ({
+    books: state.books.map(b =>
+      b.id === id ? { ...b, ...updates, updatedAt: Date.now() } : b
+    )
+  })),
 
-      selectBook: (id) => set({ selectedBookId: id }),
+  selectBook: (id) => set({ selectedBookId: id }),
 
-      getBook: (id) => get().books.find(b => b.id === id),
+  getBook: (id) => get().books.find(b => b.id === id),
 
-      setLoading: (loading) => set({ isLoading: loading }),
+  setLoading: (loading) => set({ isLoading: loading }),
 
-      setBackgroundStatus: (bookId, status) => set((state) => {
-        const next = new Map(state.backgroundStatus);
-        next.set(bookId, status);
-        return { backgroundStatus: next };
-      }),
+  setBackgroundStatus: (bookId, status) => set((state) => {
+    const next = new Map(state.backgroundStatus);
+    next.set(bookId, status);
+    return { backgroundStatus: next };
+  }),
 
-      clearBackgroundStatus: (bookId) => set((state) => {
-        const next = new Map(state.backgroundStatus);
-        next.delete(bookId);
-        return { backgroundStatus: next };
-      })
-    }),
-    {
-      name: 'library-storage',
-      version: 1,
-      migrate: (persisted) => persisted as LibraryState,
-      partialize: (state) => ({
-        books: state.books,
-        selectedBookId: state.selectedBookId
-      })
-    }
-  )
-);
+  clearBackgroundStatus: (bookId) => set((state) => {
+    const next = new Map(state.backgroundStatus);
+    next.delete(bookId);
+    return { backgroundStatus: next };
+  })
+}));

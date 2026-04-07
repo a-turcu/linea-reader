@@ -13,9 +13,9 @@ import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent } from '@/lib/analytics';
-import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, deleteBookStorageData, dismissDefaultBookByBookId, ensureBooksSynced } from '@/lib/db/actions';
+import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, deleteBookStorageData, dismissDefaultBookByBookId } from '@/lib/db/actions';
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
-import type { Book, BookContent, Paragraph, TOCItem } from '@/types/book';
+import type { Book, BookContent, Paragraph } from '@/types/book';
 import Logo from '@/components/Logo';
 import LibraryGreeting from './components/LibraryGreeting';
 import BookGrid from './components/BookGrid';
@@ -46,7 +46,7 @@ function ThemeToggle() {
 
 function LibraryContent() {
   const router = useRouter();
-  const { books, setBooks, addBook, removeBook, updateBook, backgroundStatus, setBackgroundStatus, clearBackgroundStatus } = useLibraryStore();
+  const { books, setBooks, addBook, removeBook, updateBook, setBackgroundStatus, clearBackgroundStatus } = useLibraryStore();
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
@@ -59,7 +59,7 @@ function LibraryContent() {
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const langDropdownRef = useRef<HTMLDivElement>(null);
   const { sourceLanguage, setSourceLanguage } = useSettingsStore();
-  const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const isSyncingRef = useRef(false);
 
   const searchParams = useSearchParams();
@@ -88,116 +88,64 @@ function LibraryContent() {
     }
   }, [searchParams]);
 
-  // Load books: show local books immediately, then sync missing books from server one by one
+  // Load books: Postgres is the source of truth. No local-first rendering,
+  // no push-on-load, no reconciler. Just fetch and display.
   useEffect(() => {
     warmupServer();
     async function loadBooks() {
+      // Guard against React StrictMode double-fire
+      if (isSyncingRef.current) return;
+      isSyncingRef.current = true;
+
       try {
-        // Ensure local cache belongs to the current user
+        // Ensure IDB cache belongs to the current user (clears on user-switch)
         const supabase = createClient();
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
           await ensureLocalDataBelongsToUser(user.id);
         }
 
-        // Load local books and show them immediately
-        const localBooks = await storageService.getAllBooks();
-        setBooks(localBooks);
-        setIsLoading(false);
-
-        // Sync from server (guard against StrictMode double-fire)
-        if (isSyncingRef.current) return;
-        isSyncingRef.current = true;
-
-        // Push local books to server, seed defaults, then fetch authoritative list
-        setSyncStatus('Syncing library...');
-        const localBooksForSync = localBooks.map(b => ({
-          id: b.id,
-          title: b.title,
-          author: b.author,
-          language: b.sourceLanguage,
-          targetLanguage: b.targetLanguage,
-          hash: b.hash,
-          format: b.format ?? 'txt',
-          paragraphCount: b.paragraphCount,
-          lastPage: b.lastPage,
-        }));
-
-        await Promise.all([
-          ensureBooksSynced(localBooksForSync),
-          seedDefaultBooksForUser(),
-        ]);
+        // Seed defaults first so they appear in the same fetch, then read
+        // the authoritative user book list.
+        await seedDefaultBooksForUser();
         const serverBooks = await getUserBooks();
 
-        // Server is source of truth — rebuild local library to match
-        const localById = new Map(localBooks.map(b => [b.id, b]));
-        const localByHash = new Map(localBooks.filter(b => b.hash).map(b => [b.hash!, b]));
-        const serverBookIds = new Set<string>();
+        const hydrated: Book[] = serverBooks
+          // Skip invalid rows (no hash or no paragraph count = unusable)
+          .filter(sb => sb.hash && sb.paragraphCount)
+          .map(sb => {
+            const estimatedPages = Math.max(1, Math.ceil((sb.paragraphCount ?? 0) / 12));
+            const lastPage = sb.lastPage ?? 0;
+            const progress = estimatedPages > 1 ? Math.min(lastPage / (estimatedPages - 1), 1) : 0;
+            return {
+              id: sb.bookId,
+              title: sb.title ?? 'Untitled',
+              author: sb.author ?? undefined,
+              sourceLanguage: sb.language ?? 'nl',
+              targetLanguage: sb.targetLanguage ?? 'en',
+              createdAt: sb.addedAt?.getTime?.() ?? Date.now(),
+              updatedAt: Date.now(),
+              paragraphCount: sb.paragraphCount ?? 0,
+              lastPage,
+              progress,
+              format: (sb.format as 'epub' | 'txt') ?? 'txt',
+              coverImageUrl: sb.coverUrl ?? undefined,
+              hash: sb.hash ?? undefined,
+              contentStartIndex: sb.contentStartIndex ?? undefined,
+            } satisfies Book;
+          });
 
-        const reconciledBooks: Book[] = [];
-
-        for (const sb of serverBooks) {
-          // Skip invalid entries (no hash = no content available)
-          if (!sb.hash || !sb.paragraphCount) {
-            removeUserBook(sb.bookId, sb.hash ?? undefined).catch(() => {});
-            continue;
-          }
-
-          serverBookIds.add(sb.bookId);
-          if (sb.hash) serverBookIds.add(sb.hash);
-
-          const localBook = localById.get(sb.bookId) || (sb.hash ? localByHash.get(sb.hash) : undefined);
-          const estimatedPages = Math.max(1, Math.ceil((localBook?.paragraphCount || sb.paragraphCount || 0) / 12));
-
-          // Merge: server metadata wins, but keep local content-related fields
-          const book: Book = {
-            id: sb.bookId,
-            title: sb.title ?? localBook?.title ?? 'Untitled',
-            author: sb.author ?? localBook?.author ?? undefined,
-            sourceLanguage: sb.language ?? localBook?.sourceLanguage ?? 'nl',
-            targetLanguage: sb.targetLanguage ?? localBook?.targetLanguage ?? 'en',
-            createdAt: localBook?.createdAt ?? Date.now(),
-            updatedAt: Date.now(),
-            paragraphCount: localBook?.paragraphCount ?? sb.paragraphCount ?? 0,
-            lastPage: Math.max(sb.lastPage ?? 0, localBook?.lastPage ?? 0),
-            progress: 0,
-            format: (sb.format as 'epub' | 'txt') ?? localBook?.format ?? 'txt',
-            coverImageUrl: sb.coverUrl ?? localBook?.coverImageUrl ?? undefined,
-            hash: sb.hash ?? localBook?.hash ?? undefined,
-          };
-          book.progress = estimatedPages > 1 ? Math.min((book.lastPage ?? 0) / (estimatedPages - 1), 1) : 0;
-
-          await storageService.saveBook(book);
-          reconciledBooks.push(book);
-        }
-
-        // Remove local books not on the server
-        for (const local of localBooks) {
-          if (!serverBookIds.has(local.id) && (!local.hash || !serverBookIds.has(local.hash))) {
-            await storageService.deleteBook(local.id).catch(() => {});
-          }
-        }
-
-        // Replace entire library state with reconciled list
-        setBooks(reconciledBooks);
-
-
+        setBooks(hydrated);
       } catch (error) {
         console.error('Failed to load books:', error);
-        // Fallback: show whatever local books we have
-        try {
-          const localBooks = await storageService.getAllBooks();
-          setBooks(localBooks);
-        } catch {
-          // Nothing we can do
-        }
+        setLoadError('Could not load your library. Check your connection and reload the page.');
+        setBooks([]);
       } finally {
-
         setIsLoading(false);
       }
     }
     loadBooks();
-  }, [setBooks, addBook]);
+  }, [setBooks]);
 
   useEffect(() => {
     getTranslationQuota().then(setQuota).catch(err =>
@@ -205,67 +153,10 @@ function LibraryContent() {
     )
   }, [])
 
-  // Resume background translation for books that were interrupted (e.g. page refresh)
-  const resumedRef = useRef(false);
-  useEffect(() => {
-    if (isLoading || resumedRef.current) return;
-    resumedRef.current = true;
-
-    const processingBooks = books.filter(b => b.processing);
-    if (processingBooks.length === 0) return;
-
-    for (const book of processingBooks) {
-      (async () => {
-        try {
-          const content = await storageService.getBookContent(book.id);
-          if (!content) {
-            // No content — just clear the flag
-            updateBook(book.id, { processing: false });
-            return;
-          }
-
-          const paragraphs = content.paragraphs;
-          const pages = calculatePages(paragraphs);
-
-          // Find first page without translations to resume from
-          let resumeFromPage = 0;
-          for (let i = 0; i < Math.min(INITIAL_PAGES_TO_TRANSLATE, pages.length); i++) {
-            const range = getParagraphsForPage(pages, i);
-            if (!range) continue;
-            const firstParaIndex = paragraphs[range.start]?.index;
-            if (firstParaIndex === undefined) continue;
-            const existing = await storageService.getTranslation(book.id, firstParaIndex);
-            if (!existing) break;
-            resumeFromPage = i + 1;
-          }
-
-          const endPage = Math.min(INITIAL_PAGES_TO_TRANSLATE, pages.length);
-          if (resumeFromPage >= endPage) {
-            // All pages already translated — just clear the flag
-            book.processing = false;
-            await storageService.saveBook(book);
-            updateBook(book.id, { processing: false });
-            return;
-          }
-
-          console.log(`[Resume] Resuming translation for "${book.title}" from page ${resumeFromPage + 1}`);
-          await startBackgroundTranslation(book, paragraphs, resumeFromPage);
-        } catch (error) {
-          console.error(`[Resume] Failed to resume translation for "${book.title}":`, error);
-        } finally {
-          book.processing = false;
-          await storageService.saveBook(book);
-          updateBook(book.id, { processing: false });
-          setProcessingStatus(prev => {
-            const next = new Map(prev);
-            next.delete(book.id);
-            return next;
-          });
-        }
-      })();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoading]);
+  // NOTE: Background translation resume-after-refresh was removed when we
+  // stopped persisting the `processing` flag. If the user refreshes mid-import
+  // the card unlocks and the remaining pages can be re-triggered via the
+  // Translate button in the reader.
 
   const handleOpenBook = (book: Book, rect: DOMRect) => {
     const timeSinceImportMs = book.createdAt ? Date.now() - book.createdAt : undefined;
@@ -294,23 +185,32 @@ function LibraryContent() {
   };
 
   const handleConfirmDelete = async (book: Book) => {
+    // Server delete is the authoritative step — if it fails, the card stays
+    // visible so the user can retry. No local mutation until the server
+    // confirms the deletion.
     try {
-      await storageService.deleteBook(book.id);
-      removeBook(book.id);
-
-      // Sync deletion to server — remove userBook, dismiss default, clean storage
-      await Promise.allSettled([
-        removeUserBook(book.id, book.hash),
-        dismissDefaultBookByBookId(book.id),
-        book.hash ? deleteBookStorageData(book.id, book.hash) : Promise.resolve(),
-      ]).then(results => {
-        for (const r of results) {
-          if (r.status === 'rejected') console.error('Failed to sync deletion:', r.reason);
-        }
-      });
+      await removeUserBook(book.id, book.hash);
     } catch (error) {
-      console.error('Failed to delete book:', error);
+      console.error('Failed to delete book on server:', error);
+      alert('Could not delete this book. Check your connection and try again.');
+      return;
     }
+
+    // Server delete succeeded — mutate in-memory state and best-effort clean
+    // up caches and cloud storage. Failures here are non-fatal: the book is
+    // already gone from the user's library.
+    removeBook(book.id);
+
+    await Promise.allSettled([
+      dismissDefaultBookByBookId(book.id),
+      book.hash ? deleteBookStorageData(book.id, book.hash) : Promise.resolve(),
+      book.hash ? storageService.deleteBookContentByHash(book.hash) : Promise.resolve(),
+      storageService.clearAllTranslations(book.id),
+    ]).then(results => {
+      for (const r of results) {
+        if (r.status === 'rejected') console.error('Cleanup after delete failed:', r.reason);
+      }
+    });
   };
 
   // Number of pages to translate on initial import
@@ -448,8 +348,9 @@ function LibraryContent() {
       const hash = await partialMD5(file);
       console.log('[Import] File hash:', hash);
 
-      // Check for duplicate
-      const existingBook = await storageService.getBookByHash(hash);
+      // Check for duplicate — server is source of truth, and the in-memory
+      // library was hydrated from it on mount.
+      const existingBook = useLibraryStore.getState().books.find(b => b.hash === hash);
       if (existingBook) {
         console.log('[Import] Duplicate detected:', existingBook.title);
         setDuplicateBook(existingBook);
@@ -537,23 +438,12 @@ function LibraryContent() {
         toc,
       };
 
-      // Save to IndexedDB
+      // Server is the source of truth — create the row there FIRST so a
+      // subsequent reload reflects reality. Failure here aborts the import.
+      // Hash-based dedup may resolve to a canonical serverBookId that differs
+      // from the client-generated UUID; adopt whichever the server returns.
       try {
-        await storageService.saveBook(book);
-        await storageService.saveBookContent(content);
-      } catch (error) {
-        console.error('Failed to save book:', error);
-        throw new ImportError('Failed to save book to storage', 'STORAGE_ERROR');
-      }
-
-      // Add to store (book.processing is already true, so it renders locked)
-      addBook(book);
-      updateStatus(book.id, 'Preparing book...');
-      trackEvent('book_imported', { format: book.format, language: book.sourceLanguage });
-
-      // Sync to server (await to ensure book is in DB)
-      try {
-        await syncBookToServer({
+        const { bookId: serverBookId } = await syncBookToServer({
           id: book.id,
           title: book.title,
           author: book.author,
@@ -563,11 +453,31 @@ function LibraryContent() {
           format: book.format ?? 'txt',
           paragraphCount: book.paragraphCount,
         });
+        if (serverBookId !== book.id) {
+          book.id = serverBookId;
+          content.bookId = serverBookId;
+        }
       } catch (err) {
         console.error('Failed to sync book to server:', err);
+        throw new ImportError('Could not save book to your library', 'STORAGE_ERROR');
       }
 
-      // Upload book content to Supabase Storage
+      // Cache content in IDB (keyed by hash) for fast reader load.
+      try {
+        if (book.hash) {
+          await storageService.saveBookContentByHash(book.hash, content);
+        }
+      } catch (error) {
+        console.error('Failed to cache book content locally:', error);
+        // Non-fatal — reader will download from Supabase Storage instead.
+      }
+
+      // Add to in-memory store (book.processing is true, so card renders locked)
+      addBook(book);
+      updateStatus(book.id, 'Preparing book...');
+      trackEvent('book_imported', { format: book.format, language: book.sourceLanguage });
+
+      // Upload book content to Supabase Storage (for cross-device sync)
       if (book.hash) {
         try {
           await uploadBookContentToStorage(book.hash, content);
@@ -577,28 +487,24 @@ function LibraryContent() {
       }
 
       // Upload cover to Supabase Storage (fire-and-forget)
-      // coverImageUrl is already a data URL at this point
       if (coverImageUrl) {
         uploadAndSaveBookCover(book.id, coverImageUrl).catch(err =>
           console.error('Failed to upload cover:', err)
         );
       }
 
-      // Background translate (async, don't block import)
+      // Background translate (async, don't block import). The `processing`
+      // flag lives only in memory now; a refresh mid-import simply unlocks
+      // the card and the user can re-trigger translation from the reader.
       const postImportWork = async () => {
         try {
-          // Translate + align first pages (clears card lock after first page)
           await startBackgroundTranslation(book, paragraphs, 0);
         } catch (error) {
           console.error('[Import] Post-import work failed:', error);
         } finally {
-          // Clear persisted processing flag
-          book.processing = false;
-          await storageService.saveBook(book);
           updateBook(book.id, { processing: false });
         }
       };
-
 
       postImportWork();
     } catch (error) {
@@ -708,6 +614,11 @@ function LibraryContent() {
       {activeTab === 'library' ? (
         <main className="container mx-auto p-4">
           <LibraryGreeting />
+          {loadError && (
+            <div className="alert alert-error mb-4">
+              <span>{loadError}</span>
+            </div>
+          )}
           {books.length > 0 && (
             <div className="flex items-center gap-2 mb-6">
               <div className="relative max-w-xs flex-1">

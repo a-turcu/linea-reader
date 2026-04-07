@@ -13,10 +13,10 @@ export interface ParagraphTranslation {
 
 export interface SentenceTranslation {
   original: string;
-  t4t: string;            // T4T (thought-for-thought) translation
+  translation: string;
   srcTokens: string[];
-  t4tTokens: string[];
-  t4tAlignments: AlignmentGroup[] | null;  // null if alignment was skipped
+  translationTokens: string[];
+  alignments: AlignmentGroup[] | null;  // null if alignment was skipped
 }
 
 export interface AlignmentPairInfo {
@@ -81,10 +81,10 @@ export interface TimingInfo {
 export interface TranslateParagraphResponse {
   sentences: Array<{
     original: string;
-    t4t: string;
+    translation: string;
     src_tokens: string[];
-    t4t_tokens: string[];
-    t4t_alignments: RawAlignment | null;  // null if skip_alignment was true
+    translation_tokens: string[];
+    alignments: RawAlignment | null;  // null if skip_alignment was true
   }>;
   timing?: TimingInfo;
   usage?: GroqUsage;
@@ -136,7 +136,7 @@ export interface SerializedAlignmentGroup {
 export interface AlignedSentenceResult {
   original: string;
   alignment_groups: (SerializedAlignmentGroup | null)[];
-  t4t_alignments?: RawAlignment;
+  alignments?: RawAlignment;
   idioms?: { indices: number[] }[];
 }
 

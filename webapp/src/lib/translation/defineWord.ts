@@ -60,12 +60,14 @@ Your job: explain the figurative/idiomatic meaning and help them recognize this 
 
 Rules:
 - CANONICAL_FORM: The expression in its base/dictionary form — verbs in infinitive, nouns in singular. For example, "waaide met alle winden mee" → "meewaaien met alle winden".
+- TRANSLATION: A brief English translation of the expression (1-5 words). This is the short equivalent, not an explanation.
 - MEANING: Explain the figurative meaning clearly. Include whether it's positive/negative/neutral and in what contexts it's typically used. Keep it to 2-3 sentences.
 - EXAMPLES: Two natural example sentences in the source language with English translations. Show the expression used naturally — conjugate or adjust the expression to fit the sentence grammar. Do not use bold, asterisks, or other formatting in examples.
 - SIMILAR: 2 similar expressions or idioms in English that convey the same idea. These should be actual idioms or set phrases, not just literal translations.
 
 Format your response EXACTLY as:
 CANONICAL_FORM: [base/dictionary form of the expression]
+TRANSLATION: [brief English equivalent, 1-5 words]
 MEANING: [figurative definition, connotation, when to use it]
 EXAMPLE_1: [source language sentence] ||| [English translation]
 EXAMPLE_2: [source language sentence] ||| [English translation]
@@ -158,11 +160,12 @@ export function parseExpressionResponse(raw: string): ExpressionDefinition {
   const lines = raw.split('\n');
 
   let canonicalForm: string | null = null;
+  let translation: string | null = null;
   let meaning = '';
   const examples: { source: string; translation: string }[] = [];
   let similarExpressions: string[] = [];
 
-  const KNOWN_FIELDS = /^(CANONICAL_FORM|MEANING|EXAMPLE_\d+|SIMILAR):/;
+  const KNOWN_FIELDS = /^(CANONICAL_FORM|TRANSLATION|MEANING|EXAMPLE_\d+|SIMILAR):/;
 
   let i = 0;
   while (i < lines.length) {
@@ -170,6 +173,9 @@ export function parseExpressionResponse(raw: string): ExpressionDefinition {
 
     if (line.startsWith('CANONICAL_FORM:')) {
       canonicalForm = line.slice('CANONICAL_FORM:'.length).trim() || null;
+      i++;
+    } else if (line.startsWith('TRANSLATION:')) {
+      translation = line.slice('TRANSLATION:'.length).trim() || null;
       i++;
     } else if (line.startsWith('MEANING:')) {
       const meaningLines = [line.slice('MEANING:'.length).trim()];
@@ -201,6 +207,7 @@ export function parseExpressionResponse(raw: string): ExpressionDefinition {
   return {
     type: 'expression',
     canonicalForm,
+    translation,
     meaning,
     examples,
     similarExpressions,

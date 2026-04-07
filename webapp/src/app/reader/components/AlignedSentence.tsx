@@ -31,7 +31,7 @@ function AlignedSentence({
   const { hoveredSource, hoveredTarget, setSourceHover, setTargetHover } = useHoverStore();
   const lookedUpWords = useDefinitionStore(s => s.lookedUpWords);
   const { onMouseEnter: onHoverEnter, onMouseLeave: onHoverLeave, suppressHover } = useHoverSignal(sourceLang);
-  const { original, t4t, srcTokens, t4tTokens, t4tAlignments } = sentence;
+  const { original, translation, srcTokens, translationTokens, alignments } = sentence;
 
   // If tokens are missing, fall back to plain text
   if (!srcTokens && side === 'original') return <span>{original}</span>;
@@ -39,19 +39,19 @@ function AlignedSentence({
 
   // Extract punctuation from original texts to restore in display
   const srcPunctuation = useMemo(() => extractPunctuation(original, srcTokens), [original, srcTokens]);
-  const tgtPunctuation = useMemo(() => extractPunctuation(t4t, t4tTokens), [t4t, t4tTokens]);
+  const tgtPunctuation = useMemo(() => extractPunctuation(translation, translationTokens), [translation, translationTokens]);
 
   const key = `${paragraphIdx}-${sentenceIdx}`;
 
   // Build alignment lookups - memoized to avoid rebuilding on every render
-  // Collect unique groups first (t4tAlignments is a sparse array with same group at multiple indices)
+  // Collect unique groups first (alignments is a sparse array with same group at multiple indices)
   // Returns empty maps if alignments are null (not yet computed)
   const { alignmentBySourceIdx, alignmentByTargetIdx } = useMemo(() => {
     const bySourceIdx = new Map<number, AlignmentGroup>();
     const byTargetIdx = new Map<number, AlignmentGroup>();
 
     // Handle null alignments (translation complete, alignment pending)
-    if (!t4tAlignments) {
+    if (!alignments) {
       return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
     }
 
@@ -59,7 +59,7 @@ function AlignedSentence({
     const seenGroupIds = new Set<number>();
     const uniqueGroups: AlignmentGroup[] = [];
 
-    for (const group of t4tAlignments) {
+    for (const group of alignments) {
       // Validate group has required fields and they're arrays (handles malformed cached data)
       if (group &&
           typeof group.groupId === 'number' &&
@@ -84,7 +84,7 @@ function AlignedSentence({
     }
 
     return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
-  }, [t4tAlignments]);
+  }, [alignments]);
 
   // Get highlight intensity for a source word
   const getSourceHighlightIntensity = (srcIdx: number): HighlightIntensity => {
@@ -185,7 +185,7 @@ function AlignedSentence({
                   setSourceHover(paragraphIdx, sentenceIdx, idx);
                   const group = alignmentBySourceIdx.get(idx);
                   const alignedTranslation = group
-                    ? group.targetWords.map(i => t4tTokens[i]).join(' ')
+                    ? group.targetWords.map(i => translationTokens[i]).join(' ')
                     : undefined;
                   onHoverEnter(token, original, alignedTranslation);
                 }}
@@ -202,7 +202,7 @@ function AlignedSentence({
                     ? group.sourceWords.map(i => srcTokens[i]).join(' ')
                     : srcTokens[idx];
                   const alignedText = group
-                    ? group.targetWords.map(i => t4tTokens[i]).join(' ')
+                    ? group.targetWords.map(i => translationTokens[i]).join(' ')
                     : null;
 
                   useDefinitionStore.getState().requestDefinition({
@@ -211,7 +211,7 @@ function AlignedSentence({
                     sourceLang,
                     type: group?.isIdiom ? 'expression' : 'word',
                     sentenceContext: original,
-                    sentenceTranslation: t4t,
+                    sentenceTranslation: translation,
                   }, {
                     paragraphIdx,
                     sentenceIdx,
@@ -235,10 +235,10 @@ function AlignedSentence({
     return (
       <span className="inline select-none">
         {tgtPunctuation.beforeFirst && <span className="blur-[4px]">{tgtPunctuation.beforeFirst}</span>}
-        {t4tTokens.map((token, idx) => {
+        {translationTokens.map((token, idx) => {
           const punctBefore = getTgtPunctBefore(idx);
           const punctAfter = getTgtPunctAfter(idx);
-          const isLast = idx === t4tTokens.length - 1;
+          const isLast = idx === translationTokens.length - 1;
           const isRevealed = hoveredSource?.key === key &&
             alignmentBySourceIdx.get(hoveredSource.wordIdx)?.targetWords.includes(idx);
           const revealHighlight = isRevealed ? getHighlightClass(getTargetHighlightIntensity(idx)) : '';
@@ -258,10 +258,10 @@ function AlignedSentence({
   return (
     <span className="inline">
       {tgtPunctuation.beforeFirst && <span>{tgtPunctuation.beforeFirst}</span>}
-      {t4tTokens.map((token, idx) => {
+      {translationTokens.map((token, idx) => {
         const punctBefore = getTgtPunctBefore(idx);
         const punctAfter = getTgtPunctAfter(idx);
-        const isLast = idx === t4tTokens.length - 1;
+        const isLast = idx === translationTokens.length - 1;
         const intensity = getTargetHighlightIntensity(idx);
         const highlightClass = getHighlightClass(intensity);
         const hasAlignment = alignmentByTargetIdx.has(idx);
