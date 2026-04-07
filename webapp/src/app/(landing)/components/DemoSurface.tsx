@@ -141,7 +141,7 @@ export default function DemoSurface() {
       let seenCount = 0;
       for (let i = 0; i < totalWords; i++) {
         const tw = trackedWords.get(`${paraIdx}-${i}`);
-        if (tw && tw.hoverCount >= 2) seenCount++;
+        if (tw && tw.hoverCount >= 1) seenCount++;
       }
       if (seenCount / totalWords >= SCAFFOLDING_COVERAGE_THRESHOLD) {
         blurredParas.add(paraIdx);
@@ -155,9 +155,10 @@ export default function DemoSurface() {
 
   // Hint text — only show "known words fade" when blurring is actually visible
   const isAnyBlurred = paragraphBlurred.size > 0;
+  const isHoverHint = !isAnyBlurred && (step === 'idle' || step === 'alignment');
   const hintText = isAnyBlurred
     ? isTouch ? 'Known words fade. Tap to reveal.' : 'Known words fade. Hover to reveal.'
-    : step === 'idle' || step === 'alignment'
+    : isHoverHint
     ? isTouch ? 'Tap a word to see its translation' : 'Hover over a word to see its translation'
     : 'Linea tracks every word you encounter';
 
@@ -218,7 +219,11 @@ export default function DemoSurface() {
 
       {/* Hint bar + Try again */}
       <div className="text-center px-8 pb-4 pt-3">
-        <span className="font-sans text-[13px] text-base-content/50">
+        <span
+          className={`inline-block font-sans text-[13px] font-medium text-primary bg-primary/10 border border-primary/40 rounded-full px-4 py-1.5 ${
+            !demoStarted ? 'animate-demo-pulse' : ''
+          }`}
+        >
           {hintText}
         </span>
         {step === 'scaffolding' && (

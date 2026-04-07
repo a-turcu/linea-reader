@@ -3,10 +3,10 @@
 import { useState, useCallback, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { signupWithInviteCode } from '@/app/signup/actions'
 import { Eye, EyeOff } from 'lucide-react'
 import Logo from '@/components/Logo'
 import Link from 'next/link'
+import { GoogleSignInButton } from '@/components/GoogleSignInButton'
 
 type Mode = 'login' | 'signup' | 'forgot'
 
@@ -27,7 +27,6 @@ function AuthContent({ initialMode }: { initialMode: Mode }) {
   const [signupEmail, setSignupEmail] = useState('')
   const [signupPassword, setSignupPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [inviteCode, setInviteCode] = useState('')
 
   // Forgot password state
   const [forgotEmail, setForgotEmail] = useState('')
@@ -90,10 +89,18 @@ function AuthContent({ initialMode }: { initialMode: Mode }) {
 
     setLoading(true)
 
-    const result = await signupWithInviteCode(signupEmail, signupPassword, inviteCode, firstName.trim())
+    const supabase = createClient()
+    const { error } = await supabase.auth.signUp({
+      email: signupEmail,
+      password: signupPassword,
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        data: firstName.trim() ? { first_name: firstName.trim() } : undefined,
+      },
+    })
 
-    if (result.error) {
-      setError(result.error)
+    if (error) {
+      setError(error.message)
       setLoading(false)
       return
     }
@@ -140,6 +147,10 @@ function AuthContent({ initialMode }: { initialMode: Mode }) {
               <p className="text-center text-base-content/60 text-sm mb-4">
                 Sign in to your account
               </p>
+
+              <GoogleSignInButton />
+
+              <div className="divider text-xs text-base-content/40 my-2">or</div>
 
               <form onSubmit={handleLogin} className="space-y-4">
                 <div className="form-control">
@@ -267,28 +278,16 @@ function AuthContent({ initialMode }: { initialMode: Mode }) {
             </>
           ) : (
             <>
-              <div className="badge badge-primary badge-outline mx-auto">Private Beta</div>
+              <div className="badge badge-primary badge-outline mx-auto">Open Beta</div>
               <p className="text-center text-base-content/60 text-sm mb-4 mt-2">
                 Create a new account
               </p>
 
-              <form onSubmit={handleSignup} className="space-y-4">
-                <div className="form-control">
-                  <label className="label">
-                    <span className="label-text">Invite Code</span>
-                  </label>
-                  <input
-                    type="text"
-                    className="input input-bordered w-full"
-                    value={inviteCode}
-                    onChange={(e) => setInviteCode(e.target.value)}
-                    placeholder="Enter your invite code"
-                    required
-                    autoFocus
-                    autoComplete="off"
-                  />
-                </div>
+              <GoogleSignInButton />
 
+              <div className="divider text-xs text-base-content/40 my-2">or</div>
+
+              <form onSubmit={handleSignup} className="space-y-4">
                 <div className="form-control">
                   <label className="label">
                     <span className="label-text">What should we call you?</span>
@@ -299,6 +298,7 @@ function AuthContent({ initialMode }: { initialMode: Mode }) {
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
                     required
+                    autoFocus
                     autoComplete="given-name"
                   />
                 </div>

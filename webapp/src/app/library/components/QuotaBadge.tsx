@@ -3,23 +3,14 @@
 interface QuotaBadgeProps {
   used: number
   limit: number
-  isPro: boolean
   isDev?: boolean
 }
 
-export default function QuotaBadge({ used, limit, isPro, isDev }: QuotaBadgeProps) {
+export default function QuotaBadge({ used, limit, isDev }: QuotaBadgeProps) {
   if (isDev) {
     return (
       <span className="badge badge-sm badge-warning gap-1 translate-y-0.5 font-[family-name:var(--font-literata)]">
         Dev
-      </span>
-    )
-  }
-
-  if (isPro) {
-    return (
-      <span className="badge badge-sm badge-success gap-1 translate-y-0.5 font-[family-name:var(--font-literata)]">
-        Pro
       </span>
     )
   }
@@ -33,9 +24,9 @@ export default function QuotaBadge({ used, limit, isPro, isDev }: QuotaBadgeProp
       className={`badge badge-sm gap-1 font-[family-name:var(--font-literata)] ${
         isAtLimit ? 'badge-error' : isNearLimit ? 'badge-warning' : 'badge-info'
       }`}
-      title={`${used} of ${limit} pages translated this month (tester)`}
+      title={`${used} of ${limit} pages translated this month (open beta)`}
     >
-      Tester &middot; {used}/{limit} pages
+      Open Beta &middot; {used}/{limit} pages
     </span>
   )
 }

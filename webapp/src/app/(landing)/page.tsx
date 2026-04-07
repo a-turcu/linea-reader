@@ -10,11 +10,18 @@ export const metadata: Metadata = {
   title: 'Linea — Subtitles for Reading',
   description:
     'Start reading real books in a new language. Linea provides sentence-level translations and word-level alignments for Dutch, Italian, French, German, and Spanish texts, adapting to what you know.',
+  alternates: {
+    canonical: 'https://www.readlinea.com',
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
   openGraph: {
     title: 'Linea — Subtitles for Reading',
     description:
       'Start reading real books in a new language. Translations and word alignments that adapt to what you know.',
-    url: 'https://readlinea.com',
+    url: 'https://www.readlinea.com',
     siteName: 'Linea',
     type: 'website',
     images: [{ url: '/branding/og-image.png', width: 1200, height: 630, alt: 'Linea — Subtitles for Reading' }],
@@ -42,7 +49,7 @@ export default async function LandingPage() {
             '@context': 'https://schema.org',
             '@type': 'WebApplication',
             name: 'Linea',
-            url: 'https://readlinea.com',
+            url: 'https://www.readlinea.com',
             description:
               'A reading app that provides sentence-level translations and word-level alignments for language learners. Supports Dutch, Italian, French, German, and Spanish to English.',
             applicationCategory: 'EducationalApplication',

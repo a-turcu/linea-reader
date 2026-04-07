@@ -537,7 +537,7 @@ function LibraryContent() {
         <div className="navbar px-4">
           <div className="flex-1 flex items-center gap-3">
             <Logo variant="wordmark" height={56} />
-            {quota && <QuotaBadge used={quota.used} limit={quota.limit} isPro={quota.isPro} isDev={quota.isDev} />}
+            {quota && <QuotaBadge used={quota.used} limit={quota.limit} isDev={quota.isDev} />}
             <div className="relative" ref={langDropdownRef}>
               <button
                 type="button"
