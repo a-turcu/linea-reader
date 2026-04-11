@@ -1,4 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+// Queue tests exercise the full Phase 1 + Phase 2 pipeline. Idiom detection
+// is disabled in beta via IDIOM_DETECTION_ENABLED, but the underlying queue
+// machinery must keep working, so mock the flag as true for these tests.
+vi.mock('@/lib/featureFlags', () => ({ IDIOM_DETECTION_ENABLED: true }))
+
 import { TranslationQueue, type QueueConfig, type PageTranslationState } from '../useTranslationQueue'
 
 function createMockConfig(overrides: Partial<QueueConfig> = {}): QueueConfig {

@@ -19,6 +19,7 @@ import type {
   SerializedAlignmentGroup,
 } from '@/types/translation';
 import { convertSimAlignToGroups, normalizeQuotes } from '@/lib/alignmentUtils';
+import { IDIOM_DETECTION_ENABLED } from '@/lib/featureFlags';
 
 // In production: set NEXT_PUBLIC_API_URL=/api (proxied through Next.js API route to RunPod)
 // In development: defaults to http://localhost:8000 (direct to local server)
@@ -1082,7 +1083,9 @@ export async function alignOnly(
       ...para,
       sentences: [...para.sentences],
       alignedAt: Date.now(),
-      hasIdioms: false,
+      // When idiom detection is disabled, phase 1 is terminal, so mark as
+      // enriched to keep downstream "complete" checks happy.
+      hasIdioms: !IDIOM_DETECTION_ENABLED,
     };
     updatedTranslations.set(paraIndex, updatedPara);
   }

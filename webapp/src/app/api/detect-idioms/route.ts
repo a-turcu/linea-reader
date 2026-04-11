@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { translationRateLimit } from '@/lib/rateLimit';
 import { detectIdiomsBatch } from '@/lib/translation/detectIdioms';
 import { mergeIdiomGroups } from '@/lib/alignmentUtils';
+import { IDIOM_DETECTION_ENABLED } from '@/lib/featureFlags';
 import type {
   DetectIdiomsRequest,
   DetectIdiomsResponse,
@@ -40,6 +41,14 @@ function serializeGroups(
 }
 
 export async function POST(request: NextRequest) {
+  // Idiom detection is disabled in beta via feature flag.
+  if (!IDIOM_DETECTION_ENABLED) {
+    return NextResponse.json(
+      { error: 'Idiom detection is disabled' },
+      { status: 503 }
+    );
+  }
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
