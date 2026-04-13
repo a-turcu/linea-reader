@@ -176,6 +176,11 @@ export function useFullBookTranslation() {
             await storageService.saveTranslation(book.id, paraIndex, translation)
           }
 
+          // Notify reader if it's open (so translations appear without navigation)
+          window.dispatchEvent(new CustomEvent('background-translations-saved', {
+            detail: { bookId: book.id },
+          }))
+
           consecutiveFailures = 0
 
           setJobs(prev => {
@@ -340,22 +345,21 @@ export function useFullBookTranslation() {
     const controller = new AbortController()
     abortControllersRef.current.set(book.id, controller)
 
-    // Initialize or reset job state
+    // Initialize or reset job state — all counters reset (verification pass sets final values)
     setJobs(prev => {
       const next = new Map(prev)
-      const existing = prev.get(book.id)
       next.set(book.id, {
         bookId: book.id,
         title: book.title,
         totalPages: pages.length,
         completedPages: 0,
-        pagesTranslated: existing?.pagesTranslated ?? 0,
-        pagesAligned: existing?.pagesAligned ?? 0,
+        pagesTranslated: 0,
+        pagesAligned: 0,
         failedTranslations: [],
         failedAlignments: [],
         status: 'running',
-        costUsd: existing?.costUsd ?? 0,
-        tokensUsed: existing?.tokensUsed ?? { input: 0, output: 0 },
+        costUsd: 0,
+        tokensUsed: { input: 0, output: 0 },
         error: undefined,
       })
       return next
@@ -399,20 +403,19 @@ export function useFullBookTranslation() {
     abortControllersRef.current.set(book.id, controller)
 
     setJobs(prev => {
-      const existing = prev.get(book.id)
       const next = new Map(prev)
       next.set(book.id, {
         bookId: book.id,
         title: book.title,
         totalPages: pages.length,
         completedPages: 0,
-        pagesTranslated: existing?.pagesTranslated ?? 0,
-        pagesAligned: existing?.pagesAligned ?? 0,
+        pagesTranslated: 0,
+        pagesAligned: 0,
         failedTranslations: [],
         failedAlignments: [],
         status: 'retrying',
-        costUsd: existing?.costUsd ?? 0,
-        tokensUsed: existing?.tokensUsed ?? { input: 0, output: 0 },
+        costUsd: 0,
+        tokensUsed: { input: 0, output: 0 },
         error: undefined,
       })
       return next

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon, FiSearch } from 'react-icons/fi';
 import { useSettingsStore, SUPPORTED_LANGUAGES } from '@/store/settingsStore';
@@ -72,6 +72,9 @@ function LibraryContent() {
 
   const { jobs, startTranslation, stopTranslation, retryFailed, dismissJob } = useFullBookTranslation();
   const [showJobsModal, setShowJobsModal] = useState(false);
+  const translatingBookIds = useMemo(() => new Set(
+    Array.from(jobs.entries()).filter(([_, j]) => j.status === 'running' || j.status === 'retrying').map(([id]) => id)
+  ), [jobs]);
 
   // Close language dropdown on click outside
   useEffect(() => {
@@ -664,7 +667,7 @@ function LibraryContent() {
           isSearchResult={searchQuery.trim().length > 0}
           isDev={quota?.isDev ?? false}
           onTranslateBook={startTranslation}
-          translatingBookIds={new Set(Array.from(jobs.entries()).filter(([_, j]) => j.status === 'running' || j.status === 'retrying').map(([id]) => id))}
+          translatingBookIds={translatingBookIds}
         />
         </main>
       ) : (
