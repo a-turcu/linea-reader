@@ -26,6 +26,9 @@ import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
 import BookZoomTransition from '@/components/BookZoomTransition';
 import VocabularyContent from '@/app/vocabulary/VocabularyContent';
+import { useFullBookTranslation } from './hooks/useFullBookTranslation';
+import { TranslationJobsModal } from './components/TranslationJobsModal';
+import { TranslationJobsBadge } from './components/TranslationJobsBadge';
 
 type ActiveTab = 'library' | 'vocabulary';
 
@@ -66,6 +69,9 @@ function LibraryContent() {
   const [animateEntrance, setAnimateEntrance] = useState(false);
   const [zoomingBook, setZoomingBook] = useState<{ book: Book; rect: DOMRect; coverUrl?: string } | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('library');
+
+  const { jobs, startTranslation, stopTranslation, retryFailed, dismissJob } = useFullBookTranslation();
+  const [showJobsModal, setShowJobsModal] = useState(false);
 
   // Close language dropdown on click outside
   useEffect(() => {
@@ -656,6 +662,9 @@ function LibraryContent() {
           onDeleteBook={handleDeleteBook}
           processingStatus={processingStatus}
           isSearchResult={searchQuery.trim().length > 0}
+          isDev={quota?.isDev ?? false}
+          onTranslateBook={startTranslation}
+          translatingBookIds={new Set(Array.from(jobs.entries()).filter(([_, j]) => j.status === 'running' || j.status === 'retrying').map(([id]) => id))}
         />
         </main>
       ) : (
@@ -716,6 +725,23 @@ function LibraryContent() {
           rect={zoomingBook.rect}
           coverUrl={zoomingBook.coverUrl}
           onComplete={handleZoomComplete}
+        />
+      )}
+
+      {/* Full-book translation jobs badge and modal */}
+      <TranslationJobsBadge
+        jobs={jobs}
+        onClick={() => setShowJobsModal(true)}
+      />
+
+      {showJobsModal && (
+        <TranslationJobsModal
+          jobs={jobs}
+          books={books}
+          onStop={stopTranslation}
+          onRetry={retryFailed}
+          onDismiss={dismissJob}
+          onClose={() => setShowJobsModal(false)}
         />
       )}
     </div>
