@@ -13,7 +13,7 @@ import { updateReadingProgress, downloadBookContentFromStorage, downloadTranslat
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
 import { buildTocMapping, type TOCMapping } from '@/lib/tocMapping';
-import { trackEvent } from '@/lib/analytics';
+import { trackEvent, trackOnce } from '@/lib/analytics';
 
 import ReaderHeader from './ReaderHeader';
 import SidebarMenu from './SidebarMenu';
@@ -453,8 +453,6 @@ export default function Reader({ bookId }: ReaderProps) {
       await storageService.saveTranslation(bookId, index, translation);
       unsyncedTranslationsRef.current.add(index);
     }
-
-    trackEvent('page_translated', { bookId, language: book.sourceLanguage, pageIndex });
   }, [content, book, pages, bookId]);
 
   // Queue callback: align a page (word alignments, no idioms)
@@ -830,12 +828,13 @@ export default function Reader({ bookId }: ReaderProps) {
     const state = pageTranslationStates.get(currentPage);
     const hasTranslation = state === 'translated' || state === 'aligning' || state === 'wordAligned' || state === 'enriching' || state === 'complete';
     pagesViewedInSessionRef.current.add(currentPage);
-    trackEvent('page_viewed', {
-      bookId,
-      language: book.sourceLanguage,
-      pageIndex: currentPage,
-      hasTranslation,
-    });
+    if (hasTranslation) {
+      trackOnce('first_translation_rendered', {
+        bookId,
+        language: book.sourceLanguage,
+        pageIndex: currentPage,
+      });
+    }
 
     // Record vocabulary encounters for source tokens on this page
     if (hasTranslation) {

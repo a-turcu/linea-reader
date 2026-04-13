@@ -12,7 +12,7 @@ import { translatePage, alignTranslations, warmupServer, waitForServer } from '@
 import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
-import { trackEvent } from '@/lib/analytics';
+import { trackEvent, trackOnce } from '@/lib/analytics';
 import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, deleteBookStorageData, dismissDefaultBookByBookId } from '@/lib/db/actions';
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
@@ -25,6 +25,8 @@ import DuplicateBookDialog from './components/DuplicateBookDialog';
 import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
 import BookZoomTransition from '@/components/BookZoomTransition';
+import FeedbackButton from '@/components/FeedbackButton';
+import MobileNotSupportedBanner from '@/components/MobileNotSupportedBanner';
 import VocabularyContent from '@/app/vocabulary/VocabularyContent';
 
 type ActiveTab = 'library' | 'vocabulary';
@@ -164,6 +166,10 @@ function LibraryContent() {
       bookId: book.id,
       language: book.sourceLanguage,
       timeSinceImportMs,
+    });
+    trackOnce('first_book_opened', {
+      bookId: book.id,
+      language: book.sourceLanguage,
     });
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -529,6 +535,7 @@ function LibraryContent() {
 
   return (
     <div className="min-h-screen bg-base-100">
+      <MobileNotSupportedBanner />
       {/* Fixed header */}
       <header
         className={`sticky top-0 z-20 bg-base-200 ${animateEntrance ? 'animate-header-fade' : ''}`}
@@ -575,6 +582,7 @@ function LibraryContent() {
               </button>
             )}
             <ThemeToggle />
+            <FeedbackButton />
             <button
               className="btn btn-ghost btn-sm hover:bg-base-content/15"
               onClick={() => router.push('/settings')}

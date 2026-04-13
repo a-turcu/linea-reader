@@ -25,3 +25,22 @@ export function identifyUser(userId: string, email?: string) {
   if (typeof window === 'undefined') return
   posthog.identify(userId, email ? { email } : undefined)
 }
+
+export function resetUser() {
+  if (typeof window === 'undefined') return
+  posthog.reset()
+}
+
+export function trackOnce(event: string, properties?: Record<string, unknown>) {
+  if (typeof window === 'undefined') return
+  const distinctId = posthog.get_distinct_id?.()
+  if (!distinctId) return
+  const key = `linea-event-fired-${event}-${distinctId}`
+  try {
+    if (localStorage.getItem(key) === '1') return
+    localStorage.setItem(key, '1')
+  } catch {
+    return
+  }
+  trackEvent(event, properties)
+}
