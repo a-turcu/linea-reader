@@ -244,7 +244,7 @@ function LibraryContent() {
 
     console.log(`[Background] Translating page ${pageIndex + 1} (${pageParagraphs.length} paragraphs)...`);
 
-    let results = await translatePage(
+    let { translations: results } = await translatePage(
       pageParagraphs,
       book.sourceLanguage,
       book.targetLanguage

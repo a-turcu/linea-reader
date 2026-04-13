@@ -69,6 +69,7 @@ export interface TranslateParagraphRequest {
   book_title?: string;    // For server logging
   page_number?: number;   // For server logging (0-indexed)
   skip_alignment?: boolean;  // Skip alignment for fast translation
+  include_usage?: boolean;   // Return token usage in response (for cost tracking)
 }
 
 export interface TimingInfo {
