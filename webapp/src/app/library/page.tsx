@@ -26,6 +26,7 @@ import SignOutDialog from './components/SignOutDialog';
 import QuotaBadge from './components/QuotaBadge';
 import BookZoomTransition from '@/components/BookZoomTransition';
 import FeedbackButton from '@/components/FeedbackButton';
+import DiscordButton from '@/components/DiscordButton';
 import MobileNotSupportedBanner from '@/components/MobileNotSupportedBanner';
 import VocabularyContent from '@/app/vocabulary/VocabularyContent';
 
@@ -583,6 +584,7 @@ function LibraryContent() {
             )}
             <ThemeToggle />
             <FeedbackButton />
+            <DiscordButton />
             <button
               className="btn btn-ghost btn-sm hover:bg-base-content/15"
               onClick={() => router.push('/settings')}
