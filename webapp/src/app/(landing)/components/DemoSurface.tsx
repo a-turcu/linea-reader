@@ -3,7 +3,6 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { DEMO_LANGUAGES, type DemoParagraph } from './demoData';
 import { useDemoSteps } from './useDemoSteps';
-import { trackEvent } from '@/lib/analytics';
 
 interface TrackedWord {
   token: string;
@@ -33,7 +32,7 @@ export default function DemoSurface() {
     setIsTouch('ontouchstart' in window || navigator.maxTouchPoints > 0);
   }, []);
 
-  // Analytics: track demo_started once
+  // Local state: drives the hint-pill pulse animation until first interaction
   const [demoStarted, setDemoStarted] = useState(false);
 
   const handleLanguageSwitch = useCallback((index: number) => {
@@ -43,16 +42,12 @@ export default function DemoSurface() {
     setDemoStarted(false);
     setTrackedWords(new Map());
     orderRef.current = 0;
-    trackEvent('language_switched', { language: DEMO_LANGUAGES[index].code });
   }, [reset]);
 
   const handleSourceHover = useCallback((paraIdx: number, wordIdx: number) => {
     setActiveSourceWord({ paraIdx, wordIdx });
 
-    if (!demoStarted) {
-      setDemoStarted(true);
-      trackEvent('demo_started', { language: lang.code });
-    }
+    if (!demoStarted) setDemoStarted(true);
 
     // Track the word for the vocabulary panel
     const para = lang.paragraphs[paraIdx];
@@ -77,7 +72,7 @@ export default function DemoSurface() {
     }
 
     recordHover(wordIdx);
-  }, [demoStarted, lang.code, lang.paragraphs, recordHover]);
+  }, [demoStarted, lang.paragraphs, recordHover]);
 
   const handleSourceLeave = useCallback(() => {
     setActiveSourceWord(null);
@@ -90,18 +85,6 @@ export default function DemoSurface() {
     setTrackedWords(new Map());
     orderRef.current = 0;
   }, [reset]);
-
-  // Track demo_completed when reaching scaffolding
-  const [completionTracked, setCompletionTracked] = useState(false);
-  if (step === 'scaffolding' && !completionTracked) {
-    trackEvent('demo_completed', { language: lang.code });
-    setCompletionTracked(true);
-  }
-
-  // Reset completion tracking on language switch / reset
-  if (step === 'idle' && completionTracked) {
-    setCompletionTracked(false);
-  }
 
   // Compute which target words to highlight based on active source word
   const highlightedTargets = useMemo(() => {

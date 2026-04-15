@@ -52,7 +52,7 @@ export default function ScaffoldingToast({
     <div
       role="status"
       aria-live="polite"
-      className={`fixed inset-x-0 flex justify-center z-30 transition-all duration-300 ease-in-out px-4
+      className={`fixed inset-x-0 flex justify-center z-30 transition-all duration-300 ease-in-out
         ${bottomBarVisible ? 'bottom-14' : 'bottom-3'}`}
       style={{ animation: 'pillIn 0.3s ease-out forwards' }}
     >

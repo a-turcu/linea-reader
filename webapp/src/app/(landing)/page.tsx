@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import DemoSurface from './components/DemoSurface';
 import CTAButton from './components/CTAButton';
 import Logo from '@/components/Logo';
+import MobileNotSupportedBanner from '@/components/MobileNotSupportedBanner';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
@@ -66,6 +67,7 @@ export default async function LandingPage() {
       />
 
       <main className="min-h-screen">
+        <MobileNotSupportedBanner />
         {/* Top nav */}
         <nav className="flex justify-end px-6 pt-4">
           <Link
@@ -78,8 +80,13 @@ export default async function LandingPage() {
 
         {/* Zone 1: Title Block */}
         <section className="pt-8 md:pt-16 pb-12 text-center px-6">
-          <div className="flex justify-center mb-6">
+          <div className="flex justify-center mb-4">
             <Logo variant="full" height={160} />
+          </div>
+          <div className="mb-5">
+            <span className="inline-block px-2.5 py-1 rounded-full bg-primary/10 text-primary text-[10px] font-sans font-medium tracking-[0.12em] uppercase">
+              Open Beta
+            </span>
           </div>
           <p className="font-sans text-base text-secondary max-w-md mx-auto">
             Start reading real books in a new language.
@@ -119,7 +126,8 @@ export default async function LandingPage() {
             <p className="font-sans text-sm text-secondary mb-6">
               Translations and word alignments that adapt to what you know.
               Import any book and start reading — no flashcards, no exercises,
-              just reading. Free to start, 50 pages a month.
+              just reading. Free to start, 50 pages a month. Built for desktop
+              browsers; mobile is on the roadmap.
             </p>
 
             {/* Language pills */}

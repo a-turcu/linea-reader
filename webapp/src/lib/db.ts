@@ -93,16 +93,24 @@ class ReaderDatabase extends Dexie {
       wordVocab: '[surfaceForm+language], language, lastSeen'
     });
 
-    // Version 4: server-authoritative book list.
-    // - Drop the `books` store (Postgres is source of truth).
-    // - Re-key bookContents by hash (shareable, survives delete+re-import).
-    // Existing v3 bookContents rows (keyed by bookId) become orphaned. That's
-    // acceptable — they'll be re-populated on next open or pruned by Dexie's
-    // storage-pressure eviction. We don't migrate them: we don't have the hash
-    // at migration time without reading the books table, and by the time this
-    // migration runs we want the books table gone.
+    // Version 4: drop legacy stores.
+    // - Drop `books` (Postgres is source of truth).
+    // - Drop `bookContents` so v5 can recreate it with a new primary key.
+    //   Dexie/IndexedDB cannot alter a primary key in place ("Not yet support
+    //   for changing primary key"), so the rekey must be a drop + recreate
+    //   across two versions. Existing v3 rows (keyed by bookId) are discarded;
+    //   content will be re-cached on next open. We don't migrate them because
+    //   we don't have the hash available at migration time.
     this.version(4).stores({
       books: null,
+      bookContents: null,
+      translations: 'key',
+      wordVocab: '[surfaceForm+language], language, lastSeen'
+    });
+
+    // Version 5: recreate bookContents keyed by hash (shareable, survives
+    // delete+re-import).
+    this.version(5).stores({
       bookContents: 'hash',
       translations: 'key',
       wordVocab: '[surfaceForm+language], language, lastSeen'
