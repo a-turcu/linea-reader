@@ -32,6 +32,7 @@ import { useOnboardingStore } from '@/store/onboardingStore';
 import { useDefinitionStore } from '@/store/definitionStore';
 import { useVocabularyStore } from '@/store/vocabularyStore';
 import { loadFrequencyData } from '@/lib/vocabularyUtils';
+import { IDIOM_DETECTION_ENABLED } from '@/lib/featureFlags';
 
 interface ReaderProps {
   bookId: string;
@@ -282,8 +283,9 @@ export default function Reader({ bookId }: ReaderProps) {
               }
 
               // Check if idiom enrichment has been done
+              // (always true when idiom detection is disabled for beta)
               let allEnriched = allAligned;
-              if (allAligned) {
+              if (IDIOM_DETECTION_ENABLED && allAligned) {
                 for (let j = range.start; j < range.end; j++) {
                   const translation = cachedTranslations.get(j);
                   if (translation && !translation.hasIdioms) {
@@ -361,7 +363,7 @@ export default function Reader({ bookId }: ReaderProps) {
                         if (!t) { allTranslated = false; allAligned = false; allEnriched = false; continue; }
                         if (hasTranslationGaps(t)) { hasGaps = true; allTranslated = false; }
                         if (!t.sentences.some(s => s.alignments !== null)) { allAligned = false; allEnriched = false; }
-                        if (!t.hasIdioms) allEnriched = false;
+                        if (IDIOM_DETECTION_ENABLED && !t.hasIdioms) allEnriched = false;
                       }
                       if (allTranslated && !hasGaps && allAligned && allEnriched) next.set(p, 'complete');
                       else if (allTranslated && !hasGaps && allAligned) next.set(p, 'wordAligned');
@@ -719,7 +721,7 @@ export default function Reader({ bookId }: ReaderProps) {
                 hasAny = true;
                 if (hasTranslationGaps(t)) { hasGaps = true; allTranslated = false; }
                 if (!t.sentences.some(s => s.alignments !== null)) { allAligned = false; allEnriched = false; }
-                else if (!t.hasIdioms) { allEnriched = false; }
+                else if (IDIOM_DETECTION_ENABLED && !t.hasIdioms) { allEnriched = false; }
               }
             }
 
@@ -801,7 +803,7 @@ export default function Reader({ bookId }: ReaderProps) {
       if (!trans.sentences.some(s => s.alignments !== null)) {
         allAligned = false;
         allEnriched = false;
-      } else if (!trans.hasIdioms) {
+      } else if (IDIOM_DETECTION_ENABLED && !trans.hasIdioms) {
         allEnriched = false;
       }
     }

@@ -603,6 +603,38 @@ uv run python ../alignment-method/test_alignment_methods.py --lang all --accalig
 
 ## Changelog
 
+**2026-04-11**: Gap-based gate re-evaluation (for idiom-detection cost reduction)
+- Context: exploring whether the LLM idiom detector (currently 68% of pipeline API cost) can be replaced by tuning the alignment gate. Hypothesis: content words inside figurative idioms (`vallen→get`, `bijten→bite`, `zure→bitter`) have **weakly peaked** similarity distributions — real matches at 0.70–0.80 that the production `fwd_threshold=0.85` clips, distinct from true-negative function words which have **flat** distributions (std < 0.03, max − 2nd < 0.02). On 4 cherry-picked sentences, shape-based signals (gap, std, z-score) gave clean separation.
+- Experiment: evaluated multiple gates against `results/dataset-gold-translated.json` (133 sentences, 5 languages, 1,697 gold pairs, 74 entries with expression annotations). Eval script at `experiments/expression-detection/evaluate_gap_gate.py`. Note: my baseline here is plain `fwd+rev + score≥0.85` with no sel_dep — F1=0.859. This is a weaker baseline than the production `fwd_boost+sel_dep` (F1=0.971 on the earlier 75-sentence benchmark). Treat these numbers as relative comparisons within this experiment, not vs. production.
+- **The gap gate hypothesis failed on diverse data.** All gap-based variants underperform the score threshold on this gold set:
+
+  | Gate | Overall F1 | Idiom F1 |
+  |---|---:|---:|
+  | baseline `fwd+rev, score≥0.85` | **0.859** | 0.767 |
+  | `fwd+rev, gap≥0.03` | 0.826 | 0.752 |
+  | `fwd+rev, gap≥0.04` | 0.837 | 0.758 |
+  | `fwd+rev, gap≥0.05` | 0.842 | 0.753 |
+  | combined `0.85 or (0.65 + gap 0.04)` | 0.838 | 0.768 |
+
+  The cherry-picked-sentence analysis caught a real local effect that doesn't generalize. This is a **re-confirmation** of the 2025-01-23 entry ("Tested gap threshold approach — no benefit"); adding it here because I missed that on first pass.
+- **Side finding — itermax gives small gains in some languages:**
+
+  | Gate | Overall F1 | Idiom F1 |
+  |---|---:|---:|
+  | baseline `fwd+rev, score≥0.85` | 0.859 | 0.767 |
+  | `itermax + score≥0.75` | **0.866** | 0.773 |
+  | `itermax (no threshold)` | 0.862 | **0.780** |
+
+  Per-language idiom F1 deltas vs baseline for `itermax+0.75`: es +0.118 (0.712→0.830), it +0.029, fr −0.007, de 0.000 (pinned at 0.952), **nl −0.054 (0.646→0.592)**. This matches the existing "Methods That Don't Work Well → IterMax F1 0.85–0.90" note — itermax sits in exactly that band on this dataset, and sel_dep on top of `fwd_boost` is still clearly better (0.971).
+- **Alternative direction — `fwd-only + score≥0.80`** matches baseline F1 (0.859) but trades precision for recall: P=0.906 R=0.816 vs baseline P=0.826 R=0.896. Could be worth considering if the reader UX penalty for wrong highlights is high, but still below production's 0.971.
+- **Dutch idiom underperformance.** The most actionable finding: Dutch idiom F1 is 0.646 under baseline — ~20 points below the other four languages. No gate variant improves it; itermax makes it worse. Worth a focused look at the 30 Dutch gold entries to see what's failing. Possible causes: tokenization of separable verbs, translation style differences, dataset bias.
+- **Raw similarity distribution insight (still valid):** The per-row shape analysis at `experiments/expression-detection/analyze_sim_distribution.py` remains a useful diagnostic tool even though the gate it motivated didn't pan out. It cleanly visualizes why figurative content words are borderline: their similarity rows have std ~0.035–0.042 with peaks in 0.70–0.80, while true-negative function words have std < 0.02. This distinction is real, it's just not cleanly separable at population scale.
+- **Conclusion:** Gap gate shelved. Itermax doesn't beat the production sel_dep method. Cost reduction for idiom detection needs a different approach — next candidates:
+  1. Benchmark the LLM idiom detector's actual contribution on top of `fwd_boost+sel_dep` on this gold set — if it only nudges idiom F1 from ~0.78 to ~0.82, the $0.009/page may not be earning its keep.
+  2. Investigate Dutch idiom regression as a standalone problem.
+  3. Try dictionary-based idiom span merging (Wiktionary `Category:[Lang] idioms`) as a free precursor to SimAlign — see earlier experiments on `test-idiom-grouping.ts` showing merged-span alignment produces cohesive highlighting without changing underlying alignment quality.
+- Scripts added: `analyze_sim_distribution.py`, `evaluate_gap_gate.py`, `test-idiom-alignment.ts`, `test-idiom-grouping.ts`, `test-phrase-encoding.ts`, `test-stopword-masking.ts` (all under `experiments/expression-detection/`).
+
 **2025-01-25**: Anchor + Dependency Inference Experiments
 - Tested a new approach: use LaBSE mutual agreements as anchors, then use spaCy dependency parsing to infer alignments for non-anchor words
 - Anchor analysis: 72% of target tokens are confidently anchored (mutual fwd-rev agreement with gap ≥ 0.08)

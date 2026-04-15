@@ -17,8 +17,10 @@ import type {
   DetectIdiomsRequest,
   DetectIdiomsResponse,
   SerializedAlignmentGroup,
+  GroqUsage,
 } from '@/types/translation';
 import { convertSimAlignToGroups, normalizeQuotes } from '@/lib/alignmentUtils';
+import { IDIOM_DETECTION_ENABLED } from '@/lib/featureFlags';
 
 // In production: set NEXT_PUBLIC_API_URL=/api (proxied through Next.js API route to RunPod)
 // In development: defaults to http://localhost:8000 (direct to local server)
@@ -127,15 +129,17 @@ export async function translateParagraph(
   targetLang: string,
   signal?: AbortSignal,
   context?: TranslationContext,
-  skipAlignment: boolean = false
-): Promise<{ translation: ParagraphTranslation; warnings: string[] }> {
+  skipAlignment: boolean = false,
+  includeUsage: boolean = false
+): Promise<{ translation: ParagraphTranslation; warnings: string[]; usage?: GroqUsage }> {
   const request: TranslateParagraphRequest = {
     text,
     source_lang: sourceLang,
     target_lang: targetLang,
     book_title: context?.bookTitle,
     page_number: context?.pageNumber,
-    skip_alignment: skipAlignment
+    skip_alignment: skipAlignment,
+    include_usage: includeUsage
   };
 
   const response = await fetch(`${API_BASE}/translate`, {
@@ -181,7 +185,7 @@ export async function translateParagraph(
     result.timing = data.timing;
   }
 
-  return { translation: result, warnings: data.warnings ?? [] };
+  return { translation: result, warnings: data.warnings ?? [], usage: data.usage };
 }
 
 /**
@@ -703,11 +707,12 @@ export async function translatePage(
   sourceLang: string,
   targetLang: string,
   signal?: AbortSignal,
-  context?: TranslationContext
-): Promise<Map<number, ParagraphTranslation>> {
+  context?: TranslationContext,
+  includeUsage: boolean = false
+): Promise<{ translations: Map<number, ParagraphTranslation>; usage?: GroqUsage }> {
   const results = new Map<number, ParagraphTranslation>();
 
-  if (paragraphs.length === 0) return results;
+  if (paragraphs.length === 0) return { translations: results };
 
   // Separate metadata from content; add passthrough translations immediately
   const { translatable: translatableParagraphs, passthrough: passthroughParagraphs } =
@@ -717,7 +722,7 @@ export async function translatePage(
     results.set(para.index, createPassthroughTranslation(para.text));
   }
 
-  if (translatableParagraphs.length === 0) return results;
+  if (translatableParagraphs.length === 0) return { translations: results };
 
   const includedParagraphs = collectParagraphsUpToLimit(translatableParagraphs);
   const combinedText = buildCombinedText(includedParagraphs);
@@ -733,7 +738,7 @@ export async function translatePage(
   }
 
   // Call the translate endpoint
-  const { translation, warnings: translateWarnings } = await translateParagraph(combinedText, sourceLang, targetLang, signal, context);
+  const { translation, warnings: translateWarnings, usage } = await translateParagraph(combinedText, sourceLang, targetLang, signal, context, false, includeUsage);
   if (translateWarnings.length > 0) {
     console.warn('translatePage warnings:', translateWarnings);
   }
@@ -852,7 +857,7 @@ export async function translatePage(
     }
   }
 
-  return results;
+  return { translations: results, usage };
 }
 
 /**
@@ -1082,7 +1087,9 @@ export async function alignOnly(
       ...para,
       sentences: [...para.sentences],
       alignedAt: Date.now(),
-      hasIdioms: false,
+      // When idiom detection is disabled, phase 1 is terminal, so mark as
+      // enriched to keep downstream "complete" checks happy.
+      hasIdioms: !IDIOM_DETECTION_ENABLED,
     };
     updatedTranslations.set(paraIndex, updatedPara);
   }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon, FiSearch } from 'react-icons/fi';
 import { useSettingsStore, SUPPORTED_LANGUAGES } from '@/store/settingsStore';
@@ -29,6 +29,9 @@ import FeedbackButton from '@/components/FeedbackButton';
 import DiscordButton from '@/components/DiscordButton';
 import MobileNotSupportedBanner from '@/components/MobileNotSupportedBanner';
 import VocabularyContent from '@/app/vocabulary/VocabularyContent';
+import { useFullBookTranslation } from './hooks/useFullBookTranslation';
+import { TranslationJobsModal } from './components/TranslationJobsModal';
+import { TranslationJobsBadge } from './components/TranslationJobsBadge';
 
 type ActiveTab = 'library' | 'vocabulary';
 
@@ -69,6 +72,12 @@ function LibraryContent() {
   const [animateEntrance, setAnimateEntrance] = useState(false);
   const [zoomingBook, setZoomingBook] = useState<{ book: Book; rect: DOMRect; coverUrl?: string } | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('library');
+
+  const { jobs, startTranslation, stopTranslation, retryFailed, dismissJob } = useFullBookTranslation();
+  const [showJobsModal, setShowJobsModal] = useState(false);
+  const translatingBookIds = useMemo(() => new Set(
+    Array.from(jobs.entries()).filter(([_, j]) => j.status === 'running' || j.status === 'retrying').map(([id]) => id)
+  ), [jobs]);
 
   // Close language dropdown on click outside
   useEffect(() => {
@@ -251,7 +260,7 @@ function LibraryContent() {
 
     console.log(`[Background] Translating page ${pageIndex + 1} (${pageParagraphs.length} paragraphs)...`);
 
-    let results = await translatePage(
+    let { translations: results } = await translatePage(
       pageParagraphs,
       book.sourceLanguage,
       book.targetLanguage
@@ -666,6 +675,9 @@ function LibraryContent() {
           onDeleteBook={handleDeleteBook}
           processingStatus={processingStatus}
           isSearchResult={searchQuery.trim().length > 0}
+          isDev={quota?.isDev ?? false}
+          onTranslateBook={startTranslation}
+          translatingBookIds={translatingBookIds}
         />
         </main>
       ) : (
@@ -726,6 +738,23 @@ function LibraryContent() {
           rect={zoomingBook.rect}
           coverUrl={zoomingBook.coverUrl}
           onComplete={handleZoomComplete}
+        />
+      )}
+
+      {/* Full-book translation jobs badge and modal */}
+      <TranslationJobsBadge
+        jobs={jobs}
+        onClick={() => setShowJobsModal(true)}
+      />
+
+      {showJobsModal && (
+        <TranslationJobsModal
+          jobs={jobs}
+          books={books}
+          onStop={stopTranslation}
+          onRetry={retryFailed}
+          onDismiss={dismissJob}
+          onClose={() => setShowJobsModal(false)}
         />
       )}
     </div>

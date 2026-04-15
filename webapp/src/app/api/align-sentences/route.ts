@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { translationRateLimit } from '@/lib/rateLimit';
 import { detectIdiomsBatch } from '@/lib/translation/detectIdioms';
 import { convertSimAlignToGroups, mergeIdiomGroups } from '@/lib/alignmentUtils';
+import { IDIOM_DETECTION_ENABLED } from '@/lib/featureFlags';
 import type {
   AlignSentencesRequest,
   AlignSentencesResponse,
@@ -102,7 +103,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { sentences, source_lang, book_title, page_number, skip_idioms } = body;
+  const { sentences, source_lang, book_title, page_number } = body;
+  // Idiom detection is disabled in beta via feature flag. Force-skip regardless
+  // of client request so old clients don't trigger idiom work.
+  const skip_idioms = IDIOM_DETECTION_ENABLED ? body.skip_idioms : true;
 
   if (!sentences || !Array.isArray(sentences) || sentences.length === 0) {
     return NextResponse.json(

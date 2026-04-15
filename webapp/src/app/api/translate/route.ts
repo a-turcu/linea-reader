@@ -117,7 +117,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Don't send usage to client
+    // Include usage in response if requested (for client-side cost tracking)
+    if (body.include_usage && result.usage) {
+      return NextResponse.json(result);
+    }
+
+    // Don't send usage to client by default
     const { usage: _usage, ...response } = result;
     return NextResponse.json(response);
   } catch (error) {

@@ -3,8 +3,10 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Download, BookOpen, Search, Eye, ChevronDown } from 'lucide-react';
 import { useVocabularyStore } from '@/store/vocabularyStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { computeDisplayLevel, computeRetention, LEVEL_LABELS, type DisplayLevel } from '@/lib/vocabularyUtils';
 import type { VocabEntry, VocabSighting } from '@/types/vocabulary';
+import { IDIOM_DETECTION_ENABLED } from '@/lib/featureFlags';
 
 type TabType = 'words' | 'expressions';
 
@@ -211,7 +213,7 @@ function VocabCard({ entry, level, expanded, onToggle }: { entry: VocabEntry; le
 
 export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateToLibrary?: () => void }) {
   const [tab, setTab] = useState<TabType>('words');
-  const [languageFilter, setLanguageFilter] = useState<string>('all');
+  const languageFilter = useSettingsStore(s => s.sourceLanguage);
   const [levelFilter, setLevelFilter] = useState<DisplayLevel | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -247,11 +249,6 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
   const allEntries = useMemo(() => {
     return Array.from(vocabMap.values());
   }, [vocabMap, vocabVersion]);
-
-  const languages = useMemo(() => {
-    const langs = new Set(allEntries.map(e => e.language));
-    return Array.from(langs).sort();
-  }, [allEntries]);
 
   const now = useMemo(() => Date.now(), [vocabMap, vocabVersion]);
 
@@ -289,7 +286,7 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
         if (!showAll && !isActivelyInteracted(e)) return false;
         if (tab === 'words' && e.type !== 'word') return false;
         if (tab === 'expressions' && e.type !== 'expression') return false;
-        if (languageFilter !== 'all' && e.language !== languageFilter) return false;
+        if (e.language !== languageFilter) return false;
         if (levelFilter !== 'all' && getLevel(e) !== levelFilter) return false;
         if (search) {
           const matchesSurface = e.surfaceForm.toLowerCase().includes(search);
@@ -301,19 +298,6 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
       })
       .sort((a, b) => getLevel(a) - getLevel(b));
   }, [allEntries, tab, languageFilter, levelFilter, debouncedSearch, levelMap, showAll]);
-
-  const reviewSoonEntries = useMemo(() => {
-    return allEntries
-      .filter(e => {
-        if (!showAll && !isActivelyInteracted(e)) return false;
-        if (tab === 'words' && e.type !== 'word') return false;
-        if (tab === 'expressions' && e.type !== 'expression') return false;
-        if (languageFilter !== 'all' && e.language !== languageFilter) return false;
-        const R = getRetention(e);
-        return R > 0.2 && R < 0.4;
-      })
-      .sort((a, b) => getRetention(a) - getRetention(b));
-  }, [allEntries, tab, languageFilter, retentionMap, showAll]);
 
   const handleExportCSV = useCallback(() => {
     exportToCSV(filteredEntries);
@@ -389,13 +373,15 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
               >
                 Words
               </button>
-              <button
-                role="tab"
-                className={`tab ${tab === 'expressions' ? 'tab-active' : ''}`}
-                onClick={() => setTab('expressions')}
-              >
-                Expressions
-              </button>
+              {IDIOM_DETECTION_ENABLED && (
+                <button
+                  role="tab"
+                  className={`tab ${tab === 'expressions' ? 'tab-active' : ''}`}
+                  onClick={() => setTab('expressions')}
+                >
+                  Expressions
+                </button>
+              )}
             </div>
 
             <div className="relative flex-1 min-w-[160px] max-w-xs">
@@ -409,19 +395,6 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
                 aria-label="Search vocabulary"
               />
             </div>
-
-            {languages.length > 1 && (
-              <select
-                className="select select-xs select-bordered"
-                value={languageFilter}
-                onChange={e => setLanguageFilter(e.target.value)}
-              >
-                <option value="all">All languages</option>
-                {languages.map(l => (
-                  <option key={l} value={l}>{l.toUpperCase()}</option>
-                ))}
-              </select>
-            )}
 
             <select
               className="select select-xs select-bordered"
@@ -445,29 +418,6 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
               Full profile
             </button>
           </div>
-
-          {/* Review soon section */}
-          {reviewSoonEntries.length > 0 && (
-            <div className="mb-6">
-              <h2 className="text-sm font-medium text-warning mb-2">
-                Review soon ({reviewSoonEntries.length})
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                {reviewSoonEntries.slice(0, 20).map(entry => (
-                  <span
-                    key={`${entry.surfaceForm}_${entry.language}`}
-                    className="badge badge-warning badge-outline badge-sm gap-1"
-                  >
-                    {entry.surfaceForm}
-                    <span className="font-mono text-warning/60">{getLevel(entry)}</span>
-                  </span>
-                ))}
-                {reviewSoonEntries.length > 20 && (
-                  <span className="badge badge-ghost badge-sm">+{reviewSoonEntries.length - 20} more</span>
-                )}
-              </div>
-            </div>
-          )}
 
           {/* Desktop table */}
           <div className="hidden md:block overflow-x-auto">

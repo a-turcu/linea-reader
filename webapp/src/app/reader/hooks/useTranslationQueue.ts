@@ -1,4 +1,5 @@
 import { useRef, useEffect, useState } from 'react'
+import { IDIOM_DETECTION_ENABLED } from '@/lib/featureFlags'
 
 // ── Types ───────────────────────────────────────────────────
 
@@ -78,8 +79,10 @@ export class TranslationQueue {
         this.addItem({ page, phase: 1, priority: distance })
       }
 
-      // Phase 2: enrich
-      this.addItem({ page, phase: 2, priority: distance + 50 })
+      // Phase 2: enrich (idiom detection) — disabled in beta via feature flag
+      if (IDIOM_DETECTION_ENABLED) {
+        this.addItem({ page, phase: 2, priority: distance + 50 })
+      }
     }
 
     this.kick()
@@ -108,7 +111,9 @@ export class TranslationQueue {
       if (state !== 'wordAligned' && state !== 'translated') {
         this.addItem({ page, phase: 1, priority: distance })
       }
-      this.addItem({ page, phase: 2, priority: distance + 50 })
+      if (IDIOM_DETECTION_ENABLED) {
+        this.addItem({ page, phase: 2, priority: distance + 50 })
+      }
     }
 
     // Abort active Phase 2 if higher-priority Phase 1 is waiting
@@ -296,6 +301,11 @@ export class TranslationQueue {
 
       this.config.onStateChange(item.page, 'wordAligned')
       this.lastPhase1CompletedAt = Date.now()
+
+      // When idiom detection is disabled, phase 1 is the terminal phase.
+      if (!IDIOM_DETECTION_ENABLED) {
+        this.config.onStateChange(item.page, 'complete')
+      }
     } else {
       this.config.onStateChange(item.page, 'enriching')
       await this.config.enrichFn(item.page, signal)
