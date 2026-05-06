@@ -2,7 +2,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 
-GroupType = Literal["perfect", "passive", "separable"]
+GroupType = Literal["perfect", "passive", "separable", "future"]
 
 
 class GroupRequest(BaseModel):

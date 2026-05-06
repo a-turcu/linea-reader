@@ -167,6 +167,40 @@ CASES: list[Case] = [
         status="deferred",
     ),
 
+    # -- Periphrastic future / conditional (catalog #4) --------------------- #
+    Case(
+        id="future-zal-simple",
+        category="future",
+        difficulty="simple",
+        text="Hij zal komen.",
+        expected=(("future", "komen", "zal komen"),),
+    ),
+    Case(
+        id="future-zou-conditional",
+        category="future",
+        difficulty="medium",
+        text="Het was een afspraak die de winter zou bepalen.",
+        expected=(("future", "bepalen", "zou bepalen"),),
+        note="Real example from the mockup paragraph.",
+    ),
+    Case(
+        id="modal-with-zou",
+        category="future",
+        difficulty="complex",
+        text="Ik zou willen weten.",
+        expected=(("future", "willen", "zou willen"),),
+        note="Modal stack: 'zou willen' groups; 'weten' is xcomp content.",
+    ),
+    Case(
+        id="future-gaan-not-grouped",
+        category="future",
+        difficulty="medium",
+        text="Hij gaat het doen.",
+        expected=(),
+        status="deferred",
+        note="Going-to future via 'gaan' parses as ROOT+xcomp, not aux. Catalog #4 wants this; deferred.",
+    ),
+
     # -- Stacked / nested (catalog overlap) --------------------------------- #
     Case(
         id="perfect-of-separable",

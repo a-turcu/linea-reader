@@ -133,6 +133,46 @@ def passive_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
     return out
 
 
+def future_aux_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]]:
+    """Detect Dutch periphrastic future/conditional: AUX (zullen) governing
+    an infinitive VERB. Covers `zal komen`, `zou bepalen`, etc.
+
+    Other modals (willen, kunnen, moeten, mogen, gaan) carry actual content
+    (volition, ability, obligation, going-to) and are excluded by §4 of the
+    locked design — spaCy parses those as ROOT + xcomp, not aux, so they
+    don't match this rule.
+    """
+    counter = count(1)
+    out: list[tuple[Group, list[int]]] = []
+    for tok in doc:
+        if tok.dep_ != "aux":
+            continue
+        if tok.lemma_ != "zullen":
+            continue
+        head = tok.head
+        if head is tok or head.pos_ != "VERB":
+            continue
+        if head.morph.get("VerbForm") != ["Inf"]:
+            continue
+        if tok.sent.start != head.sent.start:
+            continue
+        a, b = sorted((tok.i, head.i))
+        surface = f"{doc[a].text} {doc[b].text}"
+        out.append(
+            (
+                Group(
+                    id=_make_id(counter),
+                    type="future",
+                    head=head.text,
+                    lemma=_verb_lemma(head),
+                    surface=surface,
+                ),
+                [a, b],
+            )
+        )
+    return out
+
+
 _PRT_DEP = "compound:prt"  # dep label spaCy nl_core_news_lg uses for separable verb particles
 
 
@@ -175,4 +215,9 @@ def separable_verb_contiguous(doc: spacy.tokens.Doc) -> list[tuple[Group, list[i
     return out
 
 
-RULES_NL = [perfect_aux_participle, passive_aux_participle, separable_verb_contiguous]
+RULES_NL = [
+    perfect_aux_participle,
+    passive_aux_participle,
+    future_aux_infinitive,
+    separable_verb_contiguous,
+]
