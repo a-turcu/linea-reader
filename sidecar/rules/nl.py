@@ -93,4 +93,46 @@ def passive_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
     return out
 
 
-RULES_NL = [perfect_aux_participle, passive_aux_participle]
+_PRT_DEP = "compound:prt"  # dep label spaCy nl_core_news_lg uses for separable verb particles
+
+
+def separable_verb_contiguous(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]]:
+    """Detect Dutch separable verbs where the particle is directly adjacent to the verb.
+
+    e.g. 'Hij zet aan.' — 'zet' (VERB, ROOT) and 'aan' (compound:prt, head=zet)
+    are contiguous (distance == 1). Discontinuous cases (intervening objects) are
+    deferred to v2.
+    """
+    counter = count(1)
+    out: list[tuple[Group, list[int]]] = []
+    for tok in doc:
+        if tok.dep_ != _PRT_DEP:
+            continue
+        head = tok.head
+        if head.pos_ not in {"VERB", "AUX"}:
+            continue
+        a, b = sorted((head.i, tok.i))
+        # Contiguous only — discontinuous deferred for v1.
+        if b - a != 1:
+            continue
+        surface = doc[a : b + 1].text
+        # Reconstruct dictionary lemma: particle prefix + verb lemma.
+        # Particle is always tok; head is always the verb.
+        prt = tok.text.lower()
+        lemma = prt + head.lemma_
+        out.append(
+            (
+                Group(
+                    id=_make_id(counter),
+                    type="separable",
+                    head=head.text,
+                    lemma=lemma,
+                    surface=surface,
+                ),
+                [a, b],
+            )
+        )
+    return out
+
+
+RULES_NL = [perfect_aux_participle, passive_aux_participle, separable_verb_contiguous]
