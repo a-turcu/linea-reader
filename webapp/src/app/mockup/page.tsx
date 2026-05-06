@@ -21,46 +21,42 @@ type ModelResult =
 
 type ResultsByModel = Partial<Record<ModelId, ModelResult>>;
 
-/* ---------- Source text + groups (separable verbs, modals, perfect aux+pp) ---------- */
+/* ---------- Source text ---------- */
 
-type GroupDef = { tokens: string[]; lemma: string };
-type SentenceData = { text: string; groups?: GroupDef[] };
-type Paragraph = SentenceData[];
-
-const PARAGRAPHS: Paragraph[] = [
+const PARAGRAPHS: string[][] = [
   [
-    { text: "De winter van negentienhonderdvierenveertig was streng." },
-    { text: "De wegen waren bedekt met sneeuw, de schuren stonden er stil bij, en het dorp, dat anders altijd vol leven was, leek nu volkomen verlaten." },
-    { text: "Niemand bewoog." },
-    { text: "Een dunne rooklint kringelde uit één enkele schoorsteen, alsof het hele land zijn adem inhield en wachtte op iets dat niemand durfde te benoemen." },
+    "De winter van negentienhonderdvierenveertig was streng.",
+    "De wegen waren bedekt met sneeuw, de schuren stonden er stil bij, en het dorp, dat anders altijd vol leven was, leek nu volkomen verlaten.",
+    "Niemand bewoog.",
+    "Een dunne rooklint kringelde uit één enkele schoorsteen, alsof het hele land zijn adem inhield en wachtte op iets dat niemand durfde te benoemen.",
   ],
   [
-    { text: "Michiel keek door het raam naar de bevroren rivier, die zich als een grijs lint door het witte landschap sneed en in de verte oploste in de mist boven de velden." },
-    { text: "Zijn vader had hem gewaarschuwd." },
-    { text: "Meermaals zelfs." },
-    { text: "Blijf binnen, had de man gezegd, blijf weg van de oever, blijf weg van het bos, en als je iets hoort dat je niet kent, dan moet je schuilen en je mond houden tot het voorbij is." },
+    "Michiel keek door het raam naar de bevroren rivier, die zich als een grijs lint door het witte landschap sneed en in de verte oploste in de mist boven de velden.",
+    "Zijn vader had hem gewaarschuwd.",
+    "Meermaals zelfs.",
+    "Blijf binnen, had de man gezegd, blijf weg van de oever, blijf weg van het bos, en als je iets hoort dat je niet kent, dan moet je schuilen en je mond houden tot het voorbij is.",
   ],
   [
-    { text: "Maar de jongen kon zijn nieuwsgierigheid niet bedwingen." },
-    { text: "Hij aarzelde een ogenblik bij de deur, met zijn hand op de klink en zijn jas half dichtgeknoopt, en luisterde naar het kraken van het oude huis om hem heen." },
-    { text: "Toen ging hij naar buiten." },
-    { text: "De sneeuw knerpte onder zijn laarzen." },
+    "Maar de jongen kon zijn nieuwsgierigheid niet bedwingen.",
+    "Hij aarzelde een ogenblik bij de deur, met zijn hand op de klink en zijn jas half dichtgeknoopt, en luisterde naar het kraken van het oude huis om hem heen.",
+    "Toen ging hij naar buiten.",
+    "De sneeuw knerpte onder zijn laarzen.",
   ],
   [
-    { text: "Aan de rand van het bos zag hij voetafdrukken die hij niet herkende, te groot voor een hert, te klein voor een paard, en hij volgde ze voorzichtig, met de wind in zijn rug en zijn hart bonzend in zijn keel." },
-    { text: "Tussen de bomen, half verscholen achter een omgevallen stam, zaten drie vluchtelingen." },
-    { text: "Een vrouw, een man, en een kind." },
-    { text: "De vrouw fluisterde iets in een taal die Michiel nog nooit had gehoord, en de onbekende klanken voelden tegelijk vreemd en bekend, alsof hij ze ergens in een droom al eens had ontmoet." },
+    "Aan de rand van het bos zag hij voetafdrukken die hij niet herkende, te groot voor een hert, te klein voor een paard, en hij volgde ze voorzichtig, met de wind in zijn rug en zijn hart bonzend in zijn keel.",
+    "Tussen de bomen, half verscholen achter een omgevallen stam, zaten drie vluchtelingen.",
+    "Een vrouw, een man, en een kind.",
+    "De vrouw fluisterde iets in een taal die Michiel nog nooit had gehoord, en de onbekende klanken voelden tegelijk vreemd en bekend, alsof hij ze ergens in een droom al eens had ontmoet.",
   ],
   [
-    { text: "Niemand zei iets." },
-    { text: "Het kind ademde snel, te snel, en de stilte tussen hen voelde overweldigend, groter dan het bos, groter dan de oorlog die ergens daarbuiten verderging zonder dat zij er iets aan konden doen." },
-    { text: "Michiel knielde." },
-    { text: "Hij wist niet wat hij moest zeggen, dus zei hij niets, en zij zeiden ook niets terug, en op die manier — zonder taal, zonder belofte, zonder plan — sloten ze een afspraak die de rest van de winter zou bepalen." },
+    "Niemand zei iets.",
+    "Het kind ademde snel, te snel, en de stilte tussen hen voelde overweldigend, groter dan het bos, groter dan de oorlog die ergens daarbuiten verderging zonder dat zij er iets aan konden doen.",
+    "Michiel knielde.",
+    "Hij wist niet wat hij moest zeggen, dus zei hij niets, en zij zeiden ook niets terug, en op die manier — zonder taal, zonder belofte, zonder plan — sloten ze een afspraak die de rest van de winter zou bepalen.",
   ],
 ];
 
-/* ---------- Tokenization + group resolution ---------- */
+/* ---------- Tokenization (sidecar-driven) ---------- */
 
 type WordToken = {
   kind: "word";
@@ -73,78 +69,48 @@ type WordToken = {
 type OtherToken = { kind: "other"; text: string };
 type Token = WordToken | OtherToken;
 
-function tokenize(text: string): Token[] {
-  const tokens: Token[] = [];
-  const re = /(\p{L}[\p{L}\p{M}'’-]*)|([^\p{L}\p{M}]+)/gu;
-  let wi = 0;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) {
-    if (m[1] !== undefined) {
-      tokens.push({ kind: "word", text: m[1], wordIndex: wi++ });
-    } else if (m[2] !== undefined) {
-      tokens.push({ kind: "other", text: m[2] });
-    }
-  }
-  return tokens;
-}
+const WORD_RE = /^[\p{L}\p{M}'’-]+$/u;
 
-function attachGroups(
-  base: Token[],
-  groups: GroupDef[] | undefined,
+function buildTokens(
+  text: string,
+  grouping: GroupResponse,
   sentenceKey: string,
 ): Token[] {
-  const tokens: Token[] = base.map((t) => ({ ...t }));
-  if (!groups || groups.length === 0) return tokens;
+  const out: Token[] = [];
+  const groupsById = new Map(grouping.groups.map((g) => [g.id, g]));
+  let cursor = 0;
+  let wi = 0;
 
-  const wordPositions: number[] = [];
-  tokens.forEach((t, i) => {
-    if (t.kind === "word") wordPositions.push(i);
-  });
+  for (const tok of grouping.tokens) {
+    if (tok.start > cursor) {
+      out.push({ kind: "other", text: text.slice(cursor, tok.start) });
+    }
+    cursor = tok.end;
 
-  groups.forEach((group, gi) => {
-    const groupKey = `${sentenceKey}:g${gi}`;
-    const matched: number[] = [];
-    let cursor = 0;
-
-    for (const target of group.tokens) {
-      let foundAt = -1;
-      for (let i = cursor; i < wordPositions.length; i++) {
-        const tok = tokens[wordPositions[i]] as WordToken;
-        if (tok.text.toLowerCase() === target.toLowerCase()) {
-          foundAt = i;
-          break;
-        }
-      }
-      if (foundAt === -1) return; // unresolvable; skip group
-      matched.push(wordPositions[foundAt]);
-      cursor = foundAt + 1;
+    if (!WORD_RE.test(tok.text)) {
+      out.push({ kind: "other", text: tok.text });
+      continue;
     }
 
-    const surface = matched
-      .map((idx) => (tokens[idx] as WordToken).text)
-      .join(" ");
-
-    matched.forEach((idx) => {
-      const tok = tokens[idx] as WordToken;
-      tok.groupKey = groupKey;
-      tok.groupSurface = surface;
-      tok.groupLemma = group.lemma;
-    });
-  });
-
-  return tokens;
+    const word: WordToken = { kind: "word", text: tok.text, wordIndex: wi++ };
+    if (tok.groupId) {
+      const g = groupsById.get(tok.groupId);
+      if (g) {
+        word.groupKey = `${sentenceKey}:${tok.groupId}`;
+        word.groupSurface = g.surface;
+        word.groupLemma = g.lemma;
+      }
+    }
+    out.push(word);
+  }
+  if (cursor < text.length) {
+    out.push({ kind: "other", text: text.slice(cursor) });
+  }
+  return out;
 }
 
 type ResolvedSentence = { tokens: Token[] };
 type ResolvedParagraph = ResolvedSentence[];
-
-function resolveParagraphs(paragraphs: Paragraph[]): ResolvedParagraph[] {
-  return paragraphs.map((para, pi) =>
-    para.map((sent, si) => ({
-      tokens: attachGroups(tokenize(sent.text), sent.groups, `${pi}:${si}`),
-    })),
-  );
-}
 
 /* ---------- Selection model ---------- */
 
@@ -167,10 +133,6 @@ type Selection = {
   wordIndex?: number;
   stage: Stage;
 };
-
-function sentenceText(tokens: Token[]): string {
-  return tokens.map((t) => t.text).join("").trim();
-}
 
 /* ---------- Live grouping demo ---------- */
 
@@ -292,7 +254,45 @@ export default function MockupPage() {
   const [displayLevel, setDisplayLevel] = useState<DisplayLevel>(1);
   const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
 
-  const resolved = useMemo(() => resolveParagraphs(PARAGRAPHS), []);
+  const [groupingsByKey, setGroupingsByKey] = useState<Record<string, GroupResponse>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    PARAGRAPHS.forEach((para, pi) => {
+      para.forEach((sent, si) => {
+        const key = `${pi}:${si}`;
+        fetch("/api/group", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ lang: "nl", text: sent }),
+        })
+          .then((r) => r.json() as Promise<GroupResponse>)
+          .then((data) => {
+            if (cancelled) return;
+            setGroupingsByKey((prev) => ({ ...prev, [key]: data }));
+          })
+          .catch((err) => {
+            if (!cancelled) console.warn(`group fetch failed for ${key}:`, err);
+          });
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const resolved = useMemo<(ResolvedParagraph | null)[]>(() => {
+    return PARAGRAPHS.map((para, pi) => {
+      const sentences: ResolvedSentence[] = [];
+      for (let si = 0; si < para.length; si++) {
+        const key = `${pi}:${si}`;
+        const grouping = groupingsByKey[key];
+        if (!grouping) return null; // paragraph not ready yet
+        sentences.push({ tokens: buildTokens(para[si], grouping, key) });
+      }
+      return sentences;
+    });
+  }, [groupingsByKey]);
 
   useEffect(() => {
     function onDocClick(e: MouseEvent) {
@@ -310,7 +310,7 @@ export default function MockupPage() {
     const { cacheKey, surface, paragraphIndex, sentenceIndex } = selection;
     if (resultsByKey[cacheKey]) return;
 
-    const sentence = sentenceText(resolved[paragraphIndex][sentenceIndex].tokens);
+    const sentence = PARAGRAPHS[paragraphIndex][sentenceIndex];
 
     setResultsByKey((prev) => ({
       ...prev,
@@ -384,6 +384,13 @@ export default function MockupPage() {
         style={{ fontFamily: LITERATA }}
       >
         {resolved.map((para, pIdx) => {
+          if (!para) {
+            return (
+              <p key={pIdx} className="mb-7 opacity-50">
+                {PARAGRAPHS[pIdx].join(" ")}
+              </p>
+            );
+          }
           const activeInPara =
             selection && selection.paragraphIndex === pIdx ? selection : null;
           const activeResults = activeInPara
