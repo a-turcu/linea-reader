@@ -54,4 +54,43 @@ def perfect_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
     return out
 
 
-RULES_NL = [perfect_aux_participle]
+def passive_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]]:
+    """Detect Dutch passive voice: AUX (worden) governing a past participle VERB.
+
+    spaCy nl_core_news_lg uses dep_='aux:pass' for the passive auxiliary worden.
+    The AUX token's head IS the participle VERB (ROOT).
+    """
+    counter = count(1)
+    out: list[tuple[Group, list[int]]] = []
+    for tok in doc:
+        if tok.pos_ != "AUX":
+            continue
+        if tok.lemma_ != "worden":
+            continue
+        if tok.dep_ != "aux:pass":
+            continue
+        head = tok.head
+        if head is tok or head.pos_ != "VERB":
+            continue
+        if head.morph.get("VerbForm") != ["Part"]:
+            continue
+        a, b = sorted((tok.i, head.i))
+        if b - a > 6:
+            continue
+        surface = doc[a:b + 1].text
+        out.append(
+            (
+                Group(
+                    id=_make_id(counter),
+                    type="passive",
+                    head=head.text,
+                    lemma=head.lemma_,
+                    surface=surface,
+                ),
+                [a, b],
+            )
+        )
+    return out
+
+
+RULES_NL = [perfect_aux_participle, passive_aux_participle]
