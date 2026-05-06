@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
-  const { word, sentence, sourceLang, model } = body;
+  const { word, sentence, sourceLang, surface, model } = body;
   if (!word || !sentence || !sourceLang) {
     return NextResponse.json(
       { error: 'Missing required fields: word, sentence, sourceLang' },
@@ -36,6 +36,7 @@ export async function POST(request: NextRequest) {
       word,
       sentence,
       sourceLang,
+      surface,
       chosenModel,
     );
     const latencyMs = Date.now() - startedAt;
