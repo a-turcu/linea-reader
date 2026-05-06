@@ -1,8 +1,10 @@
 from functools import lru_cache
+from itertools import count
 
 import spacy
 from fastapi import FastAPI
 
+from rules import RULES
 from schemas import Group, GroupRequest, GroupResponse, Token
 
 app = FastAPI(title="Linea Sidecar", version="0.1.0")
@@ -24,8 +26,32 @@ def health() -> dict[str, str]:
 def group(req: GroupRequest) -> GroupResponse:
     nlp = _load_model(req.lang)
     doc = nlp(req.text)
+
+    rules = RULES.get(req.lang, [])
+    raw: list[tuple[Group, list[int]]] = []
+    for rule in rules:
+        raw.extend(rule(doc))
+
+    # Re-id with a single monotonic counter so ids are unique across rules.
+    id_counter = count(1)
+    token_to_group: dict[int, str] = {}
+    groups_out: list[Group] = []
+    for g, idxs in raw:
+        gid = f"g{next(id_counter)}"
+        # First write wins; later rules don't override earlier groupings.
+        if any(i in token_to_group for i in idxs):
+            continue
+        for i in idxs:
+            token_to_group[i] = gid
+        groups_out.append(g.model_copy(update={"id": gid}))
+
     tokens = [
-        Token(text=t.text, start=t.idx, end=t.idx + len(t.text), groupId=None)
+        Token(
+            text=t.text,
+            start=t.idx,
+            end=t.idx + len(t.text),
+            groupId=token_to_group.get(t.i),
+        )
         for t in doc
     ]
-    return GroupResponse(tokens=tokens, groups=[])
+    return GroupResponse(tokens=tokens, groups=groups_out)

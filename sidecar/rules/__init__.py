@@ -1,0 +1,14 @@
+from typing import Callable
+
+import spacy
+
+from schemas import Group, Token
+
+RuleFn = Callable[[spacy.tokens.Doc], list[tuple[Group, list[int]]]]
+"""A rule returns (Group, [token indices that belong to it])."""
+
+from .nl import RULES_NL  # noqa: E402
+
+RULES: dict[str, list[RuleFn]] = {
+    "nl": RULES_NL,
+}
