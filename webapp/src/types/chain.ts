@@ -13,6 +13,7 @@ export type ChainRequest = {
   word: string;
   sentence: string;
   sourceLang: string;
+  surface?: string;
   model?: string;
 };
 

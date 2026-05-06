@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { ChainResponse } from "@/types/chain";
-import type { GroupResponse, GroupAnnotation } from "@/types/group";
+import type { GroupResponse, GroupAnnotation, GroupToken } from "@/types/group";
 
 const LITERATA = "var(--font-literata), Georgia, serif";
 const MONO = "var(--font-geist-mono), ui-monospace, monospace";
@@ -181,6 +181,7 @@ function LiveGroupingDemo() {
   const [data, setData] = useState<GroupResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
+  const [chainResult, setChainResult] = useState<{ surface: string; data: unknown } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -204,6 +205,32 @@ function LiveGroupingDemo() {
   if (error) return <div style={{ color: "crimson" }}>Group fetch failed: {error}</div>;
   if (!data) return <div>Loading grouping…</div>;
 
+  const groupsById: Record<string, GroupAnnotation> = Object.fromEntries(
+    data.groups.map((g) => [g.id, g]),
+  );
+
+  async function handleClickToken(tok: GroupToken) {
+    if (tok.groupId === null) {
+      return;
+    }
+    const group = groupsById[tok.groupId];
+    if (!group) return;
+    const body = {
+      word: group.lemma,
+      sentence: LIVE_DEMO_TEXT,
+      sourceLang: "nl",
+      surface: group.surface,
+    };
+    setChainResult({ surface: group.surface, data: { state: "loading" } });
+    const resp = await fetch("/api/chain", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const json = await resp.json();
+    setChainResult({ surface: group.surface, data: json });
+  }
+
   return (
     <section style={{ marginTop: 48, fontFamily: LITERATA, fontSize: 18, lineHeight: 1.7 }}>
       <h2 style={{ fontFamily: MONO, fontSize: 12, opacity: 0.6, letterSpacing: 1 }}>
@@ -219,6 +246,7 @@ function LiveGroupingDemo() {
               data-group-id={tok.groupId ?? undefined}
               onMouseEnter={inGroup ? () => setHoveredGroup(tok.groupId) : undefined}
               onMouseLeave={inGroup ? () => setHoveredGroup(null) : undefined}
+              onClick={inGroup ? () => handleClickToken(tok) : undefined}
               style={{
                 backgroundColor: isHovered ? "rgba(178, 75, 35, 0.18)" : "transparent",
                 borderRadius: 3,
@@ -232,6 +260,12 @@ function LiveGroupingDemo() {
           );
         })}
       </p>
+      {chainResult ? (
+        <div style={{ marginTop: 16, fontFamily: MONO, fontSize: 12, padding: 12, background: "#faf6f1", borderRadius: 4 }}>
+          <div style={{ opacity: 0.6 }}>chain for: {chainResult.surface}</div>
+          <pre style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(chainResult.data, null, 2)}</pre>
+        </div>
+      ) : null}
       <details style={{ marginTop: 16, fontFamily: MONO, fontSize: 12 }}>
         <summary>Detected groups ({data.groups.length})</summary>
         <ul>
