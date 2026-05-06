@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import type { ChainResponse } from "@/types/chain";
 import type { GroupResponse, GroupAnnotation, GroupToken } from "@/types/group";
 
@@ -240,23 +240,27 @@ function LiveGroupingDemo() {
         {data.tokens.map((tok, i) => {
           const inGroup = tok.groupId !== null;
           const isHovered = inGroup && hoveredGroup === tok.groupId;
+          const prev = i > 0 ? data.tokens[i - 1] : null;
+          const gap = prev ? LIVE_DEMO_TEXT.slice(prev.end, tok.start) : "";
           return (
-            <span
-              key={i}
-              data-group-id={tok.groupId ?? undefined}
-              onMouseEnter={inGroup ? () => setHoveredGroup(tok.groupId) : undefined}
-              onMouseLeave={inGroup ? () => setHoveredGroup(null) : undefined}
-              onClick={inGroup ? () => handleClickToken(tok) : undefined}
-              style={{
-                backgroundColor: isHovered ? "rgba(178, 75, 35, 0.18)" : "transparent",
-                borderRadius: 3,
-                padding: inGroup ? "0 1px" : 0,
-                transition: "background-color 80ms",
-                cursor: inGroup ? "pointer" : "default",
-              }}
-            >
-              {tok.text}
-            </span>
+            <Fragment key={i}>
+              {gap}
+              <span
+                data-group-id={tok.groupId ?? undefined}
+                onMouseEnter={inGroup ? () => setHoveredGroup(tok.groupId) : undefined}
+                onMouseLeave={inGroup ? () => setHoveredGroup(null) : undefined}
+                onClick={inGroup ? () => handleClickToken(tok) : undefined}
+                style={{
+                  backgroundColor: isHovered ? "rgba(178, 75, 35, 0.18)" : "transparent",
+                  borderRadius: 3,
+                  padding: inGroup ? "0 1px" : 0,
+                  transition: "background-color 80ms",
+                  cursor: inGroup ? "pointer" : "default",
+                }}
+              >
+                {tok.text}
+              </span>
+            </Fragment>
           );
         })}
       </p>

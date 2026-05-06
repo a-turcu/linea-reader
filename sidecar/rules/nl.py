@@ -1,14 +1,55 @@
 from itertools import count
 
+import simplemma
 import spacy
 
 from schemas import Group
 
 _PERFECT_AUX_LEMMAS = {"hebben", "zijn"}
 
+# Dutch unaccusative / movement / change-of-state verbs that legitimately take
+# `zijn` as perfect auxiliary. For any other verb, `zijn + Part` is either a
+# stative passive (e.g. 'De brief is bezorgd') or an adjectival construction
+# (e.g. 'Hij is verloren', 'De winkel is gesloten'), neither of which we want
+# to bracket as a perfect. Curated rather than parser-guessed (design §9).
+_ZIJN_PERFECT_VERBS: frozenset[str] = frozenset({
+    # movement (directed)
+    "gaan", "komen", "aankomen", "arriveren", "vertrekken", "weggaan",
+    "binnenkomen", "binnengaan", "uitgaan", "terugkomen", "terugkeren",
+    "verhuizen", "emigreren", "immigreren",
+    # movement (manner — perfect with zijn when destination/path is implied)
+    "lopen", "rennen", "fietsen", "zwemmen", "klimmen", "vluchten",
+    "vallen", "springen", "stijgen", "dalen", "varen", "vliegen", "rijden",
+    "reizen", "schaatsen", "wandelen", "vergaan", "zinken",
+    # change of state / appearance
+    "worden", "sterven", "overlijden", "omkomen", "verongelukken",
+    "ontstaan", "verschijnen", "verdwijnen", "gebeuren", "ontsnappen",
+    "slagen", "mislukken", "lukken", "groeien", "ontwaken",
+    "smelten", "bevriezen", "herstellen",
+    # position / continuation
+    "blijven", "opstaan",
+    # begin / end
+    "beginnen", "stoppen", "ophouden", "eindigen",
+})
+
 
 def _make_id(counter: count) -> str:
     return f"g{next(counter)}"
+
+
+def _verb_lemma(token: spacy.tokens.Token) -> str:
+    """Return a Dutch verb infinitive, falling back to simplemma when spaCy's
+    lemmatizer leaves a finite/participle form unchanged.
+
+    spaCy nl_core_news_lg's lemmatizer occasionally fails on common forms
+    (e.g. 'zet' → 'zet', 'verstuurd' → 'verstuurd'). Dutch infinitives end
+    in '-en' or '-n', so we trust spaCy when its output already matches that
+    shape and otherwise consult simplemma.
+    """
+    sp = token.lemma_
+    if sp.endswith(("en", "n")):
+        return sp
+    return simplemma.lemmatize(token.text, lang="nl")
 
 
 def perfect_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]]:
@@ -21,11 +62,11 @@ def perfect_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
     counter = count(1)
     out: list[tuple[Group, list[int]]] = []
     for tok in doc:
-        if tok.pos_ != "AUX":
+        # POS tag is unreliable on long sentences (occasionally tags the aux
+        # as VERB instead of AUX); rely on dep label + lemma instead.
+        if tok.dep_ != "aux":
             continue
         if tok.lemma_ not in _PERFECT_AUX_LEMMAS:
-            continue
-        if tok.dep_ != "aux":
             continue
         # The head of the AUX is the participle VERB.
         head = tok.head
@@ -35,19 +76,20 @@ def perfect_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
             continue
         if head.morph.get("VerbForm") != ["Part"]:
             continue
-        # Skip passive (worden); covered by passive rule.
-        if tok.lemma_ == "worden":
+        if tok.sent.start != head.sent.start:
+            continue
+        # `zijn` perfect only applies to a closed list of unaccusative verbs.
+        # Otherwise `zijn + Part` is stative-passive or adjectival — suppress.
+        if tok.lemma_ == "zijn" and _verb_lemma(head) not in _ZIJN_PERFECT_VERBS:
             continue
         a, b = sorted((tok.i, head.i))
-        if b - a > 6:
-            continue
         idxs = [a, b]
-        surface = doc[a:b + 1].text
+        surface = f"{doc[a].text} {doc[b].text}"
         group = Group(
             id=_make_id(counter),
             type="perfect",
             head=head.text,
-            lemma=head.lemma_,
+            lemma=_verb_lemma(head),
             surface=surface,
         )
         out.append((group, idxs))
@@ -63,28 +105,26 @@ def passive_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
     counter = count(1)
     out: list[tuple[Group, list[int]]] = []
     for tok in doc:
-        if tok.pos_ != "AUX":
+        if tok.dep_ != "aux:pass":
             continue
         if tok.lemma_ != "worden":
-            continue
-        if tok.dep_ != "aux:pass":
             continue
         head = tok.head
         if head is tok or head.pos_ != "VERB":
             continue
         if head.morph.get("VerbForm") != ["Part"]:
             continue
-        a, b = sorted((tok.i, head.i))
-        if b - a > 6:
+        if tok.sent.start != head.sent.start:
             continue
-        surface = doc[a:b + 1].text
+        a, b = sorted((tok.i, head.i))
+        surface = f"{doc[a].text} {doc[b].text}"
         out.append(
             (
                 Group(
                     id=_make_id(counter),
                     type="passive",
                     head=head.text,
-                    lemma=head.lemma_,
+                    lemma=_verb_lemma(head),
                     surface=surface,
                 ),
                 [a, b],
@@ -119,7 +159,7 @@ def separable_verb_contiguous(doc: spacy.tokens.Doc) -> list[tuple[Group, list[i
         # Reconstruct dictionary lemma: particle prefix + verb lemma.
         # Particle is always tok; head is always the verb.
         prt = tok.text.lower()
-        lemma = prt + head.lemma_
+        lemma = prt + _verb_lemma(head)
         out.append(
             (
                 Group(
