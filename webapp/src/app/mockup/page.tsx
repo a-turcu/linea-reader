@@ -629,7 +629,7 @@ function ChainCard({
   onClose,
 }: {
   modelLabel: string;
-  content: { pos: string; forms?: string; definition: string; example: string; clozeEn?: string; l1: string };
+  content: { lemma?: string; pos: string; definition: string; example: string; clozeEn?: string; l1: string };
   usage: { promptTokens: number; completionTokens: number; totalTokens: number };
   costUsd: number;
   latencyMs: number;
@@ -640,7 +640,10 @@ function ChainCard({
   onClose: () => void;
 }) {
   const { stage, word } = selection;
-  const forms = (content.forms ?? "").trim();
+  // For verbs, the lemma is the infinitive ("schreeuwen") rather than the
+  // inflected surface form ("schreeuwde"). Prefer the lemma in the header
+  // so the learner sees the dictionary entry, not the conjugation.
+  const headword = (content.lemma ?? "").trim() || word;
   const clozeEn = (content.clozeEn ?? "").trim();
   const l1 = content.l1;
   const filledCloze = clozeEn ? clozeEn.replace("___", l1) : "";
@@ -679,7 +682,7 @@ function ChainCard({
             className="text-[22px] text-base-content"
             style={{ fontFamily: LITERATA, fontWeight: 500 }}
           >
-            {word}
+            {headword}
           </span>
           <span
             className="text-[12px] text-primary"
@@ -687,14 +690,6 @@ function ChainCard({
           >
             {content.pos}
           </span>
-          {forms && (
-            <span
-              className="text-[13px] text-secondary italic truncate"
-              style={{ fontFamily: LITERATA }}
-            >
-              {forms}
-            </span>
-          )}
         </span>
         <button
           onClick={onClose}

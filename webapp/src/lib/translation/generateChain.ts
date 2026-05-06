@@ -40,12 +40,6 @@ GLOBAL RULES
 
 POS — use one of: n., v., adj., adv., prep., conj., det., pron., n. pl.
 
-FORMS — POS-conditional morphology in ${langName}. Single line, comma-separated where multiple.
-- Noun: the plural form (e.g. "knieën"). For pluralia-tantum nouns, leave empty.
-- Verb: simple past — past participle, separated by " — " (e.g. "knielde — geknield").
-- Adjective, adverb, and other POS: leave empty.
-- Do NOT repeat the lemma. Just the inflected forms.
-
 DEFINITION — follow the learner's-dictionary style (COBUILD / Longman / Van Dale NT2):
 - Length 8–18 words. One sentence.
 - Use the POS frame appropriate to the word:
@@ -72,9 +66,8 @@ CLOZE_EN — an English translation of EXAMPLE with the headword's English equiv
 L1 — the English equivalent of the headword in THIS sentence's sense. Strongly prefer a SINGLE English word. Only use a 2–3 word phrase if no single word captures the meaning (e.g. phrasal verbs, idiomatic compounds). No surrounding sentence translation. Must match the word(s) that fill the CLOZE_EN blank.
 
 Format your response EXACTLY as:
-LEMMA: [dictionary form of the word]
+LEMMA: [dictionary form of the word — infinitive for verbs, singular for nouns]
 POS: [part of speech]
-FORMS: [inflected forms per POS rules above, or empty]
 DEFINITION: [one short ${langName} sentence, 8–18 words]
 EXAMPLE: [${langName} sentence, 6–12 words]
 CLOZE_EN: [English translation of EXAMPLE with headword blanked as ___]
@@ -94,7 +87,6 @@ const FEW_SHOTS_NL: Shot[] = [
     user: 'Word: verlaten\nSentence: Het strand was verlaten in november.',
     assistant: `LEMMA: verlaten
 POS: adj.
-FORMS:
 DEFINITION: Een plek die verlaten is, is leeg en heeft geen mensen meer.
 EXAMPLE: Het oude dorp was helemaal verlaten.
 CLOZE_EN: The old village was completely ___.
@@ -104,7 +96,6 @@ L1: deserted`,
     user: 'Word: schreeuwde\nSentence: De man schreeuwde naar de hond.',
     assistant: `LEMMA: schreeuwen
 POS: v.
-FORMS: schreeuwde — geschreeuwd
 DEFINITION: Wanneer iemand schreeuwt, maakt hij een heel hard geluid met zijn stem.
 EXAMPLE: Het kind schreeuwde toen het viel.
 CLOZE_EN: The child ___ when it fell down.
@@ -114,7 +105,6 @@ L1: shouted`,
     user: 'Word: dorp\nSentence: Hij groeide op in een klein dorp aan de rivier.',
     assistant: `LEMMA: dorp
 POS: n.
-FORMS: dorpen
 DEFINITION: Een dorp is een kleine plaats op het platteland waar mensen wonen.
 EXAMPLE: Het dorp heeft maar één winkel.
 CLOZE_EN: The ___ has only one shop.
@@ -127,30 +117,6 @@ function fewShots(lang: string): Shot[] {
   return [];
 }
 
-// FORMS should only carry inflected morphology for nouns/verbs. Models sometimes
-// leak the definition or the lemma itself into FORMS for adjectives/adverbs,
-// which then renders as a duplicate of the definition in the card header.
-function sanitizeForms(forms: string, pos: string, lemma: string, definition: string): string {
-  const trimmed = forms.trim();
-  if (!trimmed) return '';
-
-  const posLower = pos.toLowerCase();
-  const isNoun = posLower.startsWith('n.');
-  const isVerb = posLower.startsWith('v.');
-  if (!isNoun && !isVerb) return '';
-
-  // Drop content that is just the lemma echoed back, or that mirrors the definition.
-  if (trimmed.toLowerCase() === lemma.toLowerCase()) return '';
-  if (definition && trimmed.toLowerCase() === definition.trim().toLowerCase()) return '';
-
-  // FORMS is supposed to be a short morphology line. Anything sentence-shaped
-  // (long, contains sentence punctuation) is a leak — discard it.
-  if (/[.!?]/.test(trimmed)) return '';
-  if (trimmed.split(/\s+/).length > 6) return '';
-
-  return trimmed;
-}
-
 function parseLine(text: string, key: string): string {
   const re = new RegExp(`^${key}:\\s*(.+)$`, 'm');
   const m = text.match(re);
@@ -160,9 +126,7 @@ function parseLine(text: string, key: string): string {
 function parseChain(raw: string): ChainContent {
   const lemma = parseLine(raw, 'LEMMA');
   const pos = parseLine(raw, 'POS');
-  const rawForms = parseLine(raw, 'FORMS');
   const definition = parseLine(raw, 'DEFINITION');
-  const forms = sanitizeForms(rawForms, pos, lemma, definition);
   const example = parseLine(raw, 'EXAMPLE') || parseLine(raw, 'EXAMPLE_1');
   const clozeEn = parseLine(raw, 'CLOZE_EN');
   const l1 = parseLine(raw, 'L1');
@@ -171,7 +135,7 @@ function parseChain(raw: string): ChainContent {
     throw new Error(`Chain parse failed: missing required fields. Raw: ${raw}`);
   }
 
-  return { lemma, pos, forms, definition, example, clozeEn, l1 };
+  return { lemma, pos, definition, example, clozeEn, l1 };
 }
 
 async function sleep(ms: number): Promise<void> {
@@ -241,17 +205,7 @@ export function validateChain(
     violations.push('EXAMPLE is empty. Provide one short L2 sentence using the headword.');
   }
 
-  // 5. FORMS non-empty for nouns and verbs
-  const posLower = chain.pos.toLowerCase();
-  const isNoun = posLower.startsWith('n.') && !posLower.includes('pl');
-  const isVerb = posLower.startsWith('v.');
-  if ((isNoun || isVerb) && !chain.forms.trim()) {
-    violations.push(
-      `FORMS is empty. For ${isNoun ? 'nouns provide the plural form' : 'verbs provide "past — past participle"'}.`,
-    );
-  }
-
-  // 6. CLOZE_EN must contain exactly one "___" marker
+  // 5. CLOZE_EN must contain exactly one "___" marker
   const blanks = chain.clozeEn.match(/___/g);
   const blankCount = blanks ? blanks.length : 0;
   if (blankCount !== 1) {
@@ -260,7 +214,7 @@ export function validateChain(
     );
   }
 
-  // 7. CLOZE_EN word count between 6 and 14
+  // 6. CLOZE_EN word count between 6 and 14
   if (chain.clozeEn.trim()) {
     const clozeWordCount = chain.clozeEn.trim().split(/\s+/).length;
     if (clozeWordCount < 6 || clozeWordCount > 14) {

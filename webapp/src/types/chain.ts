@@ -3,7 +3,6 @@ import type { GroqUsage } from './translation';
 export type ChainContent = {
   lemma: string;
   pos: string;
-  forms: string;
   definition: string;
   example: string;
   clozeEn: string;

@@ -6,9 +6,9 @@ const redis = new Redis({
   token: process.env.UPSTASH_REDIS_REST_TOKEN!,
 });
 
-// v3: drops SYNONYMS and EXAMPLE_2; single EXAMPLE field.
+// v4: drops FORMS field. v3: dropped SYNONYMS and EXAMPLE_2 (single EXAMPLE).
 function cacheKey(lemma: string, lang: string): string {
-  return `chaincache:v3:${lang.toLowerCase()}:${lemma.toLowerCase()}`;
+  return `chaincache:v4:${lang.toLowerCase()}:${lemma.toLowerCase()}`;
 }
 
 export async function getCachedChain(
