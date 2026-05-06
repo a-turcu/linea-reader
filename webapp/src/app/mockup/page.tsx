@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ChainResponse } from "@/types/chain";
+import type { GroupResponse, GroupAnnotation } from "@/types/group";
 
 const LITERATA = "var(--font-literata), Georgia, serif";
 const MONO = "var(--font-geist-mono), ui-monospace, monospace";
@@ -20,227 +21,132 @@ type ModelResult =
 
 type ResultsByModel = Partial<Record<ModelId, ModelResult>>;
 
-type ChainContent = {
-  pos: string;
-  forms?: string;
-  definition: string;
-  example: string;
-  clozeEn?: string;
-  l1: string;
-};
+/* ---------- Source text + groups (separable verbs, modals, perfect aux+pp) ---------- */
 
-const CHAIN: Record<string, ChainContent> = {
-  streng: {
-    pos: "adj.",
-    definition: "Hard, zonder mildheid; met grote kou of grote regels.",
-    example: "De leraar was streng maar rechtvaardig.",
-    clozeEn: "The teacher was ___ but fair.",
-    l1: "harsh",
-  },
-  bedekt: {
-    pos: "adj.",
-    definition: "Helemaal onder iets; met een laag erover.",
-    example: "De velden waren bedekt met mist.",
-    clozeEn: "The fields were ___ with fog.",
-    l1: "covered",
-  },
-  verlaten: {
-    pos: "adj.",
-    definition: "Zonder mensen; leeg achtergelaten.",
-    example: "Een verlaten station laat in de nacht.",
-    clozeEn: "A ___ station late at night.",
-    l1: "deserted",
-  },
-  bevroren: {
-    pos: "adj.",
-    definition: "Hard geworden door grote kou; veranderd in ijs.",
-    example: "Het meer is bevroren; je kunt erop schaatsen.",
-    clozeEn: "The lake is ___; you can skate on it.",
-    l1: "frozen",
-  },
-  gewaarschuwd: {
-    pos: "v.",
-    definition: "Iemand op een gevaar wijzen voor het gebeurt.",
-    example: "De buren hadden ons gewaarschuwd voor de hond.",
-    clozeEn: "The neighbors had ___ us about the dog.",
-    l1: "warned",
-  },
-  nieuwsgierigheid: {
-    pos: "n.",
-    definition: "De wens om iets nieuws te weten of te zien.",
-    example: "Uit pure nieuwsgierigheid opende hij de brief.",
-    clozeEn: "Out of pure ___ he opened the letter.",
-    l1: "curiosity",
-  },
-  bedwingen: {
-    pos: "v.",
-    definition: "Iets sterks tegenhouden; niet laten gebeuren.",
-    example: "Hij kon zijn lachen niet bedwingen.",
-    clozeEn: "He couldn't ___ his laughter.",
-    l1: "restrain",
-  },
-  schuilen: {
-    pos: "v.",
-    definition: "Op een veilige plek zitten om aan iets te ontkomen.",
-    example: "We schuilden onder een brug voor de regen.",
-    clozeEn: "We took ___ under a bridge from the rain.",
-    l1: "shelter",
-  },
-  aarzelde: {
-    pos: "v.",
-    definition: "Niet meteen iets doen omdat je twijfelt.",
-    example: "Hij aarzelde voor de open deur.",
-    clozeEn: "He ___ in front of the open door.",
-    l1: "hesitated",
-  },
-  voorzichtig: {
-    pos: "adj.",
-    definition: "Met aandacht zodat er niets misgaat.",
-    example: "Loop voorzichtig op het ijs.",
-    clozeEn: "Walk ___ on the ice.",
-    l1: "carefully",
-  },
-  knerpte: {
-    pos: "v.",
-    definition: "Maakte een hard, kort geluid onder druk.",
-    example: "De sneeuw knerpte onder zijn laarzen.",
-    clozeEn: "The snow ___ under his boots.",
-    l1: "crunched",
-  },
-  onbekende: {
-    pos: "adj.",
-    definition: "Niet eerder gezien of gekend.",
-    example: "Een onbekende man stond op de stoep.",
-    clozeEn: "An ___ man stood on the doorstep.",
-    l1: "unknown",
-  },
-  overweldigend: {
-    pos: "adj.",
-    definition: "Zo groot of sterk dat je er niets tegen kunt doen.",
-    example: "De stilte was overweldigend.",
-    clozeEn: "The silence was ___.",
-    l1: "overwhelming",
-  },
-  vluchtelingen: {
-    pos: "n. pl.",
-    definition: "Mensen die hun huis hebben verlaten om aan gevaar te ontkomen.",
-    example: "De vluchtelingen kwamen uit het oosten.",
-    clozeEn: "The ___ came from the east.",
-    l1: "refugees",
-  },
-  fluisterde: {
-    pos: "v.",
-    definition: "Sprak heel zacht zodat anderen het niet horen.",
-    example: "Ze fluisterde iets in zijn oor.",
-    clozeEn: "She ___ something in his ear.",
-    l1: "whispered",
-  },
-  ademde: {
-    pos: "v.",
-    definition: "Liet lucht in en uit de longen gaan.",
-    example: "Hij ademde diep in.",
-    clozeEn: "He ___ deeply in.",
-    l1: "breathed",
-  },
-};
-
-type Lemma = keyof typeof CHAIN;
-type Segment = { text: string; lemma?: Lemma };
-type Sentence = Segment[];
-type Paragraph = Sentence[];
+type GroupDef = { tokens: string[]; lemma: string };
+type SentenceData = { text: string; groups?: GroupDef[] };
+type Paragraph = SentenceData[];
 
 const PARAGRAPHS: Paragraph[] = [
   [
-    [
-      { text: "De winter van negentienhonderdvierenveertig was " },
-      { text: "streng", lemma: "streng" },
-      { text: "." },
-    ],
-    [
-      { text: " De wegen waren " },
-      { text: "bedekt", lemma: "bedekt" },
-      { text: " met sneeuw, de schuren stonden er stil bij, en het dorp, dat anders altijd vol leven was, leek nu volkomen " },
-      { text: "verlaten", lemma: "verlaten" },
-      { text: "." },
-    ],
-    [{ text: " Niemand bewoog." }],
-    [
-      { text: " Een dunne rooklint kringelde uit één enkele schoorsteen, alsof het hele land zijn adem inhield en wachtte op iets dat niemand durfde te benoemen." },
-    ],
+    { text: "De winter van negentienhonderdvierenveertig was streng." },
+    { text: "De wegen waren bedekt met sneeuw, de schuren stonden er stil bij, en het dorp, dat anders altijd vol leven was, leek nu volkomen verlaten." },
+    { text: "Niemand bewoog." },
+    { text: "Een dunne rooklint kringelde uit één enkele schoorsteen, alsof het hele land zijn adem inhield en wachtte op iets dat niemand durfde te benoemen." },
   ],
   [
-    [
-      { text: "Michiel keek door het raam naar de " },
-      { text: "bevroren", lemma: "bevroren" },
-      { text: " rivier, die zich als een grijs lint door het witte landschap sneed en in de verte oploste in de mist boven de velden." },
-    ],
-    [
-      { text: " Zijn vader had hem " },
-      { text: "gewaarschuwd", lemma: "gewaarschuwd" },
-      { text: "." },
-    ],
-    [{ text: " Meermaals zelfs." }],
-    [
-      { text: " Blijf binnen, had de man gezegd, blijf weg van de oever, blijf weg van het bos, en als je iets hoort dat je niet kent, dan moet je " },
-      { text: "schuilen", lemma: "schuilen" },
-      { text: " en je mond houden tot het voorbij is." },
-    ],
+    { text: "Michiel keek door het raam naar de bevroren rivier, die zich als een grijs lint door het witte landschap sneed en in de verte oploste in de mist boven de velden." },
+    { text: "Zijn vader had hem gewaarschuwd." },
+    { text: "Meermaals zelfs." },
+    { text: "Blijf binnen, had de man gezegd, blijf weg van de oever, blijf weg van het bos, en als je iets hoort dat je niet kent, dan moet je schuilen en je mond houden tot het voorbij is." },
   ],
   [
-    [
-      { text: "Maar de jongen kon zijn " },
-      { text: "nieuwsgierigheid", lemma: "nieuwsgierigheid" },
-      { text: " niet " },
-      { text: "bedwingen", lemma: "bedwingen" },
-      { text: "." },
-    ],
-    [
-      { text: " Hij " },
-      { text: "aarzelde", lemma: "aarzelde" },
-      { text: " een ogenblik bij de deur, met zijn hand op de klink en zijn jas half dichtgeknoopt, en luisterde naar het kraken van het oude huis om hem heen." },
-    ],
-    [{ text: " Toen ging hij naar buiten." }],
-    [
-      { text: " De sneeuw " },
-      { text: "knerpte", lemma: "knerpte" },
-      { text: " onder zijn laarzen." },
-    ],
+    { text: "Maar de jongen kon zijn nieuwsgierigheid niet bedwingen." },
+    { text: "Hij aarzelde een ogenblik bij de deur, met zijn hand op de klink en zijn jas half dichtgeknoopt, en luisterde naar het kraken van het oude huis om hem heen." },
+    { text: "Toen ging hij naar buiten." },
+    { text: "De sneeuw knerpte onder zijn laarzen." },
   ],
   [
-    [
-      { text: "Aan de rand van het bos zag hij voetafdrukken die hij niet herkende, te groot voor een hert, te klein voor een paard, en hij volgde ze " },
-      { text: "voorzichtig", lemma: "voorzichtig" },
-      { text: ", met de wind in zijn rug en zijn hart bonzend in zijn keel." },
-    ],
-    [
-      { text: " Tussen de bomen, half verscholen achter een omgevallen stam, zaten drie " },
-      { text: "vluchtelingen", lemma: "vluchtelingen" },
-      { text: "." },
-    ],
-    [{ text: " Een vrouw, een man, en een kind." }],
-    [
-      { text: " De vrouw " },
-      { text: "fluisterde", lemma: "fluisterde" },
-      { text: " iets in een taal die Michiel nog nooit had gehoord, en de " },
-      { text: "onbekende", lemma: "onbekende" },
-      { text: " klanken voelden tegelijk vreemd en bekend, alsof hij ze ergens in een droom al eens had ontmoet." },
-    ],
+    { text: "Aan de rand van het bos zag hij voetafdrukken die hij niet herkende, te groot voor een hert, te klein voor een paard, en hij volgde ze voorzichtig, met de wind in zijn rug en zijn hart bonzend in zijn keel." },
+    { text: "Tussen de bomen, half verscholen achter een omgevallen stam, zaten drie vluchtelingen." },
+    { text: "Een vrouw, een man, en een kind." },
+    { text: "De vrouw fluisterde iets in een taal die Michiel nog nooit had gehoord, en de onbekende klanken voelden tegelijk vreemd en bekend, alsof hij ze ergens in een droom al eens had ontmoet." },
   ],
   [
-    [{ text: "Niemand zei iets." }],
-    [
-      { text: " Het kind " },
-      { text: "ademde", lemma: "ademde" },
-      { text: " snel, te snel, en de stilte tussen hen voelde " },
-      { text: "overweldigend", lemma: "overweldigend" },
-      { text: ", groter dan het bos, groter dan de oorlog die ergens daarbuiten verderging zonder dat zij er iets aan konden doen." },
-    ],
-    [{ text: " Michiel knielde." }],
-    [
-      { text: " Hij wist niet wat hij moest zeggen, dus zei hij niets, en zij zeiden ook niets terug, en op die manier — zonder taal, zonder belofte, zonder plan — sloten ze een afspraak die de rest van de winter zou bepalen." },
-    ],
+    { text: "Niemand zei iets." },
+    { text: "Het kind ademde snel, te snel, en de stilte tussen hen voelde overweldigend, groter dan het bos, groter dan de oorlog die ergens daarbuiten verderging zonder dat zij er iets aan konden doen." },
+    { text: "Michiel knielde." },
+    { text: "Hij wist niet wat hij moest zeggen, dus zei hij niets, en zij zeiden ook niets terug, en op die manier — zonder taal, zonder belofte, zonder plan — sloten ze een afspraak die de rest van de winter zou bepalen." },
   ],
 ];
+
+/* ---------- Tokenization + group resolution ---------- */
+
+type WordToken = {
+  kind: "word";
+  text: string;
+  wordIndex: number;
+  groupKey?: string;
+  groupSurface?: string;
+  groupLemma?: string;
+};
+type OtherToken = { kind: "other"; text: string };
+type Token = WordToken | OtherToken;
+
+function tokenize(text: string): Token[] {
+  const tokens: Token[] = [];
+  const re = /(\p{L}[\p{L}\p{M}'’-]*)|([^\p{L}\p{M}]+)/gu;
+  let wi = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (m[1] !== undefined) {
+      tokens.push({ kind: "word", text: m[1], wordIndex: wi++ });
+    } else if (m[2] !== undefined) {
+      tokens.push({ kind: "other", text: m[2] });
+    }
+  }
+  return tokens;
+}
+
+function attachGroups(
+  base: Token[],
+  groups: GroupDef[] | undefined,
+  sentenceKey: string,
+): Token[] {
+  const tokens: Token[] = base.map((t) => ({ ...t }));
+  if (!groups || groups.length === 0) return tokens;
+
+  const wordPositions: number[] = [];
+  tokens.forEach((t, i) => {
+    if (t.kind === "word") wordPositions.push(i);
+  });
+
+  groups.forEach((group, gi) => {
+    const groupKey = `${sentenceKey}:g${gi}`;
+    const matched: number[] = [];
+    let cursor = 0;
+
+    for (const target of group.tokens) {
+      let foundAt = -1;
+      for (let i = cursor; i < wordPositions.length; i++) {
+        const tok = tokens[wordPositions[i]] as WordToken;
+        if (tok.text.toLowerCase() === target.toLowerCase()) {
+          foundAt = i;
+          break;
+        }
+      }
+      if (foundAt === -1) return; // unresolvable; skip group
+      matched.push(wordPositions[foundAt]);
+      cursor = foundAt + 1;
+    }
+
+    const surface = matched
+      .map((idx) => (tokens[idx] as WordToken).text)
+      .join(" ");
+
+    matched.forEach((idx) => {
+      const tok = tokens[idx] as WordToken;
+      tok.groupKey = groupKey;
+      tok.groupSurface = surface;
+      tok.groupLemma = group.lemma;
+    });
+  });
+
+  return tokens;
+}
+
+type ResolvedSentence = { tokens: Token[] };
+type ResolvedParagraph = ResolvedSentence[];
+
+function resolveParagraphs(paragraphs: Paragraph[]): ResolvedParagraph[] {
+  return paragraphs.map((para, pi) =>
+    para.map((sent, si) => ({
+      tokens: attachGroups(tokenize(sent.text), sent.groups, `${pi}:${si}`),
+    })),
+  );
+}
+
+/* ---------- Selection model ---------- */
 
 type DisplayLevel = 1 | 2 | 3 | 4 | 5;
 type Stage = 1 | 2 | 3;
@@ -252,21 +158,103 @@ function initialStageFor(level: DisplayLevel): Stage {
 }
 
 type Selection = {
-  lemma: Lemma;
-  word: string;
+  cacheKey: string;
+  surface: string;
+  lemma: string;
   paragraphIndex: number;
   sentenceIndex: number;
+  groupKey?: string;
+  wordIndex?: number;
   stage: Stage;
 };
 
-function sentenceText(paragraph: Paragraph, sentenceIndex: number): string {
-  return paragraph[sentenceIndex].map((seg) => seg.text).join("").trim();
+function sentenceText(tokens: Token[]): string {
+  return tokens.map((t) => t.text).join("").trim();
 }
+
+/* ---------- Live grouping demo ---------- */
+
+const LIVE_DEMO_TEXT =
+  "Hij had gewaarschuwd voor het gevaar. De brief werd gisteren geschreven. Ik moet die machine aanzetten.";
+
+function LiveGroupingDemo() {
+  const [data, setData] = useState<GroupResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/group", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ lang: "nl", text: LIVE_DEMO_TEXT }),
+    })
+      .then((r) => r.json())
+      .then((d: GroupResponse) => {
+        if (!cancelled) setData(d);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (error) return <div style={{ color: "crimson" }}>Group fetch failed: {error}</div>;
+  if (!data) return <div>Loading grouping…</div>;
+
+  return (
+    <section style={{ marginTop: 48, fontFamily: LITERATA, fontSize: 18, lineHeight: 1.7 }}>
+      <h2 style={{ fontFamily: MONO, fontSize: 12, opacity: 0.6, letterSpacing: 1 }}>
+        LIVE GROUPING DEMO (spaCy sidecar)
+      </h2>
+      <p>
+        {data.tokens.map((tok, i) => {
+          const inGroup = tok.groupId !== null;
+          const isHovered = inGroup && hoveredGroup === tok.groupId;
+          return (
+            <span
+              key={i}
+              data-group-id={tok.groupId ?? undefined}
+              onMouseEnter={inGroup ? () => setHoveredGroup(tok.groupId) : undefined}
+              onMouseLeave={inGroup ? () => setHoveredGroup(null) : undefined}
+              style={{
+                backgroundColor: isHovered ? "rgba(178, 75, 35, 0.18)" : "transparent",
+                borderRadius: 3,
+                padding: inGroup ? "0 1px" : 0,
+                transition: "background-color 80ms",
+                cursor: inGroup ? "pointer" : "default",
+              }}
+            >
+              {tok.text}
+            </span>
+          );
+        })}
+      </p>
+      <details style={{ marginTop: 16, fontFamily: MONO, fontSize: 12 }}>
+        <summary>Detected groups ({data.groups.length})</summary>
+        <ul>
+          {data.groups.map((g: GroupAnnotation) => (
+            <li key={g.id}>
+              <code>{g.type}</code> · {g.surface} → <code>{g.lemma}</code>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+}
+
+/* ---------- Page ---------- */
 
 export default function MockupPage() {
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [resultsByLemma, setResultsByLemma] = useState<Record<string, ResultsByModel>>({});
+  const [resultsByKey, setResultsByKey] = useState<Record<string, ResultsByModel>>({});
   const [displayLevel, setDisplayLevel] = useState<DisplayLevel>(1);
+  const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
+
+  const resolved = useMemo(() => resolveParagraphs(PARAGRAPHS), []);
 
   useEffect(() => {
     function onDocClick(e: MouseEvent) {
@@ -281,55 +269,65 @@ export default function MockupPage() {
 
   useEffect(() => {
     if (!selection) return;
-    const { lemma, word, paragraphIndex, sentenceIndex } = selection;
-    if (resultsByLemma[lemma]) return;
+    const { cacheKey, surface, paragraphIndex, sentenceIndex } = selection;
+    if (resultsByKey[cacheKey]) return;
 
-    const sentence = sentenceText(PARAGRAPHS[paragraphIndex], sentenceIndex);
+    const sentence = sentenceText(resolved[paragraphIndex][sentenceIndex].tokens);
 
-    setResultsByLemma((prev) => ({
+    setResultsByKey((prev) => ({
       ...prev,
-      [lemma]: Object.fromEntries(MODELS.map((m) => [m.id, { state: "loading" }])) as ResultsByModel,
+      [cacheKey]: Object.fromEntries(
+        MODELS.map((m) => [m.id, { state: "loading" }]),
+      ) as ResultsByModel,
     }));
 
     MODELS.forEach((m) => {
       fetch("/api/chain", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ word, sentence, sourceLang: "nl", model: m.id }),
+        body: JSON.stringify({ word: surface, sentence, sourceLang: "nl", model: m.id }),
       })
         .then(async (r) => {
           if (!r.ok) throw new Error(`HTTP ${r.status}: ${await r.text()}`);
           return (await r.json()) as ChainResponse;
         })
         .then((response) => {
-          setResultsByLemma((prev) => ({
+          setResultsByKey((prev) => ({
             ...prev,
-            [lemma]: { ...prev[lemma], [m.id]: { state: "ok", response } },
+            [cacheKey]: { ...prev[cacheKey], [m.id]: { state: "ok", response } },
           }));
         })
         .catch((err) => {
-          setResultsByLemma((prev) => ({
+          setResultsByKey((prev) => ({
             ...prev,
-            [lemma]: {
-              ...prev[lemma],
-              [m.id]: { state: "error", message: err instanceof Error ? err.message : String(err) },
+            [cacheKey]: {
+              ...prev[cacheKey],
+              [m.id]: {
+                state: "error",
+                message: err instanceof Error ? err.message : String(err),
+              },
             },
           }));
         });
     });
-  }, [selection, resultsByLemma]);
+  }, [selection, resultsByKey, resolved]);
 
-  function handleWordClick(
-    lemma: Lemma,
-    word: string,
-    paragraphIndex: number,
-    sentenceIndex: number
-  ) {
+  function handleWordClick(token: WordToken, paragraphIndex: number, sentenceIndex: number) {
+    const isGroup = !!token.groupKey;
+    const surface = isGroup ? token.groupSurface! : token.text;
+    const lemma = isGroup ? token.groupLemma! : token.text.toLowerCase();
+    const cacheKey = isGroup
+      ? `g:${lemma}:${surface.toLowerCase()}`
+      : `w:${surface.toLowerCase()}`;
+
     setSelection({
+      cacheKey,
+      surface,
       lemma,
-      word,
       paragraphIndex,
       sentenceIndex,
+      groupKey: token.groupKey,
+      wordIndex: isGroup ? undefined : token.wordIndex,
       stage: initialStageFor(displayLevel),
     });
   }
@@ -347,10 +345,12 @@ export default function MockupPage() {
         className="px-8 py-20 max-w-[64ch] mx-auto text-[18px] leading-[1.75]"
         style={{ fontFamily: LITERATA }}
       >
-        {PARAGRAPHS.map((para, pIdx) => {
+        {resolved.map((para, pIdx) => {
           const activeInPara =
             selection && selection.paragraphIndex === pIdx ? selection : null;
-          const activeResults = activeInPara ? resultsByLemma[activeInPara.lemma] : undefined;
+          const activeResults = activeInPara
+            ? resultsByKey[activeInPara.cacheKey]
+            : undefined;
           return (
             <ParagraphBlock
               key={pIdx}
@@ -358,6 +358,8 @@ export default function MockupPage() {
               paragraphIndex={pIdx}
               activeSelection={activeInPara}
               activeResults={activeResults}
+              hoveredGroup={hoveredGroup}
+              setHoveredGroup={setHoveredGroup}
               onWordClick={handleWordClick}
               onAdvance={advance}
               onClose={close}
@@ -365,6 +367,7 @@ export default function MockupPage() {
           );
         })}
 
+        <LiveGroupingDemo />
         <PageEndSummary />
       </article>
     </div>
@@ -432,20 +435,19 @@ function ParagraphBlock({
   paragraphIndex,
   activeSelection,
   activeResults,
+  hoveredGroup,
+  setHoveredGroup,
   onWordClick,
   onAdvance,
   onClose,
 }: {
-  paragraph: Paragraph;
+  paragraph: ResolvedParagraph;
   paragraphIndex: number;
   activeSelection: Selection | null;
   activeResults: ResultsByModel | undefined;
-  onWordClick: (
-    lemma: Lemma,
-    word: string,
-    paragraphIndex: number,
-    sentenceIndex: number
-  ) => void;
+  hoveredGroup: string | null;
+  setHoveredGroup: (k: string | null) => void;
+  onWordClick: (token: WordToken, paragraphIndex: number, sentenceIndex: number) => void;
   onAdvance: () => void;
   onClose: () => void;
 }) {
@@ -455,10 +457,13 @@ function ParagraphBlock({
         const inline = (
           <SentenceInline
             key={`s-${sIdx}`}
-            sentence={sent}
+            tokens={sent.tokens}
             paragraphIndex={paragraphIndex}
             sentenceIndex={sIdx}
+            leadingSpace={sIdx > 0}
             activeSelection={activeSelection}
+            hoveredGroup={hoveredGroup}
+            setHoveredGroup={setHoveredGroup}
             onWordClick={onWordClick}
           />
         );
@@ -494,74 +499,97 @@ function ParagraphBlock({
 }
 
 function SentenceInline({
-  sentence,
+  tokens,
   paragraphIndex,
   sentenceIndex,
+  leadingSpace,
   activeSelection,
+  hoveredGroup,
+  setHoveredGroup,
   onWordClick,
 }: {
-  sentence: Sentence;
+  tokens: Token[];
   paragraphIndex: number;
   sentenceIndex: number;
+  leadingSpace: boolean;
   activeSelection: Selection | null;
-  onWordClick: (
-    lemma: Lemma,
-    word: string,
-    paragraphIndex: number,
-    sentenceIndex: number
-  ) => void;
+  hoveredGroup: string | null;
+  setHoveredGroup: (k: string | null) => void;
+  onWordClick: (token: WordToken, paragraphIndex: number, sentenceIndex: number) => void;
 }) {
   return (
     <>
-      {sentence.map((seg, j) =>
-        seg.lemma ? (
-          <UnderlinedWord
+      {leadingSpace && " "}
+      {tokens.map((tok, j) => {
+        if (tok.kind === "other") {
+          return <span key={j}>{tok.text}</span>;
+        }
+        const isActiveSentence =
+          activeSelection?.paragraphIndex === paragraphIndex &&
+          activeSelection?.sentenceIndex === sentenceIndex;
+        const isActive =
+          isActiveSentence &&
+          ((tok.groupKey && activeSelection?.groupKey === tok.groupKey) ||
+            (!tok.groupKey && activeSelection?.wordIndex === tok.wordIndex));
+        const isGroupHovered = !!tok.groupKey && hoveredGroup === tok.groupKey;
+        return (
+          <ClickableWord
             key={j}
-            word={seg.text}
-            active={
-              activeSelection?.word === seg.text &&
-              activeSelection?.lemma === seg.lemma
-            }
-            onClick={() =>
-              onWordClick(seg.lemma!, seg.text, paragraphIndex, sentenceIndex)
-            }
+            text={tok.text}
+            active={!!isActive}
+            grouped={!!tok.groupKey}
+            groupHovered={isGroupHovered}
+            onMouseEnter={() => tok.groupKey && setHoveredGroup(tok.groupKey)}
+            onMouseLeave={() => tok.groupKey && setHoveredGroup(null)}
+            onClick={() => onWordClick(tok, paragraphIndex, sentenceIndex)}
           />
-        ) : (
-          <span key={j}>{seg.text}</span>
-        )
-      )}
+        );
+      })}
     </>
   );
 }
 
-function UnderlinedWord({
-  word,
+function ClickableWord({
+  text,
   active,
+  grouped,
+  groupHovered,
+  onMouseEnter,
+  onMouseLeave,
   onClick,
 }: {
-  word: string;
+  text: string;
   active: boolean;
+  grouped: boolean;
+  groupHovered: boolean;
+  onMouseEnter: () => void;
+  onMouseLeave: () => void;
   onClick: () => void;
 }) {
   return (
     <span
       data-word
       onClick={onClick}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
       className={[
-        "cursor-pointer",
-        "underline decoration-dotted decoration-1 underline-offset-[5px]",
-        "transition-[color,text-decoration-color] duration-200",
+        "cursor-pointer rounded-[2px]",
+        "transition-[color,background-color,text-decoration-color] duration-150",
         active
-          ? "text-primary decoration-primary"
-          : "decoration-base-content/25 hover:decoration-base-content/55",
+          ? "text-primary underline decoration-primary decoration-1 underline-offset-[5px]"
+          : grouped
+            ? groupHovered
+              ? "bg-primary/10 text-base-content underline decoration-primary/40 decoration-1 underline-offset-[5px]"
+              : "hover:bg-primary/10 hover:underline hover:decoration-primary/40 hover:decoration-1 hover:underline-offset-[5px]"
+            : "hover:underline hover:decoration-base-content/40 hover:decoration-1 hover:underline-offset-[5px]",
       ].join(" ")}
     >
-      {word}
+      {text}
     </span>
   );
 }
 
-/* ---------- Chain card slot: handles loading/error per model ---------- */
+/* ---------- Chain card slot ---------- */
 
 function ChainCardSlot({
   modelLabel,
@@ -614,7 +642,7 @@ function ChainCardSlot({
   );
 }
 
-/* ---------- Chain card: dictionary entry with 3-stage example morph ---------- */
+/* ---------- Chain card ---------- */
 
 function ChainCard({
   modelLabel,
@@ -639,15 +667,11 @@ function ChainCard({
   onAdvance: () => void;
   onClose: () => void;
 }) {
-  const { stage, word } = selection;
-  // For verbs, the lemma is the infinitive ("schreeuwen") rather than the
-  // inflected surface form ("schreeuwde"). Prefer the lemma in the header
-  // so the learner sees the dictionary entry, not the conjugation.
-  const headword = (content.lemma ?? "").trim() || word;
+  const { stage, surface } = selection;
+  const headword = (content.lemma ?? "").trim() || surface;
   const clozeEn = (content.clozeEn ?? "").trim();
   const l1 = content.l1;
   const filledCloze = clozeEn ? clozeEn.replace("___", l1) : "";
-  // Tolerate legacy `examples[]` shape from a stale API route (pre dev-server reload).
   const legacyExamples = (content as unknown as { examples?: string[] }).examples;
   const example = (content.example ?? legacyExamples?.[0] ?? "").trim();
 
@@ -656,7 +680,6 @@ function ChainCard({
       className="block bg-base-200 border border-base-300 rounded-lg overflow-hidden"
       style={{ fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
     >
-      {/* Model + usage badge */}
       <span
         className="flex items-baseline justify-between gap-4 px-6 pt-3 pb-1 text-[10px] uppercase tracking-[0.12em] text-accent"
         style={{ fontFamily: MONO }}
@@ -675,7 +698,6 @@ function ChainCard({
         </span>
       </span>
 
-      {/* Header */}
       <span className="flex items-baseline justify-between gap-4 px-6 pt-1 pb-3">
         <span className="flex items-baseline gap-3 min-w-0">
           <span
@@ -700,7 +722,6 @@ function ChainCard({
         </button>
       </span>
 
-      {/* Body: definition + morphing example slot */}
       <span className="block px-6 pb-5 text-[14px] text-secondary leading-[1.6]">
         <span className="block">{content.definition}</span>
 
@@ -730,7 +751,6 @@ function ChainCard({
         </span>
       </span>
 
-      {/* Footer: single advance button bottom-right; disappears at stage 3 */}
       {stage < 3 && (
         <span className="flex items-baseline justify-end gap-4 border-t border-base-300/70 px-6 py-3">
           <button
