@@ -4,6 +4,7 @@ import type { GroqUsage } from '@/types/translation'
 // Source: usage-actions.ts server-side pricing (keep in sync)
 const PRICING: Record<string, { input: number; output: number }> = {
   'llama-3.3-70b-versatile': { input: 0.59, output: 0.79 },
+  'openai/gpt-oss-120b': { input: 0.15, output: 0.60 },
 }
 
 const DEFAULT_PRICING = { input: 1.0, output: 1.0 }
