@@ -216,8 +216,8 @@ def future_aux_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]
                         Group(
                             id=_make_id(counter),
                             type="future",
-                            head=head.text,
-                            lemma=_verb_lemma(head),
+                            head=xc.text,  # xcomp is the content verb
+                            lemma=_verb_lemma(head),  # but lemma is the modal (willen)
                             surface=surface,
                             tense=_dutch_tense_label(head, "future"),
                             modal=_detect_modal(doc, idxs),
