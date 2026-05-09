@@ -798,7 +798,7 @@ function ChainCard({
       </span>
 
       {(stage > 1 || stage < 3) && (
-        <span className="flex items-baseline justify-end gap-2 px-6 py-3" style={{ borderTop: "1px solid rgba(214, 208, 200, 0.7)" }}>
+        <span className="flex items-baseline justify-end gap-4 px-6 py-3" style={{ borderTop: "1px solid rgba(214, 208, 200, 0.7)" }}>
           {stage > 1 && (
             <button
               onClick={() => onPrevStage(stage === 3 ? 1 : undefined)}
