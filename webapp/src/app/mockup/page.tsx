@@ -328,9 +328,14 @@ export default function MockupPage() {
     setSelection((s) =>
       s ? { ...s, stage: Math.min(s.stage + 1, 3) as Stage } : s,
     );
-  const prev = () =>
+  const prev = (targetStage?: 1 | 2) =>
     setSelection((s) =>
-      s ? { ...s, stage: Math.max(s.stage - 1, 1) as Stage } : s,
+      s ? { 
+        ...s, 
+        stage: targetStage !== undefined 
+          ? targetStage as Stage 
+          : (s.stage === 3 ? 1 : Math.max(s.stage - 1, 1)) as Stage
+      } : s,
     );
   const close = () => setSelection(null);
 
@@ -421,7 +426,7 @@ function ParagraphBlock({
   setHoveredGroup: (k: string | null) => void;
   onWordClick: (token: WordToken, paragraphIndex: number, sentenceIndex: number) => void;
   onAdvance: () => void;
-  onPrevStage: () => void;
+  onPrevStage: (target?: 1 | 2) => void;
   onClose: () => void;
 }) {
   // Build a map from sentence text → annotation
@@ -636,7 +641,7 @@ function ChainCardSlot({
   result: ModelResult | undefined;
   selection: Selection;
   onAdvance: () => void;
-  onPrevStage: () => void;
+  onPrevStage: (target?: 1 | 2) => void;
   onClose: () => void;
 }) {
   if (!result || result.state === "loading") {
@@ -692,7 +697,7 @@ function ChainCard({
   content: { lemma?: string; pos: string; definition: string; example: string; clozeEn?: string; l1: string; tense?: string; modal?: string; reflexive?: boolean };
   selection: Selection;
   onAdvance: () => void;
-  onPrevStage: () => void;
+  onPrevStage: (target?: 1 | 2) => void;
   onClose: () => void;
 }) {
   const { stage, surface, head, lemma, groupType } = selection;
@@ -793,10 +798,10 @@ function ChainCard({
       </span>
 
       {(stage > 1 || stage < 3) && (
-        <span className="flex items-baseline justify-between px-6 py-3" style={{ borderTop: "1px solid rgba(214, 208, 200, 0.7)" }}>
+        <span className="flex items-baseline justify-end gap-3 px-6 py-3" style={{ borderTop: "1px solid rgba(214, 208, 200, 0.7)" }}>
           {stage > 1 && (
             <button
-              onClick={onPrevStage}
+              onClick={() => onPrevStage(stage === 3 ? 1 : undefined)}
               className="text-[12px] cursor-pointer rounded px-2 py-1 -mx-2 -my-1"
               style={{ 
                 color: "var(--text-secondary, #6B6560)",
