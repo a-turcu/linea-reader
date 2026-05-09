@@ -9,7 +9,6 @@ const MONO = "var(--font-geist-mono), ui-monospace, monospace";
 
 const MODELS = [
   { id: "openai/gpt-oss-120b", label: "gpt-oss-120b" },
-  { id: "llama-3.3-70b-versatile", label: "llama-3.3-70b" },
 ] as const;
 
 type ModelId = (typeof MODELS)[number]["id"];
