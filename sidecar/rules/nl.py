@@ -270,8 +270,59 @@ def separable_verb_contiguous(doc: spacy.tokens.Doc) -> list[tuple[Group, list[i
     return out
 
 
+def future_passive_aux_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]]:
+    """Detect Dutch periphrastic future passive: 'zullen' + 'worden' + past participle.
+
+    e.g. 'zal worden opgebeld' — future aux + passive aux + participle.
+
+    spaCy parse: "zal" is aux to "opgebeld", "worden" is aux:pass to "opgebeld".
+    """
+    counter = count(1)
+    out: list[tuple[Group, list[int]]] = []
+    for tok in doc:
+        if tok.dep_ != "aux":
+            continue
+        if tok.lemma_ != "zullen":
+            continue
+        head = tok.head
+        # head must be a past participle (VERB, Part)
+        if head.pos_ != "VERB":
+            continue
+        if head.morph.get("VerbForm") != ["Part"]:
+            continue
+        # Find 'worden' as passive auxiliary to this participle
+        worden = None
+        for child in head.children:
+            if child.dep_ == "aux:pass" and child.lemma_ == "worden":
+                worden = child
+                break
+        if not worden:
+            continue
+        # Build the group: zullen + worden + participle
+        a, b, c = sorted((tok.i, worden.i, head.i))
+        surface = " ".join(t.text for t in doc[a : c + 1])
+        idxs = [a, b, c]
+        out.append(
+            (
+                Group(
+                    id=_make_id(counter),
+                    type="future",
+                    head=head.text,
+                    lemma=_verb_lemma(head),
+                    surface=surface,
+                    tense="passief_toekomst",
+                    modal=_detect_modal(doc, idxs),
+                    reflexive=_detect_reflexive(doc, idxs),
+                ),
+                idxs,
+            )
+        )
+    return out
+
+
 RULES_NL = [
     perfect_aux_participle,
+    future_passive_aux_infinitive,
     passive_aux_participle,
     future_aux_infinitive,
     separable_verb_contiguous,
