@@ -100,6 +100,7 @@ type WordToken = {
   wordIndex: number;
   groupKey?: string;
   groupSurface?: string;
+  groupHead?: string;
   groupLemma?: string;
   tokenPos?: string;
   tokenVerbForm?: string;
@@ -144,6 +145,7 @@ function buildTokens(
       if (g) {
         word.groupKey = `${sentenceKey}:${tok.groupId}`;
         word.groupSurface = g.surface;
+        word.groupHead = g.head;
         word.groupLemma = g.lemma;
       }
     }
@@ -172,6 +174,7 @@ function initialStageFor(level: DisplayLevel): Stage {
 type Selection = {
   cacheKey: string;
   surface: string;
+  head?: string;
   lemma: string;
   paragraphIndex: number;
   sentenceIndex: number;
@@ -332,6 +335,7 @@ export default function MockupPage() {
     setSelection({
       cacheKey,
       surface,
+      head: isGroup ? token.groupHead : undefined,
       lemma,
       paragraphIndex,
       sentenceIndex,
@@ -760,8 +764,8 @@ function ChainCard({
   onAdvance: () => void;
   onClose: () => void;
 }) {
-  const { stage, surface } = selection;
-  const headword = (content.lemma ?? "").trim() || surface;
+  const { stage, surface, head } = selection;
+  const headword = head || (content.lemma ?? "").trim() || surface;
   const clozeEn = (content.clozeEn ?? "").trim();
   const l1 = content.l1;
   const filledCloze = clozeEn ? clozeEn.replace("___", l1) : "";
