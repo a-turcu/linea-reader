@@ -261,9 +261,9 @@ export default function MockupPage() {
     const SKIP_POS = new Set(['NUM', 'PROPN']);
     if (tokenPos && SKIP_POS.has(tokenPos)) {
       const skippedResponse: ChainResponse = {
-        lemma: selection.lemma,
+        lemma: selection.surface,
         pos: tokenPos,
-        definition: tokenPos === 'PROPN' ? 'Proper noun — not translated' : 'Number — not translated',
+        definition: '',
         example: '',
         clozeEn: '',
         l1: '',
@@ -866,32 +866,34 @@ function ChainCard({
       </span>
 
       <span className="block px-6 pb-5 text-[14px] text-secondary leading-[1.6]">
-        <span className="block">{content.definition}</span>
+        {content.definition && <span className="block">{content.definition}</span>}
 
-        <span
-          key={stage}
-          className="block mt-3 italic text-base-content/85 leading-[1.55] animate-[fadeIn_180ms_ease-out]"
-          style={{ fontFamily: LITERATA }}
-        >
-          {stage === 1 && <>&ldquo;{example}&rdquo;</>}
-          {stage === 2 && clozeEn && <>&ldquo;{clozeEn}&rdquo;</>}
-          {stage === 2 && !clozeEn && <>&ldquo;{example}&rdquo;</>}
-          {stage === 3 && filledCloze && (
-            <>
-              &ldquo;{filledCloze.split(l1)[0]}
-              <strong className="not-italic font-medium text-primary">{l1}</strong>
-              {filledCloze.split(l1).slice(1).join(l1)}&rdquo;
-            </>
-          )}
-          {stage === 3 && !filledCloze && (
-            <>
-              <span className="text-[10px] uppercase tracking-[0.12em] text-accent mr-2 not-italic">
-                English
-              </span>
-              <span className="not-italic text-base-content">{l1}</span>
-            </>
-          )}
-        </span>
+        {(example || clozeEn) && (
+          <span
+            key={stage}
+            className="block mt-3 italic text-base-content/85 leading-[1.55] animate-[fadeIn_180ms_ease-out]"
+            style={{ fontFamily: LITERATA }}
+          >
+            {stage === 1 && <>&ldquo;{example}&rdquo;</>}
+            {stage === 2 && clozeEn && <>&ldquo;{clozeEn}&rdquo;</>}
+            {stage === 2 && !clozeEn && <>&ldquo;{example}&rdquo;</>}
+            {stage === 3 && filledCloze && (
+              <>
+                &ldquo;{filledCloze.split(l1)[0]}
+                <strong className="not-italic font-medium text-primary">{l1}</strong>
+                {filledCloze.split(l1).slice(1).join(l1)}&rdquo;
+              </>
+            )}
+            {stage === 3 && !filledCloze && (
+              <>
+                <span className="text-[10px] uppercase tracking-[0.12em] text-accent mr-2 not-italic">
+                  English
+                </span>
+                <span className="not-italic text-base-content">{l1}</span>
+              </>
+            )}
+          </span>
+        )}
       </span>
 
       {stage < 3 && (
