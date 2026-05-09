@@ -264,7 +264,7 @@ async function callLLM(
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ model, temperature: 0.3, reasoning_effort: 'low', messages }),
+        body: JSON.stringify({ model, temperature: 0.1, reasoning_effort: 'low', messages }),
       });
 
       if (res.status === 429 || res.status >= 500) {
