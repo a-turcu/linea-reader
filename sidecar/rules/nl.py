@@ -187,10 +187,7 @@ def future_aux_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]
     """Detect Dutch periphrastic future/conditional: AUX (zullen) governing
     an infinitive VERB. Covers `zal komen`, `zou bepalen`, etc.
 
-    Other modals (willen, kunnen, moeten, mogen, gaan) carry actual content
-    (volition, ability, obligation, going-to) and are excluded by §4 of the
-    locked design — spaCy parses those as ROOT + xcomp, not aux, so they
-    don't match this rule.
+    Optionally includes xcomp complement (e.g., 'zou willen weten').
     """
     counter = count(1)
     out: list[tuple[Group, list[int]]] = []
@@ -206,24 +203,49 @@ def future_aux_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]
             continue
         if tok.sent.start != head.sent.start:
             continue
-        a, b = sorted((tok.i, head.i))
-        surface = f"{doc[a].text} {doc[b].text}"
-        idxs = [a, b]
-        out.append(
-            (
-                Group(
-                    id=_make_id(counter),
-                    type="future",
-                    head=head.text,
-                    lemma=_verb_lemma(head),
-                    surface=surface,
-                    tense=_dutch_tense_label(head, "future"),
-                    modal=_detect_modal(doc, idxs),
-                    reflexive=_detect_reflexive(doc, idxs),
-                ),
-                idxs,
+        # Find xcomp child (e.g., 'weten' in 'zou willen weten')
+        xcomp_children = [c for c in head.children if c.dep_ == "xcomp" and c.pos_ == "VERB"]
+        if xcomp_children:
+            # Include xcomp: 'zou willen weten'
+            for xc in xcomp_children:
+                a, b, c = sorted((tok.i, head.i, xc.i))
+                surface = " ".join(t.text for t in doc[a : c + 1])
+                idxs = [a, b, c]
+                out.append(
+                    (
+                        Group(
+                            id=_make_id(counter),
+                            type="future",
+                            head=head.text,
+                            lemma=_verb_lemma(head),
+                            surface=surface,
+                            tense=_dutch_tense_label(head, "future"),
+                            modal=_detect_modal(doc, idxs),
+                            reflexive=_detect_reflexive(doc, idxs),
+                        ),
+                        idxs,
+                    )
+                )
+        else:
+            # No xcomp: 'zal komen'
+            a, b = sorted((tok.i, head.i))
+            surface = f"{doc[a].text} {doc[b].text}"
+            idxs = [a, b]
+            out.append(
+                (
+                    Group(
+                        id=_make_id(counter),
+                        type="future",
+                        head=head.text,
+                        lemma=_verb_lemma(head),
+                        surface=surface,
+                        tense=_dutch_tense_label(head, "future"),
+                        modal=_detect_modal(doc, idxs),
+                        reflexive=_detect_reflexive(doc, idxs),
+                    ),
+                    idxs,
+                )
             )
-        )
     return out
 
 
