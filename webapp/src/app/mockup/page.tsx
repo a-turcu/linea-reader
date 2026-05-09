@@ -1,8 +1,13 @@
-"use client";
+'use client';
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, useCallback } from "react";
 import type { ChainResponse } from "@/types/chain";
 import type { GroupResponse, GroupAnnotation } from "@/types/group";
+import MockupReaderHeader from "./components/MockupReaderHeader";
+import MockupSidebarMenu from "./components/MockupSidebarMenu";
+import MockupPageNavigation from "./components/MockupPageNavigation";
+import { useAutoHide } from "./hooks/useAutoHide";
+import { useFullscreen } from "./hooks/useFullscreen";
 
 const LITERATA = "var(--font-literata), Georgia, serif";
 const MONO = "var(--font-geist-mono), ui-monospace, monospace";
@@ -20,15 +25,11 @@ type ModelResult =
 
 type ResultsByModel = Partial<Record<ModelId, ModelResult>>;
 
-/* ---------- Types ---------- */
-
 type ParagraphItem =
   | { kind: "header"; label: string }
   | { kind: "sentence"; text: string; annotation?: string };
 
 type ParagraphData = Array<ParagraphItem>;
-
-/* ---------- Source text ---------- */
 
 const PARAGRAPHS: ParagraphData[] = [
   [
@@ -47,9 +48,13 @@ const PARAGRAPHS: ParagraphData[] = [
     { kind: "sentence", text: "Soms zijn het de onverwachte, onverklaarde dingen die de grootste impact maken, zonder dat er een directe oplossing of antwoord komt." },
     { kind: "sentence", text: "Anita nam die gedachte mee, wetende dat zoiets eenvoudigs haar langer zou bijblijven dan welk cadeau dan ook." },
   ],
+  [
+    { kind: "header", label: "chapter two" },
+    { kind: "sentence", text: "De volgende ochtend werd Anita wakker met een gevoel van verwachting." },
+    { kind: "sentence", text: "Ze had die avond online gezocht naar warenhuizen met geheime briefjes, maar niets gevonden." },
+    { kind: "sentence", text: "Het leek alsof de ervaring van gisteren een droom was geweest, maar de kruidenpot stond nog steeds op haar aanrecht." },
+  ],
 ];
-
-/* ---------- Tokenization (sidecar-driven) ---------- */
 
 type WordToken = {
   kind: "word";
@@ -89,9 +94,9 @@ function buildTokens(
       continue;
     }
 
-    const word: WordToken = { 
-      kind: "word", 
-      text: tok.text, 
+    const word: WordToken = {
+      kind: "word",
+      text: tok.text,
       wordIndex: wi++,
       tokenPos: tok.pos,
       tokenVerbForm: tok.verb_form,
@@ -117,8 +122,6 @@ function buildTokens(
 type ResolvedSentence = { tokens: Token[]; annotation?: string; originalIndex: number };
 type ResolvedParagraph = ResolvedSentence[];
 
-/* ---------- Selection model ---------- */
-
 type Stage = 1 | 2 | 3;
 
 type Selection = {
@@ -138,17 +141,76 @@ type Selection = {
   tokenPos?: string;
 };
 
-/* ---------- Page ---------- */
+const MOCK_BOOK = {
+  id: "mock",
+  title: "Het Warenhuis van de Geheimen",
+  author: "Voorbeeldauteur",
+  sourceLanguage: "nl",
+  targetLanguage: "en",
+  progress: 0,
+  paragraphCount: PARAGRAPHS.flat().length,
+};
+
+const MOCK_TOC = [
+  { id: 0, label: "Chapter One", subitems: [] },
+  { id: 1, label: "Chapter Two", subitems: [] },
+  { id: 2, label: "Chapter Three", subitems: [] },
+];
+
+const TOTAL_PAGES = 3;
 
 export default function MockupPage() {
+  const [currentPage, setCurrentPage] = useState(0);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [resultsByKey, setResultsByKey] = useState<Record<string, ResultsByModel>>({});
   const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
-
   const [groupingsByKey, setGroupingsByKey] = useState<Record<string, GroupResponse>>({});
 
+  const { topVisible, bottomVisible, topBarProps, bottomBarProps } = useAutoHide();
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
+
+  const handlePageChange = useCallback((newPage: number) => {
+    if (newPage < 0 || newPage >= TOTAL_PAGES) return;
+    setCurrentPage(newPage);
+    setSelection(null);
+  }, []);
+
   useEffect(() => {
-    let cancelled = false;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      const isInputFocused = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
+
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        if (isInputFocused) return;
+        e.preventDefault();
+        handlePageChange(currentPage + 1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        if (isInputFocused) return;
+        e.preventDefault();
+        handlePageChange(currentPage - 1);
+      } else if (e.key === 'Home') {
+        if (isInputFocused) return;
+        e.preventDefault();
+        handlePageChange(0);
+      } else if (e.key === 'End') {
+        if (isInputFocused) return;
+        e.preventDefault();
+        handlePageChange(TOTAL_PAGES - 1);
+      }
+
+      if (isInputFocused) return;
+
+      if (e.key === 'm' || e.key === 'M') {
+        setIsSidebarOpen(prev => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [currentPage, handlePageChange]);
+
+  useEffect(() => {
     PARAGRAPHS.forEach((para, pi) => {
       para.forEach((item, si) => {
         if (item.kind !== "sentence") return;
@@ -160,17 +222,13 @@ export default function MockupPage() {
         })
           .then((r) => r.json() as Promise<GroupResponse>)
           .then((data) => {
-            if (cancelled) return;
             setGroupingsByKey((prev) => ({ ...prev, [key]: data }));
           })
           .catch((err) => {
-            if (!cancelled) console.warn(`group fetch failed for ${key}:`, err);
+            console.warn(`group fetch failed for ${key}:`, err);
           });
       });
     });
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   const resolved = useMemo<(ResolvedParagraph | null)[]>(() => {
@@ -181,7 +239,7 @@ export default function MockupPage() {
         if (item.kind !== "sentence") continue;
         const key = `${pi}:${si}`;
         const grouping = groupingsByKey[key];
-        if (!grouping) return null; // paragraph not ready yet
+        if (!grouping) return null;
         sentences.push({ tokens: buildTokens(item.text, grouping, key), annotation: item.annotation, originalIndex: si });
       }
       return sentences;
@@ -201,7 +259,7 @@ export default function MockupPage() {
 
   useEffect(() => {
     if (!selection) return;
-    const { cacheKey, surface, paragraphIndex, sentenceIndex, tokenPos } = selection;
+    const { cacheKey, tokenPos } = selection;
     if (resultsByKey[cacheKey]) return;
 
     const SKIP_POS = new Set(['NUM', 'PROPN']);
@@ -228,8 +286,8 @@ export default function MockupPage() {
       return;
     }
 
-    const para = PARAGRAPHS[paragraphIndex] as ParagraphItem[];
-    const sent = para[sentenceIndex] as { kind: "sentence"; text: string };
+    const para = PARAGRAPHS[selection.paragraphIndex] as ParagraphItem[];
+    const sent = para[selection.sentenceIndex] as { kind: "sentence"; text: string };
     const sentence = sent.kind === "sentence" ? sent.text : "";
 
     setResultsByKey((prev) => ({
@@ -243,7 +301,7 @@ export default function MockupPage() {
       fetch("/api/chain", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ word: selection.lemma, sentence, sourceLang: "nl", construction: surface, model: m.id }),
+        body: JSON.stringify({ word: selection.lemma, sentence, sourceLang: "nl", construction: selection.surface, model: m.id }),
       })
         .then(async (r) => {
           if (!r.ok) throw new Error(`HTTP ${r.status}: ${await r.text()}`);
@@ -268,7 +326,7 @@ export default function MockupPage() {
           }));
         });
     });
-  }, [selection, resultsByKey, resolved]);
+  }, [selection, resultsByKey]);
 
   function handleWordClick(token: WordToken, paragraphIndex: number, sentenceIndex: number) {
     const isGroup = !!token.groupKey;
@@ -286,7 +344,7 @@ export default function MockupPage() {
       const key = `${paragraphIndex}:${sentenceIndex}`;
       const grouping = groupingsByKey[key];
       const parts = token.groupKey.split(':');
-      const gId = parts[parts.length - 1]; // Last part is group id (e.g., "g1")
+      const gId = parts[parts.length - 1];
       const groupsForSentence = grouping?.groups ?? [];
       const ann = groupsForSentence.find((g) => g.id === gId);
       if (ann) {
@@ -296,7 +354,6 @@ export default function MockupPage() {
         groupType = ann.type;
       }
     } else if (token.tokenPos?.startsWith('V')) {
-      // Single verb - get tense from token morphology
       if (token.tokenVerbForm === 'Part') {
         tense = 'voltooid deelwoord';
       } else if (token.tokenTense === 'Pres') {
@@ -330,76 +387,101 @@ export default function MockupPage() {
     );
   const prev = (targetStage?: 1 | 2) =>
     setSelection((s) =>
-      s ? { 
-        ...s, 
-        stage: targetStage !== undefined 
-          ? targetStage as Stage 
+      s ? {
+        ...s,
+        stage: targetStage !== undefined
+          ? targetStage as Stage
           : (s.stage === 3 ? 1 : Math.max(s.stage - 1, 1)) as Stage
       } : s,
     );
   const close = () => setSelection(null);
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: "var(--bg, #F5F1EB)", color: "var(--text-primary, #1C1917)" }}>
-      <style dangerouslySetInnerHTML={{__html: `
-        span[data-word]:hover { background-color: var(--accent-highlight, #C4611F20); }
-      `}} />
-      <article
-        className="px-8 py-20 max-w-[64ch] mx-auto text-[18px] leading-[1.75]"
-        style={{ fontFamily: LITERATA }}
-      >
-        {resolved.map((para, pIdx) => {
-          if (!para) {
-            return (
-              <Fragment key={pIdx}>
-                {PARAGRAPHS[pIdx].map((item: ParagraphItem, i) => {
-                  if (item.kind === "header") {
-                    return <p key={i} className="mb-7 text-[13px] uppercase tracking-[0.1em]" style={{ color: "var(--accent, #C4611F)" }}>{item.label}</p>;
-                  }
-                  return <p key={i} className="mb-7 opacity-50" style={{ color: "var(--text-secondary, #6B6560)" }}>{item.text}</p>;
-                })}
-              </Fragment>
-            );
-          }
-          const activeInPara =
-            selection && selection.paragraphIndex === pIdx ? selection : null;
-          const activeResults = activeInPara
-            ? resultsByKey[activeInPara.cacheKey]
-            : undefined;
-          return (
-            <ParagraphBlock
-              key={pIdx}
-              paragraph={para}
-              paragraphItems={PARAGRAPHS[pIdx]}
-              paragraphIndex={pIdx}
-              activeSelection={activeInPara}
-              activeResults={activeResults}
-              hoveredGroup={hoveredGroup}
-              setHoveredGroup={setHoveredGroup}
-              onWordClick={handleWordClick}
-              onAdvance={advance}
-              onPrevStage={prev}
-              onClose={close}
-            />
-          );
-        })}
+    <div className="h-screen relative bg-base-100">
+      <MockupSidebarMenu
+        book={MOCK_BOOK}
+        toc={MOCK_TOC}
+        currentPage={currentPage}
+        isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)}
+        onNavigate={handlePageChange}
+      />
 
-        <PageEndSummary />
-      </article>
-    </div>
-  );
-}
+      <MockupReaderHeader
+        title={MOCK_BOOK.title}
+        visible={topVisible}
+        barProps={topBarProps}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={toggleFullscreen}
+        onToggleSidebar={() => setIsSidebarOpen(prev => !prev)}
+      />
 
-function PageEndSummary() {
-  return (
-    <div
-      className="mt-16 pt-5 flex items-baseline gap-4 text-[13px]"
-      style={{ borderTop: "1px solid var(--border, #D6D0C8)", color: "var(--text-secondary, #6B6560)", fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
-    >
-      <span className="uppercase tracking-[0.12em] text-[10px]" style={{ color: "var(--accent, #C4611F)" }}>
-        end of page
-      </span>
-      <span>3 new · 2 learning</span>
+      <main className="absolute inset-0 pl-8 pr-0 pt-14 pb-14 overflow-y-auto overflow-x-hidden">
+        <div className="max-w-6xl mx-auto pr-8">
+          <div
+            className="px-8 py-20 max-w-[64ch] mx-auto text-[18px] leading-[1.75]"
+            style={{ fontFamily: LITERATA }}
+          >
+            <style dangerouslySetInnerHTML={{__html: `
+              span[data-word]:hover { background-color: var(--accent-highlight, #C4611F20); }
+            `}} />
+            {resolved.map((para, pIdx) => {
+              if (!para) {
+                return (
+                  <Fragment key={pIdx}>
+                    {PARAGRAPHS[pIdx].map((item: ParagraphItem, i) => {
+                      if (item.kind === "header") {
+                        return <p key={i} className="mb-7 text-[13px] uppercase tracking-[0.1em]" style={{ color: "var(--accent, #C4611F)" }}>{item.label}</p>;
+                      }
+                      return <p key={i} className="mb-7 opacity-50" style={{ color: "var(--text-secondary, #6B6560)" }}>{item.text}</p>;
+                    })}
+                  </Fragment>
+                );
+              }
+              const activeInPara =
+                selection && selection.paragraphIndex === pIdx ? selection : null;
+              const activeResults = activeInPara
+                ? resultsByKey[activeInPara.cacheKey]
+                : undefined;
+              return (
+                <ParagraphBlock
+                  key={pIdx}
+                  paragraph={para}
+                  paragraphItems={PARAGRAPHS[pIdx]}
+                  paragraphIndex={pIdx}
+                  activeSelection={activeInPara}
+                  activeResults={activeResults}
+                  hoveredGroup={hoveredGroup}
+                  setHoveredGroup={setHoveredGroup}
+                  onWordClick={handleWordClick}
+                  onAdvance={advance}
+                  onPrevStage={prev}
+                  onClose={close}
+                />
+              );
+            })}
+
+            <div
+              className="mt-16 pt-5 flex items-baseline gap-4 text-[13px]"
+              style={{ borderTop: "1px solid var(--border, #D6D0C8)", color: "var(--text-secondary, #6B6560)", fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
+            >
+              <span className="uppercase tracking-[0.12em] text-[10px]" style={{ color: "var(--accent, #C4611F)" }}>
+                end of page
+              </span>
+              <span>3 new · 2 learning</span>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <MockupPageNavigation
+        currentPage={currentPage}
+        pageCount={TOTAL_PAGES}
+        onPageChange={handlePageChange}
+        disabled={false}
+        visible={bottomVisible}
+        barProps={bottomBarProps}
+      />
     </div>
   );
 }
@@ -429,7 +511,6 @@ function ParagraphBlock({
   onPrevStage: (target?: 1 | 2) => void;
   onClose: () => void;
 }) {
-  // Build a map from sentence text → annotation
   const annotationFor = new Map<string, string>();
   for (const item of paragraphItems) {
     if (item.kind === "sentence" && item.annotation) {
@@ -437,11 +518,9 @@ function ParagraphBlock({
     }
   }
 
-  // Track which sentence indices have headers
-  let headerSentences = new Set<number>();
+  const headerSentences = new Set<number>();
   for (let i = 0; i < paragraphItems.length; i++) {
     if (paragraphItems[i].kind === "header") {
-      // Next sentence gets the header
       for (let j = i + 1; j < paragraphItems.length; j++) {
         if (paragraphItems[j].kind === "sentence") {
           headerSentences.add(j);
@@ -451,9 +530,7 @@ function ParagraphBlock({
     }
   }
 
-  // Find header label for a given sentence index
   const headerFor = (si: number): string | null => {
-    // Walk backward to find nearest header
     for (let i = si; i >= 0; i--) {
       const item = paragraphItems[i];
       if (item?.kind === "header") {
@@ -463,7 +540,6 @@ function ParagraphBlock({
     return null;
   };
 
-  let sentenceCounter = 0;
   return (
     <span className="block mb-7">
       {paragraph.map((sent, sIdx) => {
@@ -619,7 +695,7 @@ function ClickableWord({
       onClick={onClick}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className="cursor-pointer rounded-sm transition-colors duration-150 word-hover"
+      className="cursor-pointer rounded-sm transition-colors duration-150"
       style={{
         backgroundColor: isHighlighted ? highlightColor : undefined,
       }}
@@ -628,8 +704,6 @@ function ClickableWord({
     </span>
   );
 }
-
-/* ---------- Chain card slot ---------- */
 
 function ChainCardSlot({
   result,
@@ -648,7 +722,7 @@ function ChainCardSlot({
     return (
       <span
         className="block rounded-lg px-6 py-5 text-[13px] italic"
-        style={{ 
+        style={{
           fontFamily: "var(--font-geist-sans), system-ui, sans-serif",
           backgroundColor: "var(--surface, #EDE8E0)",
           border: "1px solid var(--border, #D6D0C8)",
@@ -663,7 +737,7 @@ function ChainCardSlot({
     return (
       <span
         className="block rounded-lg px-6 py-5 text-[13px]"
-        style={{ 
+        style={{
           fontFamily: "var(--font-geist-sans), system-ui, sans-serif",
           backgroundColor: "var(--surface, #EDE8E0)",
           border: "1px solid var(--border, #D6D0C8)",
@@ -685,8 +759,6 @@ function ChainCardSlot({
   );
 }
 
-/* ---------- Chain card ---------- */
-
 function ChainCard({
   content,
   selection,
@@ -701,8 +773,6 @@ function ChainCard({
   onClose: () => void;
 }) {
   const { stage, surface, head, lemma, groupType } = selection;
-  // For xcomp (future with content verb like "zou willen weten"), show head (the content verb).
-  // For others (reflexive, separable, etc.), show lemma (dictionary form).
   const isXcomp = groupType === 'future' && head && head !== lemma;
   const headword = isXcomp ? head : ((content.lemma ?? "").trim() || lemma || surface);
   const clozeEn = (content.clozeEn ?? "").trim();
@@ -714,7 +784,7 @@ function ChainCard({
   return (
     <span
       className="block rounded-lg overflow-hidden"
-      style={{ 
+      style={{
         fontFamily: "var(--font-geist-sans), system-ui, sans-serif",
         backgroundColor: "var(--surface, #EDE8E0)",
         border: "1px solid var(--border, #D6D0C8)",
@@ -803,7 +873,7 @@ function ChainCard({
             <button
               onClick={() => onPrevStage(stage === 3 ? 1 : undefined)}
               className="text-[12px] cursor-pointer rounded px-2 py-1 -mx-2 -my-1"
-              style={{ 
+              style={{
                 color: "var(--text-secondary, #6B6560)",
                 backgroundColor: "rgba(107, 101, 96, 0.08)",
                 transition: "background-color 150ms ease",
@@ -818,7 +888,7 @@ function ChainCard({
             <button
               onClick={onAdvance}
               className="text-[12px] cursor-pointer rounded px-2 py-1 -mx-2 -my-1"
-              style={{ 
+              style={{
                 color: "var(--accent, #C4611F)",
                 backgroundColor: "rgba(196, 97, 31, 0.08)",
                 transition: "background-color 150ms ease",
