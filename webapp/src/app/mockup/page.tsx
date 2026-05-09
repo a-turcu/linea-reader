@@ -328,6 +328,10 @@ export default function MockupPage() {
     setSelection((s) =>
       s ? { ...s, stage: Math.min(s.stage + 1, 3) as Stage } : s,
     );
+  const prev = () =>
+    setSelection((s) =>
+      s ? { ...s, stage: Math.max(s.stage - 1, 1) as Stage } : s,
+    );
   const close = () => setSelection(null);
 
   return (
@@ -369,6 +373,7 @@ export default function MockupPage() {
               setHoveredGroup={setHoveredGroup}
               onWordClick={handleWordClick}
               onAdvance={advance}
+              onPrevStage={prev}
               onClose={close}
             />
           );
@@ -383,8 +388,8 @@ export default function MockupPage() {
 function PageEndSummary() {
   return (
     <div
-      className="mt-16 pt-5 flex items-baseline gap-4 text-[13px]" style={{ borderTop: "1px solid var(--border, #D6D0C8)", color: "var(--text-secondary, #6B6560)" }}
-      style={{ fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
+      className="mt-16 pt-5 flex items-baseline gap-4 text-[13px]"
+      style={{ borderTop: "1px solid var(--border, #D6D0C8)", color: "var(--text-secondary, #6B6560)", fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
     >
       <span className="uppercase tracking-[0.12em] text-[10px]" style={{ color: "var(--accent, #C4611F)" }}>
         end of page
@@ -404,6 +409,7 @@ function ParagraphBlock({
   setHoveredGroup,
   onWordClick,
   onAdvance,
+  onPrevStage,
   onClose,
 }: {
   paragraph: ResolvedParagraph;
@@ -415,6 +421,7 @@ function ParagraphBlock({
   setHoveredGroup: (k: string | null) => void;
   onWordClick: (token: WordToken, paragraphIndex: number, sentenceIndex: number) => void;
   onAdvance: () => void;
+  onPrevStage: () => void;
   onClose: () => void;
 }) {
   // Build a map from sentence text → annotation
@@ -500,6 +507,7 @@ function ParagraphBlock({
                       result={result}
                       selection={activeSelection}
                       onAdvance={onAdvance}
+                      onPrevStage={onPrevStage}
                       onClose={onClose}
                     />
                   );
@@ -622,11 +630,13 @@ function ChainCardSlot({
   result,
   selection,
   onAdvance,
+  onPrevStage,
   onClose,
 }: {
   result: ModelResult | undefined;
   selection: Selection;
   onAdvance: () => void;
+  onPrevStage: () => void;
   onClose: () => void;
 }) {
   if (!result || result.state === "loading") {
@@ -664,6 +674,7 @@ function ChainCardSlot({
       content={result.response}
       selection={selection}
       onAdvance={onAdvance}
+      onPrevStage={onPrevStage}
       onClose={onClose}
     />
   );
@@ -672,15 +683,16 @@ function ChainCardSlot({
 /* ---------- Chain card ---------- */
 
 function ChainCard({
-  modelLabel,
   content,
   selection,
   onAdvance,
+  onPrevStage,
   onClose,
 }: {
   content: { lemma?: string; pos: string; definition: string; example: string; clozeEn?: string; l1: string; tense?: string; modal?: string; reflexive?: boolean };
   selection: Selection;
   onAdvance: () => void;
+  onPrevStage: () => void;
   onClose: () => void;
 }) {
   const { stage, surface, head, lemma, groupType } = selection;
@@ -780,8 +792,25 @@ function ChainCard({
         )}
       </span>
 
+      {stage > 1 && (
+        <span className="flex items-baseline justify-start px-6 py-3" style={{ borderTop: "1px solid rgba(214, 208, 200, 0.7)" }}>
+          <button
+            onClick={onPrevStage}
+            className="text-[12px] cursor-pointer rounded px-2 py-1 -mx-2 -my-1"
+            style={{ 
+              color: "var(--text-secondary, #6B6560)",
+              backgroundColor: "rgba(107, 101, 96, 0.08)",
+              transition: "background-color 150ms ease",
+            }}
+            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "rgba(107, 101, 96, 0.15)"}
+            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "rgba(107, 101, 96, 0.08)"}
+          >
+            ← Nederlands
+          </button>
+        </span>
+      )}
       {stage < 3 && (
-        <span className="flex items-baseline justify-end gap-4 px-6 py-3" style={{ borderTop: "1px solid rgba(214, 208, 200, 0.7)" }}>
+        <span className="flex items-baseline justify-end px-6 py-3" style={{ borderTop: stage > 1 ? "none" : "1px solid rgba(214, 208, 200, 0.7)" }}>
           <button
             onClick={onAdvance}
             className="text-[12px] cursor-pointer rounded px-2 py-1 -mx-2 -my-1"
