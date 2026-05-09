@@ -6,6 +6,7 @@ import type { GroupResponse, GroupAnnotation } from "@/types/group";
 import MockupReaderHeader from "./components/MockupReaderHeader";
 import MockupSidebarMenu from "./components/MockupSidebarMenu";
 import MockupPageNavigation from "./components/MockupPageNavigation";
+import MockupWordSummaryPanel, { type MockVocabEntry } from "./components/MockupWordSummaryPanel";
 import { useAutoHide } from "./hooks/useAutoHide";
 import { useFullscreen } from "./hooks/useFullscreen";
 
@@ -162,6 +163,8 @@ const TOTAL_PAGES = 3;
 export default function MockupPage() {
   const [currentPage, setCurrentPage] = useState(0);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isWordSummaryOpen, setIsWordSummaryOpen] = useState(false);
+  const [trackedWords, setTrackedWords] = useState<MockVocabEntry[]>([]);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [resultsByKey, setResultsByKey] = useState<Record<string, ResultsByModel>>({});
   const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
@@ -379,6 +382,12 @@ export default function MockupPage() {
       groupType,
       tokenPos: token.tokenPos,
     });
+
+    setTrackedWords(prev => {
+      const key = `${lemma}_nl`;
+      if (prev.some(w => `${w.surfaceForm.toLowerCase()}_nl` === key)) return prev;
+      return [...prev, { surfaceForm: surface, type: 'word' as const, lastSeen: Date.now() }];
+    });
   }
 
   const advance = () =>
@@ -460,16 +469,6 @@ export default function MockupPage() {
                 />
               );
             })}
-
-            <div
-              className="mt-16 pt-5 flex items-baseline gap-4 text-[13px]"
-              style={{ borderTop: "1px solid var(--border, #D6D0C8)", color: "var(--text-secondary, #6B6560)", fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
-            >
-              <span className="uppercase tracking-[0.12em] text-[10px]" style={{ color: "var(--accent, #C4611F)" }}>
-                end of page
-              </span>
-              <span>3 new · 2 learning</span>
-            </div>
           </div>
         </div>
       </main>
@@ -481,6 +480,14 @@ export default function MockupPage() {
         disabled={false}
         visible={bottomVisible}
         barProps={bottomBarProps}
+        newWordsCount={trackedWords.length}
+        onNewWordsClick={() => setIsWordSummaryOpen(true)}
+      />
+
+      <MockupWordSummaryPanel
+        entries={trackedWords}
+        isOpen={isWordSummaryOpen}
+        onClose={() => setIsWordSummaryOpen(false)}
       />
     </div>
   );
