@@ -187,7 +187,8 @@ def future_aux_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]
     """Detect Dutch periphrastic future/conditional: AUX (zullen) governing
     an infinitive VERB. Covers `zal komen`, `zou bepalen`, etc.
 
-    Optionally includes xcomp complement (e.g., 'zou willen weten').
+    Optionally includes xcomp complement (e.g., 'zou willen weten') and/or
+    additional auxiliaries (e.g., 'zouden kunnen doen').
     """
     counter = count(1)
     out: list[tuple[Group, list[int]]] = []
@@ -203,21 +204,29 @@ def future_aux_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]
             continue
         if tok.sent.start != head.sent.start:
             continue
+
+        # Collect all auxiliaries that govern this verb (siblings with dep=aux)
+        auxiliaries = [tok]
+        for sibling in head.children:
+            if sibling.dep_ == "aux" and sibling != tok and sibling.pos_ in {"AUX", "VERB"}:
+                auxiliaries.append(sibling)
+
         # Find xcomp child (e.g., 'weten' in 'zou willen weten')
         xcomp_children = [c for c in head.children if c.dep_ == "xcomp" and c.pos_ == "VERB"]
         if xcomp_children:
-            # Include xcomp: 'zou willen weten'
+            # Include xcomp + any other auxiliaries
             for xc in xcomp_children:
-                a, b, c = sorted((tok.i, head.i, xc.i))
-                surface = " ".join(t.text for t in doc[a : c + 1])
-                idxs = [a, b, c]
+                all_tokens = [tok, head, xc] + [a for a in auxiliaries if a != tok]
+                all_idxs = sorted([t.i for t in all_tokens])
+                surface = " ".join(doc[i].text for i in all_idxs)
+                idxs = all_idxs
                 out.append(
                     (
                         Group(
                             id=_make_id(counter),
                             type="future",
-                            head=xc.text,  # xcomp is the content verb
-                            lemma=_verb_lemma(head),  # but lemma is the modal (willen)
+                            head=xc.text,
+                            lemma=_verb_lemma(head),
                             surface=surface,
                             tense=_dutch_tense_label(head, "future"),
                             modal=_detect_modal(doc, idxs),
@@ -227,10 +236,11 @@ def future_aux_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]
                     )
                 )
         else:
-            # No xcomp: 'zal komen'
-            a, b = sorted((tok.i, head.i))
-            surface = f"{doc[a].text} {doc[b].text}"
-            idxs = [a, b]
+            # No xcomp: include zullen + any other auxiliaries + verb
+            all_tokens = [tok, head] + [a for a in auxiliaries if a != tok]
+            all_idxs = sorted([t.i for t in all_tokens])
+            surface = " ".join(doc[i].text for i in all_idxs)
+            idxs = all_idxs
             out.append(
                 (
                     Group(
