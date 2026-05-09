@@ -62,7 +62,6 @@ CLOZE_EN — an English translation of EXAMPLE with the headword's English equiv
 - 6–14 words. Single English sentence.
 - Contains exactly ONE "___" marker (three underscores), placed where the headword's English equivalent would go.
 - MATCH THE TENSE/FORM of the Dutch surface form in your English translation. If surface is "zou willen weten" (future), use English future "would ___". If surface is "heeft gelezen" (perfect), use English perfect "has ___".
-- MATCH PERSON AND NUMBER: If the Dutch verb is third-person singular (e.g., "meldt", "herinnert"), use English "registers", "remembers", NOT "register", "remember".
 - Surrounding context should hint at meaning without being tautological — the learner should be able to infer the missing word from the rest of the sentence.
 - The word that fills the blank must equal the L1 field below (so the cloze answers itself once revealed).
 - If a SURFACE FORM is given in the user message (e.g., "had gewaarschuwd"), the headword is a multi-token construction. Treat the entire SURFACE as one unit: blank the complete English translation of that multi-token group with a single "___" (do NOT leave auxiliaries or particles visible).
