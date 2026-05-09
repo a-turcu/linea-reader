@@ -767,8 +767,11 @@ function ChainCard({
   onAdvance: () => void;
   onClose: () => void;
 }) {
-  const { stage, surface, lemma } = selection;
-  const headword = (content.lemma ?? "").trim() || lemma || surface;
+  const { stage, surface, head, lemma, groupType } = selection;
+  // For xcomp (future with content verb like "zou willen weten"), show head (the content verb).
+  // For others (reflexive, separable, etc.), show lemma (dictionary form).
+  const isXcomp = groupType === 'future' && head && head !== lemma;
+  const headword = isXcomp ? head : ((content.lemma ?? "").trim() || lemma || surface);
   const clozeEn = (content.clozeEn ?? "").trim();
   const l1 = content.l1;
   const filledCloze = clozeEn ? clozeEn.replace("___", l1) : "";
