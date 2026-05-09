@@ -75,12 +75,15 @@ CLOZE_EN: [English translation of EXAMPLE with headword blanked as ___]
 L1: [English equivalent for this sense]`;
 }
 
-function userPrompt(word: string, sentence: string, surface?: string): string {
+export function userPrompt(word: string, sentence: string, surface?: string, construction?: string): string {
   const surfaceLine =
     surface && surface !== word
       ? `Surface form: ${surface}\n`
       : '';
-  return `Word: ${word}\n${surfaceLine}Sentence: ${sentence}`;
+  const constructionLine = construction
+    ? `Construction: ${construction}\n`
+    : '';
+  return `Word: ${word}\n${surfaceLine}${constructionLine}Sentence: ${sentence}`;
 }
 
 type Shot = { user: string; assistant: string };
@@ -165,8 +168,9 @@ function containsStem(text: string, stem: string): boolean {
 export function validateChain(
   chain: ChainContent,
   originalWord: string,
+  opts?: { groupType?: string },
 ): string[] {
-  const violations: string[] = [];
+  let violations: string[] = [];
   const lemma = chain.lemma || originalWord;
   const stem = lemmaStem(lemma);
   const wordLower = originalWord.toLowerCase();
@@ -208,6 +212,14 @@ export function validateChain(
     }
   } else {
     violations.push('EXAMPLE is empty. Provide one short L2 sentence using the headword.');
+  }
+
+  // Waiver for reflexive groups - headword may not appear literally in construction
+  const isReflexive = opts?.groupType === 'reflexive';
+  if (isReflexive) {
+    violations = violations.filter(
+      (v) => !v.includes('EXAMPLE does not contain the headword'),
+    );
   }
 
   // 5. CLOZE_EN must contain exactly one "___" marker
@@ -293,6 +305,7 @@ export async function generateChain(
   sentence: string,
   sourceLang: string,
   surface?: string,
+  construction?: string,
   model: string = DEFAULT_CHAIN_MODEL,
 ): Promise<{ chain: ChainContent; usage: GroqUsage; violations: string[]; retried: boolean }> {
   const messages: ChatMessage[] = [
@@ -301,7 +314,7 @@ export async function generateChain(
       { role: 'user', content: s.user },
       { role: 'assistant', content: s.assistant },
     ]),
-    { role: 'user', content: userPrompt(word, sentence, surface) },
+    { role: 'user', content: userPrompt(word, sentence, surface, construction) },
   ];
 
   const first = await callLLM(apiKey, model, messages);

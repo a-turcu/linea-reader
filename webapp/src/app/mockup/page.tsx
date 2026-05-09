@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { ChainResponse } from "@/types/chain";
-import type { GroupResponse, GroupAnnotation, GroupToken } from "@/types/group";
+import type { GroupResponse, GroupAnnotation } from "@/types/group";
 
 const LITERATA = "var(--font-literata), Georgia, serif";
 const MONO = "var(--font-geist-mono), ui-monospace, monospace";
@@ -21,38 +21,74 @@ type ModelResult =
 
 type ResultsByModel = Partial<Record<ModelId, ModelResult>>;
 
+/* ---------- Types ---------- */
+
+type ParagraphItem =
+  | { kind: "header"; label: string }
+  | { kind: "sentence"; text: string; annotation?: string };
+
+type Paragraph = ParagraphItem[];
+
 /* ---------- Source text ---------- */
 
-const PARAGRAPHS: string[][] = [
+const PARAGRAPHS: Paragraph[] = [
   [
-    "De winter van negentienhonderdvierenveertig was streng.",
-    "De wegen waren bedekt met sneeuw, de schuren stonden er stil bij, en het dorp, dat anders altijd vol leven was, leek nu volkomen verlaten.",
-    "Niemand bewoog.",
-    "Een dunne rooklint kringelde uit één enkele schoorsteen, alsof het hele land zijn adem inhield en wachtte op iets dat niemand durfde te benoemen.",
-  ],
-  [
-    "Michiel keek door het raam naar de bevroren rivier, die zich als een grijs lint door het witte landschap sneed en in de verte oploste in de mist boven de velden.",
-    "Zijn vader had hem gewaarschuwd.",
-    "Meermaals zelfs.",
-    "Blijf binnen, had de man gezegd, blijf weg van de oever, blijf weg van het bos, en als je iets hoort dat je niet kent, dan moet je schuilen en je mond houden tot het voorbij is.",
-  ],
-  [
-    "Maar de jongen kon zijn nieuwsgierigheid niet bedwingen.",
-    "Hij aarzelde een ogenblik bij de deur, met zijn hand op de klink en zijn jas half dichtgeknoopt, en luisterde naar het kraken van het oude huis om hem heen.",
-    "Toen ging hij naar buiten.",
-    "De sneeuw knerpte onder zijn laarzen.",
-  ],
-  [
-    "Aan de rand van het bos zag hij voetafdrukken die hij niet herkende, te groot voor een hert, te klein voor een paard, en hij volgde ze voorzichtig, met de wind in zijn rug en zijn hart bonzend in zijn keel.",
-    "Tussen de bomen, half verscholen achter een omgevallen stam, zaten drie vluchtelingen.",
-    "Een vrouw, een man, en een kind.",
-    "De vrouw fluisterde iets in een taal die Michiel nog nooit had gehoord, en de onbekende klanken voelden tegelijk vreemd en bekend, alsof hij ze ergens in een droom al eens had ontmoet.",
-  ],
-  [
-    "Niemand zei iets.",
-    "Het kind ademde snel, te snel, en de stilte tussen hen voelde overweldigend, groter dan het bos, groter dan de oorlog die ergens daarbuiten verderging zonder dat zij er iets aan konden doen.",
-    "Michiel knielde.",
-    "Hij wist niet wat hij moest zeggen, dus zei hij niets, en zij zeiden ook niets terug, en op die manier — zonder taal, zonder belofte, zonder plan — sloten ze een afspraak die de rest van de winter zou bepalen.",
+    { kind: "header", label: "Perfect with \"hebben\" (aux + past participle)" },
+    { kind: "sentence", text: "Hij heeft de brief gelezen.", annotation: "Group: perfect | lemma: lezen | surface: heeft gelezen — object between aux and participle" },
+    { kind: "header", label: "Perfect with \"zijn\" (aux + past participle)" },
+    { kind: "sentence", text: "Zij is naar huis gegaan.", annotation: "Group: perfect | lemma: gaan | surface: is gegaan" },
+    { kind: "header", label: "Passive (worden + past participle)" },
+    { kind: "sentence", text: "De brief werd geschreven.", annotation: "Group: passive | lemma: schrijven | surface: werd geschreven" },
+    { kind: "sentence", text: "Het boek werd door de leraar voorgelezen.", annotation: "Group: passive | lemma: voorlezen | surface: werd voorgelezen — agent PP, separable verb" },
+    { kind: "header", label: "Negative controls (no groups expected)" },
+    { kind: "sentence", text: "De jongen leest een boek.", annotation: "No groups — simple present" },
+    { kind: "sentence", text: "De rode auto bij het oude huis.", annotation: "No groups — no finite verb" },
+    { kind: "header", label: "Cross-sentence safety" },
+    { kind: "sentence", text: "Hij had veel werk. De brief werd geschreven.", annotation: "Group: passive | lemma: schrijven | surface: werd geschreven — \"had\" must NOT cross-link" },
+    { kind: "header", label: "Adjectival participle false positive (should NOT group)" },
+    { kind: "sentence", text: "Hij is bezorgd.", annotation: "\"bezorgd\" = worried, not perfect of \"bezorgen\"" },
+    { kind: "header", label: "Genuine passive that looks adjectival (agent PP disambiguates)" },
+    { kind: "sentence", text: "De brief is door de postbode bezorgd.", annotation: "Group: passive | lemma: bezorgen | surface: is bezorgd" },
+    { kind: "header", label: "Multi-group sentence" },
+    { kind: "sentence", text: "Hij had gewaarschuwd, maar de brief werd toch verstuurd.", annotation: "Group: perfect | lemma: waarschuwen | surface: had gewaarschuwd + Group: passive | lemma: versturen | surface: werd verstuurd" },
+    { kind: "header", label: "Separable — opbellen in simple past" },
+    { kind: "sentence", text: "Gisteren belde Michiel zijn vriend op.", annotation: "Group: separable | lemma: opbellen | surface: belde ... op" },
+    { kind: "header", label: "Separable — opbellen in present" },
+    { kind: "sentence", text: "Hij belt zijn moeder elke zondagavond op.", annotation: "Group: separable | lemma: opbellen | surface: belt op" },
+    { kind: "header", label: "Separable — opbellen in past participle (contiguous)" },
+    { kind: "sentence", text: "Hij heeft haar opgebeld.", annotation: "Group: perfect | lemma: opbellen | surface: heeft opgebeld" },
+    { kind: "header", label: "Separable — opbellen in future" },
+    { kind: "sentence", text: "Ik bel hem morgen op.", annotation: "Group: separable | lemma: opbellen | surface: bel ... op — separable with future aux" },
+    { kind: "header", label: "Separable — opbellen in past perfect" },
+    { kind: "sentence", text: "Toen hij thuiskwam, had hij zijn moeder al opgebeld.", annotation: "Group: perfect | lemma: thuiskomen | surface: thuiskwam + Group: perfect | lemma: opbellen | surface: had opgebeld" },
+    { kind: "header", label: "Separable — opbellen in future perfect" },
+    { kind: "sentence", text: "Hij zal haar morgen vroeg opgebeld hebben.", annotation: "Group: future-perfect | lemma: opbellen | surface: zal ... opgebeld hebben" },
+    { kind: "header", label: "Separable — opbellen in passive + future" },
+    { kind: "sentence", text: "Het zal morgen opgebeld worden.", annotation: "Group: future | lemma: opbellen | surface: zal ... opgebeld worden" },
+    { kind: "header", label: "Separable — infinitive (one token, not grouped)" },
+    { kind: "sentence", text: "Ik moet die machine aanzetten.", annotation: "No group — \"aanzetten\" is one token in infinitive" },
+    { kind: "header", label: "Separable — modal + infinitive (not grouped)" },
+    { kind: "sentence", text: "Hij moet haar later opbellen.", annotation: "No group — modal + infinitive is explicitly excluded" },
+    { kind: "header", label: "Periphrastic future (zal + infinitive)" },
+    { kind: "sentence", text: "Hij zal komen.", annotation: "Group: future | lemma: komen | surface: zal komen" },
+    { kind: "header", label: "Periphrastic conditional (zou + infinitive)" },
+    { kind: "sentence", text: "Het was een afspraak die de winter zou bepalen.", annotation: "Group: future | lemma: bepalen | surface: zou bepalen" },
+    { kind: "header", label: "Modal stack (zou willen)" },
+    { kind: "sentence", text: "Ik zou willen weten.", annotation: "Group: future | lemma: willen | surface: zou willen — \"weten\" is xcomp content" },
+    { kind: "header", label: "Large verb group — zouden kunnen doen (3 words)" },
+    { kind: "sentence", text: "We zouden het kunnen doen.", annotation: "Group: future | lemma: doen | surface: zouden kunnen doen" },
+    { kind: "header", label: "Large verb group — had kunnen doen (modal fossilized)" },
+    { kind: "sentence", text: "Hij had het kunnen doen.", annotation: "Group: modal-perfect | lemma: doen | surface: had kunnen doen" },
+    { kind: "header", label: "Large verb group — zouden hebben kunnen zijn (4 words)" },
+    { kind: "sentence", text: "Ze zouden daar niet hebben kunnen zijn.", annotation: "Group: future | lemma: zijn | surface: zouden ... zijn" },
+    { kind: "header", label: "Large verb group — zouden moeten gaan doen (3 modals)" },
+    { kind: "sentence", text: "We zouden het moeten gaan doen.", annotation: "Group: future | lemma: doen | surface: zouden moeten gaan doen" },
+    { kind: "header", label: "Large verb group — zouden kunnen zijn geweest (4 words, adjectival)" },
+    { kind: "sentence", text: "Hij zou het kunnen zijn geweest.", annotation: "Group: future | lemma: zijn | surface: zou ... zijn geweest — modal + perfect + copula" },
+    { kind: "header", label: "Large verb group — separable + modal + perfect" },
+    { kind: "sentence", text: "We hadden het kunnen opbellen.", annotation: "Group: modal-perfect | lemma: opbellen | surface: hadden kunnen opbellen" },
+    { kind: "header", label: "Stacked: perfect + passive in relative clause" },
+    { kind: "sentence", text: "De man die het boek had gekocht werd later gewaarschuwd.", annotation: "Group: perfect | lemma: kopen | surface: had gekocht + Group: passive | lemma: waarschuwen | surface: werd gewaarschuwd" },
   ],
 ];
 
@@ -65,6 +101,9 @@ type WordToken = {
   groupKey?: string;
   groupSurface?: string;
   groupLemma?: string;
+  tokenPos?: string;
+  tokenVerbForm?: string;
+  tokenTense?: string;
 };
 type OtherToken = { kind: "other"; text: string };
 type Token = WordToken | OtherToken;
@@ -92,7 +131,14 @@ function buildTokens(
       continue;
     }
 
-    const word: WordToken = { kind: "word", text: tok.text, wordIndex: wi++ };
+    const word: WordToken = { 
+      kind: "word", 
+      text: tok.text, 
+      wordIndex: wi++,
+      tokenPos: tok.pos,
+      tokenVerbForm: tok.verb_form,
+      tokenTense: tok.tense,
+    };
     if (tok.groupId) {
       const g = groupsById.get(tok.groupId);
       if (g) {
@@ -109,7 +155,7 @@ function buildTokens(
   return out;
 }
 
-type ResolvedSentence = { tokens: Token[] };
+type ResolvedSentence = { tokens: Token[]; annotation?: string; originalIndex: number };
 type ResolvedParagraph = ResolvedSentence[];
 
 /* ---------- Selection model ---------- */
@@ -132,119 +178,11 @@ type Selection = {
   groupKey?: string;
   wordIndex?: number;
   stage: Stage;
+  tense?: string;
+  modal?: string;
+  reflexive?: boolean;
+  groupType?: string;
 };
-
-/* ---------- Live grouping demo ---------- */
-
-const LIVE_DEMO_TEXT =
-  "Hij had gewaarschuwd voor het gevaar. De brief werd gisteren geschreven. Ik moet die machine aanzetten.";
-
-function LiveGroupingDemo() {
-  const [data, setData] = useState<GroupResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
-  const [chainResult, setChainResult] = useState<{ surface: string; data: unknown } | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/group", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ lang: "nl", text: LIVE_DEMO_TEXT }),
-    })
-      .then((r) => r.json())
-      .then((d: GroupResponse) => {
-        if (!cancelled) setData(d);
-      })
-      .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (error) return <div style={{ color: "crimson" }}>Group fetch failed: {error}</div>;
-  if (!data) return <div>Loading grouping…</div>;
-
-  const groupsById: Record<string, GroupAnnotation> = Object.fromEntries(
-    data.groups.map((g) => [g.id, g]),
-  );
-
-  async function handleClickToken(tok: GroupToken) {
-    if (tok.groupId === null) {
-      return;
-    }
-    const group = groupsById[tok.groupId];
-    if (!group) return;
-    const body = {
-      word: group.lemma,
-      sentence: LIVE_DEMO_TEXT,
-      sourceLang: "nl",
-      surface: group.surface,
-    };
-    setChainResult({ surface: group.surface, data: { state: "loading" } });
-    const resp = await fetch("/api/chain", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const json = await resp.json();
-    setChainResult({ surface: group.surface, data: json });
-  }
-
-  return (
-    <section style={{ marginTop: 48, fontFamily: LITERATA, fontSize: 18, lineHeight: 1.7 }}>
-      <h2 style={{ fontFamily: MONO, fontSize: 12, opacity: 0.6, letterSpacing: 1 }}>
-        LIVE GROUPING DEMO (spaCy sidecar)
-      </h2>
-      <p>
-        {data.tokens.map((tok, i) => {
-          const inGroup = tok.groupId !== null;
-          const isHovered = inGroup && hoveredGroup === tok.groupId;
-          const prev = i > 0 ? data.tokens[i - 1] : null;
-          const gap = prev ? LIVE_DEMO_TEXT.slice(prev.end, tok.start) : "";
-          return (
-            <Fragment key={i}>
-              {gap}
-              <span
-                data-group-id={tok.groupId ?? undefined}
-                onMouseEnter={inGroup ? () => setHoveredGroup(tok.groupId) : undefined}
-                onMouseLeave={inGroup ? () => setHoveredGroup(null) : undefined}
-                onClick={inGroup ? () => handleClickToken(tok) : undefined}
-                style={{
-                  backgroundColor: isHovered ? "rgba(178, 75, 35, 0.18)" : "transparent",
-                  borderRadius: 3,
-                  padding: inGroup ? "0 1px" : 0,
-                  transition: "background-color 80ms",
-                  cursor: inGroup ? "pointer" : "default",
-                }}
-              >
-                {tok.text}
-              </span>
-            </Fragment>
-          );
-        })}
-      </p>
-      {chainResult ? (
-        <div style={{ marginTop: 16, fontFamily: MONO, fontSize: 12, padding: 12, background: "#faf6f1", borderRadius: 4 }}>
-          <div style={{ opacity: 0.6 }}>chain for: {chainResult.surface}</div>
-          <pre style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(chainResult.data, null, 2)}</pre>
-        </div>
-      ) : null}
-      <details style={{ marginTop: 16, fontFamily: MONO, fontSize: 12 }}>
-        <summary>Detected groups ({data.groups.length})</summary>
-        <ul>
-          {data.groups.map((g: GroupAnnotation) => (
-            <li key={g.id}>
-              <code>{g.type}</code> · {g.surface} → <code>{g.lemma}</code>
-            </li>
-          ))}
-        </ul>
-      </details>
-    </section>
-  );
-}
 
 /* ---------- Page ---------- */
 
@@ -259,12 +197,13 @@ export default function MockupPage() {
   useEffect(() => {
     let cancelled = false;
     PARAGRAPHS.forEach((para, pi) => {
-      para.forEach((sent, si) => {
+      para.forEach((item, si) => {
+        if (item.kind !== "sentence") return;
         const key = `${pi}:${si}`;
         fetch("/api/group", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ lang: "nl", text: sent }),
+          body: JSON.stringify({ lang: "nl", text: item.text }),
         })
           .then((r) => r.json() as Promise<GroupResponse>)
           .then((data) => {
@@ -285,10 +224,12 @@ export default function MockupPage() {
     return PARAGRAPHS.map((para, pi) => {
       const sentences: ResolvedSentence[] = [];
       for (let si = 0; si < para.length; si++) {
+        const item = para[si];
+        if (item.kind !== "sentence") continue;
         const key = `${pi}:${si}`;
         const grouping = groupingsByKey[key];
         if (!grouping) return null; // paragraph not ready yet
-        sentences.push({ tokens: buildTokens(para[si], grouping, key) });
+        sentences.push({ tokens: buildTokens(item.text, grouping, key), annotation: item.annotation, originalIndex: si });
       }
       return sentences;
     });
@@ -310,7 +251,9 @@ export default function MockupPage() {
     const { cacheKey, surface, paragraphIndex, sentenceIndex } = selection;
     if (resultsByKey[cacheKey]) return;
 
-    const sentence = PARAGRAPHS[paragraphIndex][sentenceIndex];
+    const para = PARAGRAPHS[paragraphIndex] as ParagraphItem[];
+    const sent = para[sentenceIndex] as { kind: "sentence"; text: string };
+    const sentence = sent.kind === "sentence" ? sent.text : "";
 
     setResultsByKey((prev) => ({
       ...prev,
@@ -323,7 +266,7 @@ export default function MockupPage() {
       fetch("/api/chain", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ word: surface, sentence, sourceLang: "nl", model: m.id }),
+        body: JSON.stringify({ word: selection.lemma, sentence, sourceLang: "nl", construction: surface, model: m.id }),
       })
         .then(async (r) => {
           if (!r.ok) throw new Error(`HTTP ${r.status}: ${await r.text()}`);
@@ -358,6 +301,34 @@ export default function MockupPage() {
       ? `g:${lemma}:${surface.toLowerCase()}`
       : `w:${surface.toLowerCase()}`;
 
+    let tense: string | undefined;
+    let modal: string | undefined;
+    let reflexive: boolean | undefined;
+    let groupType: string | undefined;
+    if (isGroup && token.groupKey) {
+      const key = `${paragraphIndex}:${sentenceIndex}`;
+      const grouping = groupingsByKey[key];
+      const parts = token.groupKey.split(':');
+      const gId = parts[parts.length - 1]; // Last part is group id (e.g., "g1")
+      const groupsForSentence = grouping?.groups ?? [];
+      const ann = groupsForSentence.find((g) => g.id === gId);
+      if (ann) {
+        tense = ann.tense;
+        modal = ann.modal;
+        reflexive = ann.reflexive;
+        groupType = ann.type;
+      }
+    } else if (token.tokenPos?.startsWith('V')) {
+      // Single verb - get tense from token morphology
+      if (token.tokenVerbForm === 'Part') {
+        tense = 'voltooid deelwoord';
+      } else if (token.tokenTense === 'Pres') {
+        tense = 'onvoltooid tegenwoordige tijd';
+      } else if (token.tokenTense === 'Past') {
+        tense = 'onvoltooid verleden tijd';
+      }
+    }
+
     setSelection({
       cacheKey,
       surface,
@@ -367,6 +338,10 @@ export default function MockupPage() {
       groupKey: token.groupKey,
       wordIndex: isGroup ? undefined : token.wordIndex,
       stage: initialStageFor(displayLevel),
+      tense,
+      modal,
+      reflexive,
+      groupType,
     });
   }
 
@@ -386,9 +361,14 @@ export default function MockupPage() {
         {resolved.map((para, pIdx) => {
           if (!para) {
             return (
-              <p key={pIdx} className="mb-7 opacity-50">
-                {PARAGRAPHS[pIdx].join(" ")}
-              </p>
+              <Fragment key={pIdx}>
+                {PARAGRAPHS.map((item, i) => {
+                  if (item.kind === "header") {
+                    return <p key={i} className="mb-7 text-[13px] text-accent uppercase tracking-[0.1em]">{item.label}</p>;
+                  }
+                  return <p key={i} className="mb-7 opacity-50">{item.text}</p>;
+                })}
+              </Fragment>
             );
           }
           const activeInPara =
@@ -400,6 +380,7 @@ export default function MockupPage() {
             <ParagraphBlock
               key={pIdx}
               paragraph={para}
+              paragraphItems={PARAGRAPHS}
               paragraphIndex={pIdx}
               activeSelection={activeInPara}
               activeResults={activeResults}
@@ -412,7 +393,6 @@ export default function MockupPage() {
           );
         })}
 
-        <LiveGroupingDemo />
         <PageEndSummary />
       </article>
     </div>
@@ -477,6 +457,7 @@ function PageEndSummary() {
 
 function ParagraphBlock({
   paragraph,
+  paragraphItems,
   paragraphIndex,
   activeSelection,
   activeResults,
@@ -487,6 +468,7 @@ function ParagraphBlock({
   onClose,
 }: {
   paragraph: ResolvedParagraph;
+  paragraphItems: ParagraphItem[];
   paragraphIndex: number;
   activeSelection: Selection | null;
   activeResults: ResultsByModel | undefined;
@@ -496,15 +478,55 @@ function ParagraphBlock({
   onAdvance: () => void;
   onClose: () => void;
 }) {
+  // Build a map from sentence text → annotation
+  const annotationFor = new Map<string, string>();
+  for (const item of paragraphItems) {
+    if (item.kind === "sentence" && item.annotation) {
+      annotationFor.set(item.text, item.annotation);
+    }
+  }
+
+  // Track which sentence indices have headers
+  let headerSentences = new Set<number>();
+  for (let i = 0; i < paragraphItems.length; i++) {
+    if (paragraphItems[i].kind === "header") {
+      // Next sentence gets the header
+      for (let j = i + 1; j < paragraphItems.length; j++) {
+        if (paragraphItems[j].kind === "sentence") {
+          headerSentences.add(j);
+          break;
+        }
+      }
+    }
+  }
+
+  // Find header label for a given sentence index
+  const headerFor = (si: number): string | null => {
+    // Walk backward to find nearest header
+    for (let i = si; i >= 0; i--) {
+      if (paragraphItems[i]?.kind === "header") {
+        return paragraphItems[i].label;
+      }
+    }
+    return null;
+  };
+
+  let sentenceCounter = 0;
   return (
-    <p className="mb-7">
+    <span className="block mb-7">
       {paragraph.map((sent, sIdx) => {
+        const firstWord = sent.tokens.find((t) => t.kind === "word")?.text ?? "";
+        const annotation = sent.annotation || annotationFor.get(firstWord);
+        const hasHeader = headerSentences.has(sent.originalIndex);
+        const headerLabel = headerFor(sent.originalIndex);
+
         const inline = (
           <SentenceInline
             key={`s-${sIdx}`}
             tokens={sent.tokens}
+            annotation={annotation}
             paragraphIndex={paragraphIndex}
-            sentenceIndex={sIdx}
+            sentenceIndex={sent.originalIndex}
             leadingSpace={sIdx > 0}
             activeSelection={activeSelection}
             hoveredGroup={hoveredGroup}
@@ -512,10 +534,20 @@ function ParagraphBlock({
             onWordClick={onWordClick}
           />
         );
-        if (activeSelection?.sentenceIndex === sIdx) {
+        if (activeSelection?.sentenceIndex === sent.originalIndex) {
           return (
             <span key={`wrap-${sIdx}`}>
+              {headerSentences.has(sent.originalIndex) && headerLabel && (
+                <div className="block mt-4 mb-1 text-[11px] uppercase tracking-[0.12em] text-accent font-medium">
+                  {headerLabel}
+                </div>
+              )}
               {inline}
+              {annotation && (
+                <div className="block mt-1 text-[12px] text-secondary italic" style={{ fontFamily: MONO }}>
+                  {annotation}
+                </div>
+              )}
               <span
                 data-popover
                 className="block my-5 animate-[fadeIn_180ms_ease-out] space-y-3"
@@ -537,14 +569,29 @@ function ParagraphBlock({
             </span>
           );
         }
-        return inline;
+        return (
+          <span key={`s-${sIdx}`}>
+            {headerSentences.has(sIdx) && headerLabel && (
+              <div className="block mt-4 mb-1 text-[11px] uppercase tracking-[0.12em] text-accent font-medium">
+                {headerLabel}
+              </div>
+            )}
+            {inline}
+            {annotation && (
+              <div className="block mt-1 text-[12px] text-secondary italic" style={{ fontFamily: MONO }}>
+                {annotation}
+              </div>
+            )}
+          </span>
+        );
       })}
-    </p>
+    </span>
   );
 }
 
 function SentenceInline({
   tokens,
+  annotation,
   paragraphIndex,
   sentenceIndex,
   leadingSpace,
@@ -554,6 +601,7 @@ function SentenceInline({
   onWordClick,
 }: {
   tokens: Token[];
+  annotation?: string;
   paragraphIndex: number;
   sentenceIndex: number;
   leadingSpace: boolean;
@@ -702,7 +750,7 @@ function ChainCard({
   onClose,
 }: {
   modelLabel: string;
-  content: { lemma?: string; pos: string; definition: string; example: string; clozeEn?: string; l1: string };
+  content: { lemma?: string; pos: string; definition: string; example: string; clozeEn?: string; l1: string; tense?: string; modal?: string; reflexive?: boolean };
   usage: { promptTokens: number; completionTokens: number; totalTokens: number };
   costUsd: number;
   latencyMs: number;
@@ -744,7 +792,7 @@ function ChainCard({
       </span>
 
       <span className="flex items-baseline justify-between gap-4 px-6 pt-1 pb-3">
-        <span className="flex items-baseline gap-3 min-w-0">
+        <span className="flex items-baseline gap-3 min-w-0 flex-wrap">
           <span
             className="text-[22px] text-base-content"
             style={{ fontFamily: LITERATA, fontWeight: 500 }}
@@ -756,6 +804,19 @@ function ChainCard({
             style={{ fontFamily: MONO }}
           >
             {content.pos}
+            {(() => {
+              const modifiers: string[] = [];
+              const isVerb = content.pos.startsWith('v');
+              if (isVerb && selection.tense) modifiers.push(selection.tense);
+              if (selection.modal) modifiers.push(selection.modal);
+              if (selection.reflexive) modifiers.push('reflexive');
+              if (selection.groupType === 'separable') modifiers.push('scheidbaar');
+              return modifiers.length > 0 ? (
+                <span className="ml-1.5 text-[10px] text-secondary normal-case font-sans">
+                  {' · '}{modifiers.join(' · ')}
+                </span>
+              ) : null;
+            })()}
           </span>
         </span>
         <button

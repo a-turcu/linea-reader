@@ -6,6 +6,49 @@ import spacy
 from schemas import Group
 
 _PERFECT_AUX_LEMMAS = {"hebben", "zijn"}
+_MODAL_LEMMAS = {"kunnen", "moeten", "willen", "mogen", "zullen", "moeten", "mocht", "kon", "wil", "mag", "zal", "zou"}
+_REFLEXIVE_PRONOUNS = {"zich", "me", "je", "ons", "jullie", "hun"}
+
+
+def _dutch_tense_label(token: spacy.tokens.Token, group_type: str) -> str:
+    """Map Dutch verb morphology to tense label."""
+    verb_form = token.morph.get("VerbForm", [])
+    tense = token.morph.get("Tense", [])
+    mood = token.morph.get("Mood", [])
+
+    if group_type == "perfect":
+        return "voltooid verleden tijd"
+    elif group_type == "future":
+        return "toekomende tijd"
+    elif group_type == "passive":
+        return "passief"
+    elif group_type == "separable":
+        if "Part" in verb_form:
+            return "voltooid deelwoord"
+        return "onvoltooid tegenwoordige tijd"
+    elif "Part" in verb_form:
+        return "voltooid deelwoord"
+    elif "Pres" in tense:
+        return "onvoltooid tegenwoordige tijd"
+    elif "Past" in tense:
+        return "onvoltooid verleden tijd"
+    return "onvoltooid tegenwoordige tijd"
+
+
+def _detect_modal(doc: spacy.tokens.Doc, indices: list[int]) -> str | None:
+    """Detect if group involves modal verb."""
+    for i in indices:
+        if doc[i].lemma_ in _MODAL_LEMMAS:
+            return doc[i].lemma_
+    return None
+
+
+def _detect_reflexive(doc: spacy.tokens.Doc, indices: list[int]) -> bool:
+    """Detect if group involves reflexive pronoun."""
+    for i in indices:
+        if doc[i].text.lower() in _REFLEXIVE_PRONOUNS:
+            return True
+    return False
 
 # Dutch unaccusative / movement / change-of-state verbs that legitimately take
 # `zijn` as perfect auxiliary. For any other verb, `zijn + Part` is either a
@@ -91,6 +134,9 @@ def perfect_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
             head=head.text,
             lemma=_verb_lemma(head),
             surface=surface,
+            tense=_dutch_tense_label(head, "perfect"),
+            modal=_detect_modal(doc, idxs),
+            reflexive=_detect_reflexive(doc, idxs),
         )
         out.append((group, idxs))
     return out
@@ -118,6 +164,7 @@ def passive_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
             continue
         a, b = sorted((tok.i, head.i))
         surface = f"{doc[a].text} {doc[b].text}"
+        idxs = [a, b]
         out.append(
             (
                 Group(
@@ -126,8 +173,11 @@ def passive_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
                     head=head.text,
                     lemma=_verb_lemma(head),
                     surface=surface,
+                    tense=_dutch_tense_label(head, "passive"),
+                    modal=_detect_modal(doc, idxs),
+                    reflexive=_detect_reflexive(doc, idxs),
                 ),
-                [a, b],
+                idxs,
             )
         )
     return out
@@ -158,6 +208,7 @@ def future_aux_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]
             continue
         a, b = sorted((tok.i, head.i))
         surface = f"{doc[a].text} {doc[b].text}"
+        idxs = [a, b]
         out.append(
             (
                 Group(
@@ -166,8 +217,11 @@ def future_aux_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]
                     head=head.text,
                     lemma=_verb_lemma(head),
                     surface=surface,
+                    tense=_dutch_tense_label(head, "future"),
+                    modal=_detect_modal(doc, idxs),
+                    reflexive=_detect_reflexive(doc, idxs),
                 ),
-                [a, b],
+                idxs,
             )
         )
     return out
@@ -200,6 +254,7 @@ def separable_verb_contiguous(doc: spacy.tokens.Doc) -> list[tuple[Group, list[i
         # Particle is always tok; head is always the verb.
         prt = tok.text.lower()
         lemma = prt + _verb_lemma(head)
+        idxs = [a, b]
         out.append(
             (
                 Group(
@@ -208,8 +263,11 @@ def separable_verb_contiguous(doc: spacy.tokens.Doc) -> list[tuple[Group, list[i
                     head=head.text,
                     lemma=lemma,
                     surface=surface,
+                    tense=_dutch_tense_label(head, "separable"),
+                    modal=_detect_modal(doc, idxs),
+                    reflexive=_detect_reflexive(doc, idxs),
                 ),
-                [a, b],
+                idxs,
             )
         )
     return out

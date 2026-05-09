@@ -51,6 +51,10 @@ def group(req: GroupRequest) -> GroupResponse:
             start=t.idx,
             end=t.idx + len(t.text),
             groupId=token_to_group.get(t.i),
+            pos=t.pos_,
+            lemma=t.lemma_,
+            verb_form=t.morph.get("VerbForm", [None])[0] if t.morph.get("VerbForm") else None,
+            tense=t.morph.get("Tense", [None])[0] if t.morph.get("Tense") else None,
         )
         for t in doc
     ]

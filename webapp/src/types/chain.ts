@@ -7,6 +7,9 @@ export type ChainContent = {
   example: string;
   clozeEn: string;
   l1: string;
+  tense?: string;
+  modal?: string;
+  reflexive?: boolean;
 };
 
 export type ChainRequest = {
@@ -14,6 +17,7 @@ export type ChainRequest = {
   sentence: string;
   sourceLang: string;
   surface?: string;
+  construction?: string;
   model?: string;
 };
 
