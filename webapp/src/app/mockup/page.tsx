@@ -26,11 +26,11 @@ type ParagraphItem =
   | { kind: "header"; label: string }
   | { kind: "sentence"; text: string; annotation?: string };
 
-type Paragraph = ParagraphItem[];
+type ParagraphData = Array<ParagraphItem>;
 
 /* ---------- Source text ---------- */
 
-const PARAGRAPHS: Paragraph[] = [
+const PARAGRAPHS: ParagraphData[] = [
   [
     { kind: "header", label: "Perfect with \"hebben\" (aux + past participle)" },
     { kind: "sentence", text: "Hij heeft de brief gelezen.", annotation: "Group: perfect | lemma: lezen | surface: heeft gelezen — object between aux and participle" },
@@ -120,7 +120,7 @@ function buildTokens(
   sentenceKey: string,
 ): Token[] {
   const out: Token[] = [];
-  const groupsById = new Map(grouping.groups.map((g) => [g.id, g]));
+  const groupsById = new Map<string, GroupAnnotation>(grouping.groups.map((g) => [g.id, g]));
   let cursor = 0;
   let wi = 0;
 
@@ -395,7 +395,7 @@ export default function MockupPage() {
           if (!para) {
             return (
               <Fragment key={pIdx}>
-                {PARAGRAPHS.map((item, i) => {
+                {PARAGRAPHS[pIdx].map((item: ParagraphItem, i) => {
                   if (item.kind === "header") {
                     return <p key={i} className="mb-7 text-[13px] text-accent uppercase tracking-[0.1em]">{item.label}</p>;
                   }
@@ -413,7 +413,7 @@ export default function MockupPage() {
             <ParagraphBlock
               key={pIdx}
               paragraph={para}
-              paragraphItems={PARAGRAPHS}
+              paragraphItems={PARAGRAPHS[pIdx]}
               paragraphIndex={pIdx}
               activeSelection={activeInPara}
               activeResults={activeResults}
@@ -537,8 +537,9 @@ function ParagraphBlock({
   const headerFor = (si: number): string | null => {
     // Walk backward to find nearest header
     for (let i = si; i >= 0; i--) {
-      if (paragraphItems[i]?.kind === "header") {
-        return paragraphItems[i].label;
+      const item = paragraphItems[i];
+      if (item?.kind === "header") {
+        return item.label;
       }
     }
     return null;
