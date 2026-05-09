@@ -33,14 +33,16 @@ def group(req: GroupRequest) -> GroupResponse:
         raw.extend(rule(doc))
 
     # Re-id with a single monotonic counter so ids are unique across rules.
+    # Sort by length (descending) - longest match wins when tokens overlap.
+    raw.sort(key=lambda g: -len(g[1]))
     id_counter = count(1)
     token_to_group: dict[int, str] = {}
     groups_out: list[Group] = []
     for g, idxs in raw:
-        gid = f"g{next(id_counter)}"
-        # First write wins; later rules don't override earlier groupings.
+        # Skip if any token already claimed
         if any(i in token_to_group for i in idxs):
             continue
+        gid = f"g{next(id_counter)}"
         for i in idxs:
             token_to_group[i] = gid
         groups_out.append(g.model_copy(update={"id": gid}))

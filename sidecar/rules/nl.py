@@ -322,8 +322,8 @@ def future_passive_aux_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, li
 
 RULES_NL = [
     perfect_aux_participle,
-    future_passive_aux_infinitive,
     passive_aux_participle,
     future_aux_infinitive,
+    future_passive_aux_infinitive,
     separable_verb_contiguous,
 ]
