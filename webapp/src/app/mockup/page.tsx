@@ -32,66 +32,20 @@ type ParagraphData = Array<ParagraphItem>;
 
 const PARAGRAPHS: ParagraphData[] = [
   [
-    { kind: "header", label: "Perfect with \"hebben\" (aux + past participle)" },
-    { kind: "sentence", text: "Hij heeft de brief gelezen.", annotation: "Group: perfect | lemma: lezen | surface: heeft gelezen — object between aux and participle" },
-    { kind: "header", label: "Perfect with \"zijn\" (aux + past participle)" },
-    { kind: "sentence", text: "Zij is naar huis gegaan.", annotation: "Group: perfect | lemma: gaan | surface: is gegaan" },
-    { kind: "header", label: "Passive (worden + past participle)" },
-    { kind: "sentence", text: "De brief werd geschreven.", annotation: "Group: passive | lemma: schrijven | surface: werd geschreven" },
-    { kind: "sentence", text: "Het boek werd door de leraar voorgelezen.", annotation: "Group: passive | lemma: voorlezen | surface: werd voorgelezen — agent PP, separable verb" },
-    { kind: "header", label: "Negative controls (no groups expected)" },
-    { kind: "sentence", text: "De jongen leest een boek.", annotation: "No groups — simple present" },
-    { kind: "sentence", text: "De rode auto bij het oude huis.", annotation: "No groups — no finite verb" },
-    { kind: "header", label: "Cross-sentence safety" },
-    { kind: "sentence", text: "Hij had veel werk. De brief werd geschreven.", annotation: "Group: passive | lemma: schrijven | surface: werd geschreven — \"had\" must NOT cross-link" },
-    { kind: "header", label: "Adjectival participle false positive (should NOT group)" },
-    { kind: "sentence", text: "Hij is bezorgd.", annotation: "\"bezorgd\" = worried, not perfect of \"bezorgen\"" },
-    { kind: "header", label: "Genuine passive that looks adjectival (agent PP disambiguates)" },
-    { kind: "sentence", text: "De brief is door de postbode bezorgd.", annotation: "Group: passive | lemma: bezorgen | surface: is bezorgd" },
-    { kind: "header", label: "Multi-group sentence" },
-    { kind: "sentence", text: "Hij had gewaarschuwd, maar de brief werd toch verstuurd.", annotation: "Group: perfect | lemma: waarschuwen | surface: had gewaarschuwd + Group: passive | lemma: versturen | surface: werd verstuurd" },
-    { kind: "header", label: "Separable — opbellen in simple past" },
-    { kind: "sentence", text: "Gisteren belde Michiel zijn vriend op.", annotation: "Group: separable | lemma: opbellen | surface: belde ... op" },
-    { kind: "header", label: "Separable — opbellen in present" },
-    { kind: "sentence", text: "Hij belt zijn moeder elke zondagavond op.", annotation: "Group: separable | lemma: opbellen | surface: belt op" },
-    { kind: "header", label: "Separable — opbellen in past participle (contiguous)" },
-    { kind: "sentence", text: "Hij heeft haar opgebeld.", annotation: "Group: perfect | lemma: opbellen | surface: heeft opgebeld" },
-    { kind: "header", label: "Separable — opbellen in future" },
-    { kind: "sentence", text: "Ik zal hem morgen opbellen.", annotation: "Group: future | lemma: opbellen | surface: zal opbellen" },
-    { kind: "header", label: "Separable — opbellen in past perfect" },
-    { kind: "sentence", text: "Toen hij thuiskwam, had hij zijn moeder al opgebeld.", annotation: "Group: perfect | lemma: thuiskomen | surface: thuiskwam + Group: perfect | lemma: opbellen | surface: had opgebeld" },
-    { kind: "header", label: "Separable — opbellen in future perfect" },
-    { kind: "sentence", text: "Hij zal haar morgen vroeg opgebeld hebben.", annotation: "Group: future-perfect | lemma: opbellen | surface: zal ... opgebeld hebben" },
-    { kind: "header", label: "Separable — opbellen in passive + future" },
-    { kind: "sentence", text: "Het zal morgen worden opgebeld.", annotation: "Group: future | lemma: opbellen | surface: zal worden opgebeld — correct participle position" },
-    { kind: "header", label: "Separable — infinitive (one token, not grouped)" },
-    { kind: "sentence", text: "Ik moet die machine aanzetten.", annotation: "No group — \"aanzetten\" is one token in infinitive" },
-    { kind: "header", label: "Separable — modal + infinitive (not grouped)" },
-    { kind: "sentence", text: "Hij moet haar later opbellen.", annotation: "No group — modal + infinitive is explicitly excluded" },
-    { kind: "header", label: "Periphrastic future (zal + infinitive)" },
-    { kind: "sentence", text: "Hij zal komen.", annotation: "Group: future | lemma: komen | surface: zal komen" },
-    { kind: "header", label: "Periphrastic conditional (zou + infinitive)" },
-    { kind: "sentence", text: "Het was een afspraak die de winter zou bepalen.", annotation: "Group: future | lemma: bepalen | surface: zou bepalen" },
-    { kind: "header", label: "Modal stack (zou willen)" },
-    { kind: "sentence", text: "Ik zou willen weten.", annotation: "Group: future | lemma: willen | surface: zou willen — \"weten\" is xcomp content" },
-    { kind: "header", label: "Large verb group — zouden kunnen doen (3 words)" },
-    { kind: "sentence", text: "We zouden het kunnen doen.", annotation: "Group: future | lemma: doen | surface: zouden kunnen doen" },
-    { kind: "header", label: "Large verb group — had kunnen doen (modal fossilized)" },
-    { kind: "sentence", text: "Hij had het kunnen doen.", annotation: "Group: modal-perfect | lemma: doen | surface: had kunnen doen" },
-    { kind: "header", label: "Large verb group — zouden hebben kunnen zijn (4 words)" },
-    { kind: "sentence", text: "Ze zouden daar niet hebben kunnen zijn.", annotation: "Group: future | lemma: zijn | surface: zouden ... zijn" },
-    { kind: "header", label: "Large verb group — zouden moeten gaan doen (3 modals)" },
-    { kind: "sentence", text: "We zouden het moeten gaan doen.", annotation: "Group: future | lemma: doen | surface: zouden moeten gaan doen" },
-    { kind: "header", label: "Large verb group — zouden kunnen zijn geweest (4 words, adjectival)" },
-    { kind: "sentence", text: "Hij zou het kunnen zijn geweest.", annotation: "Group: future | lemma: zijn | surface: zou ... zijn geweest — modal + perfect + copula" },
-    { kind: "header", label: "Large verb group — separable + modal + perfect" },
-    { kind: "sentence", text: "We hadden het kunnen opbellen.", annotation: "Group: modal-perfect | lemma: opbellen | surface: hadden kunnen opbellen" },
-    { kind: "header", label: "Stacked: perfect + passive in relative clause" },
-    { kind: "sentence", text: "De man die het boek had gekocht werd later gewaarschuwd.", annotation: "Group: perfect | lemma: kopen | surface: had gekocht + Group: passive | lemma: waarschuwen | surface: werd gewaarschuwd" },
-    { kind: "header", label: "Reflexive verbs" },
-    { kind: "sentence", text: "Hij herinnert zich aan het verleden.", annotation: "Group: reflexive | lemma: herinneren | surface: herinnert zich" },
-    { kind: "sentence", text: "Ze meldt zich aan voor de cursus.", annotation: "Group: reflexive | lemma: aanmelden | surface: meldt zich" },
-    { kind: "sentence", text: "Ik voel me moe.", annotation: "Group: reflexive | lemma: voelen | surface: voel me" },
+    { kind: "sentence", text: "Anita liep de grote hal van het warenhuis binnen, waar de geur van vers gemaakte koffie en verse bloemen haar begroette." },
+    { kind: "sentence", text: "Ze had geen specifieke plannen; vandaag wilde ze alleen maar wat inspiratie opdoen." },
+    { kind: "sentence", text: "Terwijl ze door de paden liep, zag ze iets vreemds hangen aan een van de rekken: een klein, handgeschreven briefje met de tekst: 'Zoek het bijzondere tussen het gewone.'" },
+    { kind: "sentence", text: "Nieuwsgierig geworden begon Anita zorgvuldig te kijken naar de producten om haar heen." },
+    { kind: "sentence", text: "Niets leek meteen bijzonder, totdat ze bijna per toeval een pakket met simpele potten kruiden ontdekte, maar met een klein kaartje eraan vastgemaakt: 'Voor degenen die smaken durven te ontdekken.'" },
+    { kind: "sentence", text: "Ze besloot een potje mee te nemen en vroeg zich af wie dit geheimzinnige gebaar had achtergelaten en waarom." },
+    { kind: "sentence", text: "Terwijl ze verder liep, vond ze meer briefjes die haar uitnodigden om te kijken met andere ogen naar alledaagse dingen en die haar aanspoorden om de vaste paden te verlaten." },
+    { kind: "sentence", text: "In plaats van alleen maar te winkelen, veranderde de ervaring in een soort speurtocht." },
+    { kind: "sentence", text: "Andere klanten merkten het op en begonnen ook te zoeken en te delen wat zij ontdekten." },
+    { kind: "sentence", text: "Het warenhuis veranderde zo in een plek van kleine verrassingen, waar verbondenheid ontstond zonder dat er woorden voor nodig waren." },
+    { kind: "sentence", text: "Toen Anita uiteindelijk vertrok, wist ze niet wie de briefjes had achtergelaten of wat het doel precies was." },
+    { kind: "sentence", text: "Toch voelde ze zich op een vreemde manier verrijkt, niet doordat ze iets kocht, maar doordat ze was uitgenodigd om anders te kijken." },
+    { kind: "sentence", text: "Soms zijn het de onverwachte, onverklaarde dingen die de grootste impact maken, zonder dat er een directe oplossing of antwoord komt." },
+    { kind: "sentence", text: "Anita nam die gedachte mee, wetende dat zoiets eenvoudigs haar langer zou bijblijven dan welk cadeau dan ook." },
   ],
 ];
 
@@ -165,14 +119,7 @@ type ResolvedParagraph = ResolvedSentence[];
 
 /* ---------- Selection model ---------- */
 
-type DisplayLevel = 1 | 2 | 3 | 4 | 5;
 type Stage = 1 | 2 | 3;
-
-function initialStageFor(level: DisplayLevel): Stage {
-  if (level <= 3) return 1;
-  if (level === 4) return 2;
-  return 3;
-}
 
 type Selection = {
   cacheKey: string;
@@ -196,7 +143,6 @@ type Selection = {
 export default function MockupPage() {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [resultsByKey, setResultsByKey] = useState<Record<string, ResultsByModel>>({});
-  const [displayLevel, setDisplayLevel] = useState<DisplayLevel>(1);
   const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
 
   const [groupingsByKey, setGroupingsByKey] = useState<Record<string, GroupResponse>>({});
@@ -369,7 +315,7 @@ export default function MockupPage() {
       sentenceIndex,
       groupKey: token.groupKey,
       wordIndex: isGroup ? undefined : token.wordIndex,
-      stage: initialStageFor(displayLevel),
+      stage: 1 as Stage,
       tense,
       modal,
       reflexive,
@@ -385,8 +331,10 @@ export default function MockupPage() {
   const close = () => setSelection(null);
 
   return (
-    <div className="min-h-screen bg-base-100 text-base-content">
-      <DisplayLevelPicker level={displayLevel} onChange={setDisplayLevel} />
+    <div className="min-h-screen" style={{ backgroundColor: "var(--bg, #F5F1EB)", color: "var(--text-primary, #1C1917)" }}>
+      <style dangerouslySetInnerHTML={{__html: `
+        span[data-word]:hover { background-color: var(--accent-highlight, #C4611F20); }
+      `}} />
       <article
         className="px-8 py-20 max-w-[64ch] mx-auto text-[18px] leading-[1.75]"
         style={{ fontFamily: LITERATA }}
@@ -397,9 +345,9 @@ export default function MockupPage() {
               <Fragment key={pIdx}>
                 {PARAGRAPHS[pIdx].map((item: ParagraphItem, i) => {
                   if (item.kind === "header") {
-                    return <p key={i} className="mb-7 text-[13px] text-accent uppercase tracking-[0.1em]">{item.label}</p>;
+                    return <p key={i} className="mb-7 text-[13px] uppercase tracking-[0.1em]" style={{ color: "var(--accent, #C4611F)" }}>{item.label}</p>;
                   }
-                  return <p key={i} className="mb-7 opacity-50">{item.text}</p>;
+                  return <p key={i} className="mb-7 opacity-50" style={{ color: "var(--text-secondary, #6B6560)" }}>{item.text}</p>;
                 })}
               </Fragment>
             );
@@ -432,55 +380,13 @@ export default function MockupPage() {
   );
 }
 
-const LEVEL_LABELS: Record<DisplayLevel, string> = {
-  1: "1 · New",
-  2: "2 · Seen",
-  3: "3 · Learning",
-  4: "4 · Familiar",
-  5: "5 · Known",
-};
-
-function DisplayLevelPicker({
-  level,
-  onChange,
-}: {
-  level: DisplayLevel;
-  onChange: (l: DisplayLevel) => void;
-}) {
-  return (
-    <div
-      className="fixed top-3 right-3 z-50 flex items-center gap-2 bg-base-200/90 backdrop-blur border border-base-300 rounded-full px-2 py-1.5 text-[11px]"
-      style={{ fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
-    >
-      <span className="uppercase tracking-[0.12em] text-[9px] text-accent px-1.5">
-        Level
-      </span>
-      {([1, 2, 3, 4, 5] as DisplayLevel[]).map((l) => (
-        <button
-          key={l}
-          onClick={() => onChange(l)}
-          title={LEVEL_LABELS[l]}
-          className={[
-            "size-6 rounded-full text-[10px] transition-colors",
-            l === level
-              ? "bg-primary text-primary-content"
-              : "text-secondary hover:bg-base-300/60",
-          ].join(" ")}
-        >
-          {l}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function PageEndSummary() {
   return (
     <div
-      className="mt-16 pt-5 border-t border-base-300 flex items-baseline gap-4 text-[13px] text-secondary"
+      className="mt-16 pt-5 flex items-baseline gap-4 text-[13px]" style={{ borderTop: "1px solid var(--border, #D6D0C8)", color: "var(--text-secondary, #6B6560)" }}
       style={{ fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
     >
-      <span className="uppercase tracking-[0.12em] text-[10px] text-accent">
+      <span className="uppercase tracking-[0.12em] text-[10px]" style={{ color: "var(--accent, #C4611F)" }}>
         end of page
       </span>
       <span>3 new · 2 learning</span>
@@ -578,7 +484,7 @@ function ParagraphBlock({
               )}
               {inline}
               {annotation && (
-                <div className="block mt-1 text-[12px] text-secondary italic" style={{ fontFamily: MONO }}>
+                <div className="block mt-1 text-[12px] italic" style={{ fontFamily: MONO, color: "var(--text-secondary, #6B6560)" }}>
                   {annotation}
                 </div>
               )}
@@ -591,7 +497,6 @@ function ParagraphBlock({
                   return (
                     <ChainCardSlot
                       key={m.id}
-                      modelLabel={m.label}
                       result={result}
                       selection={activeSelection}
                       onAdvance={onAdvance}
@@ -606,13 +511,13 @@ function ParagraphBlock({
         return (
           <span key={`s-${sIdx}`}>
             {headerSentences.has(sIdx) && headerLabel && (
-              <div className="block mt-4 mb-1 text-[11px] uppercase tracking-[0.12em] text-accent font-medium">
+              <div className="block mt-4 mb-1 text-[11px] uppercase tracking-[0.12em] font-medium" style={{ color: "var(--accent, #C4611F)" }}>
                 {headerLabel}
               </div>
             )}
             {inline}
             {annotation && (
-              <div className="block mt-1 text-[12px] text-secondary italic" style={{ fontFamily: MONO }}>
+              <div className="block mt-1 text-[12px] italic" style={{ fontFamily: MONO, color: "var(--text-secondary, #6B6560)" }}>
                 {annotation}
               </div>
             )}
@@ -693,23 +598,18 @@ function ClickableWord({
   onMouseLeave: () => void;
   onClick: () => void;
 }) {
+  const highlightColor = "var(--accent-highlight, #C4611F20)";
+  const isHighlighted = active || groupHovered;
   return (
     <span
       data-word
       onClick={onClick}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className={[
-        "cursor-pointer rounded-[2px]",
-        "transition-[color,background-color,text-decoration-color] duration-150",
-        active
-          ? "text-primary underline decoration-primary decoration-1 underline-offset-[5px]"
-          : grouped
-            ? groupHovered
-              ? "bg-primary/10 text-base-content underline decoration-primary/40 decoration-1 underline-offset-[5px]"
-              : "hover:bg-primary/10 hover:underline hover:decoration-primary/40 hover:decoration-1 hover:underline-offset-[5px]"
-            : "hover:underline hover:decoration-base-content/40 hover:decoration-1 hover:underline-offset-[5px]",
-      ].join(" ")}
+      className="cursor-pointer rounded-sm transition-colors duration-150 word-hover"
+      style={{
+        backgroundColor: isHighlighted ? highlightColor : undefined,
+      }}
     >
       {text}
     </span>
@@ -719,13 +619,11 @@ function ClickableWord({
 /* ---------- Chain card slot ---------- */
 
 function ChainCardSlot({
-  modelLabel,
   result,
   selection,
   onAdvance,
   onClose,
 }: {
-  modelLabel: string;
   result: ModelResult | undefined;
   selection: Selection;
   onAdvance: () => void;
@@ -734,10 +632,14 @@ function ChainCardSlot({
   if (!result || result.state === "loading") {
     return (
       <span
-        className="block bg-base-200 border border-base-300 rounded-lg px-6 py-5 text-[13px] text-secondary italic"
-        style={{ fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
+        className="block rounded-lg px-6 py-5 text-[13px] italic"
+        style={{ 
+          fontFamily: "var(--font-geist-sans), system-ui, sans-serif",
+          backgroundColor: "var(--surface, #EDE8E0)",
+          border: "1px solid var(--border, #D6D0C8)",
+          color: "var(--text-secondary, #6B6560)",
+        }}
       >
-        <span className="text-[10px] uppercase tracking-[0.12em] text-accent mr-3">{modelLabel}</span>
         loading…
       </span>
     );
@@ -745,23 +647,21 @@ function ChainCardSlot({
   if (result.state === "error") {
     return (
       <span
-        className="block bg-base-200 border border-base-300 rounded-lg px-6 py-5 text-[13px] text-error"
-        style={{ fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
+        className="block rounded-lg px-6 py-5 text-[13px]"
+        style={{ 
+          fontFamily: "var(--font-geist-sans), system-ui, sans-serif",
+          backgroundColor: "var(--surface, #EDE8E0)",
+          border: "1px solid var(--border, #D6D0C8)",
+          color: "#dc2626",
+        }}
       >
-        <span className="text-[10px] uppercase tracking-[0.12em] text-accent mr-3">{modelLabel}</span>
         {result.message}
       </span>
     );
   }
   return (
     <ChainCard
-      modelLabel={modelLabel}
       content={result.response}
-      usage={result.response.usage}
-      costUsd={result.response.costUsd}
-      latencyMs={result.response.latencyMs}
-      violations={result.response.violations}
-      retried={result.response.retried}
       selection={selection}
       onAdvance={onAdvance}
       onClose={onClose}
@@ -774,22 +674,11 @@ function ChainCardSlot({
 function ChainCard({
   modelLabel,
   content,
-  usage,
-  costUsd,
-  latencyMs,
-  violations,
-  retried,
   selection,
   onAdvance,
   onClose,
 }: {
-  modelLabel: string;
   content: { lemma?: string; pos: string; definition: string; example: string; clozeEn?: string; l1: string; tense?: string; modal?: string; reflexive?: boolean };
-  usage: { promptTokens: number; completionTokens: number; totalTokens: number };
-  costUsd: number;
-  latencyMs: number;
-  violations: string[];
-  retried: boolean;
   selection: Selection;
   onAdvance: () => void;
   onClose: () => void;
@@ -807,38 +696,29 @@ function ChainCard({
 
   return (
     <span
-      className="block bg-base-200 border border-base-300 rounded-lg overflow-hidden"
-      style={{ fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
+      className="block rounded-lg overflow-hidden"
+      style={{ 
+        fontFamily: "var(--font-geist-sans), system-ui, sans-serif",
+        backgroundColor: "var(--surface, #EDE8E0)",
+        border: "1px solid var(--border, #D6D0C8)",
+      }}
     >
-      <span
-        className="flex items-baseline justify-between gap-4 px-6 pt-3 pb-1 text-[10px] uppercase tracking-[0.12em] text-accent"
-        style={{ fontFamily: MONO }}
-      >
-        <span>
-          {modelLabel}
-          {retried && <span className="ml-2 text-warning">retried</span>}
-          {violations.length > 0 && (
-            <span className="ml-2 text-error" title={violations.join('\n')}>
-              {violations.length} violation{violations.length === 1 ? '' : 's'}
-            </span>
-          )}
-        </span>
-        <span className="text-secondary normal-case tracking-normal">
-          {usage.promptTokens}→{usage.completionTokens} tok · ${costUsd.toFixed(5)} · {latencyMs}ms
-        </span>
+      <span className="flex items-baseline justify-between gap-4 px-6 pt-3 pb-1">
+        <span></span>
+        <span></span>
       </span>
 
       <span className="flex items-baseline justify-between gap-4 px-6 pt-1 pb-3">
         <span className="flex items-baseline gap-3 min-w-0 flex-wrap">
           <span
-            className="text-[22px] text-base-content"
-            style={{ fontFamily: LITERATA, fontWeight: 500 }}
+            className="text-[22px]"
+            style={{ fontFamily: LITERATA, fontWeight: 500, color: "var(--text-primary, #1C1917)" }}
           >
             {headword}
           </span>
           <span
-            className="text-[12px] text-primary"
-            style={{ fontFamily: MONO }}
+            className="text-[12px]"
+            style={{ fontFamily: MONO, color: "var(--accent, #C4611F)" }}
           >
             {content.pos}
             {(() => {
@@ -849,7 +729,7 @@ function ChainCard({
               if (selection.reflexive) modifiers.push('reflexive');
               if (selection.groupType === 'separable') modifiers.push('scheidbaar');
               return modifiers.length > 0 ? (
-                <span className="ml-1.5 text-[10px] text-secondary normal-case font-sans">
+                <span className="ml-1.5 text-[10px] normal-case font-sans" style={{ color: "var(--text-secondary, #6B6560)" }}>
                   {' · '}{modifiers.join(' · ')}
                 </span>
               ) : null;
@@ -859,50 +739,61 @@ function ChainCard({
         <button
           onClick={onClose}
           aria-label="Close"
-          className="shrink-0 size-7 -mr-1.5 -mt-1 rounded text-secondary hover:text-base-content hover:bg-base-300/50 leading-none flex items-center justify-center text-[18px] transition-colors"
+          className="shrink-0 size-7 -mr-1.5 -mt-1 rounded leading-none flex items-center justify-center text-[18px] transition-colors"
+          style={{ color: "var(--text-secondary, #6B6560)", backgroundColor: "transparent" }}
         >
           ×
         </button>
       </span>
 
-      <span className="block px-6 pb-5 text-[14px] text-secondary leading-[1.6]">
+      <span className="block px-6 pb-5 text-[14px] leading-[1.6]" style={{ color: "var(--text-secondary, #6B6560)" }}>
         {content.definition && <span className="block">{content.definition}</span>}
 
         {(example || clozeEn) && (
           <span
-            key={stage}
-            className="block mt-3 italic text-base-content/85 leading-[1.55] animate-[fadeIn_180ms_ease-out]"
-            style={{ fontFamily: LITERATA }}
+            className="block mt-3 italic leading-[1.55]"
+            style={{ fontFamily: LITERATA, color: "rgba(28, 25, 23, 0.85)", position: "relative" }}
           >
-            {stage === 1 && <>&ldquo;{example}&rdquo;</>}
-            {stage === 2 && clozeEn && <>&ldquo;{clozeEn}&rdquo;</>}
-            {stage === 2 && !clozeEn && <>&ldquo;{example}&rdquo;</>}
-            {stage === 3 && filledCloze && (
-              <>
-                &ldquo;{filledCloze.split(l1)[0]}
-                <strong className="not-italic font-medium text-primary">{l1}</strong>
-                {filledCloze.split(l1).slice(1).join(l1)}&rdquo;
-              </>
-            )}
-            {stage === 3 && !filledCloze && (
-              <>
-                <span className="text-[10px] uppercase tracking-[0.12em] text-accent mr-2 not-italic">
-                  English
-                </span>
-                <span className="not-italic text-base-content">{l1}</span>
-              </>
-            )}
+            <span style={{ opacity: stage === 1 ? 1 : 0, transition: "opacity 180ms ease-out", position: "absolute", pointerEvents: "none" }}>
+              &ldquo;{example}&rdquo;
+            </span>
+            <span style={{ opacity: stage === 2 ? 1 : 0, transition: "opacity 180ms ease-out", position: "absolute", pointerEvents: "none" }}>
+              {clozeEn ? <>&ldquo;{clozeEn}&rdquo;</> : <>&ldquo;{example}&rdquo;</>}
+            </span>
+            <span style={{ opacity: stage === 3 ? 1 : 0, transition: "opacity 180ms ease-out" }}>
+              {filledCloze ? (
+                <>
+                  &ldquo;{filledCloze.split(l1)[0]}
+                  <strong className="not-italic font-medium" style={{ color: "var(--accent, #C4611F)", marginLeft: "0.05em" }}>{l1}</strong>
+                  {filledCloze.split(l1).slice(1).join(l1)}&rdquo;
+                </>
+              ) : (
+                <>
+                  <span className="text-[10px] uppercase tracking-[0.12em] mr-2 not-italic" style={{ color: "var(--accent, #C4611F)" }}>
+                    English
+                  </span>
+                  <span className="not-italic" style={{ color: "var(--text-primary, #1C1917)" }}>{l1}</span>
+                </>
+              )}
+            </span>
           </span>
         )}
       </span>
 
       {stage < 3 && (
-        <span className="flex items-baseline justify-end gap-4 border-t border-base-300/70 px-6 py-3">
+        <span className="flex items-baseline justify-end gap-4 px-6 py-3" style={{ borderTop: "1px solid rgba(214, 208, 200, 0.7)" }}>
           <button
             onClick={onAdvance}
-            className="text-[12px] text-primary underline underline-offset-4 decoration-primary/40 hover:decoration-primary transition-colors"
+            className="text-[12px] cursor-pointer rounded px-2 py-1 -mx-2 -my-1"
+            style={{ 
+              color: "var(--accent, #C4611F)",
+              backgroundColor: "rgba(196, 97, 31, 0.08)",
+              transition: "background-color 150ms ease",
+            }}
+            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "rgba(196, 97, 31, 0.15)"}
+            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "rgba(196, 97, 31, 0.08)"}
           >
-            English →
+            {stage === 1 ? "English →" : "Translation →"}
           </button>
         </span>
       )}
