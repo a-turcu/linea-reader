@@ -8,8 +8,8 @@ import {
   Settings2,
   Maximize,
   Minimize,
-  HelpCircle,
 } from 'lucide-react';
+import FontSettingsPanel from '@/components/FontSettingsPanel';
 
 interface MockupReaderHeaderProps {
   title: string;
@@ -31,6 +31,8 @@ export default function MockupReaderHeader({
   onToggleFullscreen,
   onToggleSidebar,
 }: MockupReaderHeaderProps) {
+  const [fontPanelOpen, setFontPanelOpen] = useState(false);
+
   return (
     <header
       {...barProps}
@@ -62,19 +64,19 @@ export default function MockupReaderHeader({
       </div>
 
       <div className="flex items-center gap-1">
-        <button
-          className="btn btn-sm btn-square btn-ghost hover:bg-base-content/15"
-          title="Display settings"
-        >
-          <Settings2 className="w-[18px] h-[18px]" />
-        </button>
-
-        <button
-          className="btn btn-ghost btn-sm btn-square hover:bg-base-content/15"
-          title="Show tutorial"
-        >
-          <HelpCircle size={18} />
-        </button>
+        <div className="relative">
+          <button
+            className={`btn btn-sm btn-square ${fontPanelOpen ? 'btn-primary' : 'btn-ghost'} hover:bg-base-content/15`}
+            onClick={() => setFontPanelOpen(!fontPanelOpen)}
+            title="Display settings"
+          >
+            <Settings2 className="w-[18px] h-[18px]" />
+          </button>
+          <FontSettingsPanel
+            isOpen={fontPanelOpen}
+            onClose={() => setFontPanelOpen(false)}
+          />
+        </div>
 
         <button
           className="btn btn-sm btn-square btn-ghost hover:bg-base-content/15"
