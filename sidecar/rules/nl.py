@@ -231,11 +231,9 @@ _PRT_DEP = "compound:prt"  # dep label spaCy nl_core_news_lg uses for separable 
 
 
 def separable_verb_contiguous(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]]:
-    """Detect Dutch separable verbs where the particle is directly adjacent to the verb.
+    """Detect Dutch separable verbs via compound:prt dependency relation.
 
-    e.g. 'Hij zet aan.' — 'zet' (VERB, ROOT) and 'aan' (compound:prt, head=zet)
-    are contiguous (distance == 1). Discontinuous cases (intervening objects) are
-    deferred to v2.
+    e.g. 'Hij zet aan.' (contiguous) or 'belde ... op' (discontinuous).
     """
     counter = count(1)
     out: list[tuple[Group, list[int]]] = []
@@ -246,10 +244,9 @@ def separable_verb_contiguous(doc: spacy.tokens.Doc) -> list[tuple[Group, list[i
         if head.pos_ not in {"VERB", "AUX"}:
             continue
         a, b = sorted((head.i, tok.i))
-        # Contiguous only — discontinuous deferred for v1.
-        if b - a != 1:
-            continue
-        surface = doc[a : b + 1].text
+        # Collect all tokens between verb and particle for surface form.
+        surface_tokens = [t.text for t in doc[a : b + 1]]
+        surface = " ".join(surface_tokens)
         # Reconstruct dictionary lemma: particle prefix + verb lemma.
         # Particle is always tok; head is always the verb.
         prt = tok.text.lower()
