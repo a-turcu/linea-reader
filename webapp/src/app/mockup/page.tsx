@@ -747,12 +747,12 @@ function ChainCard({
       </span>
 
       <span className="block px-6 pb-5 text-[14px] leading-[1.6]" style={{ color: "var(--text-secondary, #6B6560)" }}>
-        {content.definition && <span className="block">{content.definition}</span>}
+        {content.definition && <span className="block" style={{ color: "rgba(28, 25, 23, 0.92)" }}>{content.definition}</span>}
 
         {(example || clozeEn) && (
           <span
             className="block mt-3 italic leading-[1.55]"
-            style={{ fontFamily: LITERATA, color: "rgba(28, 25, 23, 0.85)", position: "relative" }}
+            style={{ fontFamily: LITERATA, color: "rgba(28, 25, 23, 0.92)", position: "relative" }}
           >
             <span style={{ opacity: stage === 1 ? 1 : 0, transition: "opacity 180ms ease-out", position: "absolute", pointerEvents: "none" }}>
               &ldquo;{example}&rdquo;
