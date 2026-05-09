@@ -352,10 +352,47 @@ def future_passive_aux_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, li
     return out
 
 
+def reflexive_verb(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]]:
+    """Detect Dutch reflexive verbs: verb + reflexive pronoun (zich, me, je, etc.).
+
+    e.g., 'herinnert zich', 'meldt zich aan', 'voelt zich ziek'.
+    """
+    counter = count(1)
+    out: list[tuple[Group, list[int]]] = []
+    for tok in doc:
+        if tok.pos_ != "VERB":
+            continue
+        if tok.dep_ == "ROOT":
+            # Find reflexive pronoun as child
+            for child in tok.children:
+                if child.dep_ == "expl:pv" and child.text.lower() in {"zich", "me", "je", "ons", "jullie"}:
+                    a, b = sorted((tok.i, child.i))
+                    surface = f"{tok.text} {child.text}"
+                    idxs = [a, b]
+                    out.append(
+                        (
+                            Group(
+                                id=_make_id(counter),
+                                type="reflexive",
+                                head=tok.text,
+                                lemma=_verb_lemma(tok),
+                                surface=surface,
+                                tense=_dutch_tense_label(tok, "reflexive"),
+                                modal=None,
+                                reflexive=True,
+                            ),
+                            idxs,
+                        )
+                    )
+                    break
+    return out
+
+
 RULES_NL = [
     perfect_aux_participle,
     passive_aux_participle,
     future_aux_infinitive,
     future_passive_aux_infinitive,
     separable_verb_contiguous,
+    reflexive_verb,
 ]

@@ -88,6 +88,10 @@ const PARAGRAPHS: Paragraph[] = [
     { kind: "sentence", text: "We hadden het kunnen opbellen.", annotation: "Group: modal-perfect | lemma: opbellen | surface: hadden kunnen opbellen" },
     { kind: "header", label: "Stacked: perfect + passive in relative clause" },
     { kind: "sentence", text: "De man die het boek had gekocht werd later gewaarschuwd.", annotation: "Group: perfect | lemma: kopen | surface: had gekocht + Group: passive | lemma: waarschuwen | surface: werd gewaarschuwd" },
+    { kind: "header", label: "Reflexive verbs" },
+    { kind: "sentence", text: "Hij herinnert zich aan het verleden.", annotation: "Group: reflexive | lemma: herinneren | surface: herinnert zich" },
+    { kind: "sentence", text: "Ze meldt zich aan voor de cursus.", annotation: "Group: reflexive | lemma: aanmelden | surface: meldt zich" },
+    { kind: "sentence", text: "Ik voel me moe.", annotation: "Group: reflexive | lemma: voelen | surface: voel me" },
   ],
 ];
 
