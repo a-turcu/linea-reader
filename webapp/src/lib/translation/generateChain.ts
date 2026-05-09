@@ -52,6 +52,7 @@ DEFINITION — follow the learner's-dictionary style (COBUILD / Longman / Van Da
 EXAMPLE — one short, natural ${langName} sentence using the word, following the "single-unknown" / transparency principle:
 - 6–12 words. One clause, occasionally two short ones.
 - Use only words EQUAL OR SIMPLER than the headword. The headword should be the only potentially unknown word in the sentence.
+- If a SURFACE FORM is given in the user message, USE THAT SURFACE FORM in your EXAMPLE (e.g., if surface is "zou willen weten", use that phrase in the example sentence).
 - Present tense or simple past. Concrete, vivid, everyday scenarios.
 - Prefer named subjects (Tom, mijn oma, de leraar) over bare pronouns when natural.
 - DIFFERENT context than the source sentence. Same sense as the source.
