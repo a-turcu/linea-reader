@@ -792,38 +792,38 @@ function ChainCard({
         )}
       </span>
 
-      {stage > 1 && (
-        <span className="flex items-baseline justify-start px-6 py-3" style={{ borderTop: "1px solid rgba(214, 208, 200, 0.7)" }}>
-          <button
-            onClick={onPrevStage}
-            className="text-[12px] cursor-pointer rounded px-2 py-1 -mx-2 -my-1"
-            style={{ 
-              color: "var(--text-secondary, #6B6560)",
-              backgroundColor: "rgba(107, 101, 96, 0.08)",
-              transition: "background-color 150ms ease",
-            }}
-            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "rgba(107, 101, 96, 0.15)"}
-            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "rgba(107, 101, 96, 0.08)"}
-          >
-            ← Nederlands
-          </button>
-        </span>
-      )}
-      {stage < 3 && (
-        <span className="flex items-baseline justify-end px-6 py-3" style={{ borderTop: stage > 1 ? "none" : "1px solid rgba(214, 208, 200, 0.7)" }}>
-          <button
-            onClick={onAdvance}
-            className="text-[12px] cursor-pointer rounded px-2 py-1 -mx-2 -my-1"
-            style={{ 
-              color: "var(--accent, #C4611F)",
-              backgroundColor: "rgba(196, 97, 31, 0.08)",
-              transition: "background-color 150ms ease",
-            }}
-            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "rgba(196, 97, 31, 0.15)"}
-            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "rgba(196, 97, 31, 0.08)"}
-          >
-            {stage === 1 ? "English →" : "Translation →"}
-          </button>
+      {(stage > 1 || stage < 3) && (
+        <span className="flex items-baseline justify-between px-6 py-3" style={{ borderTop: "1px solid rgba(214, 208, 200, 0.7)" }}>
+          {stage > 1 && (
+            <button
+              onClick={onPrevStage}
+              className="text-[12px] cursor-pointer rounded px-2 py-1 -mx-2 -my-1"
+              style={{ 
+                color: "var(--text-secondary, #6B6560)",
+                backgroundColor: "rgba(107, 101, 96, 0.08)",
+                transition: "background-color 150ms ease",
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "rgba(107, 101, 96, 0.15)"}
+              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "rgba(107, 101, 96, 0.08)"}
+            >
+              ← Nederlands
+            </button>
+          )}
+          {stage < 3 && (
+            <button
+              onClick={onAdvance}
+              className="text-[12px] cursor-pointer rounded px-2 py-1 -mx-2 -my-1"
+              style={{ 
+                color: "var(--accent, #C4611F)",
+                backgroundColor: "rgba(196, 97, 31, 0.08)",
+                transition: "background-color 150ms ease",
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "rgba(196, 97, 31, 0.15)"}
+              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "rgba(196, 97, 31, 0.08)"}
+            >
+              {stage === 1 ? "English →" : "Translation →"}
+            </button>
+          )}
         </span>
       )}
     </span>
