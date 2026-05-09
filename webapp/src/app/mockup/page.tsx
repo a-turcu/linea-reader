@@ -767,8 +767,8 @@ function ChainCard({
   onAdvance: () => void;
   onClose: () => void;
 }) {
-  const { stage, surface, head } = selection;
-  const headword = head || (content.lemma ?? "").trim() || surface;
+  const { stage, surface, lemma } = selection;
+  const headword = (content.lemma ?? "").trim() || lemma || surface;
   const clozeEn = (content.clozeEn ?? "").trim();
   const l1 = content.l1;
   const filledCloze = clozeEn ? clozeEn.replace("___", l1) : "";
