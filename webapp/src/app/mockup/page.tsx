@@ -188,6 +188,7 @@ type Selection = {
   modal?: string;
   reflexive?: boolean;
   groupType?: string;
+  tokenPos?: string;
 };
 
 /* ---------- Page ---------- */
@@ -254,8 +255,32 @@ export default function MockupPage() {
 
   useEffect(() => {
     if (!selection) return;
-    const { cacheKey, surface, paragraphIndex, sentenceIndex } = selection;
+    const { cacheKey, surface, paragraphIndex, sentenceIndex, tokenPos } = selection;
     if (resultsByKey[cacheKey]) return;
+
+    const SKIP_POS = new Set(['NUM', 'PROPN']);
+    if (tokenPos && SKIP_POS.has(tokenPos)) {
+      const skippedResponse: ChainResponse = {
+        lemma: selection.lemma,
+        pos: tokenPos,
+        definition: tokenPos === 'PROPN' ? 'Proper noun — not translated' : 'Number — not translated',
+        example: '',
+        clozeEn: '',
+        l1: '',
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, model: 'skipped' },
+        costUsd: 0,
+        latencyMs: 0,
+        violations: [],
+        retried: false,
+      };
+      setResultsByKey((prev) => ({
+        ...prev,
+        [cacheKey]: Object.fromEntries(
+          MODELS.map((m) => [m.id, { state: "ok" as const, response: skippedResponse }]),
+        ) as ResultsByModel,
+      }));
+      return;
+    }
 
     const para = PARAGRAPHS[paragraphIndex] as ParagraphItem[];
     const sent = para[sentenceIndex] as { kind: "sentence"; text: string };
@@ -349,6 +374,7 @@ export default function MockupPage() {
       modal,
       reflexive,
       groupType,
+      tokenPos: token.tokenPos,
     });
   }
 
