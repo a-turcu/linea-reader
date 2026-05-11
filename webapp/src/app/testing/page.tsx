@@ -26,17 +26,16 @@ type ResultsByModel = Partial<Record<ModelId, ModelResult>>;
 
 type ParagraphItem =
   | { kind: "header"; label: string }
-  | { kind: "sentence"; text: string; annotation?: string }
-  | { kind: "lang-switch"; label: string };
+  | { kind: "sentence"; text: string; annotation?: string };
 
 type ParagraphData = Array<ParagraphItem>;
 
 /* ---------- Source text ---------- */
 
-const PARAGRAPHS_DE: ParagraphData = [
+const PARAGRAPHS_DE: ParagraphData[] = [
   [
-    { kind: "header", label: "Perfekt mit „haben" },
-    { kind: "sentence", text: "Er hat die Arbeit gemacht.", annotation: "Group: perfect | lemma: machen | surface: hat gemacht" },
+    { kind: "header", label: "Perfekt mit haben" } as const,
+    { kind: "sentence", text: "Er hat die Arbeit gemacht.", annotation: "Group: perfect | lemma: machen | surface: hat gemacht" } as const,
     { kind: "header", label: "Perfekt mit „sein" },
     { kind: "sentence", text: "Er ist nach Hause gegangen.", annotation: "Group: perfect | lemma: gehen | surface: ist gegangen" },
     { kind: "header", label: "Passiv (werden + Partizip)" },
@@ -52,13 +51,13 @@ const PARAGRAPHS_DE: ParagraphData = [
     { kind: "sentence", text: "Er ruft an.", annotation: "Group: separable | lemma: anrufen | surface: ruft an" },
     { kind: "sentence", text: "Er hat sich gemeldet.", annotation: "Group: perfect | lemma: melden | surface: hat gemeldet" },
     { kind: "header", label: "Adjektivisches Partizip (sollte NICHT gruppieren)" },
-    { kind: "sentence", text: "Er ist besorgt.", annotation: "„besorgt" = worried, not perfect of „besorgen"" },
+    { kind: "sentence", text: "Er ist besorgt.", annotation: "besorgt = worried, not perfect of besorgen" },
     { kind: "header", label: "Satz mit mehreren Gruppen" },
     { kind: "sentence", text: "Er hat die Arbeit gemacht, aber das Buch wurde gelesen.", annotation: "Group: perfect | lemma: machen | surface: hat gemacht + Group: passive | lemma: lesen | surface: wurde gelesen" },
   ],
 ];
 
-const PARAGRAPHS_NL: ParagraphData = [
+const PARAGRAPHS_NL: ParagraphData[] = [
   [
     { kind: "header", label: "Perfect with \"hebben\" (aux + past participle)" },
     { kind: "sentence", text: "Hij heeft de brief gelezen.", annotation: "Group: perfect | lemma: lezen | surface: heeft gelezen — object between aux and participle" },
@@ -80,7 +79,7 @@ const PARAGRAPHS_NL: ParagraphData = [
   ],
 ];
 
-const PARAGRAPHS: Record<Language, ParagraphData[]> = {
+const PARAGRAPHS: { de: ParagraphData[]; nl: ParagraphData[] } = {
   de: PARAGRAPHS_DE,
   nl: PARAGRAPHS_NL,
 };
@@ -220,8 +219,7 @@ export default function MockupPage() {
   }, [lang]);
 
   const resolved = useMemo<(ResolvedParagraph | null)[]>(() => {
-    const currentParagraphs = PARAGRAPHS[lang];
-    return currentParagraphs.map((para, pi) => {
+    return PARAGRAPHS[lang].map((para, pi) => {
       const sentences: ResolvedSentence[] = [];
       for (let si = 0; si < para.length; si++) {
         const item = para[si];
@@ -427,8 +425,9 @@ export default function MockupPage() {
           return (
             <ParagraphBlock
               key={pIdx}
+              lang={lang}
               paragraph={para}
-              paragraphItems={PARAGRAPHS[pIdx]}
+              paragraphItems={PARAGRAPHS[lang][pIdx]}
               paragraphIndex={pIdx}
               activeSelection={activeInPara}
               activeResults={activeResults}
@@ -504,6 +503,7 @@ function PageEndSummary() {
 }
 
 function ParagraphBlock({
+  lang,
   paragraph,
   paragraphItems,
   paragraphIndex,
@@ -515,6 +515,7 @@ function ParagraphBlock({
   onAdvance,
   onClose,
 }: {
+  lang: Language;
   paragraph: ResolvedParagraph;
   paragraphItems: ParagraphItem[];
   paragraphIndex: number;
@@ -570,12 +571,13 @@ function ParagraphBlock({
         const headerLabel = headerFor(sent.originalIndex);
 
         const inline = (
-          <SentenceInline
-            key={`s-${sIdx}`}
-            tokens={sent.tokens}
-            annotation={annotation}
-            paragraphIndex={paragraphIndex}
-            sentenceIndex={sent.originalIndex}
+<SentenceInline
+              key={`s-${sIdx}`}
+              lang={lang}
+              tokens={sent.tokens}
+              annotation={annotation}
+              paragraphIndex={paragraphIndex}
+              sentenceIndex={sent.originalIndex}
             leadingSpace={sIdx > 0}
             activeSelection={activeSelection}
             hoveredGroup={hoveredGroup}
@@ -639,6 +641,7 @@ function ParagraphBlock({
 }
 
 function SentenceInline({
+  lang,
   tokens,
   annotation,
   paragraphIndex,
@@ -649,6 +652,7 @@ function SentenceInline({
   setHoveredGroup,
   onWordClick,
 }: {
+  lang: Language;
   tokens: Token[];
   annotation?: string;
   paragraphIndex: number;
