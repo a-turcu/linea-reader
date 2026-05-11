@@ -24,6 +24,7 @@ RUN chmod +x /app/start.sh
 
 # Pre-download spaCy model during build
 RUN python -m spacy download nl_core_news_lg
+# RUN python -m spacy download de_core_news_sm
 
 # Default environment variables
 ENV PORT=80
