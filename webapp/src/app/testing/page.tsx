@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import type { ChainResponse } from "@/types/chain";
 import type { GroupResponse, GroupAnnotation } from "@/types/group";
 
-type Language = "nl" | "de" | "es" | "fr";
+type Language = "nl" | "de" | "es" | "fr" | "it";
 
 const LITERATA = "var(--font-literata), Georgia, serif";
 const MONO = "var(--font-geist-mono), ui-monospace, monospace";
@@ -121,11 +121,35 @@ const PARAGRAPHS_FR: ParagraphData[] = [
   ],
 ];
 
-const PARAGRAPHS: { de: ParagraphData[]; nl: ParagraphData[]; es: ParagraphData[]; fr: ParagraphData[] } = {
+const PARAGRAPHS_IT: ParagraphData[] = [
+  [
+    { kind: "header", label: "Passato prossimo con avere (avere + participio passato)" },
+    { kind: "sentence", text: "Ho mangiato la mela.", annotation: "Group: perfect | lemma: mangiare | surface: Ho mangiato" },
+    { kind: "header", label: "Passato prossimo con essere (essere + participio passato)" },
+    { kind: "sentence", text: "Sono andato al mercato.", annotation: "Group: perfect | lemma: andare | surface: Sono andato" },
+    { kind: "header", label: "Voce passiva (essere + stato + participio)" },
+    { kind: "sentence", text: "Il libro è stato venduto.", annotation: "Group: passive | lemma: vendere | surface: è stato venduto" },
+    { kind: "header", label: "Futuro (andare + a + infinito)" },
+    { kind: "sentence", text: "Vado a mangiare.", annotation: "Group: future | lemma: mangiare | surface: Vado a mangiare" },
+    { kind: "header", label: "Verbi modali" },
+    { kind: "sentence", text: "Posso farlo.", annotation: "Group: modal | lemma: fare | surface: Posso farlo | modal: potere" },
+    { kind: "sentence", text: "Devo partire.", annotation: "Group: modal | lemma: partire | surface: Devo partire | modal: dovere" },
+    { kind: "header", label: "Progressivo (stare + gerundio)" },
+    { kind: "sentence", text: "Sto parlando.", annotation: "Group: progressive | lemma: parlare | surface: Sto parlando" },
+    { kind: "header", label: "Verbi riflessivi" },
+    { kind: "sentence", text: "Mi sono svegliato.", annotation: "Group: reflexive | lemma: svegliare | surface: Mi sono svegliato" },
+    { kind: "header", label: "Controlli negativi" },
+    { kind: "sentence", text: "Mangio una mela.", annotation: "No groups — presente semplice" },
+    { kind: "sentence", text: "Si dice che è vero.", annotation: "No groups — si impersonale" },
+  ],
+];
+
+const PARAGRAPHS: { de: ParagraphData[]; nl: ParagraphData[]; es: ParagraphData[]; fr: ParagraphData[]; it: ParagraphData[] } = {
   de: PARAGRAPHS_DE,
   nl: PARAGRAPHS_NL,
   es: PARAGRAPHS_ES,
   fr: PARAGRAPHS_FR,
+  it: PARAGRAPHS_IT,
 };
 
 /* ---------- Tokenization (sidecar-driven) ---------- */
@@ -427,7 +451,7 @@ export default function MockupPage() {
           style={{ fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
         >
           <span className="uppercase tracking-[0.12em] text-[9px] text-accent px-1.5">Lang</span>
-          {(["de", "nl", "es", "fr"] as Language[]).map((l) => (
+          {(["de", "nl", "es", "fr", "it"] as Language[]).map((l) => (
             <button
               key={l}
               onClick={() => setLang(l)}
