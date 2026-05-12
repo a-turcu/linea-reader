@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import type { ChainResponse } from "@/types/chain";
 import type { GroupResponse, GroupAnnotation } from "@/types/group";
 
-type Language = "nl" | "de" | "es";
+type Language = "nl" | "de" | "es" | "fr";
 
 const LITERATA = "var(--font-literata), Georgia, serif";
 const MONO = "var(--font-geist-mono), ui-monospace, monospace";
@@ -100,10 +100,32 @@ const PARAGRAPHS_ES: ParagraphData[] = [
   ],
 ];
 
-const PARAGRAPHS: { de: ParagraphData[]; nl: ParagraphData[]; es: ParagraphData[] } = {
+const PARAGRAPHS_FR: ParagraphData[] = [
+  [
+    { kind: "header", label: "Passé composé avec avoir (avoir + participe passé)" },
+    { kind: "sentence", text: "J'ai mangé du pain.", annotation: "Group: perfect | lemma: manger | surface: ai mangé" },
+    { kind: "header", label: "Passé composé avec être (être + participe passé)" },
+    { kind: "sentence", text: "Je suis allé au marché.", annotation: "Group: perfect | lemma: aller | surface: suis allé" },
+    { kind: "header", label: "Voix passive (être + participe passé)" },
+    { kind: "sentence", text: "Le livre a été vendu.", annotation: "Group: passive | lemma: vendre | surface: a été vendu" },
+    { kind: "header", label: "Futur proche (aller + infinitif)" },
+    { kind: "sentence", text: "Je vais manger.", annotation: "Group: future | lemma: manger | surface: vais manger" },
+    { kind: "header", label: "Verbes modaux" },
+    { kind: "sentence", text: "Je peux le faire.", annotation: "Group: modal | lemma: faire | surface: peux faire | modal: pouvoir" },
+    { kind: "sentence", text: "Je dois partir.", annotation: "Group: modal | lemma: partir | surface: dois partir | modal: devoir" },
+    { kind: "header", label: "Verbes réfléchis" },
+    { kind: "sentence", text: "Je me suis levé.", annotation: "Group: reflexive | lemma: lever | surface: me suis levé" },
+    { kind: "header", label: "Contrôles négatifs" },
+    { kind: "sentence", text: "Je mange une pomme.", annotation: "No groups — présent simple" },
+    { kind: "sentence", text: "Il est grand.", annotation: "No groups — adjectival être" },
+  ],
+];
+
+const PARAGRAPHS: { de: ParagraphData[]; nl: ParagraphData[]; es: ParagraphData[]; fr: ParagraphData[] } = {
   de: PARAGRAPHS_DE,
   nl: PARAGRAPHS_NL,
   es: PARAGRAPHS_ES,
+  fr: PARAGRAPHS_FR,
 };
 
 /* ---------- Tokenization (sidecar-driven) ---------- */
@@ -405,7 +427,7 @@ export default function MockupPage() {
           style={{ fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
         >
           <span className="uppercase tracking-[0.12em] text-[9px] text-accent px-1.5">Lang</span>
-          {(["de", "nl", "es"] as Language[]).map((l) => (
+          {(["de", "nl", "es", "fr"] as Language[]).map((l) => (
             <button
               key={l}
               onClick={() => setLang(l)}

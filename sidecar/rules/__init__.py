@@ -10,9 +10,11 @@ RuleFn = Callable[[spacy.tokens.Doc], list[tuple[Group, list[int]]]]
 from .de import RULES_DE  # noqa: E402
 from .nl import RULES_NL  # noqa: E402
 from .es import RULES_ES  # noqa: E402
+from .fr import RULES_FR  # noqa: E402
 
 RULES: dict[str, list[RuleFn]] = {
     "nl": RULES_NL,
     "de": RULES_DE,
     "es": RULES_ES,
+    "fr": RULES_FR,
 }
