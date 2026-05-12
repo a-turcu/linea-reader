@@ -6,7 +6,7 @@ GroupType = Literal["perfect", "passive", "separable", "future", "modal", "refle
 
 
 class GroupRequest(BaseModel):
-    lang: Literal["nl", "de"]
+    lang: Literal["nl", "de", "es"]
     text: str
 
 

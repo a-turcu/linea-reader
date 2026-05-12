@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import type { ChainResponse } from "@/types/chain";
 import type { GroupResponse, GroupAnnotation } from "@/types/group";
 
-type Language = "nl" | "de";
+type Language = "nl" | "de" | "es";
 
 const LITERATA = "var(--font-literata), Georgia, serif";
 const MONO = "var(--font-geist-mono), ui-monospace, monospace";
@@ -79,9 +79,31 @@ const PARAGRAPHS_NL: ParagraphData[] = [
   ],
 ];
 
-const PARAGRAPHS: { de: ParagraphData[]; nl: ParagraphData[] } = {
+const PARAGRAPHS_ES: ParagraphData[] = [
+  [
+    { kind: "header", label: "Pretérito perfecto (haber + participio)" },
+    { kind: "sentence", text: "He comido pan.", annotation: "Group: perfect | lemma: comer | surface: He comido" },
+    { kind: "header", label: "Presente continuo (estar + gerundio)" },
+    { kind: "sentence", text: "Estoy comiendo.", annotation: "Group: progressive | lemma: comer | surface: Estoy comiendo" },
+    { kind: "header", label: "Voz pasiva (ser + participio)" },
+    { kind: "sentence", text: "El libro fue leído.", annotation: "Group: passive | lemma: leer | surface: fue leído" },
+    { kind: "header", label: "Futuro (ir + a + infinitivo)" },
+    { kind: "sentence", text: "Voy a salir.", annotation: "Group: future | lemma: salir | surface: Voy a salir" },
+    { kind: "header", label: "Verbos modales" },
+    { kind: "sentence", text: "Puedo hacerlo.", annotation: "Group: modal | lemma: hacer | surface: Puedo hacerlo" },
+    { kind: "sentence", text: "Debo terminar.", annotation: "Group: modal | lemma: terminar | surface: Debo terminar" },
+    { kind: "header", label: "Verbos reflexivos" },
+    { kind: "sentence", text: "Me levanto temprano.", annotation: "Group: reflexive | lemma: levantar | surface: Me levanto" },
+    { kind: "header", label: "Controles negativos" },
+    { kind: "sentence", text: "Yo como pan.", annotation: "No groups — presente simple" },
+    { kind: "sentence", text: "Se dice que es verdad.", annotation: "Se impersonal — no grupo reflexivo" },
+  ],
+];
+
+const PARAGRAPHS: { de: ParagraphData[]; nl: ParagraphData[]; es: ParagraphData[] } = {
   de: PARAGRAPHS_DE,
   nl: PARAGRAPHS_NL,
+  es: PARAGRAPHS_ES,
 };
 
 /* ---------- Tokenization (sidecar-driven) ---------- */
@@ -383,7 +405,7 @@ export default function MockupPage() {
           style={{ fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
         >
           <span className="uppercase tracking-[0.12em] text-[9px] text-accent px-1.5">Lang</span>
-          {(["de", "nl"] as Language[]).map((l) => (
+          {(["de", "nl", "es"] as Language[]).map((l) => (
             <button
               key={l}
               onClick={() => setLang(l)}
