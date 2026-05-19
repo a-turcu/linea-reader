@@ -445,7 +445,7 @@ export default function MockupPage() {
 
   return (
     <div className="min-h-screen bg-base-100 text-base-content">
-      <div className="fixed top-3 right-3 z-50 flex items-center gap-3">
+      <div className="fixed top-3 right-3 z-50 flex items-center gap-1">
         <div
           className="flex items-center gap-2 bg-base-200/90 backdrop-blur border border-base-300 rounded-full px-2 py-1.5 text-[11px]"
           style={{ fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
@@ -531,7 +531,7 @@ function DisplayLevelPicker({
 }) {
   return (
     <div
-      className="fixed top-3 right-3 z-50 flex items-center gap-2 bg-base-200/90 backdrop-blur border border-base-300 rounded-full px-2 py-1.5 text-[11px]"
+      className="flex items-center gap-2 bg-base-200/90 backdrop-blur border border-base-300 rounded-full px-2 py-1.5 text-[11px]"
       style={{ fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}
     >
       <span className="uppercase tracking-[0.12em] text-[9px] text-accent px-1.5">
