@@ -16,6 +16,12 @@ def _load_model(lang: str) -> spacy.language.Language:
         return spacy.load("nl_core_news_lg")
     if lang == "de":
         return spacy.load("de_core_news_lg")
+    if lang == "es":
+        return spacy.load("es_core_news_lg")
+    if lang == "fr":
+        return spacy.load("fr_core_news_lg")
+    if lang == "it":
+        return spacy.load("it_core_news_lg")
     raise ValueError(f"Unsupported lang: {lang}")
 
 
