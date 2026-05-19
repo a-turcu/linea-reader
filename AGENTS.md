@@ -33,12 +33,6 @@ npm run dev      # http://localhost:3000
 - No `Co-Authored-By` lines in commits
 - Commit + push after completing each feature
 
-## Agent Memory
-
-```bash
-npx @agentmemory/agentmemory
-```
-Viewer: http://localhost:3113
 
 ## Branch: `no-translation`
 

@@ -1,5 +1,6 @@
-from functools import lru_cache
+from contextlib import asynccontextmanager
 from itertools import count
+from threading import Lock
 
 import spacy
 from fastapi import FastAPI
@@ -7,22 +8,45 @@ from fastapi import FastAPI
 from rules import RULES
 from schemas import Group, GroupRequest, GroupResponse, Token
 
-app = FastAPI(title="Linea Sidecar", version="0.1.0")
+_MODELS: dict[str, spacy.language.Language] = {}
+_MODEL_LOCKS: dict[str, Lock] = {}
+_LOAD_LOCK = Lock()
+
+_MAPPING = {
+    "nl": "nl_core_news_md",
+    "de": "de_core_news_md",
+    "es": "es_core_news_md",
+    "fr": "fr_core_news_md",
+    "it": "it_core_news_md",
+}
 
 
-@lru_cache(maxsize=4)
-def _load_model(lang: str) -> spacy.language.Language:
-    if lang == "nl":
-        return spacy.load("nl_core_news_lg")
-    if lang == "de":
-        return spacy.load("de_core_news_lg")
-    if lang == "es":
-        return spacy.load("es_core_news_lg")
-    if lang == "fr":
-        return spacy.load("fr_core_news_lg")
-    if lang == "it":
-        return spacy.load("it_core_news_lg")
-    raise ValueError(f"Unsupported lang: {lang}")
+def _model_for(lang: str) -> spacy.language.Language:
+    m = _MODELS.get(lang)
+    if m is not None:
+        return m
+    with _LOAD_LOCK:
+        m = _MODELS.get(lang)
+        if m is not None:
+            return m
+        key = _MAPPING.get(lang)
+        if key is None:
+            raise ValueError(f"Unsupported lang: {lang}")
+        m = spacy.load(key)
+        _MODELS[lang] = m
+        _MODEL_LOCKS[lang] = Lock()
+        return m
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    for lang in _MAPPING:
+        _model_for(lang)
+    yield
+    _MODELS.clear()
+
+
+app = FastAPI(title="Linea Sidecar", version="0.1.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -32,8 +56,9 @@ def health() -> dict[str, str]:
 
 @app.post("/group", response_model=GroupResponse)
 def group(req: GroupRequest) -> GroupResponse:
-    nlp = _load_model(req.lang)
-    doc = nlp(req.text)
+    nlp = _model_for(req.lang)
+    with _MODEL_LOCKS[req.lang]:
+        doc = nlp(req.text)
 
     rules = RULES.get(req.lang, [])
     raw: list[tuple[Group, list[int]]] = []

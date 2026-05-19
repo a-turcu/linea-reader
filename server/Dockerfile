@@ -22,13 +22,16 @@ COPY server/rules/ /app/rules/
 COPY server/start.sh /app/start.sh
 RUN chmod +x /app/start.sh
 
-# Pre-download spaCy model during build
-RUN python -m spacy download nl_core_news_lg
-# RUN python -m spacy download de_core_news_sm
+# Pre-download all medium spaCy models during build
+RUN python -m spacy download nl_core_news_md \
+ && python -m spacy download de_core_news_md \
+ && python -m spacy download es_core_news_md \
+ && python -m spacy download fr_core_news_md \
+ && python -m spacy download it_core_news_md
 
 # Default environment variables
-ENV PORT=80
-ENV WORKERS=2
+ENV PORT=8001
+ENV WORKERS=1
 ENV CORS_ORIGINS=*
 
 EXPOSE 80
