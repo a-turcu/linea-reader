@@ -13,11 +13,7 @@ interface PageNavigationProps {
     onMouseEnter: () => void;
     onMouseLeave: () => void;
   };
-  /** Vocabulary coverage 0-1, null if not yet calculated */
-  coverage?: number | null;
-  /** Count of new words encountered this session */
   newWordsCount?: number;
-  /** Callback when word summary badge is clicked */
   onNewWordsClick?: () => void;
 }
 
@@ -28,7 +24,6 @@ export default function PageNavigation({
   disabled = false,
   visible,
   barProps,
-  coverage,
   newWordsCount = 0,
   onNewWordsClick,
 }: PageNavigationProps) {
@@ -80,14 +75,6 @@ export default function PageNavigation({
           style={{ width: `${progressPercent}%` }}
         />
       </div>
-
-      {/* Coverage indicator (left) */}
-      <span
-        className="absolute left-4 text-xs text-base-content/60 tabular-nums whitespace-nowrap"
-        title="Approximate vocabulary coverage on this page"
-      >
-        {coverage != null && coverage > 0 ? `~${Math.round(coverage * 100)}% known` : ''}
-      </span>
 
       {/* Centered navigation controls */}
       <div className="flex items-center gap-1">

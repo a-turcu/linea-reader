@@ -5,19 +5,14 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Menu,
-  RotateCw,
   Settings2,
   Maximize,
   Minimize,
-  HelpCircle,
 } from 'lucide-react';
-import { useOnboardingStore } from '@/store/onboardingStore';
 import FontSettingsPanel from '@/components/FontSettingsPanel';
 
 interface ReaderHeaderProps {
   title: string;
-  onRetranslate?: () => void;
-  isTranslating?: boolean;
   visible: boolean;
   barProps: {
     onMouseEnter: () => void;
@@ -30,15 +25,12 @@ interface ReaderHeaderProps {
 
 export default function ReaderHeader({
   title,
-  onRetranslate,
-  isTranslating,
   visible,
   barProps,
   isFullscreen,
   onToggleFullscreen,
   onToggleSidebar,
 }: ReaderHeaderProps) {
-  const { startReaderTutorial } = useOnboardingStore();
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
 
   return (
@@ -77,17 +69,6 @@ export default function ReaderHeader({
 
       {/* Right tools */}
       <div className="flex items-center gap-1">
-        {onRetranslate && (
-          <button
-            className="btn btn-sm btn-square btn-ghost hover:bg-base-content/15"
-            onClick={onRetranslate}
-            disabled={isTranslating}
-            title="Retranslate current page"
-          >
-            <RotateCw className={`w-[18px] h-[18px] ${isTranslating ? 'animate-spin' : ''}`} />
-          </button>
-        )}
-
         <div className="relative">
           <button
             className={`btn btn-sm btn-square ${fontPanelOpen ? 'btn-primary' : 'btn-ghost'}`}
@@ -102,14 +83,6 @@ export default function ReaderHeader({
             onClose={() => setFontPanelOpen(false)}
           />
         </div>
-
-        <button
-          className="btn btn-ghost btn-sm btn-square hover:bg-base-content/15"
-          onClick={startReaderTutorial}
-          title="Show tutorial"
-        >
-          <HelpCircle size={18} />
-        </button>
 
         <button
           className="btn btn-sm btn-square btn-ghost hover:bg-base-content/15"
