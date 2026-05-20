@@ -3,7 +3,7 @@ import type { GroupRequest, GroupResponse } from "@/types/group";
 
 export const maxDuration = 30;
 
-const SIDECAR_URL = process.env.GROUP_SIDECAR_URL ?? "http://localhost:8001";
+const SIDECAR_URL = process.env.HETZNER_SERVER_URL ?? "http://localhost:8001";
 
 export async function POST(request: NextRequest) {
   let body: GroupRequest;
