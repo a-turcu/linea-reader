@@ -24,9 +24,9 @@ export default function QuotaBadge({ used, limit, isDev }: QuotaBadgeProps) {
       className={`badge badge-sm gap-1 font-[family-name:var(--font-literata)] ${
         isAtLimit ? 'badge-error' : isNearLimit ? 'badge-warning' : 'badge-info'
       }`}
-      title={`${used} of ${limit} pages translated this month (open beta)`}
+      title={`${used} of ${limit} words looked up today`}
     >
-      Open Beta &middot; {used}/{limit} pages
+      {used}/{limit} words
     </span>
   )
 }

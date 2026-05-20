@@ -10,12 +10,9 @@ interface BookGridProps {
   processingStatus?: Map<string, string>;
   isSearchResult?: boolean;
   animate?: boolean;
-  isDev?: boolean;
-  onTranslateBook?: (book: Book) => void;
-  translatingBookIds?: Set<string>;
 }
 
-export default function BookGrid({ books, onOpenBook, onDeleteBook, processingStatus, isSearchResult, animate, isDev, onTranslateBook, translatingBookIds }: BookGridProps) {
+export default function BookGrid({ books, onOpenBook, onDeleteBook, processingStatus, isSearchResult, animate }: BookGridProps) {
   if (books.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-base-content/60">
@@ -43,9 +40,6 @@ export default function BookGrid({ books, onOpenBook, onDeleteBook, processingSt
             onDelete={onDeleteBook}
             isProcessing={(book.processing ?? false) || (processingStatus?.has(book.id) ?? false)}
             processingStatus={processingStatus?.get(book.id)}
-            isDev={isDev}
-            isTranslating={translatingBookIds?.has(book.id)}
-            onTranslateBook={onTranslateBook}
           />
         </div>
       ))}
