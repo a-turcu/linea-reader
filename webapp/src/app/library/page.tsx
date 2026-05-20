@@ -208,7 +208,6 @@ function LibraryContent() {
       dismissDefaultBookByBookId(book.id),
       book.hash ? deleteBookStorageData(book.id, book.hash) : Promise.resolve(),
       book.hash ? storageService.deleteBookContentByHash(book.hash) : Promise.resolve(),
-      storageService.clearAllTranslations(book.id),
     ]).then(results => {
       for (const r of results) {
         if (r.status === 'rejected') console.error('Cleanup after delete failed:', r.reason);

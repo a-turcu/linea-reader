@@ -337,34 +337,6 @@ export async function downloadBookContentFromStorage(bookHash: string) {
 }
 
 /**
- * Batch upload translations to Supabase Storage.
- */
-export async function syncTranslationsToStorage(
-  bookId: string,
-  translations: Record<number, unknown>
-) {
-  const user = await getAuthenticatedUser()
-  const { uploadTranslationsBatch } = await import('@/lib/supabase/book-storage')
-  const map = new Map(Object.entries(translations).map(([k, v]) => [parseInt(k), v]))
-  return uploadTranslationsBatch(user.id, bookId, map)
-}
-
-/**
- * Download all translations for a book from Supabase Storage.
- */
-export async function downloadTranslationsFromStorage(bookId: string) {
-  const user = await getAuthenticatedUser()
-  const { downloadAllTranslations } = await import('@/lib/supabase/book-storage')
-  const map = await downloadAllTranslations(user.id, bookId)
-  // Convert Map to plain object for serialization across server/client boundary
-  const result: Record<number, unknown> = {}
-  for (const [k, v] of map) {
-    result[k] = v
-  }
-  return result
-}
-
-/**
  * Delete book storage data (content + translations) on book delete.
  */
 export async function deleteBookStorageData(bookId: string, bookHash: string) {

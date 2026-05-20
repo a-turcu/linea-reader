@@ -4,53 +4,12 @@
  * IDB is a CACHE, not a source of truth. The book list lives in Postgres
  * (see lib/db/actions.ts). IDB holds only:
  *   - bookContents — keyed by hash (so re-imports reuse the cache)
- *   - translations — keyed by `${bookId}-${paragraphIndex}`
  *   - wordVocab   — local mirror for offline vocab reads
  */
 
 import Dexie, { type Table } from 'dexie';
 import type { BookContent, Paragraph } from '@/types/book';
-import type { ParagraphTranslation, AlignmentPairInfo } from '@/types/translation';
 import type { VocabEntry } from '@/types/vocabulary';
-
-/**
- * Reconstitute Map objects that were serialized to plain objects by IndexedDB,
- * and migrate legacy field names (t4t → translation, t4tTokens → translationTokens,
- * t4tAlignments → alignments) from cached data.
- */
-export function reconstituteMaps(data: ParagraphTranslation): ParagraphTranslation {
-  for (const sentence of data.sentences) {
-    // Migrate legacy t4t field names from cached IndexedDB data
-    const s = sentence as unknown as Record<string, unknown>;
-    if (s.t4t !== undefined && s.translation === undefined) {
-      (sentence as { translation: string }).translation = s.t4t as string;
-      delete s.t4t;
-    }
-    if (s.t4tTokens !== undefined && s.translationTokens === undefined) {
-      (sentence as { translationTokens: string[] }).translationTokens = s.t4tTokens as string[];
-      delete s.t4tTokens;
-    }
-    if (s.t4tAlignments !== undefined && s.alignments === undefined) {
-      (sentence as { alignments: unknown }).alignments = s.t4tAlignments;
-      delete s.t4tAlignments;
-    }
-
-    if (sentence?.alignments) {
-      for (const group of sentence.alignments) {
-        if (group?.pairInfo && !(group.pairInfo instanceof Map)) {
-          const entries = Object.entries(group.pairInfo as unknown as Record<string, AlignmentPairInfo>);
-          group.pairInfo = new Map(entries);
-        }
-      }
-    }
-  }
-  return data;
-}
-
-interface TranslationRecord {
-  key: string; // Format: "bookId-paragraphIndex"
-  data: ParagraphTranslation;
-}
 
 /**
  * Book content record. Keyed by `hash` so the same file imported by any user
@@ -67,7 +26,6 @@ interface BookContentRecord {
 
 class ReaderDatabase extends Dexie {
   bookContents!: Table<BookContentRecord>;
-  translations!: Table<TranslationRecord>;
   wordVocab!: Table<VocabEntry>;
 
   constructor() {
@@ -113,6 +71,13 @@ class ReaderDatabase extends Dexie {
     this.version(5).stores({
       bookContents: 'hash',
       translations: 'key',
+      wordVocab: '[surfaceForm+language], language, lastSeen'
+    });
+
+    // Version 6: drop the translations table (migration away from old
+    // translation pipeline).
+    this.version(6).stores({
+      bookContents: 'hash',
       wordVocab: '[surfaceForm+language], language, lastSeen'
     });
   }
@@ -173,82 +138,6 @@ export const storageService = {
 
   async deleteBookContentByHash(hash: string): Promise<void> {
     await db.bookContents.delete(hash);
-  },
-
-  // Translations
-  async saveTranslation(
-    bookId: string,
-    paragraphIndex: number,
-    data: ParagraphTranslation
-  ): Promise<void> {
-    const key = `${bookId}-${paragraphIndex}`;
-    await db.translations.put({ key, data });
-  },
-
-  async getTranslation(
-    bookId: string,
-    paragraphIndex: number
-  ): Promise<ParagraphTranslation | undefined> {
-    const key = `${bookId}-${paragraphIndex}`;
-    const result = await db.translations.get(key);
-    return result?.data ? reconstituteMaps(result.data) : undefined;
-  },
-
-  async getTranslationsBatch(
-    bookId: string,
-    startIndex: number,
-    count: number
-  ): Promise<Map<number, ParagraphTranslation>> {
-    const results = new Map<number, ParagraphTranslation>();
-    const keys = Array.from({ length: count }, (_, i) => `${bookId}-${startIndex + i}`);
-    const records = await db.translations.bulkGet(keys);
-
-    records.forEach((record, i) => {
-      if (record) {
-        results.set(startIndex + i, reconstituteMaps(record.data));
-      }
-    });
-
-    return results;
-  },
-
-  async deleteTranslation(bookId: string, paragraphIndex: number): Promise<void> {
-    const key = `${bookId}-${paragraphIndex}`;
-    await db.translations.delete(key);
-  },
-
-  async clearAllTranslations(bookId: string): Promise<void> {
-    const translationKeys = await db.translations
-      .where('key')
-      .startsWith(`${bookId}-`)
-      .primaryKeys();
-    await db.translations.bulkDelete(translationKeys);
-  },
-
-  /**
-   * Get all translations for a book - useful when we don't know paragraph count yet
-   * This enables parallel loading with book content
-   */
-  async getAllTranslationsForBook(bookId: string): Promise<Map<number, ParagraphTranslation>> {
-    const results = new Map<number, ParagraphTranslation>();
-    const prefix = `${bookId}-`;
-
-    // Use prefix query to get all translations for this book
-    const records = await db.translations
-      .where('key')
-      .startsWith(prefix)
-      .toArray();
-
-    records.forEach(record => {
-      // Extract paragraph index from key (format: "bookId-paragraphIndex")
-      const indexStr = record.key.slice(prefix.length);
-      const index = parseInt(indexStr, 10);
-      if (!isNaN(index)) {
-        results.set(index, reconstituteMaps(record.data));
-      }
-    });
-
-    return results;
   },
 
   // Vocabulary
