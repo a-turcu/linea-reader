@@ -66,7 +66,7 @@ CLOZE_EN — an English translation of EXAMPLE with the headword's English equiv
 - The word that fills the blank must equal the L1 field below (so the cloze answers itself once revealed).
 - If a SURFACE FORM is given in the user message (e.g., "had gewaarschuwd"), the headword is a multi-token construction. Treat the entire SURFACE as one unit: blank the complete English translation of that multi-token group with a single "___" (do NOT leave auxiliaries or particles visible).
 
-L1 — the English equivalent of the headword in THIS sentence's sense. Strongly prefer a SINGLE English word. Only use a 2–3 word phrase if no single word captures the meaning (e.g. phrasal verbs, idiomatic compounds). No surrounding sentence translation. Must match the word(s) that fill the CLOZE_EN blank.
+L1 — the English word that fits NATURALLY into the CLOZE_EN sentence. Prioritize how the word SOUNDS in English context over dictionary-perfect precision. Prefer common, natural English words that native speakers would actually use in conversation. Strongly prefer a SINGLE English word. Only use a 2–3 word phrase if no single word captures the meaning (e.g. phrasal verbs, idiomatic compounds). No surrounding sentence translation. Must match the word(s) that fill the CLOZE_EN blank.
 
 Format your response EXACTLY as:
 LEMMA: [dictionary form of the word — infinitive for verbs, singular for nouns]
@@ -109,7 +109,7 @@ POS: v.
 DEFINITION: Wanneer iemand schreeuwt, maakt hij een heel hard geluid met zijn stem.
 EXAMPLE: Het kind schreeuwde toen het viel.
 CLOZE_EN: The child ___ when it fell down.
-L1: shouted`,
+L1: yelled`,
   },
   {
     user: 'Word: dorp\nSentence: Hij groeide op in een klein dorp aan de rivier.',
