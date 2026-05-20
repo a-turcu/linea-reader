@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, smallint, real, timestamp, boolean, jsonb, primaryKey } from 'drizzle-orm/pg-core'
+import { pgTable, uuid, text, integer, real, timestamp, boolean, primaryKey } from 'drizzle-orm/pg-core'
 import { sql, type InferSelectModel } from 'drizzle-orm'
 
 // Book metadata — shared/deduped across users by hash
@@ -21,7 +21,7 @@ export const userBooks = pgTable('user_books', {
   userId: uuid('user_id').notNull(),
   bookId: text('book_id').notNull().references(() => books.id, { onDelete: 'cascade' }),
   lastPage: integer('last_page').default(0),
-  translationHidden: boolean('translation_hidden').default(false),
+
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
@@ -36,17 +36,6 @@ export const userPreferences = pgTable('user_preferences', {
   role: text('role').default('user').notNull(), // 'user' | 'dev'
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-})
-
-// TODO: Track what paragraphs have been translated for a book.
-// Will be used for cross-user translation caching (if user B translates
-// a paragraph that user A already translated, serve from cache).
-export const translationRecords = pgTable('translation_records', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  bookId: text('book_id').notNull().references(() => books.id, { onDelete: 'cascade' }),
-  paragraphIndex: integer('paragraph_index').notNull(),
-  translatedAt: timestamp('translated_at', { withTimezone: true }).defaultNow().notNull(),
-  alignedAt: timestamp('aligned_at', { withTimezone: true }),
 })
 
 // Subscription state — linked to Lemon Squeezy
@@ -97,18 +86,7 @@ export const wordEncounters = pgTable('word_encounters', {
   lastSeen: timestamp('last_seen', { withTimezone: true }).notNull(),
   lastLookup: timestamp('last_lookup', { withTimezone: true }),
   lastContext: text('last_context'),
-  // Retention model fields
-  encounterTimestamps: timestamp('encounter_timestamps', { withTimezone: true }).array().notNull().default(sql`'{}'`),
-  hoverCount: integer('hover_count').notNull().default(0),
-  hoverTimestamps: timestamp('hover_timestamps', { withTimezone: true }).array().notNull().default(sql`'{}'`),
-  lookupTimestamps: timestamp('lookup_timestamps', { withTimezone: true }).array().notNull().default(sql`'{}'`),
-  // Two-axis knowledge model fields
-  correctionCount: integer('correction_count').notNull().default(0),
-  frequencyTier: smallint('frequency_tier'), // 1-4, nullable
-  // Manual adjustment and translation display
-  manualAdjustment: integer('manual_adjustment').notNull().default(0),
   lastTranslation: text('last_translation'),
-  sightings: jsonb('sightings').default(sql`'[]'::jsonb`),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   primaryKey({ columns: [table.userId, table.surfaceForm, table.language] }),
