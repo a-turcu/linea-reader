@@ -14,7 +14,7 @@ import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent, trackOnce } from '@/lib/analytics';
 import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, deleteBookStorageData, dismissDefaultBookByBookId } from '@/lib/db/actions';
-import { getTranslationQuota } from '@/lib/db/subscription-actions';
+import { getWordLookupQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import Logo from '@/components/Logo';
 import LibraryGreeting from './components/LibraryGreeting';
@@ -57,7 +57,7 @@ function LibraryContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
-  const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean; isDev: boolean } | null>(null);
+  const [quota, setQuota] = useState<{ used: number; limit: number; isDev: boolean } | null>(null);
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
@@ -160,7 +160,7 @@ function LibraryContent() {
   }, [setBooks]);
 
   useEffect(() => {
-    getTranslationQuota().then(setQuota).catch(err =>
+    getWordLookupQuota().then(setQuota).catch(err =>
       console.error('Failed to fetch quota:', err)
     )
   }, [])

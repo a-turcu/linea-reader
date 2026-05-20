@@ -10,7 +10,7 @@ import { translatePageFast, alignOnly, detectIdiomsForPage, warmupServer } from 
 import { batchLemmatize } from '@/services/definitionService';
 import { storageService, reconstituteMaps } from '@/lib/db';
 import { updateReadingProgress, downloadBookContentFromStorage, downloadTranslationsFromStorage, syncTranslationsToStorage, getUserBook } from '@/lib/db/actions';
-import { getTranslationQuota } from '@/lib/db/subscription-actions';
+import { getWordLookupQuota } from '@/lib/db/subscription-actions';
 import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
 import { buildTocMapping, type TOCMapping } from '@/lib/tocMapping';
 import { trackEvent, trackOnce } from '@/lib/analytics';
@@ -127,7 +127,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
   // Check dev role on mount
   useEffect(() => {
-    getTranslationQuota().then(q => setIsDev(q.isDev)).catch(() => {});
+    getWordLookupQuota().then(q => setIsDev(q.isDev)).catch(() => {});
   }, []);
 
   // Initialize vocabulary store on mount and sync from server

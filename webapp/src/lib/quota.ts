@@ -1,10 +1,9 @@
 import { Redis } from '@upstash/redis'
 
-export const FREE_MONTHLY_LIMIT = 50
-export const DEFAULT_MONTHLY_LIMIT = FREE_MONTHLY_LIMIT
-const QUOTA_TTL_SECONDS = 45 * 24 * 60 * 60 // 45 days
+export const FREE_DAILY_WORD_LIMIT = 10
+export const DEFAULT_DAILY_LIMIT = FREE_DAILY_WORD_LIMIT
+const QUOTA_TTL_SECONDS = 2 * 24 * 60 * 60 // 48 hours (covers the day + grace)
 
-// Lazy-init to avoid config errors when importing pure functions in tests
 let _redis: Redis | null = null
 function getRedis(): Redis {
   if (!_redis) {
@@ -16,46 +15,44 @@ function getRedis(): Redis {
   return _redis
 }
 
-export function getQuotaKey(userId: string, date: Date = new Date()): string {
+export function getDailyQuotaKey(userId: string, date: Date = new Date()): string {
   const yyyy = date.getFullYear()
   const mm = String(date.getMonth() + 1).padStart(2, '0')
-  return `quota:${userId}:${yyyy}-${mm}`
+  const dd = String(date.getDate()).padStart(2, '0')
+  return `quota:daily:${userId}:${yyyy}-${mm}-${dd}`
 }
 
-/** Get current usage count for this month */
-export async function getUsage(userId: string): Promise<number> {
-  const key = getQuotaKey(userId)
+export async function getDailyUsage(userId: string): Promise<number> {
+  const key = getDailyQuotaKey(userId)
   const count = await getRedis().get<number>(key)
   return count ?? 0
 }
 
-/** Increment usage by N pages. Returns new total. */
-export async function incrementUsage(userId: string, pages: number = 1): Promise<number> {
+export async function incrementDailyUsage(userId: string): Promise<number> {
   const redis = getRedis()
-  const key = getQuotaKey(userId)
+  const key = getDailyQuotaKey(userId)
   const pipeline = redis.pipeline()
-  pipeline.incrby(key, pages)
-  pipeline.expire(key, QUOTA_TTL_SECONDS, 'NX') // NX = only set TTL if none exists
-  const [newCount] = await pipeline.exec<[number, number]>()
+  pipeline.incr(key)
+  pipeline.expire(key, QUOTA_TTL_SECONDS, 'NX')
+  const [newCount] = await pipeline.exec<[number]>()
   return newCount
 }
 
-/** Check if user can translate (has quota remaining or active subscription) */
-export async function checkQuota(userId: string, hasActiveSubscription: boolean): Promise<{
+export async function checkDailyQuota(userId: string, hasUnlimitedAccess: boolean): Promise<{
   allowed: boolean
   used: number
   limit: number
   remaining: number
 }> {
-  const used = await getUsage(userId)
-  if (hasActiveSubscription) {
+  const used = await getDailyUsage(userId)
+  if (hasUnlimitedAccess) {
     return { allowed: true, used, limit: Infinity, remaining: Infinity }
   }
-  const remaining = Math.max(0, DEFAULT_MONTHLY_LIMIT - used)
+  const remaining = Math.max(0, DEFAULT_DAILY_LIMIT - used)
   return {
-    allowed: used < DEFAULT_MONTHLY_LIMIT,
+    allowed: used < DEFAULT_DAILY_LIMIT,
     used,
-    limit: DEFAULT_MONTHLY_LIMIT,
+    limit: DEFAULT_DAILY_LIMIT,
     remaining,
   }
 }
