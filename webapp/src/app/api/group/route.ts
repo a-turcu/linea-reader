@@ -21,9 +21,12 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const headers: Record<string, string> = { "content-type": "application/json" };
+    const apiKey = process.env.HETZNER_API_KEY;
+    if (apiKey) headers["X-API-Key"] = apiKey;
     const upstream = await fetch(`${SIDECAR_URL}/group`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers,
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(15_000),
     });
