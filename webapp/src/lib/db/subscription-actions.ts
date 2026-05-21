@@ -22,9 +22,9 @@ function getRedis(): Redis {
 
 async function getAuthenticatedUser() {
   const supabase = await createClient()
-  const { data: { session } } = await supabase.auth.getSession()
-  if (!session?.user) throw new Error('Not authenticated')
-  return session.user
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+  return user
 }
 
 export async function hasUnlimitedAccess(userId: string): Promise<boolean> {

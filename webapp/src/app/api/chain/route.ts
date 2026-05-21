@@ -26,11 +26,10 @@ export async function POST(request: NextRequest) {
   }
 
   const supabase = await createClient();
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session?.user) {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  const user = session.user;
 
   const unlimited = await hasUnlimitedAccess(user.id);
   const quota = await checkDailyQuota(user.id, unlimited);
