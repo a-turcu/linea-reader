@@ -8,6 +8,9 @@ function vocabKey(surfaceForm: string, language: string): string {
 }
 
 let lastSyncedAt: number | null = null;
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
+let pageHideHandler: (() => void) | null = null;
+const SYNC_DEBOUNCE_MS = 2000;
 
 interface VocabularyState {
   vocabMap: Map<string, VocabEntry>;
@@ -39,6 +42,21 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     }
 
     set({ vocabMap, initialized: true });
+
+    // Flush pending sync on page unload
+    if (typeof window !== 'undefined' && !pageHideHandler) {
+      pageHideHandler = () => {
+        if (syncTimer) {
+          clearTimeout(syncTimer);
+          syncTimer = null;
+          useVocabularyStore.getState().syncToServer();
+        }
+      };
+      window.addEventListener('pagehide', pageHideHandler);
+    }
+
+    // Pull vocabulary from server (fire-and-forget)
+    get().syncFromServer();
   },
 
   recordLookup: (surfaceForm, language, lemma, context, translation) => {
@@ -81,6 +99,13 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
 
     set({ lookedUpThisSession });
     get().persistToDB();
+
+    // Debounced sync to server
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      syncTimer = null;
+      get().syncToServer();
+    }, SYNC_DEBOUNCE_MS);
   },
 
   persistToDB: async () => {
@@ -162,6 +187,9 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
           vocabMap.set(key, entry);
         }
       }
+
+      // Notify React of merged data
+      set({ vocabMap: new Map(vocabMap) });
 
       const entriesToPersist: VocabEntry[] = [];
       for (const serverEntry of serverEntries) {
