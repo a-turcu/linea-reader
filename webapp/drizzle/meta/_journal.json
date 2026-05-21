@@ -36,6 +36,13 @@
       "when": 1774002044203,
       "tag": "0004_complex_pepper_potts",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1776000000000,
+      "tag": "0009_nuke_dead_tables",
+      "breakpoints": true
     }
   ]
 }

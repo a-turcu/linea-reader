@@ -93,10 +93,6 @@ export async function clearAllLocalData(): Promise<void> {
   await db.delete();
   // Re-open so the DB is usable if needed before page reload
   await db.open();
-  // Clear persisted Zustand stores
-  localStorage.removeItem('library-storage');
-  localStorage.removeItem('onboarding-storage');
-  localStorage.removeItem('vocabulary-storage');
   // Clear the stored user ID
   localStorage.removeItem('reader-local-user-id');
 }

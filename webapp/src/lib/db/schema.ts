@@ -1,5 +1,5 @@
-import { pgTable, uuid, text, integer, real, timestamp, boolean, primaryKey } from 'drizzle-orm/pg-core'
-import { sql, type InferSelectModel } from 'drizzle-orm'
+import { pgTable, uuid, text, integer, timestamp, boolean, primaryKey } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
 
 // Book metadata — shared/deduped across users by hash
 export const books = pgTable('books', {
@@ -48,19 +48,6 @@ export const subscriptions = pgTable('subscriptions', {
   currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-})
-
-// LLM API usage logs — per-request cost tracking
-export const usageLogs = pgTable('usage_logs', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').notNull(),
-  endpoint: text('endpoint').notNull(), // 'translate', 'align', 'detect-content-start'
-  model: text('model').notNull(),
-  promptTokens: integer('prompt_tokens').notNull(),
-  completionTokens: integer('completion_tokens').notNull(),
-  totalTokens: integer('total_tokens').notNull(),
-  costUsd: real('cost_usd').notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
 // Default sample books — one per language, available to all users

@@ -1,7 +1,7 @@
 'use server'
 
 import { db } from './drizzle'
-import { books, userBooks, defaultBooks, dismissedDefaultBooks, subscriptions, usageLogs, userPreferences, wordEncounters } from './schema'
+import { books, userBooks, defaultBooks, dismissedDefaultBooks, subscriptions, userPreferences, wordEncounters } from './schema'
 import { eq, and, sql, gt } from 'drizzle-orm'
 import { createClient } from '@/lib/supabase/server'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
@@ -207,13 +207,40 @@ export async function deleteAccount() {
   const user = await getAuthenticatedUser()
   const supabase = await createClient()
 
+  // Collect user's books before deleting associations (needed for storage cleanup)
+  const userBookRows = await db.select({
+    bookId: userBooks.bookId,
+    hash: books.hash,
+  })
+    .from(userBooks)
+    .innerJoin(books, eq(userBooks.bookId, books.id))
+    .where(eq(userBooks.userId, user.id))
+
   // Delete all user data from database
   await db.delete(dismissedDefaultBooks).where(eq(dismissedDefaultBooks.userId, user.id))
   await db.delete(userBooks).where(eq(userBooks.userId, user.id))
   await db.delete(userPreferences).where(eq(userPreferences.userId, user.id))
   await db.delete(subscriptions).where(eq(subscriptions.userId, user.id))
-  await db.delete(usageLogs).where(eq(usageLogs.userId, user.id))
   await db.delete(wordEncounters).where(eq(wordEncounters.userId, user.id))
+
+  // Clean up orphaned books + Storage files
+  const { deleteBookStorage } = await import('@/lib/supabase/book-storage')
+  for (const { bookId, hash } of userBookRows) {
+    const [isDefault] = await db.select({ id: defaultBooks.id })
+      .from(defaultBooks)
+      .where(eq(defaultBooks.bookId, bookId))
+      .limit(1)
+    if (!isDefault) {
+      const [stillReferenced] = await db.select({ bookId: userBooks.bookId })
+        .from(userBooks)
+        .where(eq(userBooks.bookId, bookId))
+        .limit(1)
+      if (!stillReferenced) {
+        if (hash) await deleteBookStorage(bookId, hash)
+        await db.delete(books).where(eq(books.id, bookId))
+      }
+    }
+  }
 
   // Sign out before deleting auth record
   await supabase.auth.signOut()
@@ -337,15 +364,11 @@ export async function downloadBookContentFromStorage(bookHash: string) {
 }
 
 /**
- * Delete book storage data (content + translations) on book delete.
+ * Delete book storage data (content + cover) on book delete.
  */
 export async function deleteBookStorageData(bookId: string, bookHash: string) {
-  const user = await getAuthenticatedUser()
-  const { deleteBookContent, deleteBookTranslations } = await import('@/lib/supabase/book-storage')
-  await Promise.all([
-    deleteBookContent(user.id, bookHash),
-    deleteBookTranslations(user.id, bookId),
-  ])
+  const { deleteBookStorage } = await import('@/lib/supabase/book-storage')
+  await deleteBookStorage(bookId, bookHash)
 }
 
 /**
