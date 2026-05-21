@@ -143,41 +143,78 @@ export default function Reader({ bookId }: ReaderProps) {
     const range = getParagraphsForPage(pages, currentPage);
     if (!range) return;
 
-    const pageGroupings: Record<string, GroupResponse> = {};
-    let pending = 0;
-
+    // Collect all sentence texts with their keys
+    const entries: { key: string; text: string }[] = [];
     for (let pi = range.start; pi < range.end; pi++) {
       const para = content.paragraphs[pi];
       if (!para) continue;
-
       const sentenceTexts = para.originalText.match(/[^.!?\n]+[.!?]*\s*/g) || [para.originalText];
-
       sentenceTexts.forEach((text, si) => {
-        const key = `${pi}:${si}`;
-        pending++;
-
-        fetch('/api/group', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ lang: book.sourceLanguage, text: text.trim() }),
-        })
-          .then(r => r.json() as Promise<GroupResponse>)
-          .then(data => {
-            pageGroupings[key] = data;
-          })
-          .catch(err => {
-            console.warn(`group fetch failed for ${key}:`, err);
-          })
-          .finally(() => {
-            pending--;
-            if (pending === 0) {
-              setGroupingsByKey(prev => ({ ...prev, ...pageGroupings }));
-            }
-          });
+        entries.push({ key: `${pi}:${si}`, text: text.trim() });
       });
     }
 
+    if (entries.length === 0) return;
+
+    const sourceLanguage = book.sourceLanguage;
+    let cancelled = false;
+
+    async function fetchBatch() {
+      try {
+        const res = await fetch('/api/group/batch', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ lang: sourceLanguage, texts: entries.map(e => e.text) }),
+        });
+        if (!res.ok) throw new Error(`Batch returned ${res.status}`);
+        const { results } = await res.json() as { results: (GroupResponse | null)[] };
+        if (cancelled) return;
+        const groupings: Record<string, GroupResponse> = {};
+        for (let i = 0; i < entries.length; i++) {
+          if (results[i]) groupings[entries[i].key] = results[i]!;
+        }
+        setGroupingsByKey(prev => ({ ...prev, ...groupings }));
+      } catch {
+        // Fall back to individual requests with concurrency limit
+        if (cancelled) return;
+        const CONCURRENCY = 6;
+        let cursor = 0;
+
+        async function processBatch() {
+          const chunk = entries.slice(cursor, cursor + CONCURRENCY);
+          cursor += CONCURRENCY;
+          if (chunk.length === 0 || cancelled) return;
+
+          await Promise.allSettled(
+            chunk.map(async ({ key, text }) => {
+              try {
+                const res = await fetch('/api/group', {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ lang: sourceLanguage, text }),
+                });
+                if (!res.ok) return;
+                const data = await res.json() as GroupResponse;
+                if (!cancelled) {
+                  setGroupingsByKey(prev => ({ ...prev, [key]: data }));
+                }
+              } catch {
+                // degraded gracefully
+              }
+            }),
+          );
+
+          return processBatch();
+        }
+
+        await processBatch();
+      }
+    }
+
+    fetchBatch();
+
     return () => {
+      cancelled = true;
       setGroupingsByKey({});
       setSelection(null);
       setResultsByKey({});

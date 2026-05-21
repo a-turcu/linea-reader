@@ -40,7 +40,6 @@ export async function POST(request: NextRequest) {
     const data = (await upstream.json()) as GroupResponse;
     return NextResponse.json(data);
   } catch (err) {
-    // Sidecar unreachable — return a degraded response so the page still renders.
     const fallback: GroupResponse = {
       tokens: body.text.split(/(\s+)/).reduce<GroupResponse["tokens"]>((acc, chunk) => {
         const start = acc.length === 0 ? 0 : acc[acc.length - 1].end;

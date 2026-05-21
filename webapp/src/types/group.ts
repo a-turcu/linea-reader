@@ -31,3 +31,7 @@ export type GroupResponse = {
   tokens: GroupToken[];
   groups: GroupAnnotation[];
 };
+
+export type GroupBatchResponse = {
+  results: (GroupResponse | null)[];
+};

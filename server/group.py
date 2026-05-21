@@ -6,7 +6,9 @@ import spacy
 from fastapi import FastAPI
 
 from rules import RULES
-from schemas import Group, GroupRequest, GroupResponse, Token
+from schemas import Group, GroupRequest, GroupBatchRequest, GroupBatchResponse, GroupResponse, Token
+
+BATCH_SIZE = 16
 
 _MODELS: dict[str, spacy.language.Language] = {}
 _MODEL_LOCKS: dict[str, Lock] = {}
@@ -54,13 +56,7 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/group", response_model=GroupResponse)
-def group(req: GroupRequest) -> GroupResponse:
-    nlp = _model_for(req.lang)
-    with _MODEL_LOCKS[req.lang]:
-        doc = nlp(req.text)
-
-    rules = RULES.get(req.lang, [])
+def _build_response(doc: spacy.tokens.Doc, rules: list) -> GroupResponse:
     raw: list[tuple[Group, list[int]]] = []
     for rule in rules:
         raw.extend(rule(doc))
@@ -72,7 +68,6 @@ def group(req: GroupRequest) -> GroupResponse:
     token_to_group: dict[int, str] = {}
     groups_out: list[Group] = []
     for g, idxs in raw:
-        # Skip if any token already claimed
         if any(i in token_to_group for i in idxs):
             continue
         gid = f"g{next(id_counter)}"
@@ -94,3 +89,22 @@ def group(req: GroupRequest) -> GroupResponse:
         for t in doc
     ]
     return GroupResponse(tokens=tokens, groups=groups_out)
+
+
+@app.post("/group", response_model=GroupResponse)
+def group(req: GroupRequest) -> GroupResponse:
+    nlp = _model_for(req.lang)
+    with _MODEL_LOCKS[req.lang]:
+        doc = nlp(req.text)
+    rules = RULES.get(req.lang, [])
+    return _build_response(doc, rules)
+
+
+@app.post("/group/batch", response_model=GroupBatchResponse)
+def group_batch(req: GroupBatchRequest) -> GroupBatchResponse:
+    nlp = _model_for(req.lang)
+    rules = RULES.get(req.lang, [])
+    with _MODEL_LOCKS[req.lang]:
+        docs = nlp.pipe(req.texts, batch_size=BATCH_SIZE)
+        results = [_build_response(doc, rules) for doc in docs]
+    return GroupBatchResponse(results=results)

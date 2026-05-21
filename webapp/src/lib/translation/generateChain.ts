@@ -13,9 +13,14 @@ const LLM_URL = `${LLM_BASE}/chat/completions`;
 
 export const DEFAULT_CHAIN_MODEL = 'openai/gpt-oss-120b';
 
-const MAX_RETRIES = 5;
+// Retry budget: 2 attempts with exponential backoff (500ms → 1s).
+// This is an interactive word-lookup feature — the user expects an answer
+// within a few seconds. More retries add latency with diminishing returns:
+// if the first 2 tries fail (rate-limit or transient), the user has already
+// waited ~1.5s. Additional retries would push past acceptable UX latency.
+const MAX_RETRIES = 2;
 const BASE_DELAY_MS = 500;
-const MAX_DELAY_MS = 16_000;
+const MAX_DELAY_MS = 2_000;
 
 const LANG_NAMES: Record<string, string> = {
   nl: 'Dutch',

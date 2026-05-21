@@ -35,3 +35,12 @@ class Group(BaseModel):
 class GroupResponse(BaseModel):
     tokens: list[Token]
     groups: list[Group] = Field(default_factory=list)
+
+
+class GroupBatchRequest(BaseModel):
+    lang: Literal["nl", "de", "es", "fr", "it"]
+    texts: list[str]
+
+
+class GroupBatchResponse(BaseModel):
+    results: list[GroupResponse]
