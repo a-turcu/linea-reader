@@ -10,6 +10,7 @@ function vocabKey(surfaceForm: string, language: string): string {
 let lastSyncedAt: number | null = null;
 let syncTimer: ReturnType<typeof setTimeout> | null = null;
 let pageHideHandler: (() => void) | null = null;
+const dirtyKeys = new Set<string>();
 const SYNC_DEBOUNCE_MS = 2000;
 
 interface VocabularyState {
@@ -94,6 +95,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     }
 
     const updatedEntry = vocabMap.get(key)!;
+    dirtyKeys.add(key);
     const lookedUpThisSession = new Map(state.lookedUpThisSession);
     lookedUpThisSession.set(key, updatedEntry);
 
@@ -118,8 +120,15 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
   syncToServer: async () => {
     await get().persistToDB();
 
+    if (dirtyKeys.size === 0) return;
+
     const state = get();
-    const entries = Array.from(state.vocabMap.values());
+    const { vocabMap } = state;
+    const entries: VocabEntry[] = [];
+    for (const key of dirtyKeys) {
+      const entry = vocabMap.get(key);
+      if (entry) entries.push(entry);
+    }
     if (entries.length === 0) return;
 
     const syncEntries = entries.map(e => ({
@@ -140,6 +149,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     try {
       const { serverTimestamp } = await syncVocabularyToServer(syncEntries);
       lastSyncedAt = serverTimestamp;
+      dirtyKeys.clear();
     } catch (err) {
       console.error('[Vocabulary] Server sync push failed:', err);
     }
@@ -219,6 +229,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
 
       const updatedEntry: VocabEntry = { ...entry, lemma };
       vocabMap.set(key, updatedEntry);
+      dirtyKeys.add(key);
       updated = true;
     }
 
