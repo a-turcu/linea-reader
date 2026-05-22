@@ -52,7 +52,7 @@ function LibraryContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
-  const [quota, setQuota] = useState<{ used: number; limit: number; isDev: boolean } | null>(null);
+  const [quota, setQuota] = useState<{ used: number; limit: number; remaining: number; tier: 'free' | 'pro' | 'dev' } | null>(null);
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterAnimKey, setFilterAnimKey] = useState(0);
@@ -412,7 +412,7 @@ function LibraryContent() {
         <div className="navbar px-4">
           <div className="flex-1 flex items-center gap-3">
             <Logo variant="wordmark" height={56} />
-            {quota && <QuotaBadge used={quota.used} limit={quota.limit} isDev={quota.isDev} />}
+            {quota && <QuotaBadge used={quota.used} limit={quota.limit} tier={quota.tier} />}
             <div className="relative" ref={langDropdownRef}>
               <button
                 type="button"

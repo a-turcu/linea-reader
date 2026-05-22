@@ -102,7 +102,7 @@ export default async function LandingPage() {
         <section className="pb-10 px-6">
           <div className="max-w-md mx-auto space-y-3 text-center">
             <p className="font-literata text-[15px] text-base-content/70">
-              Hover a word you don&apos;t know. Its translation appears instantly.
+              Click a word you don&apos;t know. Its meaning appears in a card below.
             </p>
             <p className="font-literata text-[15px] text-base-content/70">
               Keep reading. Linea quietly learns which words you&apos;ve seen

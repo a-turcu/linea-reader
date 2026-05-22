@@ -3,14 +3,25 @@
 interface QuotaBadgeProps {
   used: number
   limit: number
-  isDev?: boolean
+  tier: 'free' | 'pro' | 'dev'
 }
 
-export default function QuotaBadge({ used, limit, isDev }: QuotaBadgeProps) {
-  if (isDev) {
+export default function QuotaBadge({ used, limit, tier }: QuotaBadgeProps) {
+  if (tier === 'dev') {
     return (
       <span className="badge badge-sm badge-warning gap-1 translate-y-0.5 font-[family-name:var(--font-literata)]">
         Dev
+      </span>
+    )
+  }
+
+  if (tier === 'pro') {
+    return (
+      <span
+        className="badge badge-sm badge-success gap-1 font-[family-name:var(--font-literata)]"
+        title="Pro: unlimited words today"
+      >
+        Pro
       </span>
     )
   }

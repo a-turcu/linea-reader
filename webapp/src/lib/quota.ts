@@ -1,6 +1,7 @@
 import { getRedis } from '@/lib/redis'
 
 export const FREE_DAILY_WORD_LIMIT = 10
+export const PRO_DAILY_LIMIT = Infinity
 export const DEFAULT_DAILY_LIMIT = FREE_DAILY_WORD_LIMIT
 const QUOTA_TTL_SECONDS = 2 * 24 * 60 * 60 // 48 hours (covers the day + grace)
 
