@@ -63,6 +63,7 @@ export default function Reader({ bookId }: ReaderProps) {
   const sessionStartRef = useRef<number>(Date.now());
   const pagesViewedInSessionRef = useRef<Set<number>>(new Set());
   const fetchSeqRef = useRef(0);
+  const inflightRef = useRef(new Set<string>());
 
   const CHAIN_MODEL = 'openai/gpt-oss-120b';
 
@@ -235,7 +236,8 @@ export default function Reader({ bookId }: ReaderProps) {
   useEffect(() => {
     if (!selection || !book) return;
     const { cacheKey, tokenPos } = selection;
-    if (resultsByKey[cacheKey]) return;
+    if (resultsByKey[cacheKey] || inflightRef.current.has(cacheKey)) return;
+    inflightRef.current.add(cacheKey);
 
     const SKIP_POS = new Set(['NUM', 'PROPN']);
     if (tokenPos && SKIP_POS.has(tokenPos)) {
@@ -282,6 +284,7 @@ export default function Reader({ bookId }: ReaderProps) {
         return r.json() as Promise<ChainResponse>;
       })
       .then(response => {
+        inflightRef.current.delete(cacheKey);
         setResultsByKey(prev => ({
           ...prev,
           [cacheKey]: { ...prev[cacheKey], [CHAIN_MODEL]: { state: 'ok', response } },
@@ -296,6 +299,7 @@ export default function Reader({ bookId }: ReaderProps) {
         );
       })
       .catch(err => {
+        inflightRef.current.delete(cacheKey);
         setResultsByKey(prev => ({
           ...prev,
           [cacheKey]: {
