@@ -1,14 +1,12 @@
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
-import type { Book, BookContent, TOCItem } from '@/types/book';
+import type { Book, Paragraph, TOCItem } from '@/types/book';
 import type { ChainResponse } from '@/types/chain';
 import type { GroupResponse } from '@/types/group';
+import type { TOCMapping } from '@/lib/tocMapping';
 import { useLibraryStore } from '@/store/libraryStore';
-import { storageService } from '@/lib/db';
-import { updateReadingProgress, downloadBookContentFromStorage, getUserBook } from '@/lib/db/actions';
-import { calculatePages, getParagraphsForPage, type PageBoundary } from '@/lib/pagination';
-import { buildTocMapping, type TOCMapping } from '@/lib/tocMapping';
+import { updateReadingProgress, getUserBook } from '@/lib/db/actions';
 import { trackEvent } from '@/lib/analytics';
 import { useVocabularyStore } from '@/store/vocabularyStore';
 
@@ -30,11 +28,11 @@ interface ReaderProps {
 
 export default function Reader({ bookId }: ReaderProps) {
   const [book, setBook] = useState<Book | null>(null);
-  const [content, setContent] = useState<BookContent | null>(null);
+  const [pageParagraphs, setPageParagraphs] = useState<Paragraph[] | null>(null);
+  const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<'not_found' | 'content_unavailable' | null>(null);
 
-  const [pages, setPages] = useState<PageBoundary[]>([]);
   const [currentPage, setCurrentPage] = useState(0);
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -64,8 +62,22 @@ export default function Reader({ bookId }: ReaderProps) {
   const currentPageRef = useRef(0);
   const sessionStartRef = useRef<number>(Date.now());
   const pagesViewedInSessionRef = useRef<Set<number>>(new Set());
+  const fetchSeqRef = useRef(0);
 
   const CHAIN_MODEL = 'openai/gpt-oss-120b';
+
+  // Fetch a page from the API
+  const fetchPage = useCallback(async (hash: string, pageNum: number) => {
+    const res = await fetch(`/api/books/content/${hash}?page=${pageNum}`)
+    if (!res.ok) throw new Error(`Failed to fetch page ${pageNum}`)
+    return res.json() as Promise<{
+      paragraphs: Paragraph[]
+      totalPages: number
+      page: number
+      toc?: TOCItem[]
+      tocMapping?: TOCMapping[]
+    }>
+  }, [])
 
   // Load book data
   useEffect(() => {
@@ -88,65 +100,42 @@ export default function Reader({ bookId }: ReaderProps) {
           progress: estimatedPages > 1 ? Math.min(lastPage / (estimatedPages - 1), 1) : 0,
         };
 
-        let contentData: BookContent | undefined;
-        if (bookData.hash) {
-          contentData = await storageService.getBookContentByHash(bookData.hash);
-          if (!contentData) {
-            const cloudContent = await downloadBookContentFromStorage(bookData.hash);
-            if (cloudContent) {
-              const typed = cloudContent as BookContent;
-              typed.bookId = bookId;
-              await storageService.saveBookContentByHash(bookData.hash, typed);
-              contentData = typed;
-            }
-          } else {
-            contentData.bookId = bookId;
-          }
-        }
+        setBook(bookData);
 
-        if (!contentData) {
+        if (!bookData.hash) {
           setLoadError('content_unavailable');
-          setBook(bookData);
           return;
         }
 
-        setBook(bookData);
-        setContent(contentData);
+        const startPage = Math.max(0, Math.min(lastPage, estimatedPages - 1))
+        const data = await fetchPage(bookData.hash, startPage + 1)
 
-        const calculatedPages = calculatePages(contentData.paragraphs);
-        setPages(calculatedPages);
-
-        const validPage = Math.min(lastPage, calculatedPages.length - 1);
-        const startPage = Math.max(0, validPage);
+        setPageParagraphs(data.paragraphs);
+        setTotalPages(data.totalPages);
+        if (data.toc) setToc(data.toc);
+        if (data.tocMapping) {
+          setTocMapping(new Map(data.tocMapping.map(m => [m.tocId, m])));
+        }
         setCurrentPage(startPage);
         currentPageRef.current = startPage;
-
-        // Build TOC
-        const bookToc = (contentData.toc as TOCItem[]) || [];
-        setToc(bookToc);
-        if (bookToc.length > 0) {
-          setTocMapping(buildTocMapping(bookToc, contentData.paragraphs, calculatedPages));
-        }
       } catch (error) {
         console.error('Failed to load book:', error);
+        setLoadError('content_unavailable');
       } finally {
         setIsLoading(false);
       }
     }
     loadBook();
-  }, [bookId]);
+  }, [bookId, fetchPage]);
 
   // Fetch group data for current page sentences
   useEffect(() => {
-    if (!content || !book || pages.length === 0) return;
-
-    const range = getParagraphsForPage(pages, currentPage);
-    if (!range) return;
+    if (!pageParagraphs || !book || totalPages === 0) return;
 
     // Collect all sentence texts with their keys
     const entries: { key: string; text: string }[] = [];
-    for (let pi = range.start; pi < range.end; pi++) {
-      const para = content.paragraphs[pi];
+    for (let pi = 0; pi < pageParagraphs.length; pi++) {
+      const para = pageParagraphs[pi];
       if (!para) continue;
       const sentenceTexts = para.originalText.match(/[^.!?\n]+[.!?]*\s*/g) || [para.originalText];
       sentenceTexts.forEach((text, si) => {
@@ -219,22 +208,18 @@ export default function Reader({ bookId }: ReaderProps) {
       setSelection(null);
       setResultsByKey({});
     };
-  }, [currentPage, content, book, pages]);
+  }, [currentPage, pageParagraphs, book, totalPages]);
 
   // Build resolved paragraphs (tokens) from content + group data
   const resolvedParagraphs = useMemo<(ResolvedParagraph | null)[]>(() => {
-    if (!content || !book || pages.length === 0) return [];
+    if (!pageParagraphs || !book || totalPages === 0) return [];
 
-    const range = getParagraphsForPage(pages, currentPage);
-    if (!range) return [];
-
-    return content.paragraphs.slice(range.start, range.end).map((para, localPi) => {
-      const globalPi = range.start + localPi;
+    return pageParagraphs.map((para, localPi) => {
       const sentenceTexts = para.originalText.match(/[^.!?\n]+[.!?]*\s*/g) || [para.originalText];
       const sentences: ResolvedSentence[] = [];
 
       for (let si = 0; si < sentenceTexts.length; si++) {
-        const key = `${globalPi}:${si}`;
+        const key = `${localPi}:${si}`;
         const grouping = groupingsByKey[key];
         if (!grouping) return null;
         sentences.push({
@@ -244,7 +229,7 @@ export default function Reader({ bookId }: ReaderProps) {
       }
       return sentences;
     });
-  }, [content, book, pages, currentPage, groupingsByKey]);
+  }, [pageParagraphs, book, totalPages, groupingsByKey]);
 
   // Fetch chain data on word click
   useEffect(() => {
@@ -268,14 +253,11 @@ export default function Reader({ bookId }: ReaderProps) {
     }
 
     let sentence = '';
-    if (content && pages.length > 0) {
-      const range = getParagraphsForPage(pages, currentPage);
-      if (range) {
-        const para = content.paragraphs[range.start + selection.paragraphIndex];
-        if (para) {
-          const sTexts = para.originalText.match(/[^.!?\n]+[.!?]*\s*/g) || [para.originalText];
-          sentence = sTexts[selection.sentenceIndex]?.trim() || '';
-        }
+    if (pageParagraphs && totalPages > 0) {
+      const para = pageParagraphs[selection.paragraphIndex];
+      if (para) {
+        const sTexts = para.originalText.match(/[^.!?\n]+[.!?]*\s*/g) || [para.originalText];
+        sentence = sTexts[selection.sentenceIndex]?.trim() || '';
       }
     }
 
@@ -325,7 +307,7 @@ export default function Reader({ bookId }: ReaderProps) {
           },
         }));
       });
-  }, [selection, resultsByKey, content, pages, currentPage, book]);
+  }, [selection, resultsByKey, pageParagraphs, totalPages, currentPage, book]);
 
   const handleWordClick = useCallback((token: WordToken, paragraphIndex: number, sentenceIndex: number) => {
     const isGroup = !!token.groupKey;
@@ -381,20 +363,31 @@ export default function Reader({ bookId }: ReaderProps) {
   const savePageProgress = useCallback((newPage: number) => {
     if (savePageTimerRef.current) clearTimeout(savePageTimerRef.current);
     savePageTimerRef.current = setTimeout(() => {
-      const progress = pages.length > 1 ? newPage / (pages.length - 1) : 0;
+      const progress = totalPages > 1 ? newPage / (totalPages - 1) : 0;
       useLibraryStore.getState().updateBook(bookId, { progress, lastPage: newPage });
       updateReadingProgress(bookId, newPage).catch(err =>
         console.error('Failed to sync reading progress:', err)
       );
     }, SAVE_PAGE_DEBOUNCE);
-  }, [pages.length, bookId]);
+  }, [totalPages, bookId]);
 
   const handlePageChange = useCallback((newPage: number) => {
-    if (newPage < 0 || newPage >= pages.length) return;
+    if (newPage < 0 || newPage >= totalPages) return;
     setCurrentPage(newPage);
     currentPageRef.current = newPage;
     savePageProgress(newPage);
-  }, [pages.length, savePageProgress]);
+    if (book?.hash) {
+      const seq = ++fetchSeqRef.current;
+      fetchPage(book.hash, newPage + 1).then(data => {
+        if (seq !== fetchSeqRef.current) return; // stale response
+        setPageParagraphs(data.paragraphs);
+        if (data.toc) setToc(data.toc);
+        if (data.tocMapping) {
+          setTocMapping(new Map(data.tocMapping.map(m => [m.tocId, m])));
+        }
+      }).catch(() => {});
+    }
+  }, [totalPages, savePageProgress, book?.hash, fetchPage]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -416,7 +409,7 @@ export default function Reader({ bookId }: ReaderProps) {
       } else if (e.key === 'End') {
         if (isInputFocused) return;
         e.preventDefault();
-        handlePageChange(pages.length - 1);
+        handlePageChange(totalPages - 1);
       }
 
       if (isInputFocused) return;
@@ -427,7 +420,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentPage, pages.length, handlePageChange]);
+  }, [currentPage, totalPages, handlePageChange]);
 
   useEffect(() => {
     sessionStartRef.current = Date.now();
@@ -457,7 +450,7 @@ export default function Reader({ bookId }: ReaderProps) {
     );
   }
 
-  if (loadError === 'content_unavailable' || !content) {
+  if (loadError === 'content_unavailable' || !pageParagraphs) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center">
         <p className="text-error">Book content unavailable</p>
@@ -492,9 +485,7 @@ export default function Reader({ bookId }: ReaderProps) {
           <PageView
             key={currentPage}
             resolvedParagraphs={resolvedParagraphs}
-            content={content}
-            pages={pages}
-            currentPage={currentPage}
+            paragraphs={pageParagraphs ?? []}
             selection={selection}
             resultsByKey={resultsByKey}
             hoveredGroup={hoveredGroup}
@@ -509,7 +500,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
       <PageNavigation
         currentPage={currentPage}
-        pageCount={pages.length}
+        pageCount={totalPages}
         onPageChange={handlePageChange}
         disabled={false}
         visible={bottomVisible}

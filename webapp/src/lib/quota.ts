@@ -1,19 +1,8 @@
-import { Redis } from '@upstash/redis'
+import { getRedis } from '@/lib/redis'
 
 export const FREE_DAILY_WORD_LIMIT = 10
 export const DEFAULT_DAILY_LIMIT = FREE_DAILY_WORD_LIMIT
 const QUOTA_TTL_SECONDS = 2 * 24 * 60 * 60 // 48 hours (covers the day + grace)
-
-let _redis: Redis | null = null
-function getRedis(): Redis {
-  if (!_redis) {
-    _redis = new Redis({
-      url: process.env.UPSTASH_REDIS_REST_URL!,
-      token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-    })
-  }
-  return _redis
-}
 
 export function getDailyQuotaKey(userId: string, date: Date = new Date()): string {
   const yyyy = date.getFullYear()

@@ -25,9 +25,6 @@ export async function proxy(request: NextRequest) {
     }
   )
 
-  // Refresh session — must happen before any auth checks
-  const { data: { user } } = await supabase.auth.getUser()
-
   const isProtectedRoute =
     request.nextUrl.pathname.startsWith('/library') ||
     request.nextUrl.pathname.startsWith('/reader')
@@ -35,6 +32,19 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname.startsWith('/login') ||
     request.nextUrl.pathname.startsWith('/signup') ||
     request.nextUrl.pathname.startsWith('/auth')
+
+  // Only call getUser() when needed — skip for public pages with no session cookie
+  let user = null
+  if (isProtectedRoute) {
+    const { data } = await supabase.auth.getUser()
+    user = data.user
+  } else if (isAuthRoute) {
+    const hasAuthCookie = request.cookies.getAll().some(c => c.name.startsWith('sb-'))
+    if (hasAuthCookie) {
+      const { data } = await supabase.auth.getUser()
+      user = data.user
+    }
+  }
 
   // Redirect unauthenticated users away from protected routes
   if (!user && isProtectedRoute) {
