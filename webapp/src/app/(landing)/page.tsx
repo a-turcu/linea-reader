@@ -8,9 +8,9 @@ import MobileNotSupportedBanner from '@/components/MobileNotSupportedBanner';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Linea — Subtitles for Reading',
+  title: 'Linea — Read Closer',
   description:
-    'Start reading real books in a new language. Linea provides sentence-level translations and word-level alignments for Dutch, Italian, French, German, and Spanish texts, adapting to what you know.',
+    'Import any book. Click words you don\'t know. Linea remembers what you\'ve learned so you can focus on what you haven\'t.',
   alternates: {
     canonical: 'https://www.readlinea.com',
   },
@@ -19,19 +19,19 @@ export const metadata: Metadata = {
     follow: true,
   },
   openGraph: {
-    title: 'Linea — Subtitles for Reading',
+    title: 'Linea — Read Closer',
     description:
-      'Start reading real books in a new language. Translations and word alignments that adapt to what you know.',
+      'Import any book. Click words you don\'t know. Linea remembers what you\'ve learned.',
     url: 'https://www.readlinea.com',
     siteName: 'Linea',
     type: 'website',
-    images: [{ url: '/branding/og-image.png', width: 1200, height: 630, alt: 'Linea — Subtitles for Reading' }],
+    images: [{ url: '/branding/og-image.png', width: 1200, height: 630, alt: 'Linea — Read Closer' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Linea — Subtitles for Reading',
+    title: 'Linea — Read Closer',
     description:
-      'Start reading real books in a new language. Translations and word alignments that adapt to what you know.',
+      'Import any book. Click words you don\'t know. Linea remembers what you\'ve learned.',
     images: ['/branding/og-image.png'],
   },
 };
@@ -52,14 +52,14 @@ export default async function LandingPage() {
             name: 'Linea',
             url: 'https://www.readlinea.com',
             description:
-              'A reading app that provides sentence-level translations and word-level alignments for language learners. Supports Dutch, Italian, French, German, and Spanish to English.',
+              'A reading app that helps you read real books in a new language, one word at a time. Click any word to see its meaning, and Linea tracks what you\'ve learned. Supports Dutch, Italian, French, German, and Spanish.',
             applicationCategory: 'EducationalApplication',
             operatingSystem: 'Web',
             offers: {
               '@type': 'Offer',
               price: '0',
               priceCurrency: 'USD',
-              description: 'Free tier: 50 translated pages per month',
+              description: 'Free tier: 50 pages per month',
             },
             inLanguage: ['nl', 'it', 'fr', 'de', 'es', 'en'],
           }),
@@ -89,7 +89,7 @@ export default async function LandingPage() {
             </span>
           </div>
           <p className="font-sans text-base text-secondary max-w-md mx-auto">
-            Start reading real books in a new language.
+            Read real books, one word at a time.
           </p>
         </section>
 
@@ -102,15 +102,13 @@ export default async function LandingPage() {
         <section className="pb-10 px-6">
           <div className="max-w-md mx-auto space-y-3 text-center">
             <p className="font-literata text-[15px] text-base-content/70">
-              Click a word you don&apos;t know. Its meaning appears in a card below.
+              Choose what you read. Click what you don&apos;t know.
             </p>
             <p className="font-literata text-[15px] text-base-content/70">
-              Keep reading. Linea quietly learns which words you&apos;ve seen
-              before — and which ones still trip you up.
+              Linea doesn&apos;t hand you the answer: it asks what you think first.
             </p>
             <p className="font-literata text-[15px] text-base-content/70">
-              As words become familiar, the translations step aside.
-              Eventually, you&apos;re just... reading.
+              You reach for the meaning. The pause is where the learning happens.
             </p>
           </div>
         </section>
@@ -124,10 +122,10 @@ export default async function LandingPage() {
         <section className="border-t border-base-300 pt-12 pb-16 px-6">
           <div className="max-w-2xl mx-auto text-center">
             <p className="font-sans text-sm text-secondary mb-6">
-              Translations and word alignments that adapt to what you know.
-              Import any book and start reading — no flashcards, no exercises,
-              just reading. Free to start, 50 pages a month. Built for desktop
-              browsers; mobile is on the roadmap.
+              Import any book. Click words you don&apos;t know. Linea remembers
+              what you&apos;ve learned so you can focus on what you haven&apos;t.
+              Free to start, 50 pages a month. Built for desktop browsers;
+              mobile is on the roadmap.
             </p>
 
             {/* Language pills */}
