@@ -8,7 +8,7 @@ import MobileNotSupportedBanner from '@/components/MobileNotSupportedBanner';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Linea — Read Closer',
+  title: 'Linea - Read Closer',
   description:
     'Import any book. Click words you don\'t know. Linea remembers what you\'ve learned so you can focus on what you haven\'t.',
   alternates: {
