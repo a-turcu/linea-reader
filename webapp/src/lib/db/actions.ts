@@ -2,9 +2,9 @@
 
 import { db } from './drizzle'
 import { books, userBooks, defaultBooks, dismissedDefaultBooks, subscriptions, userPreferences, wordEncounters } from './schema'
-import { eq, and, sql } from 'drizzle-orm'
-// import { gt } from 'drizzle-orm'
+import { eq, and, sql, gte } from 'drizzle-orm'
 import { createClient } from '@/lib/supabase/server'
+import type { VocabEntry } from '@/types/vocabulary'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 
 async function getAuthenticatedUser() {
@@ -440,128 +440,51 @@ export async function resetVocabulary() {
   return { success: true }
 }
 
-// // ─── Vocabulary Sync ───────────────────────────────────────────────
-// 
-// interface VocabSyncEntry {
-//   surfaceForm: string
-//   language: string
-//   lemma?: string
-//   type: 'word' | 'expression'
-//   encounterCount: number
-//   lookupCount: number
-//   lastTranslation?: string
-//   bookIds: string[]
-//   firstSeen: number
-//   lastSeen: number
-//   lastLookup?: number
-//   lastContext?: string
-// }
-// 
-// /**
-//  * Push local vocabulary to server. Uses ON CONFLICT to merge:
-//  * - encounter/lookup counts take MAX (monotonically increasing)
-//  * - bookIds union
-//  * - timestamps take min for firstSeen, max for lastSeen/lastLookup
-//  */
-// export async function syncVocabularyToServer(entries: VocabSyncEntry[]): Promise<{ serverTimestamp: number }> {
-//   const user = await getAuthenticatedUser()
-//   if (entries.length === 0) return { serverTimestamp: Date.now() }
-// 
-//   // Batch upsert in chunks of 100
-//   const CHUNK_SIZE = 100
-//   try {
-//     for (let i = 0; i < entries.length; i += CHUNK_SIZE) {
-//       const chunk = entries.slice(i, i + CHUNK_SIZE)
-//       const values = chunk.map(e => ({
-//         userId: user.id,
-//         surfaceForm: e.surfaceForm,
-//         language: e.language,
-//         lemma: e.lemma ?? null,
-//         type: e.type,
-//         encounterCount: e.encounterCount,
-//         lookupCount: e.lookupCount,
-//         lastTranslation: e.lastTranslation ?? null,
-//         bookIds: e.bookIds,
-//         firstSeen: new Date(e.firstSeen),
-//         lastSeen: new Date(e.lastSeen),
-//         lastLookup: e.lastLookup ? new Date(e.lastLookup) : null,
-//         lastContext: e.lastContext ?? null,
-//         updatedAt: new Date(),
-//       }))
-// 
-//       await db.insert(wordEncounters)
-//         .values(values)
-//         .onConflictDoUpdate({
-//           target: [wordEncounters.userId, wordEncounters.surfaceForm, wordEncounters.language],
-//           set: {
-//             encounterCount: sql`GREATEST(${wordEncounters.encounterCount}, EXCLUDED.encounter_count)`,
-//             lookupCount: sql`GREATEST(${wordEncounters.lookupCount}, EXCLUDED.lookup_count)`,
-//             bookIds: sql`(SELECT ARRAY(SELECT DISTINCT unnest(${wordEncounters.bookIds} || EXCLUDED.book_ids)))`,
-//             lemma: sql`COALESCE(EXCLUDED.lemma, ${wordEncounters.lemma})`,
-//             firstSeen: sql`LEAST(${wordEncounters.firstSeen}, EXCLUDED.first_seen)`,
-//             lastSeen: sql`GREATEST(${wordEncounters.lastSeen}, EXCLUDED.last_seen)`,
-//             lastLookup: sql`GREATEST(${wordEncounters.lastLookup}, EXCLUDED.last_lookup)`,
-//             lastContext: sql`COALESCE(EXCLUDED.last_context, ${wordEncounters.lastContext})`,
-//             lastTranslation: sql`COALESCE(EXCLUDED.last_translation, ${wordEncounters.lastTranslation})`,
-//             updatedAt: sql`EXCLUDED.updated_at`,
-//           },
-//         })
-//     }
-//   } catch (err: unknown) {
-//     // Table or column may not exist yet if migration hasn't been run
-//     const msg = err instanceof Error ? err.message : String(err)
-//     const causeMsg = err instanceof Error && err.cause instanceof Error ? err.cause.message : ''
-//     if (msg.includes('does not exist') || causeMsg.includes('does not exist')) {
-//       console.warn('[Vocabulary] word_encounters table/column not found — run migration 0005')
-//       return { serverTimestamp: Date.now() }
-//     }
-//     throw err
-//   }
-// 
-//   return { serverTimestamp: Date.now() }
-// }
-// 
-// /**
-//  * Pull server vocabulary for merge into local IndexedDB.
-//  * When `since` is provided (ms timestamp), only returns entries updated after that time.
-//  * On first sync (no `since`), returns all entries for the authenticated user.
-//  */
-// export async function syncVocabularyFromServer(since?: number): Promise<VocabSyncEntry[]> {
-//   const user = await getAuthenticatedUser()
-// 
-//   let rows
-//   try {
-//     const conditions = [eq(wordEncounters.userId, user.id)]
-//     if (since) {
-//       conditions.push(gt(wordEncounters.updatedAt, new Date(since)))
-//     }
-// 
-//     rows = await db.select()
-//       .from(wordEncounters)
-//       .where(and(...conditions))
-//   } catch (err: unknown) {
-//     // Table or column may not exist yet if migration hasn't been run
-//     const msg = err instanceof Error ? err.message : String(err)
-//     const causeMsg = err instanceof Error && err.cause instanceof Error ? err.cause.message : ''
-//     if (msg.includes('does not exist') || causeMsg.includes('does not exist')) {
-//       console.warn('[Vocabulary] word_encounters table/column not found — run migration 0005')
-//       return []
-//     }
-//     throw err
-//   }
-// 
-//   return rows.map(row => ({
-//     surfaceForm: row.surfaceForm,
-//     language: row.language,
-//     lemma: row.lemma ?? undefined,
-//     type: row.type as 'word' | 'expression',
-//     encounterCount: row.encounterCount,
-//     lookupCount: row.lookupCount,
-//     lastTranslation: row.lastTranslation ?? undefined,
-//     bookIds: row.bookIds,
-//     firstSeen: row.firstSeen.getTime(),
-//     lastSeen: row.lastSeen.getTime(),
-//     lastLookup: row.lastLookup?.getTime(),
-//     lastContext: row.lastContext ?? undefined,
-//   }))
-// }
+// ─── Vocabulary Sync ───────────────────────────────────────────────
+
+export async function syncVocabularyToServer(entries: VocabEntry[]) {
+  const supabase = await createClient()
+  const { data: { user }, error } = await supabase.auth.getUser()
+  if (error || !user) throw new Error('Unauthorized')
+
+  const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/vocabulary/sync`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ entries }),
+  })
+
+  if (!response.ok) {
+    const err = await response.text()
+    throw new Error(`Sync push failed: ${response.status} ${err}`)
+  }
+
+  const { synced } = await response.json()
+  return { serverTimestamp: Date.now(), synced }
+}
+
+export async function syncVocabularyFromServer(since?: number) {
+  const supabase = await createClient()
+  const { data: { user }, error } = await supabase.auth.getUser()
+  if (error || !user) throw new Error('Unauthorized')
+
+  const query = db.select().from(wordEncounters)
+    .where(and(
+      eq(wordEncounters.userId, user.id),
+      since ? gte(wordEncounters.updatedAt, new Date(since)) : undefined,
+    ))
+
+  const rows = await query
+  return rows.map(row => ({
+    id: row.id,
+    surfaceForm: row.surfaceForm,
+    language: row.language,
+    lemma: row.lemma,
+    type: row.type as 'word' | 'expression',
+    translation: row.translation,
+    lastContext: row.lastContext || undefined,
+    lookupCount: row.lookupCount,
+    firstSeen: row.firstSeen.getTime(),
+    lastSeen: row.lastSeen.getTime(),
+    lastLookup: row.lastLookup?.getTime(),
+  }))
+}
