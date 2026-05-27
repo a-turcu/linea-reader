@@ -2,39 +2,37 @@ import { create } from 'zustand';
 import type { VocabEntry } from '@/types/vocabulary';
 import { storageService } from '@/lib/db';
 import { truncateContext } from '@/lib/vocabularyUtils';
-// import { syncVocabularyToServer, syncVocabularyFromServer } from '@/lib/db/actions';
+import { syncVocabularyToServer, syncVocabularyFromServer } from '@/lib/db/actions';
 
 function vocabKey(lemma: string, language: string, translation: string): string {
   return `${lemma.toLowerCase()}_${language}_${translation.toLowerCase()}`;
 }
 
-// let lastSyncedAt: number | null = null;
-// let syncTimer: ReturnType<typeof setTimeout> | null = null;
-// let pageHideHandler: (() => void) | null = null;
-// const dirtyKeys = new Set<string>();
-// const SYNC_DEBOUNCE_MS = 2000;
+let lastSyncedAt: number | null = null;
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
+let pageHideHandler: (() => void) | null = null;
+const dirtyKeys = new Set<string>();
+const SYNC_DEBOUNCE_MS = 2000;
 
 interface VocabularyState {
   vocabMap: Map<string, VocabEntry>;
   initialized: boolean;
-  // lookedUpThisSession: Map<string, VocabEntry>;
-
   initialize: () => Promise<void>;
   recordLookup: (surfaceForm: string, language: string, lemma: string, context?: string, translation?: string) => void;
   persistToDB: () => Promise<void>;
+  syncToServer: () => Promise<void>;
+  syncFromServer: () => Promise<void>;
   getVocabByLemma: (lemma: string, language: string) => VocabEntry[];
-  // syncToServer: () => Promise<void>;
-  // syncFromServer: () => Promise<void>;
-  // applyLemmas: (lemmaMap: Record<string, string>, language: string) => void;
 }
 
 export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
   vocabMap: new Map(),
   initialized: false,
-  // lookedUpThisSession: new Map(),
-
   initialize: async () => {
     if (get().initialized) return;
+
+    // Fire-and-forget server pull
+    get().syncFromServer();
 
     const entries = await storageService.getAllVocab();
     const vocabMap = new Map<string, VocabEntry>();
@@ -47,17 +45,17 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
 
     set({ vocabMap, initialized: true });
 
-    // // Flush pending sync on page unload
-    // if (typeof window !== 'undefined' && !pageHideHandler) {
-    //   pageHideHandler = () => {
-    //     if (syncTimer) {
-    //       clearTimeout(syncTimer);
-    //       syncTimer = null;
-    //       useVocabularyStore.getState().syncToServer();
-    //     }
-    //   };
-    //   window.addEventListener('pagehide', pageHideHandler);
-    // }
+    // Flush pending sync on page unload
+    if (typeof window !== 'undefined' && !pageHideHandler) {
+      pageHideHandler = () => {
+        if (syncTimer) {
+          clearTimeout(syncTimer);
+          syncTimer = null;
+          get().syncToServer();
+        }
+      };
+      window.addEventListener('pagehide', pageHideHandler);
+    }
   },
 
   recordLookup: (surfaceForm, language, lemma, context, translation) => {
@@ -94,21 +92,17 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
       vocabMap.set(key, entry);
     }
 
-    // const updatedEntry = vocabMap.get(key)!;
-    // dirtyKeys.add(key);
-    // const lookedUpThisSession = new Map(state.lookedUpThisSession);
-    // lookedUpThisSession.set(key, updatedEntry);
-
     set({ vocabMap: new Map(vocabMap) });
-    // set({ lookedUpThisSession });
     get().persistToDB();
 
-    // // Debounced sync to server
-    // if (syncTimer) clearTimeout(syncTimer);
-    // syncTimer = setTimeout(() => {
-    //   syncTimer = null;
-    //   get().syncToServer();
-    // }, SYNC_DEBOUNCE_MS);
+    dirtyKeys.add(key);
+
+    // Debounced sync to server
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      syncTimer = null;
+      get().syncToServer();
+    }, SYNC_DEBOUNCE_MS);
   },
 
   persistToDB: async () => {
@@ -125,123 +119,74 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
       .map(e => ({ ...e }));
   },
 
-  // syncToServer: async () => {
-  //   await get().persistToDB();
-  // 
-  //   if (dirtyKeys.size === 0) return;
-  // 
-  //   const state = get();
-  //   const { vocabMap } = state;
-  //   const entries: VocabEntry[] = [];
-  //   for (const key of dirtyKeys) {
-  //     const entry = vocabMap.get(key);
-  //     if (entry) entries.push(entry);
-  //   }
-  //   if (entries.length === 0) return;
-  // 
-  //   const syncEntries = entries.map(e => ({
-  //     surfaceForm: e.surfaceForm,
-  //     language: e.language,
-  //     lemma: e.lemma,
-  //     type: e.type,
-  //     encounterCount: e.lookupCount,
-  //     lookupCount: e.lookupCount,
-  //     translation: e.translation,
-  //     bookIds: [] as string[],
-  //     firstSeen: e.firstSeen,
-  //     lastSeen: e.lastSeen,
-  //     lastLookup: e.lastLookup,
-  //     lastContext: e.lastContext,
-  //   }));
-  // 
-  //   try {
-  //     const { serverTimestamp } = await syncVocabularyToServer(syncEntries);
-  //     lastSyncedAt = serverTimestamp;
-  //     dirtyKeys.clear();
-  //   } catch (err) {
-  //     console.error('[Vocabulary] Server sync push failed:', err);
-  //   }
-  // },
-  // 
-  // syncFromServer: async () => {
-  //   try {
-  //     const serverEntries = await syncVocabularyFromServer(lastSyncedAt ?? undefined);
-  //     if (serverEntries.length === 0) {
-  //       if (!lastSyncedAt) lastSyncedAt = Date.now();
-  //       return;
-  //     }
-  // 
-  //     const { vocabMap } = get();
-  // 
-  //     for (const serverEntry of serverEntries) {
-  //       const key = vocabKey(serverEntry.surfaceForm, serverEntry.language);
-  // 
-  //       if (local) {
-  //         const merged: VocabEntry = {
-  //           ...local,
-  //           lookupCount: Math.max(local.lookupCount, serverEntry.lookupCount),
-  //           firstSeen: Math.min(local.firstSeen, serverEntry.firstSeen),
-  //           lastSeen: Math.max(local.lastSeen, serverEntry.lastSeen),
-  //           lastLookup: Math.max(local.lastLookup ?? 0, serverEntry.lastLookup ?? 0) || undefined,
-  //           lemma: local.lemma || serverEntry.lemma,
-  //           lastContext: local.lastContext || serverEntry.lastContext,
-  //           translation: (local.translation || serverEntry.translation)?.toLowerCase(),
-  //         };
-  //         vocabMap.set(key, merged);
-  //       } else {
-  //         const entry: VocabEntry = {
-  //           surfaceForm: serverEntry.surfaceForm,
-  //           language: serverEntry.language,
-  //           type: serverEntry.type,
-  //           lookupCount: serverEntry.lookupCount,
-  //           firstSeen: serverEntry.firstSeen,
-  //           lastSeen: serverEntry.lastSeen,
-  //           lastLookup: serverEntry.lastLookup,
-  //           lastContext: serverEntry.lastContext,
-  //           translation: serverEntry.translation,
-  //           lemma: serverEntry.lemma,
-  //         };
-  //         vocabMap.set(key, entry);
-  //       }
-  //     }
-  // 
-  //     // Notify React of merged data
-  //     set({ vocabMap: new Map(vocabMap) });
-  // 
-  //     const entriesToPersist: VocabEntry[] = [];
-  //     for (const serverEntry of serverEntries) {
-  //       const key = vocabKey(serverEntry.surfaceForm, serverEntry.language);
-  //       const merged = vocabMap.get(key);
-  //       if (merged) entriesToPersist.push(merged);
-  //     }
-  //     await storageService.putVocabEntries(entriesToPersist);
-  // 
-  //     lastSyncedAt = Date.now();
-  //   } catch (err) {
-  //     console.error('[Vocabulary] Server sync pull failed:', err);
-  //   }
-  // },
-  // 
-  // applyLemmas: (lemmaMap, language) => {
-  //   const state = get();
-  //   const { vocabMap } = state;
-  //   let updated = false;
-  // 
-  //   for (const [word, lemma] of Object.entries(lemmaMap)) {
-  //     if (lemma === word) continue;
-  // 
-  //     const key = vocabKey(word, language);
-  //     const entry = vocabMap.get(key);
-  //     if (!entry || entry.lemma) continue;
-  // 
-  //     const updatedEntry: VocabEntry = { ...entry, lemma };
-  //     vocabMap.set(key, updatedEntry);
-  //     dirtyKeys.add(key);
-  //     updated = true;
-  //   }
-  // 
-  //   if (updated) {
-  //     get().persistToDB();
-  //   }
-  // },
+  syncToServer: async () => {
+    if (dirtyKeys.size === 0) return;
+
+    const state = get();
+    const { vocabMap } = state;
+    const entries: VocabEntry[] = [];
+    for (const key of dirtyKeys) {
+      const entry = vocabMap.get(key);
+      if (entry) entries.push(entry);
+    }
+    if (entries.length === 0) return;
+
+    try {
+      const { serverTimestamp, synced } = await syncVocabularyToServer(entries);
+      // Store returned ids back into local map
+      for (const s of synced) {
+        const sent = entries.find(e => e.translation === s.translation);
+        if (!sent) continue;
+        const key = vocabKey(sent.lemma, sent.language, s.translation);
+        const existing = vocabMap.get(key);
+        if (existing) {
+          vocabMap.set(key, { ...existing, id: s.id });
+        }
+      }
+      lastSyncedAt = serverTimestamp;
+      dirtyKeys.clear();
+      set({ vocabMap: new Map(vocabMap) });
+      get().persistToDB();
+    } catch (err) {
+      console.error('[Vocabulary] Server sync push failed:', err);
+    }
+  },
+
+  syncFromServer: async () => {
+    try {
+      const serverEntries = await syncVocabularyFromServer(lastSyncedAt ?? undefined);
+      if (serverEntries.length === 0) {
+        if (!lastSyncedAt) lastSyncedAt = Date.now();
+        return;
+      }
+
+      const { vocabMap } = get();
+
+      for (const serverEntry of serverEntries) {
+        const key = vocabKey(serverEntry.lemma, serverEntry.language, serverEntry.translation);
+        const local = vocabMap.get(key);
+
+        if (local) {
+          vocabMap.set(key, {
+            ...local,
+            lookupCount: Math.max(local.lookupCount || 0, serverEntry.lookupCount || 0),
+            firstSeen: Math.min(local.firstSeen || Infinity, serverEntry.firstSeen || Infinity),
+            lastSeen: Math.max(local.lastSeen || 0, serverEntry.lastSeen || 0),
+            lastLookup: Math.max(local.lastLookup || 0, serverEntry.lastLookup || 0) || undefined,
+            lastContext: local.lastContext || serverEntry.lastContext,
+            translation: serverEntry.translation,
+            id: serverEntry.id,
+          });
+        } else {
+          vocabMap.set(key, { ...serverEntry } as VocabEntry);
+        }
+      }
+
+      set({ vocabMap: new Map(vocabMap) });
+      await storageService.putVocabEntries(Array.from(vocabMap.values()));
+      lastSyncedAt = Date.now();
+    } catch (err) {
+      console.error('[Vocabulary] Server sync pull failed:', err);
+    }
+  },
 }));
