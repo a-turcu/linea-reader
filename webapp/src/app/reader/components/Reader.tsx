@@ -119,6 +119,11 @@ export default function Reader({ bookId }: ReaderProps) {
         }
         setCurrentPage(startPage);
         currentPageRef.current = startPage;
+
+        // Prefetch next page for instant advance
+        if (startPage + 2 <= data.totalPages) {
+          fetchPage(bookData.hash, startPage + 2).catch(() => {});
+        }
       } catch (error) {
         console.error('Failed to load book:', error);
         setLoadError('content_unavailable');
@@ -388,6 +393,10 @@ export default function Reader({ bookId }: ReaderProps) {
         if (data.toc) setToc(data.toc);
         if (data.tocMapping) {
           setTocMapping(new Map(data.tocMapping.map(m => [m.tocId, m])));
+        }
+        // Prefetch next page for instant advance
+        if (newPage + 2 <= totalPages) {
+          fetchPage(book.hash!, newPage + 2).catch(() => {});
         }
       }).catch(() => {});
     }

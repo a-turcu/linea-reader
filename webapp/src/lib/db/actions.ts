@@ -343,6 +343,15 @@ export async function seedDefaultBooksForUser() {
 }
 
 /**
+ * Combined seed + fetch for the library page. Runs both operations in a
+ * single server action to save one HTTP round-trip on every library load.
+ */
+export async function loadLibraryData() {
+  await seedDefaultBooksForUser()
+  return getUserBooks()
+}
+
+/**
  * Upload book content to Supabase Storage (server action wrapper).
  */
 export async function uploadBookContentToStorage(

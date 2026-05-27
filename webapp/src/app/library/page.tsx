@@ -11,7 +11,7 @@ import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent, trackOnce } from '@/lib/analytics';
-import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, deleteBookStorageData, dismissDefaultBookByBookId } from '@/lib/db/actions';
+import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, loadLibraryData, deleteBookStorageData, dismissDefaultBookByBookId } from '@/lib/db/actions';
 import { getWordLookupQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import Logo from '@/components/Logo';
@@ -106,8 +106,7 @@ function LibraryContent() {
 
         // Seed defaults first so they appear in the same fetch, then read
         // the authoritative user book list.
-        await seedDefaultBooksForUser();
-        const serverBooks = await getUserBooks();
+        const serverBooks = await loadLibraryData();
 
         const hydrated: Book[] = serverBooks
           // Skip invalid rows (no hash or no paragraph count = unusable)
@@ -168,6 +167,13 @@ function LibraryContent() {
       bookId: book.id,
       language: book.sourceLanguage,
     });
+
+    // Warm the content cache while the user is navigating
+    if (book.hash) {
+      const estimatedPages = Math.max(1, Math.ceil((book.paragraphCount ?? 0) / 12));
+      const startPage = Math.max(0, Math.min(book.lastPage ?? 0, estimatedPages - 1));
+      fetch(`/api/books/content/${book.hash}?page=${startPage + 1}`).catch(() => {});
+    }
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) {
