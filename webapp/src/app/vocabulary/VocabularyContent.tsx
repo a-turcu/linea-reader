@@ -61,10 +61,11 @@ function VocabRow({ entry }: { entry: VocabEntry }) {
     <tr className="group/row">
       <td>
         <div className="flex items-center gap-1.5">
+          <span className="font-medium">{entry.lemma}</span>
           {showSurfaceForm && (
             <span className="text-base-content/40 text-xs">({entry.surfaceForm})</span>
           )}
-          <span className="text-base-content/60 text-sm">{entry.translation}</span>
+          <span className="text-base-content/60 text-sm ml-auto">{entry.translation}</span>
         </div>
         {entry.lastContext && (
           <p className="text-xs text-base-content/40 italic mt-0.5 truncate max-w-md">
@@ -83,9 +84,12 @@ function VocabCard({ entry }: { entry: VocabEntry }) {
     <div className="py-3 border-b border-base-300 last:border-b-0 group/row">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          {showSurfaceForm && (
-            <span className="text-base-content/40 text-xs">({entry.surfaceForm})</span>
-          )}
+          <div className="flex items-center gap-1.5">
+            <span className="font-medium">{entry.lemma}</span>
+            {showSurfaceForm && (
+              <span className="text-base-content/40 text-xs">({entry.surfaceForm})</span>
+            )}
+          </div>
           <p className="text-sm text-base-content/60 mt-0.5">{entry.translation}</p>
           {entry.lastContext && (
             <p className="text-xs text-base-content/40 italic mt-0.5">{entry.lastContext}</p>
@@ -282,7 +286,7 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
             <table className="table table-sm table-fixed">
               <thead>
                 <tr>
-                  <th>Word &amp; Translation</th>
+                  <th>Word & Translation</th>
                 </tr>
               </thead>
               <tbody>
