@@ -16,7 +16,7 @@ function exportToCSV(entries: VocabEntry[]): void {
       `"${e.lemma || ''}"`,
       e.language,
       e.type,
-      `"${e.lastTranslation || ''}"`,
+      `"${e.translation || ''}"`,
     ].join(',');
   }).join('\n');
 
@@ -30,10 +30,10 @@ function exportToCSV(entries: VocabEntry[]): void {
 }
 
 function exportToAnki(entries: VocabEntry[]): void {
-  const withContext = entries.filter(e => e.lastTranslation || e.lastContext);
+  const withContext = entries.filter(e => e.translation || e.lastContext);
   const rows = withContext.map(e => {
     const front = e.surfaceForm + (e.lemma && e.lemma !== e.surfaceForm ? ` (${e.lemma})` : '');
-    const back = e.lastTranslation || e.lastContext!;
+    const back = e.translation || e.lastContext!;
     return `${front}\t${back}`;
   }).join('\n');
 
@@ -69,7 +69,7 @@ function VocabRow({ entry }: { entry: VocabEntry }) {
         </div>
       </td>
       <td className="text-base-content/60 text-sm">
-        {entry.lastTranslation || <span className="text-base-content/30">&mdash;</span>}
+        {entry.translation || <span className="text-base-content/30">&mdash;</span>}
       </td>
     </tr>
   );
@@ -92,8 +92,8 @@ function VocabCard({ entry }: { entry: VocabEntry }) {
               <span className="text-xs text-base-content/40 italic">expr</span>
             )}
           </div>
-          {entry.lastTranslation && (
-            <p className="text-sm text-base-content/60 mt-0.5">{entry.lastTranslation}</p>
+          {entry.translation && (
+            <p className="text-sm text-base-content/60 mt-0.5">{entry.translation}</p>
           )}
         </div>
       </div>
@@ -155,7 +155,7 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
         if (search) {
           const matchesSurface = e.surfaceForm.toLowerCase().includes(search);
           const matchesLemma = e.lemma?.toLowerCase().includes(search);
-          const matchesTranslation = e.lastTranslation?.toLowerCase().includes(search);
+          const matchesTranslation = e.translation?.toLowerCase().includes(search);
           if (!matchesSurface && !matchesLemma && !matchesTranslation) return false;
         }
         return true;

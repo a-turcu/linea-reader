@@ -1,12 +1,13 @@
 export interface VocabEntry {
+  id?: string;
   surfaceForm: string;
   language: string;
-  lemma?: string;
+  lemma: string;
   type: 'word' | 'expression';
-  // lookupCount: number;
-  // firstSeen: number;
-  // lastSeen: number;
-  // lastLookup?: number;
+  translation: string;
   lastContext?: string;
-  lastTranslation?: string;
+  lookupCount?: number;
+  firstSeen?: number;
+  lastSeen?: number;
+  lastLookup?: number;
 }

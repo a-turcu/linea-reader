@@ -68,9 +68,9 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     if (existing) {
       const updated: VocabEntry = {
         ...existing,
-        ...(lemma && { lemma }),
-        ...(context && { lastContext: context }),
-        ...(translation && { lastTranslation: translation.toLowerCase() }),
+        ...(lemma ? { lemma } : {}),
+        ...(context ? { lastContext: context } : {}),
+        ...(translation ? { translation: translation.toLowerCase() } : {}),
       };
       vocabMap.set(key, updated);
     } else {
@@ -78,9 +78,9 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
         surfaceForm: surfaceForm.toLowerCase(),
         language,
         type: 'word',
-        ...(lemma && { lemma }),
-        ...(context && { lastContext: context }),
-        ...(translation && { lastTranslation: translation.toLowerCase() }),
+        lemma: lemma ?? '',
+        translation: translation?.toLowerCase() ?? '',
+        ...(context ? { lastContext: context } : {}),
       };
       vocabMap.set(key, entry);
     }
