@@ -130,7 +130,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
   //     type: e.type,
   //     encounterCount: e.lookupCount,
   //     lookupCount: e.lookupCount,
-  //     lastTranslation: e.lastTranslation,
+  //     translation: e.translation,
   //     bookIds: [] as string[],
   //     firstSeen: e.firstSeen,
   //     lastSeen: e.lastSeen,
@@ -159,7 +159,6 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
   // 
   //     for (const serverEntry of serverEntries) {
   //       const key = vocabKey(serverEntry.surfaceForm, serverEntry.language);
-  //       const local = vocabMap.get(key);
   // 
   //       if (local) {
   //         const merged: VocabEntry = {
@@ -170,7 +169,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
   //           lastLookup: Math.max(local.lastLookup ?? 0, serverEntry.lastLookup ?? 0) || undefined,
   //           lemma: local.lemma || serverEntry.lemma,
   //           lastContext: local.lastContext || serverEntry.lastContext,
-  //           lastTranslation: (local.lastTranslation || serverEntry.lastTranslation)?.toLowerCase(),
+  //           translation: (local.translation || serverEntry.translation)?.toLowerCase(),
   //         };
   //         vocabMap.set(key, merged);
   //       } else {
@@ -183,7 +182,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
   //           lastSeen: serverEntry.lastSeen,
   //           lastLookup: serverEntry.lastLookup,
   //           lastContext: serverEntry.lastContext,
-  //           lastTranslation: serverEntry.lastTranslation,
+  //           translation: serverEntry.translation,
   //           lemma: serverEntry.lemma,
   //         };
   //         vocabMap.set(key, entry);
