@@ -24,7 +24,7 @@ describe('truncateContext', () => {
     const sentence = 'Spazieren im Park ist sehr schön und entspannend für die ganze Familie.';
     const result = truncateContext(sentence, 'Spazieren');
     expect(result).toContain('Spazieren');
-    expect(result.startsWith('Spazieren'));
+    expect(result.startsWith('Spazieren')).toBe(true);
   });
 
   it('returns up to 5 successors if near end', () => {
