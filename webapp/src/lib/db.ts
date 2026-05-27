@@ -80,6 +80,13 @@ class ReaderDatabase extends Dexie {
       bookContents: 'hash',
       wordVocab: '[surfaceForm+language], language, lastSeen'
     });
+
+    // Version 7: rekey wordVocab to use id as primary key with
+    // [lemma+language+translation] compound index for sense-level lookups.
+    this.version(7).stores({
+      bookContents: 'hash',
+      wordVocab: 'id, [lemma+language+translation], language, lemma',
+    });
   }
 }
 
@@ -137,8 +144,8 @@ export const storageService = {
   },
 
   // Vocabulary
-  async getVocabEntry(surfaceForm: string, language: string): Promise<VocabEntry | undefined> {
-    return db.wordVocab.get([surfaceForm, language]);
+  async getVocabEntry(lemma: string, language: string, translation: string): Promise<VocabEntry | undefined> {
+    return db.wordVocab.get([lemma, language, translation]);
   },
 
   async putVocabEntry(entry: VocabEntry): Promise<void> {
