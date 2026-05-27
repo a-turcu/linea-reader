@@ -42,7 +42,7 @@ export default function PageView({
           const paragraph = paragraphs[pIdx];
           if (!paragraph) return null;
           return (
-            <p key={pIdx} className="mb-7 opacity-50" style={{ color: 'var(--text-secondary, #6B6560)' }}>
+            <p key={pIdx} className="mb-7">
               {paragraph.originalText}
             </p>
           );
