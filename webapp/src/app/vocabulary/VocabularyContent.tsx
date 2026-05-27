@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Download, BookOpen, Search } from 'lucide-react';
 import { useVocabularyStore } from '@/store/vocabularyStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -9,14 +9,15 @@ import type { VocabEntry } from '@/types/vocabulary';
 
 function exportToCSV(entries: VocabEntry[]): void {
   const BOM = '\uFEFF';
-  const header = 'Word,Lemma,Language,Type,Translation\n';
+  const header = 'Lemma,Word,Language,Type,Translation,Context\n';
   const rows = entries.map(e => {
     return [
+      `"${e.lemma}"`,
       `"${e.surfaceForm}"`,
-      `"${e.lemma || ''}"`,
       e.language,
       e.type,
-      `"${e.translation || ''}"`,
+      `"${e.translation}"`,
+      `"${e.lastContext || ''}"`,
     ].join(',');
   }).join('\n');
 
@@ -32,9 +33,8 @@ function exportToCSV(entries: VocabEntry[]): void {
 function exportToAnki(entries: VocabEntry[]): void {
   const withContext = entries.filter(e => e.translation || e.lastContext);
   const rows = withContext.map(e => {
-    const front = e.surfaceForm + (e.lemma && e.lemma !== e.surfaceForm ? ` (${e.lemma})` : '');
-    const back = e.translation || e.lastContext!;
-    return `${front}\t${back}`;
+    const back = [e.translation, e.lastContext].filter(Boolean).join(' — ');
+    return `${e.lemma}\t${back}`;
   }).join('\n');
 
   const blob = new Blob([rows], { type: 'text/tab-separated-values;charset=utf-8' });
@@ -55,45 +55,40 @@ function exportToAnki(entries: VocabEntry[]): void {
 // }
 
 function VocabRow({ entry }: { entry: VocabEntry }) {
-  const displayWord = entry.lemma || entry.surfaceForm;
-  const showSurfaceForm = entry.lemma && entry.lemma !== entry.surfaceForm;
+  const showSurfaceForm = entry.lemma !== entry.surfaceForm;
 
   return (
     <tr className="group/row">
       <td>
         <div className="flex items-center gap-1.5">
-          <span className="font-medium">{displayWord}</span>
           {showSurfaceForm && (
             <span className="text-base-content/40 text-xs">({entry.surfaceForm})</span>
           )}
+          <span className="text-base-content/60 text-sm">{entry.translation}</span>
         </div>
-      </td>
-      <td className="text-base-content/60 text-sm">
-        {entry.translation || <span className="text-base-content/30">&mdash;</span>}
+        {entry.lastContext && (
+          <p className="text-xs text-base-content/40 italic mt-0.5 truncate max-w-md">
+            {entry.lastContext}
+          </p>
+        )}
       </td>
     </tr>
   );
 }
 
 function VocabCard({ entry }: { entry: VocabEntry }) {
-  const displayWord = entry.lemma || entry.surfaceForm;
-  const showSurfaceForm = entry.lemma && entry.lemma !== entry.surfaceForm;
+  const showSurfaceForm = entry.lemma !== entry.surfaceForm;
 
   return (
     <div className="py-3 border-b border-base-300 last:border-b-0 group/row">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="font-medium">{displayWord}</span>
-            {showSurfaceForm && (
-              <span className="text-base-content/40 text-xs">({entry.surfaceForm})</span>
-            )}
-            {entry.type === 'expression' && (
-              <span className="text-xs text-base-content/40 italic">expr</span>
-            )}
-          </div>
-          {entry.translation && (
-            <p className="text-sm text-base-content/60 mt-0.5">{entry.translation}</p>
+          {showSurfaceForm && (
+            <span className="text-base-content/40 text-xs">({entry.surfaceForm})</span>
+          )}
+          <p className="text-sm text-base-content/60 mt-0.5">{entry.translation}</p>
+          {entry.lastContext && (
+            <p className="text-xs text-base-content/40 italic mt-0.5">{entry.lastContext}</p>
           )}
         </div>
       </div>
@@ -167,6 +162,30 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
     // });
   }, [allEntries, languageFilter, debouncedSearch]); // levelFilter, levelMap
 
+  const groupedEntries = useMemo(() => {
+    const groups = new Map<string, { lemma: string; entries: VocabEntry[] }>();
+
+    for (const entry of filteredEntries) {
+      if (!groups.has(entry.lemma)) {
+        groups.set(entry.lemma, { lemma: entry.lemma, entries: [] });
+      }
+      groups.get(entry.lemma)!.entries.push(entry);
+    }
+
+    return Array.from(groups.values())
+      .map(g => ({
+        ...g,
+        entries: g.entries.sort(
+          (a, b) => (b.lookupCount || 0) - (a.lookupCount || 0) || (a.firstSeen || 0) - (b.firstSeen || 0)
+        ),
+      }))
+      .sort((a, b) => {
+        const aMax = Math.max(...a.entries.map(e => e.lastSeen || 0));
+        const bMax = Math.max(...b.entries.map(e => e.lastSeen || 0));
+        return bMax - aMax;
+      });
+  }, [filteredEntries]);
+
   const handleExportCSV = useCallback(() => {
     exportToCSV(filteredEntries);
     setShowExportMenu(false);
@@ -211,7 +230,9 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
         <>
           <div className="flex items-center justify-between mb-4">
             <span className="text-sm text-base-content/50 tabular-nums">
-              {filteredEntries.length} {filteredEntries.length === 1 ? 'word' : 'words'}
+              {groupedEntries.length} {groupedEntries.length === 1 ? 'lemma' : 'lemmas'}
+              {' · '}
+              {filteredEntries.length} {filteredEntries.length === 1 ? 'sense' : 'senses'}
             </span>
             <div className="relative" ref={exportRef}>
               <button
@@ -261,23 +282,26 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
             <table className="table table-sm table-fixed">
               <thead>
                 <tr>
-                  <th className="w-[50%]">Word</th>
-                  <th className="w-[50%]">Translation</th>
-                  {/* <th className="w-[20%]">Knowledge Level</th> */}
+                  <th>Word &amp; Translation</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredEntries.map(entry => {
-                  const key = `${entry.surfaceForm}_${entry.language}`;
-                  // const level = levelMap.get(key) ?? 1;
-                  return (
-                    <VocabRow
-                      key={key}
-                      entry={entry}
-                      // level={level}
-                    />
-                  );
-                })}
+                {groupedEntries.map(group => (
+                  <React.Fragment key={group.lemma}>
+                    <tr className="bg-base-200/50">
+                      <td className="py-2">
+                        <span className="font-semibold">{group.lemma}</span>
+                        <span className="text-xs text-base-content/40 ml-2">
+                          ({group.entries.length} {group.entries.length === 1 ? 'translation' : 'translations'})
+                        </span>
+                      </td>
+                    </tr>
+                    {group.entries.map(entry => {
+                      const key = `${entry.lemma}_${entry.language}_${entry.translation}`;
+                      return <VocabRow key={key} entry={entry} />;
+                    })}
+                  </React.Fragment>
+                ))}
               </tbody>
             </table>
             {filteredEntries.length === 0 && (
@@ -290,17 +314,20 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
           </div>
 
           <div className="md:hidden">
-            {filteredEntries.map(entry => {
-              const key = `${entry.surfaceForm}_${entry.language}`;
-              // const level = levelMap.get(key) ?? 1;
-              return (
-                <VocabCard
-                  key={key}
-                  entry={entry}
-                  // level={level}
-                />
-              );
-            })}
+            {groupedEntries.map(group => (
+              <div key={group.lemma}>
+                <div className="py-2 px-1 bg-base-200/50 rounded-t">
+                  <span className="font-semibold text-sm">{group.lemma}</span>
+                  <span className="text-xs text-base-content/40 ml-2">
+                    ({group.entries.length} {group.entries.length === 1 ? 'translation' : 'translations'})
+                  </span>
+                </div>
+                {group.entries.map(entry => {
+                  const key = `${entry.lemma}_${entry.language}_${entry.translation}`;
+                  return <VocabCard key={key} entry={entry} />;
+                })}
+              </div>
+            ))}
             {filteredEntries.length === 0 && (
               <p className="text-center text-sm text-base-content/50 py-8">
                 {debouncedSearch
