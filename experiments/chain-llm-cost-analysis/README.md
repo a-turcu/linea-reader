@@ -114,6 +114,8 @@ Assuming realistic distribution with updated tiers:
 
 7. **Quota limits are the real cost control** — the app already enforces daily lookup limits per user tier (free vs Pro). The LLM cost is secondary to the business logic of limiting lookups.
 
+8. **Prompt structure is already optimal for caching** — The message order (system prompt → few-shots → dynamic user query) matches Groq's recommended pattern exactly. No changes needed.
+
 ## Recommendations
 
 - **No immediate cost concerns** at current scale. The per-call cost is so low that optimizing token usage (e.g., trimming the system prompt) would yield minimal savings.

@@ -63,22 +63,31 @@ EXAMPLE — one short, natural ${langName} sentence using the word, following th
 - DIFFERENT context than the source sentence. Same sense as the source.
 - No idioms, no rare collocations, no formatting.
 
-CLOZE_EN — an English translation of EXAMPLE with the headword's English equivalent replaced by exactly one blank "___". Rules:
-- 6–14 words. Single English sentence.
-- Contains exactly ONE "___" marker (three underscores), placed where the headword's English equivalent would go.
-- MATCH THE TENSE/FORM of the Dutch surface form in your English translation. If surface is "zou willen weten" (future), use English future "would ___". If surface is "heeft gelezen" (perfect), use English perfect "has ___".
-- Surrounding context should hint at meaning without being tautological — the learner should be able to infer the missing word from the rest of the sentence.
-- The word that fills the blank must equal the L1 field below (so the cloze answers itself once revealed).
-- If a SURFACE FORM is given in the user message (e.g., "had gewaarschuwd"), the headword is a multi-token construction. Treat the entire SURFACE as one unit: blank the complete English translation of that multi-token group with a single "___" (do NOT leave auxiliaries or particles visible).
+CLOZE_EN and L1 — generate these after the EXAMPLE, using the EXAMPLE as the source to translate. Follow this order:
 
-L1 — the English word that fits NATURALLY into the CLOZE_EN sentence. Prioritize how the word SOUNDS in English context over dictionary-perfect precision. Prefer common, natural English words that native speakers would actually use in conversation. Strongly prefer a SINGLE English word. Only use a 2–3 word phrase if no single word captures the meaning (e.g. phrasal verbs, idiomatic compounds). No surrounding sentence translation. Must match the word(s) that fill the CLOZE_EN blank.
+1. First, decide L1: what is the single most natural English equivalent for this word IN THIS CONTEXT? Prefer how an English speaker would actually say it, not a dictionary-perfect match. Strongly prefer a single English word. Only use 2–3 words if no single word captures the meaning (phrasal verbs, compounds like "had breakfast").
+2. Then, translate YOUR EXAMPLE sentence into natural, idiomatic English. Use the tense and word order English naturally requires. For example:
+   - If the L2 uses present perfect with a past-time word ("gisteren", "hier"), use simple past in English.
+   - If the L2 uses a reflexive construction ("mi sono svegliato"), translate as "I woke up" not "I have woken myself up."
+   - If the L2 uses a separable verb with a particle ("belde...op"), the particle does NOT appear in the English translation — just the main verb ("called").
+   - Include all English auxiliaries needed for tense (will, am going to, have, etc.).
+3. Finally, replace the English word(s) for L1 with exactly one "___" in your translation. This becomes CLOZE_EN.
+
+CLOZE_EN rules:
+- 6–14 words. Single English sentence. Exactly one "___" blank.
+- The translation must contain ONLY content from your EXAMPLE. Do NOT add information from the source "Sentence:" field — that is context only.
+- The blank must match the L1 field exactly.
+- Surrounding context should hint at meaning without being tautological.
+
+L1 rules:
+- Must match the word(s) that fill the CLOZE_EN blank.
 
 Format your response EXACTLY as:
-LEMMA: [dictionary form of the word — infinitive for verbs, singular for nouns]
+LEMMA: [dictionary form — infinitive for verbs, singular for nouns]
 POS: [part of speech]
 DEFINITION: [one short ${langName} sentence, 8–18 words]
 EXAMPLE: [${langName} sentence, 6–12 words]
-CLOZE_EN: [English translation of EXAMPLE with headword blanked as ___]
+CLOZE_EN: [English translation of YOUR EXAMPLE with headword blanked as ___]
 L1: [English equivalent for this sense]`;
 }
 

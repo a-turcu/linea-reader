@@ -28,6 +28,8 @@ export default function DemoSurface() {
         ) ?? null)
       : null;
 
+  const activeGroupKey = activeWordToken?.groupKey ?? null;
+
   const activeChain: ChainResponse | null =
     activeWordToken !== null
       ? getDemoChain(activeWordIdx!, activeWordToken.text, lang.code)
@@ -101,7 +103,8 @@ export default function DemoSurface() {
             }
             const isGroupHovered = !!tok.groupKey && hoveredGroupKey === tok.groupKey;
             const isActive = tok.wordIndex === activeWordIdx;
-            const bgClass = isActive
+            const isSameGroup = !!tok.groupKey && activeGroupKey === tok.groupKey;
+            const bgClass = isActive || isSameGroup
               ? 'bg-primary/20'
               : isGroupHovered
                 ? 'bg-accent/15'
