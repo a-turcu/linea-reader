@@ -36,7 +36,9 @@ describe('truncateContext', () => {
   it('adds ellipsis when truncated on both sides', () => {
     const sentence = 'Dies ist ein wirklich sehr langer Satz der mehr als zehn Wörter enthält und getestet werden muss.';
     const result = truncateContext(sentence, 'Satz');
-    expect(result).toContain('…');
+    expect(result.startsWith('…')).toBe(true);
+    expect(result.endsWith('…')).toBe(true);
+    expect(result).toContain('Satz');
   });
 
   it('matches target case-insensitively', () => {

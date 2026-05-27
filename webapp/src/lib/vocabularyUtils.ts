@@ -4,8 +4,9 @@ export function truncateContext(sentence: string, targetWord: string): string {
   const words = sentence.split(/\s+/);
   if (words.length <= 10) return sentence;
 
-  const targetLower = targetWord.toLowerCase();
-  const targetIdx = words.findIndex(w => w.replace(/[^a-zA-Zà-üÀ-Ü]/g, '').toLowerCase() === targetLower);
+  const stripPunctuation = (w: string) => w.replace(/[^\p{L}]/gu, '');
+  const targetNorm = stripPunctuation(targetWord).toLowerCase();
+  const targetIdx = words.findIndex(w => stripPunctuation(w).toLowerCase() === targetNorm);
 
   if (targetIdx === -1) return sentence;
 
