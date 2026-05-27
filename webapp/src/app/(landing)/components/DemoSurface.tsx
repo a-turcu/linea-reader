@@ -134,7 +134,7 @@ export default function DemoSurface() {
           {lang.bookTitle}
         </span>
         <span className="font-sans text-xs text-accent">
-          {' '}— {lang.bookAuthor}
+          {' '}- {lang.bookAuthor}
         </span>
       </div>
 
@@ -153,10 +153,10 @@ export default function DemoSurface() {
 
       {/* Hint text */}
       <div className="text-center px-6 pb-4 pt-2">
-        <span className="inline-block font-sans text-[13px] font-medium text-primary bg-primary/10 border border-primary/40 rounded-full px-4 py-1.5">
+        <span className="font-sans text-sm text-secondary/50">
           {activeWordIdx !== null
             ? 'Click another word or close the card to explore'
-            : 'Click a word to see its meaning and usage'}
+            : 'Click a word to start unpacking its meaning'}
         </span>
       </div>
     </div>
