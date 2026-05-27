@@ -2,7 +2,7 @@
 
 import { db } from './drizzle'
 import { books, userBooks, defaultBooks, dismissedDefaultBooks, subscriptions, userPreferences, wordEncounters } from './schema'
-import { eq, and, sql, gte } from 'drizzle-orm'
+import { eq, and, sql, gt } from 'drizzle-orm'
 import { createClient } from '@/lib/supabase/server'
 import type { VocabEntry } from '@/types/vocabulary'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
@@ -447,7 +447,8 @@ export async function syncVocabularyToServer(entries: VocabEntry[]) {
   const { data: { user }, error } = await supabase.auth.getUser()
   if (error || !user) throw new Error('Unauthorized')
 
-  const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/vocabulary/sync`, {
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || ''
+  const response = await fetch(`${baseUrl}/api/vocabulary/sync`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ entries }),
@@ -459,7 +460,8 @@ export async function syncVocabularyToServer(entries: VocabEntry[]) {
   }
 
   const { synced } = await response.json()
-  return { serverTimestamp: Date.now(), synced }
+  const serverTimestamp = synced[0]?.serverTimestamp ?? Date.now()
+  return { serverTimestamp, synced }
 }
 
 export async function syncVocabularyFromServer(since?: number) {
@@ -470,7 +472,7 @@ export async function syncVocabularyFromServer(since?: number) {
   const query = db.select().from(wordEncounters)
     .where(and(
       eq(wordEncounters.userId, user.id),
-      since ? gte(wordEncounters.updatedAt, new Date(since)) : undefined,
+      since ? gt(wordEncounters.updatedAt, new Date(since)) : undefined,
     ))
 
   const rows = await query
@@ -481,7 +483,7 @@ export async function syncVocabularyFromServer(since?: number) {
     lemma: row.lemma,
     type: row.type as 'word' | 'expression',
     translation: row.translation,
-    lastContext: row.lastContext || undefined,
+    lastContext: row.lastContext ?? undefined,
     lookupCount: row.lookupCount,
     firstSeen: row.firstSeen.getTime(),
     lastSeen: row.lastSeen.getTime(),
