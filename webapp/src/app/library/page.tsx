@@ -126,7 +126,7 @@ function LibraryContent() {
               paragraphCount: sb.paragraphCount ?? 0,
               lastPage,
               progress,
-              format: (sb.format as 'epub' | 'txt') ?? 'txt',
+              format: (sb.format as 'epub' | 'txt' | 'pdf') ?? 'txt',
               coverImageUrl: sb.coverUrl ?? undefined,
               hash: sb.hash ?? undefined,
               contentStartIndex: sb.contentStartIndex ?? undefined,
@@ -235,8 +235,9 @@ function LibraryContent() {
 
       const isEpub = file.name.toLowerCase().endsWith('.epub');
       const isTxt = file.name.toLowerCase().endsWith('.txt');
+      const isPdf = file.name.toLowerCase().endsWith('.pdf');
 
-      if (!isEpub && !isTxt) {
+      if (!isEpub && !isTxt && !isPdf) {
         throw new ImportError('Unsupported file format', 'INVALID_FORMAT');
       }
 
@@ -291,6 +292,22 @@ function LibraryContent() {
         series = parsed.series;
         seriesIndex = parsed.seriesIndex;
         toc = parsed.toc;
+      } else if (isPdf) {
+        // Parse PDF file via server-side microservice
+        const formData = new FormData();
+        formData.set('file', file);
+        const res = await fetch('/api/books/import/pdf', {
+          method: 'POST',
+          body: formData,
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: 'Unknown error' }));
+          throw new ImportError(err.error ?? 'Failed to parse PDF', 'PARSE_ERROR');
+        }
+        const parsed = await res.json();
+        paragraphs = parsed.paragraphs;
+        author = parsed.author;
+        toc = parsed.toc;
       } else {
         // Parse TXT file
         const text = await file.text();
@@ -317,7 +334,7 @@ function LibraryContent() {
         updatedAt: Date.now(),
         progress: 0,
         paragraphCount: paragraphs.length,
-        format: isEpub ? 'epub' : 'txt',
+        format: isEpub ? 'epub' : isPdf ? 'pdf' : 'txt',
         coverImageUrl,
         hash,
         publisher,
@@ -387,6 +404,10 @@ function LibraryContent() {
           console.error('Failed to upload cover:', err)
         );
       }
+
+      // Clear processing flag and navigate to reader
+      useLibraryStore.getState().updateBook(book.id, { processing: false });
+      router.push(`/reader?bookId=${book.id}`);
     } catch (error) {
       console.error('Failed to import file:', error);
       const message = getErrorMessage(error);

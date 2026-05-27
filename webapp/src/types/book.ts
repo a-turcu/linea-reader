@@ -17,7 +17,7 @@ export interface Book {
   progress: number; // 0-1 reading progress
   paragraphCount: number;
   lastPage?: number; // Last viewed page index (for restoring position)
-  format?: 'txt' | 'epub'; // File format
+  format?: 'txt' | 'epub' | 'pdf'; // File format
   coverImageUrl?: string; // Cover image data URL
   hash?: string; // Partial file hash for deduplication
   publisher?: string;

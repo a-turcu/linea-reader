@@ -18,6 +18,7 @@ COPY --from=builder /usr/local/bin /usr/local/bin
 # Copy app code
 COPY server/group.py /app/group.py
 COPY server/schemas.py /app/schemas.py
+COPY server/parse_pdf.py /app/parse_pdf.py
 COPY server/rules/ /app/rules/
 COPY server/start.sh /app/start.sh
 RUN chmod +x /app/start.sh

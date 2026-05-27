@@ -1,12 +1,16 @@
+import os
+import tempfile
 from contextlib import asynccontextmanager
 from itertools import count
 from threading import Lock
 
 import spacy
-from fastapi import FastAPI
+from fastapi import FastAPI, UploadFile, File
 
 from rules import RULES
 from schemas import Group, GroupRequest, GroupBatchRequest, GroupBatchResponse, GroupResponse, Token
+
+from parse_pdf import extract_book_content
 
 BATCH_SIZE = 16
 
@@ -98,6 +102,28 @@ def group(req: GroupRequest) -> GroupResponse:
         doc = nlp(req.text)
     rules = RULES.get(req.lang, [])
     return _build_response(doc, rules)
+
+
+@app.post("/parse-pdf")
+async def parse_pdf(file: UploadFile = File(...)):
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"error": "Only PDF files are supported"}, status_code=400)
+
+    if file.size and file.size > 200 * 1024 * 1024:
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"error": "File too large (max 200 MB)"}, status_code=413)
+
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
+    try:
+        content = await file.read()
+        tmp.write(content)
+        tmp.close()
+        result = extract_book_content(tmp.name)
+        from fastapi.responses import JSONResponse
+        return JSONResponse(result.model_dump())
+    finally:
+        os.unlink(tmp.name)
 
 
 @app.post("/group/batch", response_model=GroupBatchResponse)

@@ -9,6 +9,9 @@ dependencies = [
   "spacy>=3.7,<4",
   "pydantic>=2.8",
   "simplemma>=1.1.2",
+  "pdfplumber>=0.11",
+  "pypdf>=5",
+  "python-multipart>=0.0.18",
 ]
 
 [tool.hatch.build.targets.wheel]

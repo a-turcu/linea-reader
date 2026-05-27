@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { cookies } from 'next/headers'
 import { getRedis } from '@/lib/redis'
 import { createClient } from '@supabase/supabase-js'
+import { createServerClient } from '@supabase/ssr'
 import { calculatePages } from '@/lib/pagination'
 import { buildTocMapping } from '@/lib/tocMapping'
 import type { PageBoundary } from '@/lib/pagination'
@@ -8,18 +10,40 @@ import type { BookContent } from '@/types/book'
 
 const CACHE_TTL = 86400 // 24 hours
 
-async function fetchFullContent(hash: string): Promise<BookContent | null> {
+async function getCurrentUserId(): Promise<string | null> {
+  const cookieStore = await cookies()
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { cookies: { getAll: () => cookieStore.getAll() } },
+  )
+  const { data } = await supabase.auth.getUser()
+  return data.user?.id ?? null
+}
+
+async function downloadContent(path: string): Promise<BookContent | null> {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!serviceKey) return null
 
   const supabase = createClient(supabaseUrl, serviceKey)
-  const defaultPath = `default/${hash}/content.json`
-  const { data, error } = await supabase.storage.from('books').download(defaultPath)
+  const { data, error } = await supabase.storage.from('books').download(path)
   if (error || !data) return null
 
   const text = await data.text()
   return JSON.parse(text) as BookContent
+}
+
+async function fetchFullContent(hash: string): Promise<BookContent | null> {
+  // Try user-specific path first
+  const userId = await getCurrentUserId()
+  if (userId) {
+    const userContent = await downloadContent(`${userId}/${hash}/content.json`)
+    if (userContent) return userContent
+  }
+
+  // Fall back to default/shared path
+  return downloadContent(`default/${hash}/content.json`)
 }
 
 export async function GET(

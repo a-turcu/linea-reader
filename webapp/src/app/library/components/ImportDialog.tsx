@@ -62,7 +62,7 @@ export default function ImportDialog({ isOpen, onClose, onImport }: ImportDialog
           <input
             ref={fileInputRef}
             type="file"
-            accept=".txt,.epub"
+            accept=".txt,.epub,.pdf"
             onChange={handleFileSelect}
             className="hidden"
           />
@@ -71,7 +71,7 @@ export default function ImportDialog({ isOpen, onClose, onImport }: ImportDialog
             <p className="text-sm">{selectedFile.name}</p>
           ) : (
             <p className="text-sm text-base-content/60">
-              Click to select a TXT or EPUB file
+              Click to select a TXT, EPUB, or PDF file
             </p>
           )}
         </div>
