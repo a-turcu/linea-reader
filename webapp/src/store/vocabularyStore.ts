@@ -1,10 +1,11 @@
 import { create } from 'zustand';
 import type { VocabEntry } from '@/types/vocabulary';
 import { storageService } from '@/lib/db';
+import { truncateContext } from '@/lib/vocabularyUtils';
 // import { syncVocabularyToServer, syncVocabularyFromServer } from '@/lib/db/actions';
 
-function vocabKey(surfaceForm: string, language: string): string {
-  return `${surfaceForm.toLowerCase()}_${language}`;
+function vocabKey(lemma: string, language: string, translation: string): string {
+  return `${lemma.toLowerCase()}_${language}_${translation.toLowerCase()}`;
 }
 
 // let lastSyncedAt: number | null = null;
@@ -19,8 +20,9 @@ interface VocabularyState {
   // lookedUpThisSession: Map<string, VocabEntry>;
 
   initialize: () => Promise<void>;
-  recordLookup: (surfaceForm: string, language: string, lemma?: string, context?: string, translation?: string) => void;
+  recordLookup: (surfaceForm: string, language: string, lemma: string, context?: string, translation?: string) => void;
   persistToDB: () => Promise<void>;
+  getVocabByLemma: (lemma: string, language: string) => VocabEntry[];
   // syncToServer: () => Promise<void>;
   // syncFromServer: () => Promise<void>;
   // applyLemmas: (lemmaMap: Record<string, string>, language: string) => void;
@@ -38,7 +40,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     const vocabMap = new Map<string, VocabEntry>();
 
     for (const entry of entries) {
-      const key = vocabKey(entry.surfaceForm, entry.language);
+      const key = vocabKey(entry.lemma, entry.language, entry.translation);
       vocabMap.set(key, entry);
     }
 
@@ -55,32 +57,38 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     //   };
     //   window.addEventListener('pagehide', pageHideHandler);
     // }
-
-    // // Pull vocabulary from server (fire-and-forget)
-    // get().syncFromServer();
   },
 
   recordLookup: (surfaceForm, language, lemma, context, translation) => {
-    const key = vocabKey(surfaceForm, language);
+    if (!translation) return;
+    const effectiveLemma = lemma || surfaceForm;
+    const key = vocabKey(effectiveLemma, language, translation);
     const { vocabMap } = get();
     const existing = vocabMap.get(key);
+    const now = Date.now();
+    const truncatedContext = context ? truncateContext(context, surfaceForm) : undefined;
 
     if (existing) {
       const updated: VocabEntry = {
         ...existing,
-        ...(lemma ? { lemma } : {}),
-        ...(context ? { lastContext: context } : {}),
-        translation: translation?.toLowerCase() ?? existing.translation,
+        surfaceForm,
+        lookupCount: (existing.lookupCount || 0) + 1,
+        lastSeen: now,
+        ...(truncatedContext && { lastContext: truncatedContext }),
       };
       vocabMap.set(key, updated);
     } else {
       const entry: VocabEntry = {
+        id: undefined,
         surfaceForm: surfaceForm.toLowerCase(),
         language,
+        lemma: effectiveLemma,
         type: 'word',
-        lemma: lemma ?? surfaceForm.toLowerCase(),
-        translation: translation?.toLowerCase() ?? '',
-        ...(context ? { lastContext: context } : {}),
+        translation: translation.toLowerCase(),
+        lastContext: truncatedContext,
+        lookupCount: 1,
+        firstSeen: now,
+        lastSeen: now,
       };
       vocabMap.set(key, entry);
     }
@@ -107,6 +115,13 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     if (entries.length > 0) {
       await storageService.putVocabEntries(entries);
     }
+  },
+
+  getVocabByLemma: (lemma: string, language: string) => {
+    const { vocabMap } = get();
+    return Array.from(vocabMap.values()).filter(
+      e => e.lemma === lemma && e.language === language
+    );
   },
 
   // syncToServer: async () => {
