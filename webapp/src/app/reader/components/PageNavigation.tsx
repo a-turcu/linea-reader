@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { ChevronLeft, ChevronRight, BookOpen } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+// import { BookOpen } from 'lucide-react';
 
 interface PageNavigationProps {
   currentPage: number;
@@ -13,8 +14,8 @@ interface PageNavigationProps {
     onMouseEnter: () => void;
     onMouseLeave: () => void;
   };
-  newWordsCount?: number;
-  onNewWordsClick?: () => void;
+  // newWordsCount?: number;
+  // onNewWordsClick?: () => void;
 }
 
 export default function PageNavigation({
@@ -24,8 +25,8 @@ export default function PageNavigation({
   disabled = false,
   visible,
   barProps,
-  newWordsCount = 0,
-  onNewWordsClick,
+  // newWordsCount = 0,
+  // onNewWordsClick,
 }: PageNavigationProps) {
   const [jumpInput, setJumpInput] = useState('');
   const [showJumpInput, setShowJumpInput] = useState(false);
@@ -128,7 +129,7 @@ export default function PageNavigation({
       </div>
 
       {/* New words badge (right) */}
-      {newWordsCount > 0 && (
+      {/* {newWordsCount > 0 && (
         <button
           onClick={onNewWordsClick}
           className="absolute right-4 badge badge-primary badge-sm gap-1 cursor-pointer hover:badge-secondary transition-colors"
@@ -137,7 +138,7 @@ export default function PageNavigation({
           <BookOpen className="w-3 h-3" />
           {newWordsCount}
         </button>
-      )}
+      )} */}
     </nav>
   );
 }

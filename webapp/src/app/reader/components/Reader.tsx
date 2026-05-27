@@ -14,7 +14,7 @@ import ReaderHeader from './ReaderHeader';
 import SidebarMenu from './SidebarMenu';
 import PageView from './PageView';
 import PageNavigation from './PageNavigation';
-import WordSummaryPanel from './WordSummaryPanel';
+// import WordSummaryPanel from './WordSummaryPanel';
 import { type ChainSelection, type Stage } from './ChainCard';
 import { buildTokens, type ResolvedParagraph, type ResolvedSentence, type WordToken } from './TokenText';
 import { useAutoHide } from '../hooks/useAutoHide';
@@ -39,7 +39,7 @@ export default function Reader({ bookId }: ReaderProps) {
   const [toc, setToc] = useState<TOCItem[]>([]);
   const [tocMapping, setTocMapping] = useState<Map<number, TOCMapping>>(new Map());
 
-  const [isWordSummaryOpen, setIsWordSummaryOpen] = useState(false);
+  // const [isWordSummaryOpen, setIsWordSummaryOpen] = useState(false);
 
   // Group data (spaCy NLP) for current page
   const [groupingsByKey, setGroupingsByKey] = useState<Record<string, GroupResponse>>({});
@@ -444,7 +444,7 @@ export default function Reader({ bookId }: ReaderProps) {
     };
   }, [bookId]);
 
-  const newWordsCount = useVocabularyStore(s => s.lookedUpThisSession.size);
+  // const newWordsCount = useVocabularyStore(s => s.lookedUpThisSession.size);
 
   if (isLoading) {
     return (
@@ -518,14 +518,14 @@ export default function Reader({ bookId }: ReaderProps) {
         disabled={false}
         visible={bottomVisible}
         barProps={bottomBarProps}
-        newWordsCount={newWordsCount}
-        onNewWordsClick={() => setIsWordSummaryOpen(true)}
+        // newWordsCount={newWordsCount}
+        // onNewWordsClick={() => setIsWordSummaryOpen(true)}
       />
 
-      <WordSummaryPanel
+      {/* <WordSummaryPanel
         isOpen={isWordSummaryOpen}
         onClose={() => setIsWordSummaryOpen(false)}
-      />
+      /> */}
     </div>
   );
 }

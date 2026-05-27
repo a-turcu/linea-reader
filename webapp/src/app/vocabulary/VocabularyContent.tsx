@@ -4,23 +4,19 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Download, BookOpen, Search } from 'lucide-react';
 import { useVocabularyStore } from '@/store/vocabularyStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { computeDisplayLevel, type DisplayLevel } from '@/lib/vocabularyUtils';
+// import { computeDisplayLevel, type DisplayLevel } from '@/lib/vocabularyUtils';
 import type { VocabEntry } from '@/types/vocabulary';
 
 function exportToCSV(entries: VocabEntry[]): void {
   const BOM = '\uFEFF';
-  const now = Date.now();
-  const header = 'Word,Lemma,Language,Type,Translation,Level,Lookups\n';
+  const header = 'Word,Lemma,Language,Type,Translation\n';
   const rows = entries.map(e => {
-    const level = computeDisplayLevel(e, now);
     return [
       `"${e.surfaceForm}"`,
       `"${e.lemma || ''}"`,
       e.language,
       e.type,
       `"${e.lastTranslation || ''}"`,
-      level,
-      e.lookupCount,
     ].join(',');
   }).join('\n');
 
@@ -50,15 +46,15 @@ function exportToAnki(entries: VocabEntry[]): void {
   URL.revokeObjectURL(url);
 }
 
-function LevelBadge({ level }: { level: DisplayLevel }) {
-  return (
-    <span className="font-mono text-sm tabular-nums px-1.5 py-0.5 rounded bg-base-200">
-      {level}
-    </span>
-  );
-}
+// function LevelBadge({ level }: { level: DisplayLevel }) {
+//   return (
+//     <span className="font-mono text-sm tabular-nums px-1.5 py-0.5 rounded bg-base-200">
+//       {level}
+//     </span>
+//   );
+// }
 
-function VocabRow({ entry, level }: { entry: VocabEntry; level: DisplayLevel }) {
+function VocabRow({ entry }: { entry: VocabEntry }) {
   const displayWord = entry.lemma || entry.surfaceForm;
   const showSurfaceForm = entry.lemma && entry.lemma !== entry.surfaceForm;
 
@@ -75,14 +71,11 @@ function VocabRow({ entry, level }: { entry: VocabEntry; level: DisplayLevel }) 
       <td className="text-base-content/60 text-sm">
         {entry.lastTranslation || <span className="text-base-content/30">&mdash;</span>}
       </td>
-      <td>
-        <LevelBadge level={level} />
-      </td>
     </tr>
   );
 }
 
-function VocabCard({ entry, level }: { entry: VocabEntry; level: DisplayLevel }) {
+function VocabCard({ entry }: { entry: VocabEntry }) {
   const displayWord = entry.lemma || entry.surfaceForm;
   const showSurfaceForm = entry.lemma && entry.lemma !== entry.surfaceForm;
 
@@ -103,7 +96,6 @@ function VocabCard({ entry, level }: { entry: VocabEntry; level: DisplayLevel })
             <p className="text-sm text-base-content/60 mt-0.5">{entry.lastTranslation}</p>
           )}
         </div>
-        <LevelBadge level={level} />
       </div>
     </div>
   );
@@ -111,7 +103,7 @@ function VocabCard({ entry, level }: { entry: VocabEntry; level: DisplayLevel })
 
 export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateToLibrary?: () => void }) {
   const languageFilter = useSettingsStore(s => s.sourceLanguage);
-  const [levelFilter, setLevelFilter] = useState<DisplayLevel | 'all'>('all');
+  // const [levelFilter, setLevelFilter] = useState<DisplayLevel | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [showExportMenu, setShowExportMenu] = useState(false);
@@ -142,24 +134,24 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
     return Array.from(vocabMap.values());
   }, [vocabMap]);
 
-  const [now] = useState(Date.now);
+  // const [now] = useState(Date.now);
 
-  const levelMap = useMemo(() => {
-    const lm = new Map<string, DisplayLevel>();
-    for (const entry of allEntries) {
-      const key = `${entry.surfaceForm}_${entry.language}`;
-      lm.set(key, computeDisplayLevel(entry, now));
-    }
-    return lm;
-  }, [allEntries, now]);
+  // const levelMap = useMemo(() => {
+  //   const lm = new Map<string, DisplayLevel>();
+  //   for (const entry of allEntries) {
+  //     const key = `${entry.surfaceForm}_${entry.language}`;
+  //     lm.set(key, computeDisplayLevel(entry, now));
+  //   }
+  //   return lm;
+  // }, [allEntries, now]);
 
   const filteredEntries = useMemo(() => {
     const search = debouncedSearch.toLowerCase();
     return allEntries
       .filter(e => {
         if (e.language !== languageFilter) return false;
-        const level = levelMap.get(`${e.surfaceForm}_${e.language}`) ?? 1;
-        if (levelFilter !== 'all' && level !== levelFilter) return false;
+        // const level = levelMap.get(`${e.surfaceForm}_${e.language}`) ?? 1;
+        // if (levelFilter !== 'all' && level !== levelFilter) return false;
         if (search) {
           const matchesSurface = e.surfaceForm.toLowerCase().includes(search);
           const matchesLemma = e.lemma?.toLowerCase().includes(search);
@@ -167,13 +159,13 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
           if (!matchesSurface && !matchesLemma && !matchesTranslation) return false;
         }
         return true;
-      })
-      .sort((a, b) => {
-        const la = levelMap.get(`${a.surfaceForm}_${a.language}`) ?? 1;
-        const lb = levelMap.get(`${b.surfaceForm}_${b.language}`) ?? 1;
-        return la - lb;
       });
-  }, [allEntries, languageFilter, levelFilter, debouncedSearch, levelMap]);
+    // .sort((a, b) => {
+    //   const la = levelMap.get(`${a.surfaceForm}_${a.language}`) ?? 1;
+    //   const lb = levelMap.get(`${b.surfaceForm}_${b.language}`) ?? 1;
+    //   return la - lb;
+    // });
+  }, [allEntries, languageFilter, debouncedSearch]); // levelFilter, levelMap
 
   const handleExportCSV = useCallback(() => {
     exportToCSV(filteredEntries);
@@ -204,7 +196,7 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
             Start reading to build your vocabulary
           </h2>
           <p className="text-sm text-base-content/50 mb-6 max-w-sm">
-            Words you look up while reading will appear here, organized by how well you know them.
+            Words you look up while reading will appear here.
           </p>
           {onNavigateToLibrary && (
             <button
@@ -251,7 +243,7 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
               />
             </div>
 
-            <select
+            {/* <select
               className="select select-xs select-bordered"
               value={levelFilter}
               onChange={e => setLevelFilter(e.target.value === 'all' ? 'all' : Number(e.target.value) as DisplayLevel)}
@@ -262,27 +254,27 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
               <option value="3">3 — Learning</option>
               <option value="4">4 — Familiar</option>
               <option value="5">5 — Known</option>
-            </select>
+            </select> */}
           </div>
 
           <div className="hidden md:block overflow-x-auto">
             <table className="table table-sm table-fixed">
               <thead>
                 <tr>
-                  <th className="w-[40%]">Word</th>
-                  <th className="w-[40%]">Translation</th>
-                  <th className="w-[20%]">Knowledge Level</th>
+                  <th className="w-[50%]">Word</th>
+                  <th className="w-[50%]">Translation</th>
+                  {/* <th className="w-[20%]">Knowledge Level</th> */}
                 </tr>
               </thead>
               <tbody>
                 {filteredEntries.map(entry => {
                   const key = `${entry.surfaceForm}_${entry.language}`;
-                  const level = levelMap.get(key) ?? 1;
+                  // const level = levelMap.get(key) ?? 1;
                   return (
                     <VocabRow
                       key={key}
                       entry={entry}
-                      level={level}
+                      // level={level}
                     />
                   );
                 })}
@@ -300,12 +292,12 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
           <div className="md:hidden">
             {filteredEntries.map(entry => {
               const key = `${entry.surfaceForm}_${entry.language}`;
-              const level = levelMap.get(key) ?? 1;
+              // const level = levelMap.get(key) ?? 1;
               return (
                 <VocabCard
                   key={key}
                   entry={entry}
-                  level={level}
+                  // level={level}
                 />
               );
             })}
