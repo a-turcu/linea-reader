@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, timestamp, boolean, primaryKey } from 'drizzle-orm/pg-core'
+import { pgTable, uuid, text, integer, timestamp, boolean, primaryKey, uniqueIndex } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 
 // Book metadata — shared/deduped across users by hash
@@ -9,7 +9,7 @@ export const books = pgTable('books', {
   language: text('language').notNull(), // sourceLanguage
   targetLanguage: text('target_language').notNull().default('en'),
   hash: text('hash').unique(),
-  format: text('format').notNull(), // 'epub' | 'txt'
+  format: text('format').notNull(), // 'epub' | 'txt' | 'pdf'
   paragraphCount: integer('paragraph_count'),
   contentStartIndex: integer('content_start_index'),
   coverUrl: text('cover_url'),
@@ -61,10 +61,12 @@ export const defaultBooks = pgTable('default_books', {
 
 // Per-user vocabulary tracking — synced bidirectionally with IndexedDB
 export const wordEncounters = pgTable('word_encounters', {
+  id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull(),
-  surfaceForm: text('surface_form').notNull(),
+  lemma: text('lemma').notNull(),
   language: text('language').notNull(),
-  lemma: text('lemma'),
+  translation: text('translation').notNull(),
+  surfaceForm: text('surface_form').notNull(),
   type: text('type').notNull().default('word'), // 'word' | 'expression'
   encounterCount: integer('encounter_count').notNull().default(0),
   lookupCount: integer('lookup_count').notNull().default(0),
@@ -73,10 +75,9 @@ export const wordEncounters = pgTable('word_encounters', {
   lastSeen: timestamp('last_seen', { withTimezone: true }).notNull(),
   lastLookup: timestamp('last_lookup', { withTimezone: true }),
   lastContext: text('last_context'),
-  lastTranslation: text('last_translation'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
-  primaryKey({ columns: [table.userId, table.surfaceForm, table.language] }),
+  uniqueIndex('we_lemma_lang_translation_unique').on(table.userId, table.lemma, table.language, table.translation),
 ])
 
 // Track which default books a user has dismissed (so they don't reappear)

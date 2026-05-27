@@ -43,6 +43,13 @@
       "when": 1776000000000,
       "tag": "0009_nuke_dead_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1779889575157,
+      "tag": "0010_sense_model",
+      "breakpoints": true
     }
   ]
 }
