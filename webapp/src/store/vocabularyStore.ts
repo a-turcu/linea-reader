@@ -40,8 +40,9 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     const vocabMap = new Map<string, VocabEntry>();
 
     for (const entry of entries) {
-      const key = vocabKey(entry.lemma, entry.language, entry.translation);
-      vocabMap.set(key, entry);
+      const effectiveLemma = entry.lemma || entry.surfaceForm;
+      const key = vocabKey(effectiveLemma, entry.language, entry.translation);
+      vocabMap.set(key, { ...entry, lemma: effectiveLemma });
     }
 
     set({ vocabMap, initialized: true });
@@ -71,7 +72,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
     if (existing) {
       const updated: VocabEntry = {
         ...existing,
-        surfaceForm,
+        surfaceForm: existing.surfaceForm || surfaceForm,
         lookupCount: (existing.lookupCount || 0) + 1,
         lastSeen: now,
         ...(truncatedContext && { lastContext: truncatedContext }),
@@ -119,9 +120,9 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
 
   getVocabByLemma: (lemma: string, language: string) => {
     const { vocabMap } = get();
-    return Array.from(vocabMap.values()).filter(
-      e => e.lemma === lemma && e.language === language
-    );
+    return Array.from(vocabMap.values())
+      .filter(e => e.lemma === lemma && e.language === language)
+      .map(e => ({ ...e }));
   },
 
   // syncToServer: async () => {
