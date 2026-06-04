@@ -2,10 +2,10 @@
 
 import { Redis } from '@upstash/redis'
 import { createClient } from '@/lib/supabase/server'
-import { getDailyUsage, DEFAULT_DAILY_LIMIT } from '@/lib/quota'
+import { getMonthlyUsage, DEFAULT_MONTHLY_LIMIT } from '@/lib/quota'
 import { db } from './drizzle'
 import { userPreferences, subscriptions } from './schema'
-import { eq, and, gt, isNull } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 
 const SUBSCRIPTION_CACHE_TTL = 300 // 5 minutes
 
@@ -75,9 +75,9 @@ export async function getWordLookupQuota(): Promise<{
       .where(eq(subscriptions.userId, user.id)),
   ])
   const isDev = prefs?.[0]?.role === 'dev'
-  const subData2 = sub?.[0]
-  const isPro = subData2?.status === 'active' && (!subData2.currentPeriodEnd || subData2.currentPeriodEnd > new Date())
-  const used = await getDailyUsage(user.id)
+  const subData = sub?.[0]
+  const isPro = subData?.status === 'active' && (!subData.currentPeriodEnd || subData.currentPeriodEnd > new Date())
+  const used = await getMonthlyUsage(user.id)
 
   if (isDev) {
     return { used, limit: Infinity, remaining: Infinity, tier: 'dev' }
@@ -89,8 +89,35 @@ export async function getWordLookupQuota(): Promise<{
 
   return {
     used,
-    limit: DEFAULT_DAILY_LIMIT,
-    remaining: Math.max(0, DEFAULT_DAILY_LIMIT - used),
+    limit: DEFAULT_MONTHLY_LIMIT,
+    remaining: Math.max(0, DEFAULT_MONTHLY_LIMIT - used),
     tier: 'free',
   }
+}
+
+export async function createCheckoutUrl(): Promise<string> {
+  const user = await getAuthenticatedUser()
+  const { lemonSqueezySetup, createCheckout } = await import('@lemonsqueezy/lemonsqueezy.js')
+
+  lemonSqueezySetup({ apiKey: process.env.LEMONSQUEEZY_API_KEY! })
+
+  const storeId = Number(process.env.LEMONSQUEEZY_STORE_ID)
+  const variantId = Number(process.env.LEMONSQUEEZY_VARIANT_ID)
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+
+  const { data, error } = await createCheckout(storeId, variantId, {
+    checkoutData: {
+      custom: { user_id: user.id },
+    },
+    productOptions: {
+      redirectUrl: `${appUrl}/library`,
+    },
+  })
+
+  if (error) {
+    console.error('Failed to create checkout:', error)
+    throw new Error('Failed to create checkout URL')
+  }
+
+  return data.data.attributes.url
 }
