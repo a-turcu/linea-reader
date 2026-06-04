@@ -1,26 +1,25 @@
 import { getRedis } from '@/lib/redis'
 
-export const FREE_DAILY_WORD_LIMIT = 10
-export const PRO_DAILY_LIMIT = Infinity
-export const DEFAULT_DAILY_LIMIT = FREE_DAILY_WORD_LIMIT
-const QUOTA_TTL_SECONDS = 2 * 24 * 60 * 60 // 48 hours (covers the day + grace)
+export const FREE_MONTHLY_WORD_LIMIT = 20
+export const PRO_MONTHLY_LIMIT = Infinity
+export const DEFAULT_MONTHLY_LIMIT = FREE_MONTHLY_WORD_LIMIT
+const QUOTA_TTL_SECONDS = 32 * 24 * 60 * 60 // 32 days (covers the month + grace)
 
-export function getDailyQuotaKey(userId: string, date: Date = new Date()): string {
+export function getMonthlyQuotaKey(userId: string, date: Date = new Date()): string {
   const yyyy = date.getFullYear()
   const mm = String(date.getMonth() + 1).padStart(2, '0')
-  const dd = String(date.getDate()).padStart(2, '0')
-  return `quota:daily:${userId}:${yyyy}-${mm}-${dd}`
+  return `quota:monthly:${userId}:${yyyy}-${mm}`
 }
 
-export async function getDailyUsage(userId: string): Promise<number> {
-  const key = getDailyQuotaKey(userId)
+export async function getMonthlyUsage(userId: string): Promise<number> {
+  const key = getMonthlyQuotaKey(userId)
   const count = await getRedis().get<number>(key)
   return count ?? 0
 }
 
-export async function incrementDailyUsage(userId: string): Promise<number> {
+export async function incrementMonthlyUsage(userId: string): Promise<number> {
   const redis = getRedis()
-  const key = getDailyQuotaKey(userId)
+  const key = getMonthlyQuotaKey(userId)
   const pipeline = redis.pipeline()
   pipeline.incr(key)
   pipeline.expire(key, QUOTA_TTL_SECONDS, 'NX')
@@ -28,21 +27,21 @@ export async function incrementDailyUsage(userId: string): Promise<number> {
   return newCount
 }
 
-export async function checkDailyQuota(userId: string, hasUnlimitedAccess: boolean): Promise<{
+export async function checkMonthlyQuota(userId: string, hasUnlimitedAccess: boolean): Promise<{
   allowed: boolean
   used: number
   limit: number
   remaining: number
 }> {
-  const used = await getDailyUsage(userId)
+  const used = await getMonthlyUsage(userId)
   if (hasUnlimitedAccess) {
     return { allowed: true, used, limit: Infinity, remaining: Infinity }
   }
-  const remaining = Math.max(0, DEFAULT_DAILY_LIMIT - used)
+  const remaining = Math.max(0, DEFAULT_MONTHLY_LIMIT - used)
   return {
-    allowed: used < DEFAULT_DAILY_LIMIT,
+    allowed: used < DEFAULT_MONTHLY_LIMIT,
     used,
-    limit: DEFAULT_DAILY_LIMIT,
+    limit: DEFAULT_MONTHLY_LIMIT,
     remaining,
   }
 }
