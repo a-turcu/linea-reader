@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { generateChain, DEFAULT_CHAIN_MODEL } from '@/lib/translation/generateChain';
-import { checkDailyQuota, incrementDailyUsage } from '@/lib/quota';
+import { checkMonthlyQuota, incrementMonthlyUsage } from '@/lib/quota';
 import { hasUnlimitedAccess } from '@/lib/db/subscription-actions';
 import { calculateCostUsd } from '@/lib/pricing';
 import type { ChainRequest, ChainResponse } from '@/types/chain';
@@ -32,10 +32,10 @@ export async function POST(request: NextRequest) {
   }
 
   const unlimited = await hasUnlimitedAccess(user.id);
-  const quota = await checkDailyQuota(user.id, unlimited);
+  const quota = await checkMonthlyQuota(user.id, unlimited);
   if (!quota.allowed) {
     return NextResponse.json(
-      { error: `Daily word lookup limit reached (${quota.limit}/day). Upgrade to Pro for unlimited lookups.` },
+      { error: `Word lookup limit reached (${quota.limit}/month). Upgrade to Pro for unlimited lookups.` },
       { status: 429 },
     );
   }
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
     const latencyMs = Date.now() - startedAt;
     const costUsd = calculateCostUsd(usage);
 
-    await incrementDailyUsage(user.id);
+    await incrementMonthlyUsage(user.id);
 
     const response: ChainResponse = { ...chain, usage, costUsd, latencyMs, violations, retried };
     return NextResponse.json(response);
