@@ -447,19 +447,45 @@ export async function syncVocabularyToServer(entries: VocabEntry[]) {
   const { data: { user }, error } = await supabase.auth.getUser()
   if (error || !user) throw new Error('Unauthorized')
 
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || ''
-  const response = await fetch(`${baseUrl}/api/vocabulary/sync`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ entries }),
-  })
+  const synced: Array<{ id: string; translation: string; serverTimestamp: number }> = []
+  const now = new Date()
 
-  if (!response.ok) {
-    const err = await response.text()
-    throw new Error(`Sync push failed: ${response.status} ${err}`)
+  for (const entry of entries) {
+    const result = await db.insert(wordEncounters)
+      .values({
+        userId: user.id,
+        lemma: entry.lemma,
+        language: entry.language,
+        translation: entry.translation,
+        surfaceForm: entry.surfaceForm || entry.lemma,
+        type: entry.type || 'word',
+        encounterCount: 1,
+        lookupCount: entry.lookupCount || 1,
+        bookIds: [],
+        firstSeen: entry.firstSeen ? new Date(entry.firstSeen) : now,
+        lastSeen: entry.lastSeen ? new Date(entry.lastSeen) : now,
+        lastLookup: now,
+        lastContext: entry.lastContext || null,
+      })
+      .onConflictDoUpdate({
+        target: [wordEncounters.userId, wordEncounters.lemma, wordEncounters.language, wordEncounters.translation],
+        set: {
+          lookupCount: sql`GREATEST(${wordEncounters.lookupCount}, EXCLUDED.lookup_count)`,
+          lastSeen: sql`GREATEST(${wordEncounters.lastSeen}, EXCLUDED.last_seen)`,
+          lastLookup: sql`GREATEST(${wordEncounters.lastLookup}, EXCLUDED.last_lookup)`,
+          lastContext: sql`EXCLUDED.last_context`,
+          updatedAt: now,
+        },
+      })
+      .returning({ id: wordEncounters.id })
+
+    synced.push({
+      id: result[0].id,
+      translation: entry.translation,
+      serverTimestamp: now.getTime(),
+    })
   }
 
-  const { synced } = await response.json()
   const serverTimestamp = synced[0]?.serverTimestamp ?? Date.now()
   return { serverTimestamp, synced }
 }

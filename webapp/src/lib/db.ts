@@ -76,12 +76,17 @@ class ReaderDatabase extends Dexie {
 
     // Version 6: drop the translations table (migration away from old
     // translation pipeline).
+    // Also drop wordVocab so v7 can recreate it with a new primary key.
+    // Dexie/IndexedDB cannot alter a primary key in place ("Not yet support
+    // for changing primary key"), so the rekey must be a drop + recreate
+    // across two versions. Existing v6 rows are discarded; data will be
+    // re-synced from the server on next open.
     this.version(6).stores({
       bookContents: 'hash',
-      wordVocab: '[surfaceForm+language], language, lastSeen'
+      wordVocab: null,
     });
 
-    // Version 7: rekey wordVocab to use id as primary key with
+    // Version 7: recreate wordVocab with id as primary key and
     // [lemma+language+translation] compound index for sense-level lookups.
     this.version(7).stores({
       bookContents: 'hash',
@@ -145,7 +150,7 @@ export const storageService = {
 
   // Vocabulary
   async getVocabEntry(lemma: string, language: string, translation: string): Promise<VocabEntry | undefined> {
-    return db.wordVocab.get([lemma, language, translation]);
+    return db.wordVocab.where('[lemma+language+translation]').equals([lemma, language, translation]).first();
   },
 
   async putVocabEntry(entry: VocabEntry): Promise<void> {

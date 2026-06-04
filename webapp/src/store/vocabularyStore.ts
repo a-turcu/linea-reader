@@ -78,7 +78,7 @@ export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
       vocabMap.set(key, updated);
     } else {
       const entry: VocabEntry = {
-        id: undefined,
+        id: crypto.randomUUID(),
         surfaceForm: surfaceForm.toLowerCase(),
         language,
         lemma: effectiveLemma,
