@@ -12,7 +12,7 @@ import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent, trackOnce } from '@/lib/analytics';
 import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, loadLibraryData, deleteBookStorageData, dismissDefaultBookByBookId } from '@/lib/db/actions';
-import { getWordLookupQuota } from '@/lib/db/subscription-actions';
+import { getWordLookupQuota, createCheckoutUrl } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import Logo from '@/components/Logo';
 import LibraryGreeting from './components/LibraryGreeting';
@@ -43,6 +43,34 @@ function ThemeToggle() {
       {isDark ? <FiSun className="w-4 h-4" /> : <FiMoon className="w-4 h-4" />}
     </button>
   );
+}
+
+function UpgradePill() {
+  const [loading, setLoading] = useState(false)
+
+  const handleUpgrade = async () => {
+    setLoading(true)
+    try {
+      const url = await createCheckoutUrl()
+      window.location.href = url
+    } catch {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <button
+      className="btn btn-primary btn-xs gap-1"
+      onClick={handleUpgrade}
+      disabled={loading}
+    >
+      {loading ? (
+        <span className="loading loading-spinner loading-xs" />
+      ) : (
+        'Upgrade'
+      )}
+    </button>
+  )
 }
 
 function LibraryContent() {
@@ -440,6 +468,7 @@ function LibraryContent() {
           <div className="flex-1 flex items-center gap-3">
             <Logo variant="wordmark" height={56} />
             {quota && <QuotaBadge used={quota.used} limit={quota.limit} tier={quota.tier} />}
+            {quota?.tier === 'free' && <UpgradePill />}
             <div className="relative" ref={langDropdownRef}>
               <button
                 type="button"
