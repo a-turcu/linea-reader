@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Missing attributes' }, { status: 400 })
   }
 
-  if (eventName === 'subscription_created' || eventName === 'subscription_updated') {
+  if (eventName === 'subscription_created' || eventName === 'subscription_updated' || eventName === 'subscription_cancelled' || eventName === 'subscription_expired' || eventName === 'subscription_paused') {
     await db.insert(subscriptions).values({
       userId,
       lemonSqueezyCustomerId: String(attributes.customer_id),

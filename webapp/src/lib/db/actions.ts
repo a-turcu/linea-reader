@@ -1,9 +1,10 @@
 'use server'
 
 import { db } from './drizzle'
-import { books, userBooks, defaultBooks, dismissedDefaultBooks, subscriptions, usageLogs, userPreferences, wordEncounters } from './schema'
+import { books, userBooks, defaultBooks, dismissedDefaultBooks, subscriptions, userPreferences, wordEncounters } from './schema'
 import { eq, and, sql, gt } from 'drizzle-orm'
 import { createClient } from '@/lib/supabase/server'
+import type { VocabEntry } from '@/types/vocabulary'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 
 async function getAuthenticatedUser() {
@@ -207,13 +208,40 @@ export async function deleteAccount() {
   const user = await getAuthenticatedUser()
   const supabase = await createClient()
 
+  // Collect user's books before deleting associations (needed for storage cleanup)
+  const userBookRows = await db.select({
+    bookId: userBooks.bookId,
+    hash: books.hash,
+  })
+    .from(userBooks)
+    .innerJoin(books, eq(userBooks.bookId, books.id))
+    .where(eq(userBooks.userId, user.id))
+
   // Delete all user data from database
   await db.delete(dismissedDefaultBooks).where(eq(dismissedDefaultBooks.userId, user.id))
   await db.delete(userBooks).where(eq(userBooks.userId, user.id))
   await db.delete(userPreferences).where(eq(userPreferences.userId, user.id))
   await db.delete(subscriptions).where(eq(subscriptions.userId, user.id))
-  await db.delete(usageLogs).where(eq(usageLogs.userId, user.id))
   await db.delete(wordEncounters).where(eq(wordEncounters.userId, user.id))
+
+  // Clean up orphaned books + Storage files
+  const { deleteBookStorage } = await import('@/lib/supabase/book-storage')
+  for (const { bookId, hash } of userBookRows) {
+    const [isDefault] = await db.select({ id: defaultBooks.id })
+      .from(defaultBooks)
+      .where(eq(defaultBooks.bookId, bookId))
+      .limit(1)
+    if (!isDefault) {
+      const [stillReferenced] = await db.select({ bookId: userBooks.bookId })
+        .from(userBooks)
+        .where(eq(userBooks.bookId, bookId))
+        .limit(1)
+      if (!stillReferenced) {
+        if (hash) await deleteBookStorage(bookId, hash)
+        await db.delete(books).where(eq(books.id, bookId))
+      }
+    }
+  }
 
   // Sign out before deleting auth record
   await supabase.auth.signOut()
@@ -316,6 +344,15 @@ export async function seedDefaultBooksForUser() {
 }
 
 /**
+ * Combined seed + fetch for the library page. Runs both operations in a
+ * single server action to save one HTTP round-trip on every library load.
+ */
+export async function loadLibraryData() {
+  await seedDefaultBooksForUser()
+  return getUserBooks()
+}
+
+/**
  * Upload book content to Supabase Storage (server action wrapper).
  */
 export async function uploadBookContentToStorage(
@@ -337,43 +374,11 @@ export async function downloadBookContentFromStorage(bookHash: string) {
 }
 
 /**
- * Batch upload translations to Supabase Storage.
- */
-export async function syncTranslationsToStorage(
-  bookId: string,
-  translations: Record<number, unknown>
-) {
-  const user = await getAuthenticatedUser()
-  const { uploadTranslationsBatch } = await import('@/lib/supabase/book-storage')
-  const map = new Map(Object.entries(translations).map(([k, v]) => [parseInt(k), v]))
-  return uploadTranslationsBatch(user.id, bookId, map)
-}
-
-/**
- * Download all translations for a book from Supabase Storage.
- */
-export async function downloadTranslationsFromStorage(bookId: string) {
-  const user = await getAuthenticatedUser()
-  const { downloadAllTranslations } = await import('@/lib/supabase/book-storage')
-  const map = await downloadAllTranslations(user.id, bookId)
-  // Convert Map to plain object for serialization across server/client boundary
-  const result: Record<number, unknown> = {}
-  for (const [k, v] of map) {
-    result[k] = v
-  }
-  return result
-}
-
-/**
- * Delete book storage data (content + translations) on book delete.
+ * Delete book storage data (content + cover) on book delete.
  */
 export async function deleteBookStorageData(bookId: string, bookHash: string) {
-  const user = await getAuthenticatedUser()
-  const { deleteBookContent, deleteBookTranslations } = await import('@/lib/supabase/book-storage')
-  await Promise.all([
-    deleteBookContent(user.id, bookHash),
-    deleteBookTranslations(user.id, bookId),
-  ])
+  const { deleteBookStorage } = await import('@/lib/supabase/book-storage')
+  await deleteBookStorage(bookId, bookHash)
 }
 
 /**
@@ -437,174 +442,77 @@ export async function resetVocabulary() {
 
 // ─── Vocabulary Sync ───────────────────────────────────────────────
 
-interface VocabSyncSighting {
-  translation?: string
-  context?: string
-  timestamp: number
-  source: 'lookup' | 'hover'
-}
+export async function syncVocabularyToServer(entries: VocabEntry[]) {
+  const supabase = await createClient()
+  const { data: { user }, error } = await supabase.auth.getUser()
+  if (error || !user) throw new Error('Unauthorized')
 
-interface VocabSyncEntry {
-  surfaceForm: string
-  language: string
-  lemma?: string
-  type: 'word' | 'expression'
-  encounterCount: number
-  encounterTimestamps: number[]  // last 10 session timestamps (ms)
-  lookupCount: number
-  lookupTimestamps: number[]     // last 10 lookup timestamps (ms)
-  hoverCount: number
-  hoverTimestamps: number[]      // last 10 hover timestamps (ms)
-  correctionCount: number
-  frequencyTier: 1 | 2 | 3 | 4 | null
-  manualAdjustment: number
-  lastTranslation?: string
-  sightings?: VocabSyncSighting[]
-  bookIds: string[]
-  firstSeen: number  // timestamp ms
-  lastSeen: number
-  lastLookup?: number
-  lastContext?: string
-}
+  const synced: Array<{ id: string; translation: string; serverTimestamp: number }> = []
+  const now = new Date()
 
-/**
- * Push local vocabulary to server. Uses ON CONFLICT to merge:
- * - encounter/lookup counts take MAX (monotonically increasing)
- * - bookIds union
- * - timestamps take min for firstSeen, max for lastSeen/lastLookup
- */
-export async function syncVocabularyToServer(entries: VocabSyncEntry[]): Promise<{ serverTimestamp: number }> {
-  const user = await getAuthenticatedUser()
-  if (entries.length === 0) return { serverTimestamp: Date.now() }
-
-  // Batch upsert in chunks of 100
-  const CHUNK_SIZE = 100
-  try {
-    for (let i = 0; i < entries.length; i += CHUNK_SIZE) {
-      const chunk = entries.slice(i, i + CHUNK_SIZE)
-      const values = chunk.map(e => ({
+  for (const entry of entries) {
+    const result = await db.insert(wordEncounters)
+      .values({
         userId: user.id,
-        surfaceForm: e.surfaceForm,
-        language: e.language,
-        lemma: e.lemma ?? null,
-        type: e.type,
-        encounterCount: e.encounterCount,
-        encounterTimestamps: (e.encounterTimestamps ?? []).map(ts => new Date(ts)),
-        lookupCount: e.lookupCount,
-        lookupTimestamps: (e.lookupTimestamps ?? []).map(ts => new Date(ts)),
-        hoverCount: e.hoverCount ?? 0,
-        hoverTimestamps: (e.hoverTimestamps ?? []).map(ts => new Date(ts)),
-        correctionCount: e.correctionCount ?? 0,
-        frequencyTier: e.frequencyTier ?? null,
-        manualAdjustment: e.manualAdjustment ?? 0,
-        lastTranslation: e.lastTranslation ?? null,
-        sightings: JSON.stringify(e.sightings ?? []),
-        bookIds: e.bookIds,
-        firstSeen: new Date(e.firstSeen),
-        lastSeen: new Date(e.lastSeen),
-        lastLookup: e.lastLookup ? new Date(e.lastLookup) : null,
-        lastContext: e.lastContext ?? null,
-        updatedAt: new Date(),
-      }))
+        lemma: entry.lemma,
+        language: entry.language,
+        translation: entry.translation,
+        surfaceForm: entry.surfaceForm || entry.lemma,
+        type: entry.type || 'word',
+        encounterCount: 1,
+        lookupCount: entry.lookupCount || 1,
+        bookIds: [],
+        firstSeen: entry.firstSeen ? new Date(entry.firstSeen) : now,
+        lastSeen: entry.lastSeen ? new Date(entry.lastSeen) : now,
+        lastLookup: now,
+        lastContext: entry.lastContext || null,
+      })
+      .onConflictDoUpdate({
+        target: [wordEncounters.userId, wordEncounters.lemma, wordEncounters.language, wordEncounters.translation],
+        set: {
+          lookupCount: sql`GREATEST(${wordEncounters.lookupCount}, EXCLUDED.lookup_count)`,
+          lastSeen: sql`GREATEST(${wordEncounters.lastSeen}, EXCLUDED.last_seen)`,
+          lastLookup: sql`GREATEST(${wordEncounters.lastLookup}, EXCLUDED.last_lookup)`,
+          lastContext: sql`EXCLUDED.last_context`,
+          updatedAt: now,
+        },
+      })
+      .returning({ id: wordEncounters.id })
 
-      await db.insert(wordEncounters)
-        .values(values)
-        .onConflictDoUpdate({
-          target: [wordEncounters.userId, wordEncounters.surfaceForm, wordEncounters.language],
-          set: {
-            encounterCount: sql`GREATEST(${wordEncounters.encounterCount}, EXCLUDED.encounter_count)`,
-            lookupCount: sql`GREATEST(${wordEncounters.lookupCount}, EXCLUDED.lookup_count)`,
-            hoverCount: sql`GREATEST(${wordEncounters.hoverCount}, EXCLUDED.hover_count)`,
-            bookIds: sql`(SELECT ARRAY(SELECT DISTINCT unnest(${wordEncounters.bookIds} || EXCLUDED.book_ids)))`,
-            // Timestamp arrays: union both, sort descending, keep last 10
-            encounterTimestamps: sql`(SELECT ARRAY(SELECT DISTINCT ts FROM unnest(${wordEncounters.encounterTimestamps} || EXCLUDED.encounter_timestamps) AS ts ORDER BY ts DESC LIMIT 10))`,
-            lookupTimestamps: sql`(SELECT ARRAY(SELECT DISTINCT ts FROM unnest(${wordEncounters.lookupTimestamps} || EXCLUDED.lookup_timestamps) AS ts ORDER BY ts DESC LIMIT 10))`,
-            hoverTimestamps: sql`(SELECT ARRAY(SELECT DISTINCT ts FROM unnest(${wordEncounters.hoverTimestamps} || EXCLUDED.hover_timestamps) AS ts ORDER BY ts DESC LIMIT 10))`,
-            correctionCount: sql`GREATEST(${wordEncounters.correctionCount}, EXCLUDED.correction_count)`,
-            frequencyTier: sql`COALESCE(EXCLUDED.frequency_tier, ${wordEncounters.frequencyTier})`,
-            lemma: sql`COALESCE(EXCLUDED.lemma, ${wordEncounters.lemma})`,
-            firstSeen: sql`LEAST(${wordEncounters.firstSeen}, EXCLUDED.first_seen)`,
-            lastSeen: sql`GREATEST(${wordEncounters.lastSeen}, EXCLUDED.last_seen)`,
-            lastLookup: sql`GREATEST(${wordEncounters.lastLookup}, EXCLUDED.last_lookup)`,
-            lastContext: sql`COALESCE(EXCLUDED.last_context, ${wordEncounters.lastContext})`,
-            manualAdjustment: sql`EXCLUDED.manual_adjustment`,
-            lastTranslation: sql`COALESCE(EXCLUDED.last_translation, ${wordEncounters.lastTranslation})`,
-            sightings: sql`(
-              SELECT COALESCE(jsonb_agg(s ORDER BY (s->>'timestamp')::bigint DESC), '[]'::jsonb)
-              FROM (
-                SELECT DISTINCT ON ((s->>'timestamp')::bigint) s
-                FROM jsonb_array_elements(COALESCE(${wordEncounters.sightings}, '[]'::jsonb) || COALESCE(EXCLUDED.sightings, '[]'::jsonb)) AS s
-                ORDER BY (s->>'timestamp')::bigint DESC
-                LIMIT 10
-              ) sub
-            )`,
-            updatedAt: sql`EXCLUDED.updated_at`,
-          },
-        })
-    }
-  } catch (err: unknown) {
-    // Table or column may not exist yet if migration hasn't been run
-    const msg = err instanceof Error ? err.message : String(err)
-    const causeMsg = err instanceof Error && err.cause instanceof Error ? err.cause.message : ''
-    if (msg.includes('does not exist') || causeMsg.includes('does not exist')) {
-      console.warn('[Vocabulary] word_encounters table/column not found — run migration 0005')
-      return { serverTimestamp: Date.now() }
-    }
-    throw err
+    synced.push({
+      id: result[0].id,
+      translation: entry.translation,
+      serverTimestamp: now.getTime(),
+    })
   }
 
-  return { serverTimestamp: Date.now() }
+  const serverTimestamp = synced[0]?.serverTimestamp ?? Date.now()
+  return { serverTimestamp, synced }
 }
 
-/**
- * Pull server vocabulary for merge into local IndexedDB.
- * When `since` is provided (ms timestamp), only returns entries updated after that time.
- * On first sync (no `since`), returns all entries for the authenticated user.
- */
-export async function syncVocabularyFromServer(since?: number): Promise<VocabSyncEntry[]> {
-  const user = await getAuthenticatedUser()
+export async function syncVocabularyFromServer(since?: number) {
+  const supabase = await createClient()
+  const { data: { user }, error } = await supabase.auth.getUser()
+  if (error || !user) throw new Error('Unauthorized')
 
-  let rows
-  try {
-    const conditions = [eq(wordEncounters.userId, user.id)]
-    if (since) {
-      conditions.push(gt(wordEncounters.updatedAt, new Date(since)))
-    }
+  const query = db.select().from(wordEncounters)
+    .where(and(
+      eq(wordEncounters.userId, user.id),
+      since ? gt(wordEncounters.updatedAt, new Date(since)) : undefined,
+    ))
 
-    rows = await db.select()
-      .from(wordEncounters)
-      .where(and(...conditions))
-  } catch (err: unknown) {
-    // Table or column may not exist yet if migration hasn't been run
-    const msg = err instanceof Error ? err.message : String(err)
-    const causeMsg = err instanceof Error && err.cause instanceof Error ? err.cause.message : ''
-    if (msg.includes('does not exist') || causeMsg.includes('does not exist')) {
-      console.warn('[Vocabulary] word_encounters table/column not found — run migration 0005')
-      return []
-    }
-    throw err
-  }
-
+  const rows = await query
   return rows.map(row => ({
+    id: row.id,
     surfaceForm: row.surfaceForm,
     language: row.language,
-    lemma: row.lemma ?? undefined,
+    lemma: row.lemma,
     type: row.type as 'word' | 'expression',
-    encounterCount: row.encounterCount,
-    encounterTimestamps: (row.encounterTimestamps ?? []).map(ts => ts.getTime()),
+    translation: row.translation,
+    lastContext: row.lastContext ?? undefined,
     lookupCount: row.lookupCount,
-    lookupTimestamps: (row.lookupTimestamps ?? []).map(ts => ts.getTime()),
-    hoverCount: row.hoverCount ?? 0,
-    hoverTimestamps: (row.hoverTimestamps ?? []).map(ts => ts.getTime()),
-    correctionCount: row.correctionCount ?? 0,
-    frequencyTier: row.frequencyTier as 1 | 2 | 3 | 4 | null ?? null,
-    manualAdjustment: row.manualAdjustment ?? 0,
-    lastTranslation: row.lastTranslation ?? undefined,
-    sightings: (row.sightings as VocabSyncSighting[] | null) ?? undefined,
-    bookIds: row.bookIds,
     firstSeen: row.firstSeen.getTime(),
     lastSeen: row.lastSeen.getTime(),
     lastLookup: row.lastLookup?.getTime(),
-    lastContext: row.lastContext ?? undefined,
   }))
 }

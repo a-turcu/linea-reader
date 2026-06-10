@@ -1,0 +1,272 @@
+{
+"We": {
+"lemma": "we",
+"pos": "pron.",
+"definition": "We is een persoonlijk voornaamwoord dat de spreker en \u00e9\u00e9n of meer anderen aanduidt.",
+"example": "We gingen naar het park.",
+"clozeEn": "___ went to the park.",
+"l1": "we",
+"usage": {
+"promptTokens": 1348,
+"completionTokens": 161,
+"totalTokens": 1509,
+"model": "openai/gpt-oss-120b"
+},
+"costUsd": 0.00029879999999999994,
+"latencyMs": 741,
+"violations": [],
+"retried": false
+},
+"hadden": {
+"lemma": "hebben",
+"pos": "v.",
+"definition": "Als je iets in het verleden bezit of een handeling uitvoert, gebruik je dit werkwoord.",
+"example": "Ik had een rode fiets.",
+"clozeEn": "I ___ a red bike.",
+"l1": "had",
+"usage": {
+"promptTokens": 1348,
+"completionTokens": 122,
+"totalTokens": 1470,
+"model": "openai/gpt-oss-120b"
+},
+"costUsd": 0.00027539999999999997,
+"latencyMs": 466,
+"violations": [],
+"retried": false
+},
+"kunnen": {
+"lemma": "kunnen",
+"pos": "v.",
+"definition": "Iets kunnen betekent dat het mogelijk is of dat je daartoe in staat bent.",
+"example": "Jij kunt de bal vangen.",
+"clozeEn": "You ___ catch the ball.",
+"l1": "can",
+"usage": {
+"promptTokens": 1348,
+"completionTokens": 158,
+"totalTokens": 1506,
+"model": "openai/gpt-oss-120b"
+},
+"costUsd": 0.000297,
+"latencyMs": 474,
+"violations": [],
+"retried": false
+},
+"gaan": {
+"lemma": "gaan",
+"pos": "v.",
+"definition": "Als je iets gaat doen, dan ben je van plan het te doen.",
+"example": "Ik ga morgen zwemmen.",
+"clozeEn": "I ___ swim tomorrow.",
+"l1": "go",
+"usage": {
+"promptTokens": 1348,
+"completionTokens": 141,
+"totalTokens": 1489,
+"model": "openai/gpt-oss-120b"
+},
+"costUsd": 0.0002868,
+"latencyMs": 451,
+"violations": [],
+"retried": false
+},
+"lopen": {
+"lemma": "lopen",
+"pos": "v.",
+"definition": "Als je loopt, beweeg je te voet van de ene plek naar de andere.",
+"example": "Mila loopt elke ochtend naar school.",
+"clozeEn": "Mila ___ every morning to school.",
+"l1": "walks",
+"usage": {
+"promptTokens": 1348,
+"completionTokens": 140,
+"totalTokens": 1488,
+"model": "openai/gpt-oss-120b"
+},
+"costUsd": 0.0002862,
+"latencyMs": 911,
+"violations": [],
+"retried": false
+},
+"maar": {
+"lemma": "maar",
+"pos": "conj.",
+"definition": "Een woord dat twee delen van een zin met elkaar verbindt en een tegenstelling aangeeft.",
+"example": "Jan wilde blijven, maar hij moest gaan.",
+"clozeEn": "Jan wanted to stay, ___ he had to leave.",
+"l1": "but",
+"usage": {
+"promptTokens": 1348,
+"completionTokens": 128,
+"totalTokens": 1476,
+"model": "openai/gpt-oss-120b"
+},
+"costUsd": 0.00027899999999999995,
+"latencyMs": 448,
+"violations": [],
+"retried": false
+},
+"het": {
+"lemma": "het",
+"pos": "pron.",
+"definition": "Een woord dat naar een eerder genoemd of duidelijk ding wijst.",
+"example": "Ik zag een kat, maar het liep snel weg.",
+"clozeEn": "I saw a cat, but ___ ran away quickly.",
+"l1": "it",
+"usage": {
+"promptTokens": 1348,
+"completionTokens": 110,
+"totalTokens": 1458,
+"model": "openai/gpt-oss-120b"
+},
+"costUsd": 0.0002682,
+"latencyMs": 319,
+"violations": [],
+"retried": false
+},
+"was": {
+"lemma": "zijn",
+"pos": "v.",
+"definition": "Als iets was, dan bestond het in het verleden of was het zo.",
+"example": "Gisteren was het heel stil in het park.",
+"clozeEn": "Yesterday ___ very quiet in the park.",
+"l1": "was",
+"usage": {
+"promptTokens": 1348,
+"completionTokens": 111,
+"totalTokens": 1459,
+"model": "openai/gpt-oss-120b"
+},
+"costUsd": 0.0002688,
+"latencyMs": 600,
+"violations": [],
+"retried": false
+},
+"een": {
+"lemma": "een",
+"pos": "det.",
+"definition": "Een is een onbepaald lidwoord dat een enkelvoudig zelfstandig naamwoord introduceert.",
+"example": "Ik zag een vogel in de tuin.",
+"clozeEn": "I saw ___ bird in the garden.",
+"l1": "a",
+"usage": {
+"promptTokens": 1348,
+"completionTokens": 120,
+"totalTokens": 1468,
+"model": "openai/gpt-oss-120b"
+},
+"costUsd": 0.0002742,
+"latencyMs": 344,
+"violations": [],
+"retried": false
+},
+"warme": {
+"lemma": "warm",
+"pos": "adj.",
+"definition": "Iets dat warm is, heeft een hogere temperatuur dan de omgeving.",
+"example": "Het water was warm toen ik erin sprong.",
+"clozeEn": "The water was ___ when I jumped in.",
+"l1": "warm",
+"usage": {
+"promptTokens": 1348,
+"completionTokens": 75,
+"totalTokens": 1423,
+"model": "openai/gpt-oss-120b"
+},
+"costUsd": 0.0002472,
+"latencyMs": -346,
+"violations": [],
+"retried": false
+},
+"avond": {
+"lemma": "avond",
+"pos": "n.",
+"definition": "Een avond is het deel van de dag dat begint na zonsondergang.",
+"example": "Ik lees graag in de avond.",
+"clozeEn": "I like to read ___.",
+"l1": "evening",
+"usage": {
+"promptTokens": 1348,
+"completionTokens": 105,
+"totalTokens": 1453,
+"model": "openai/gpt-oss-120b"
+},
+"costUsd": 0.0002652,
+"latencyMs": 309,
+"violations": [],
+"retried": false
+},
+"en": {
+"lemma": "en",
+"pos": "conj.",
+"definition": "Een woord dat twee woorden, zinnen of gedachten met elkaar verbindt.",
+"example": "Jan kocht brood en melk bij de bakker.",
+"clozeEn": "Jan bought bread ___ milk at the bakery.",
+"l1": "and",
+"usage": {
+"promptTokens": 1348,
+"completionTokens": 101,
+"totalTokens": 1449,
+"model": "openai/gpt-oss-120b"
+},
+"costUsd": 0.0002628,
+"latencyMs": 291,
+"violations": [],
+"retried": false
+},
+"restaurant": {
+"lemma": "restaurant",
+"pos": "n.",
+"definition": "Een restaurant is een plek waar je eten en drinken kunt bestellen.",
+"example": "Mijn broer werkt in een restaurant.",
+"clozeEn": "My brother works in a ___.",
+"l1": "restaurant",
+"usage": {
+"promptTokens": 1348,
+"completionTokens": 118,
+"totalTokens": 1466,
+"model": "openai/gpt-oss-120b"
+},
+"costUsd": 0.00027299999999999997,
+"latencyMs": 339,
+"violations": [],
+"retried": false
+},
+"niet": {
+"lemma": "niet",
+"pos": "adv.",
+"definition": "Wordt gebruikt om een ontkenning of tegenspraak aan te geven.",
+"example": "Tom is niet moe.",
+"clozeEn": "Tom is ___ tired.",
+"l1": "not",
+"usage": {
+"promptTokens": 1348,
+"completionTokens": 124,
+"totalTokens": 1472,
+"model": "openai/gpt-oss-120b"
+},
+"costUsd": 0.00027659999999999995,
+"latencyMs": 413,
+"violations": [],
+"retried": false
+},
+"ver": {
+"lemma": "ver",
+"pos": "adj.",
+"definition": "Iets dat ver is, is op grote afstand van een bepaalde plek.",
+"example": "Het station is niet ver van het centrum.",
+"clozeEn": "The station is not ___ from the center.",
+"l1": "far",
+"usage": {
+"promptTokens": 0,
+"completionTokens": 0,
+"totalTokens": 0,
+"model": "openai/gpt-oss-120b"
+},
+"costUsd": 0,
+"latencyMs": 0,
+"violations": [],
+"retried": false
+}
+}

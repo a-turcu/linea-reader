@@ -23,6 +23,26 @@ Linea helps language learners assimilate vocabulary through extensive reading. T
 
 **Vocabulary as a visible layer.** A `/vocabulary` dashboard makes invisible learning visible — word counts, knowledge states, expression tracking, export to Anki/CSV. Coverage indicators show reading progress. But all of this is secondary to the reading experience itself.
 
+### Recent Direction (May 2026): Toward L2-Monolingual Reading
+
+We are exploring removing always-on English sentence translations in favor of **on-demand, L2-monolingual word support** — the `no-translation` direction. The thesis: a permanent translation column trains learners to read English while glancing at L2, not the other way around. Real comprehension growth comes from staying inside the target language as much as possible.
+
+**The "chain" replaces the translation column.** When a learner clicks a word, a single Groq call (`/api/chain`, `gpt-oss-120b`) returns a learner's-dictionary entry written entirely in L2:
+- POS + inflected forms (plural for nouns, simple past + past participle for verbs)
+- A2–B1-vocabulary definition (8–18 words, COBUILD/Longman/Van Dale NT2 style)
+- L2 synonyms
+- L2 example sentences
+- A cloze of the source sentence with the headword blanked
+- An in-context L1 word (the *only* English in the entry, last-resort fallback)
+
+The reveal is progressive: cloze → definition → synonyms → examples → L1 word, so the learner has a chance to recover meaning monolingually before falling back to English.
+
+**Cache:** chains are cached in Upstash Redis by `(lang, lemma)` under `chaincache:v2:*` (`webapp/src/lib/chainCache.ts`).
+
+**Mockup:** `/mockup` is the design playground for the chain UI and model comparison (`gpt-oss-120b` vs `llama-3.3-70b`).
+
+**Status:** in-flight on the `no-translation` branch. The existing translation/alignment/idiom pipeline still runs; the chain is being prototyped alongside it. If this direction lands, the L1 translation column, alignment, and idiom-detection passes are all candidates for removal.
+
 ## Project Overview
 
 Linea (readlinea.com) is a **Next.js webapp** (primary) with a **Chrome extension** (secondary). Supports Dutch, Italian, French, German, and Spanish → English.
@@ -109,9 +129,9 @@ Each phase runs independently — users see text immediately, then alignment hig
 
 **Learner-friendly prompt**: Translations mirror source structure and prefer cognates. Idioms are translated as proper equivalents (not word-by-word).
 
-**Word definitions**: Click any word → LLM-generated definition with examples and synonyms. Cached in Redis by dictionary lemma.
+**Word definitions** (legacy `/define`): Click any word → LLM-generated English definition with examples and synonyms. Cached in Redis by dictionary lemma. Being superseded by the L2-monolingual **chain** (`/api/chain`) — see *Recent Direction* above.
 
-**API routes** (`webapp/src/app/api/`): `/translate`, `/align-sentences`, `/detect-idioms`, `/define`, `/lemmatize`
+**API routes** (`webapp/src/app/api/`): `/translate`, `/align-sentences`, `/detect-idioms`, `/define`, `/lemmatize`, `/chain` (new, L2-monolingual word entry)
 
 ## Knowledge Layer — Vocabulary Model
 
@@ -165,41 +185,3 @@ cd webapp && npm install && npm run dev  # http://localhost:3000
 - Do NOT add `Co-Authored-By` lines to commit messages
 - Do NOT add "Generated with Claude Code" lines to pull request descriptions
 - Always commit and push after completing a new feature
-
-## Git Worktrees
-
-Worktree directory: `.worktrees/` (project-local, hidden). Already in `.gitignore`.
-
-## gstack
-
-Use the `/browse` skill from gstack for all web browsing. Never use `mcp__claude-in-chrome__*` tools.
-
-### Available skills
-
-- `/office-hours` — YC-style brainstorming and idea validation
-- `/plan-ceo-review` — CEO/founder-mode plan review
-- `/plan-eng-review` — Engineering manager plan review
-- `/plan-design-review` — Designer's eye plan review
-- `/design-consultation` — Design system and brand guidelines
-- `/review` — Pre-landing PR code review
-- `/ship` — Ship workflow (tests, review, PR)
-- `/land-and-deploy` — Merge, deploy, and verify production
-- `/canary` — Post-deploy canary monitoring
-- `/benchmark` — Performance regression detection
-- `/browse` — Headless browser for QA and site testing
-- `/qa` — Systematic QA testing with bug fixes
-- `/qa-only` — QA testing report only (no fixes)
-- `/design-review` — Visual QA and design polish
-- `/setup-browser-cookies` — Import browser cookies for authenticated testing
-- `/setup-deploy` — Configure deployment settings
-- `/retro` — Weekly engineering retrospective
-- `/investigate` — Systematic debugging with root cause analysis
-- `/document-release` — Post-ship documentation update
-- `/codex` — OpenAI Codex second opinion
-- `/cso` — Security audit and threat modeling
-- `/autoplan` — Auto-review pipeline (CEO + design + eng)
-- `/careful` — Safety guardrails for destructive commands
-- `/freeze` — Restrict edits to a specific directory
-- `/guard` — Full safety mode (careful + freeze)
-- `/unfreeze` — Clear freeze boundary
-- `/gstack-upgrade` — Upgrade gstack to latest version

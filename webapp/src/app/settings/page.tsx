@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { FiArrowLeft, FiDownload, FiTrash2, FiUser, FiRefreshCw } from 'react-icons/fi'
+import { FiArrowLeft, FiDownload, FiTrash2, FiUser, FiRefreshCw, FiCreditCard } from 'react-icons/fi'
 import { exportUserData, deleteAccount, getUserRole, resetVocabulary } from '@/lib/db/actions'
 import { createClient } from '@/lib/supabase/client'
 import { db as idb } from '@/lib/db'
@@ -30,6 +30,13 @@ export default function SettingsPage() {
       }
     })
     getUserRole().then(role => setIsDevUser(role === 'dev')).catch(() => {})
+  }, [])
+
+  const [quota, setQuota] = useState<{ used: number; limit: number; tier: 'free' | 'pro' | 'dev' } | null>(null)
+  const [upgradeLoading, setUpgradeLoading] = useState(false)
+
+  useEffect(() => {
+    import('@/lib/db/subscription-actions').then(m => m.getWordLookupQuota()).then(setQuota).catch(() => {})
   }, [])
 
   const handleExport = async () => {
@@ -155,6 +162,85 @@ export default function SettingsPage() {
                 Export Data
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* Billing */}
+        <div className="card bg-base-200 shadow-xl mb-6">
+          <div className="card-body">
+            <h2 className="card-title text-lg">
+              <FiCreditCard className="w-5 h-5" />
+              Billing
+            </h2>
+            {quota ? (
+              <div className="mt-2 space-y-2 text-sm">
+                {quota.tier === 'free' && (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="text-base-content/50 w-20">Plan</span>
+                      <span>Free</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-base-content/50 w-20">Usage</span>
+                      <span>{quota.used}/{quota.limit} words this month</span>
+                    </div>
+                    <div className="card-actions mt-4">
+                      <button
+                        className="btn btn-primary btn-sm"
+                        onClick={async () => {
+                          setUpgradeLoading(true)
+                          try {
+                            const { createCheckoutUrl } = await import('@/lib/db/subscription-actions')
+                            const url = await createCheckoutUrl()
+                            window.location.href = url
+                          } catch {
+                            setUpgradeLoading(false)
+                          }
+                        }}
+                        disabled={upgradeLoading}
+                      >
+                        {upgradeLoading ? (
+                          <span className="loading loading-spinner loading-sm" />
+                        ) : (
+                          'Upgrade to Pro — €5/mo'
+                        )}
+                      </button>
+                    </div>
+                  </>
+                )}
+                {quota.tier === 'pro' && (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="text-base-content/50 w-20">Plan</span>
+                      <span className="badge badge-success badge-sm">Pro</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-base-content/50 w-20">Usage</span>
+                      <span>Unlimited</span>
+                    </div>
+                    <p className="text-base-content/40 text-xs mt-3">
+                      Billed €5/month. Manage your subscription in Lemon Squeezy.
+                    </p>
+                  </>
+                )}
+                {quota.tier === 'dev' && (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="text-base-content/50 w-20">Plan</span>
+                      <span className="badge badge-warning badge-sm">Dev</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-base-content/50 w-20">Usage</span>
+                      <span>Unlimited</span>
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="mt-2">
+                <span className="loading loading-dots loading-xs" />
+              </div>
+            )}
           </div>
         </div>
 

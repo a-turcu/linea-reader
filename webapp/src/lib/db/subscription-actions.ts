@@ -1,11 +1,24 @@
 'use server'
 
+import { Redis } from '@upstash/redis'
 import { createClient } from '@/lib/supabase/server'
-import { getUsage, DEFAULT_MONTHLY_LIMIT } from '@/lib/quota'
-import { lemonSqueezySetup, createCheckout } from '@lemonsqueezy/lemonsqueezy.js'
+import { getMonthlyUsage, DEFAULT_MONTHLY_LIMIT } from '@/lib/quota'
 import { db } from './drizzle'
-import { userPreferences } from './schema'
+import { userPreferences, subscriptions } from './schema'
 import { eq } from 'drizzle-orm'
+
+const SUBSCRIPTION_CACHE_TTL = 300 // 5 minutes
+
+let _redis: Redis | null = null
+function getRedis(): Redis {
+  if (!_redis) {
+    _redis = new Redis({
+      url: process.env.UPSTASH_REDIS_REST_URL!,
+      token: process.env.UPSTASH_REDIS_REST_TOKEN!,
+    })
+  }
+  return _redis
+}
 
 async function getAuthenticatedUser() {
   const supabase = await createClient()
@@ -14,73 +27,97 @@ async function getAuthenticatedUser() {
   return user
 }
 
-/** Open beta: only dev users get unlimited translations. Paid Pro subscriptions are ignored for now. */
-export async function hasActiveSubscription(userId: string): Promise<boolean> {
-  const [prefs] = await db.select({ role: userPreferences.role })
-    .from(userPreferences)
-    .where(eq(userPreferences.userId, userId))
-  return prefs?.role === 'dev'
+export async function hasUnlimitedAccess(userId: string): Promise<boolean> {
+  const cacheKey = `subscription:unlimited:${userId}`
+  try {
+    const cached = await getRedis().get<boolean>(cacheKey)
+    if (cached !== null) return cached
+  } catch {
+    // fall through to DB
+  }
+
+  const [prefs, sub] = await Promise.all([
+    db.select({ role: userPreferences.role })
+      .from(userPreferences)
+      .where(eq(userPreferences.userId, userId)),
+    db.select({ status: subscriptions.status, currentPeriodEnd: subscriptions.currentPeriodEnd })
+      .from(subscriptions)
+      .where(eq(subscriptions.userId, userId)),
+  ])
+  const isDev = prefs?.[0]?.role === 'dev'
+  const subData = sub?.[0]
+  const hasActiveSub = subData?.status === 'active' && (!subData.currentPeriodEnd || subData.currentPeriodEnd > new Date())
+
+  const result = isDev || hasActiveSub
+
+  try {
+    await getRedis().set(cacheKey, result, { ex: SUBSCRIPTION_CACHE_TTL })
+  } catch {
+    // best-effort
+  }
+
+  return result
 }
 
-/** Get current quota status for the authenticated user */
-export async function getTranslationQuota(): Promise<{
+export async function getWordLookupQuota(): Promise<{
   used: number
   limit: number
   remaining: number
-  isPro: boolean
-  isDev: boolean
+  tier: 'free' | 'pro' | 'dev'
 }> {
   const user = await getAuthenticatedUser()
-
-  // Check dev role
-  const [prefs] = await db.select({ role: userPreferences.role })
-    .from(userPreferences)
-    .where(eq(userPreferences.userId, user.id))
-  const isDev = prefs?.role === 'dev'
-
-  const used = await getUsage(user.id)
+  const [prefs, sub] = await Promise.all([
+    db.select({ role: userPreferences.role })
+      .from(userPreferences)
+      .where(eq(userPreferences.userId, user.id)),
+    db.select({ status: subscriptions.status, currentPeriodEnd: subscriptions.currentPeriodEnd })
+      .from(subscriptions)
+      .where(eq(subscriptions.userId, user.id)),
+  ])
+  const isDev = prefs?.[0]?.role === 'dev'
+  const subData = sub?.[0]
+  const isPro = subData?.status === 'active' && (!subData.currentPeriodEnd || subData.currentPeriodEnd > new Date())
+  const used = await getMonthlyUsage(user.id)
 
   if (isDev) {
-    return { used, limit: Infinity, remaining: Infinity, isPro: false, isDev: true }
+    return { used, limit: Infinity, remaining: Infinity, tier: 'dev' }
+  }
+
+  if (isPro) {
+    return { used, limit: Infinity, remaining: Infinity, tier: 'pro' }
   }
 
   return {
     used,
     limit: DEFAULT_MONTHLY_LIMIT,
     remaining: Math.max(0, DEFAULT_MONTHLY_LIMIT - used),
-    isPro: false,
-    isDev: false,
+    tier: 'free',
   }
 }
 
-/** Create a Lemon Squeezy checkout URL for the Pro plan (not called from UI yet) */
-export async function getCheckoutUrl(): Promise<string | null> {
-  const apiKey = process.env.LEMONSQUEEZY_API_KEY
-  const storeId = process.env.LEMONSQUEEZY_STORE_ID
-  const variantId = process.env.LEMONSQUEEZY_VARIANT_ID
-
-  if (!apiKey || !storeId || !variantId) {
-    console.error('Lemon Squeezy env vars not configured')
-    return null
-  }
-
-  lemonSqueezySetup({ apiKey })
-
+export async function createCheckoutUrl(): Promise<string> {
   const user = await getAuthenticatedUser()
+  const { lemonSqueezySetup, createCheckout } = await import('@lemonsqueezy/lemonsqueezy.js')
 
-  const checkout = await createCheckout(storeId, Number(variantId), {
+  lemonSqueezySetup({ apiKey: process.env.LEMONSQUEEZY_API_KEY! })
+
+  const storeId = Number(process.env.LEMONSQUEEZY_STORE_ID)
+  const variantId = Number(process.env.LEMONSQUEEZY_VARIANT_ID)
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+
+  const { data, error } = await createCheckout(storeId, variantId, {
     checkoutData: {
-      email: user.email ?? undefined,
-      custom: {
-        user_id: user.id,
-      },
+      custom: { user_id: user.id },
     },
     productOptions: {
-      redirectUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? ''}/library`,
-      receiptButtonText: 'Back to Library',
-      receiptThankYouNote: 'Thank you for upgrading to Pro!',
+      redirectUrl: `${appUrl}/library`,
     },
   })
 
-  return checkout.data?.data.attributes.url ?? null
+  if (error) {
+    console.error('Failed to create checkout:', error)
+    throw new Error('Failed to create checkout URL')
+  }
+
+  return data.data.attributes.url
 }

@@ -1,5 +1,5 @@
-import { pgTable, uuid, text, integer, smallint, real, timestamp, boolean, jsonb, primaryKey } from 'drizzle-orm/pg-core'
-import { sql, type InferSelectModel } from 'drizzle-orm'
+import { pgTable, uuid, text, integer, timestamp, boolean, primaryKey, uniqueIndex } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
 
 // Book metadata — shared/deduped across users by hash
 export const books = pgTable('books', {
@@ -9,7 +9,7 @@ export const books = pgTable('books', {
   language: text('language').notNull(), // sourceLanguage
   targetLanguage: text('target_language').notNull().default('en'),
   hash: text('hash').unique(),
-  format: text('format').notNull(), // 'epub' | 'txt'
+  format: text('format').notNull(), // 'epub' | 'txt' | 'pdf'
   paragraphCount: integer('paragraph_count'),
   contentStartIndex: integer('content_start_index'),
   coverUrl: text('cover_url'),
@@ -21,7 +21,7 @@ export const userBooks = pgTable('user_books', {
   userId: uuid('user_id').notNull(),
   bookId: text('book_id').notNull().references(() => books.id, { onDelete: 'cascade' }),
   lastPage: integer('last_page').default(0),
-  translationHidden: boolean('translation_hidden').default(false),
+
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
@@ -38,17 +38,6 @@ export const userPreferences = pgTable('user_preferences', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
-// TODO: Track what paragraphs have been translated for a book.
-// Will be used for cross-user translation caching (if user B translates
-// a paragraph that user A already translated, serve from cache).
-export const translationRecords = pgTable('translation_records', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  bookId: text('book_id').notNull().references(() => books.id, { onDelete: 'cascade' }),
-  paragraphIndex: integer('paragraph_index').notNull(),
-  translatedAt: timestamp('translated_at', { withTimezone: true }).defaultNow().notNull(),
-  alignedAt: timestamp('aligned_at', { withTimezone: true }),
-})
-
 // Subscription state — linked to Lemon Squeezy
 export const subscriptions = pgTable('subscriptions', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -59,19 +48,6 @@ export const subscriptions = pgTable('subscriptions', {
   currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-})
-
-// LLM API usage logs — per-request cost tracking
-export const usageLogs = pgTable('usage_logs', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').notNull(),
-  endpoint: text('endpoint').notNull(), // 'translate', 'align', 'detect-content-start'
-  model: text('model').notNull(),
-  promptTokens: integer('prompt_tokens').notNull(),
-  completionTokens: integer('completion_tokens').notNull(),
-  totalTokens: integer('total_tokens').notNull(),
-  costUsd: real('cost_usd').notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
 // Default sample books — one per language, available to all users
@@ -85,10 +61,12 @@ export const defaultBooks = pgTable('default_books', {
 
 // Per-user vocabulary tracking — synced bidirectionally with IndexedDB
 export const wordEncounters = pgTable('word_encounters', {
+  id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull(),
-  surfaceForm: text('surface_form').notNull(),
+  lemma: text('lemma').notNull(),
   language: text('language').notNull(),
-  lemma: text('lemma'),
+  translation: text('translation').notNull(),
+  surfaceForm: text('surface_form').notNull(),
   type: text('type').notNull().default('word'), // 'word' | 'expression'
   encounterCount: integer('encounter_count').notNull().default(0),
   lookupCount: integer('lookup_count').notNull().default(0),
@@ -97,21 +75,9 @@ export const wordEncounters = pgTable('word_encounters', {
   lastSeen: timestamp('last_seen', { withTimezone: true }).notNull(),
   lastLookup: timestamp('last_lookup', { withTimezone: true }),
   lastContext: text('last_context'),
-  // Retention model fields
-  encounterTimestamps: timestamp('encounter_timestamps', { withTimezone: true }).array().notNull().default(sql`'{}'`),
-  hoverCount: integer('hover_count').notNull().default(0),
-  hoverTimestamps: timestamp('hover_timestamps', { withTimezone: true }).array().notNull().default(sql`'{}'`),
-  lookupTimestamps: timestamp('lookup_timestamps', { withTimezone: true }).array().notNull().default(sql`'{}'`),
-  // Two-axis knowledge model fields
-  correctionCount: integer('correction_count').notNull().default(0),
-  frequencyTier: smallint('frequency_tier'), // 1-4, nullable
-  // Manual adjustment and translation display
-  manualAdjustment: integer('manual_adjustment').notNull().default(0),
-  lastTranslation: text('last_translation'),
-  sightings: jsonb('sightings').default(sql`'[]'::jsonb`),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
-  primaryKey({ columns: [table.userId, table.surfaceForm, table.language] }),
+  uniqueIndex('we_lemma_lang_translation_unique').on(table.userId, table.lemma, table.language, table.translation),
 ])
 
 // Track which default books a user has dismissed (so they don't reappear)

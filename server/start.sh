@@ -1,4 +1,9 @@
 #!/bin/bash
-PORT=${PORT:-8000}
+PORT=${PORT:-8001}
 WORKERS=${WORKERS:-1}
-exec uvicorn server:app --host 0.0.0.0 --port "$PORT" --workers "$WORKERS" --timeout-keep-alive 65
+RELOAD=${RELOAD:-""}
+if [ -n "$RELOAD" ]; then
+  exec uvicorn group:app --host 0.0.0.0 --port "$PORT" --reload
+else
+  exec uvicorn group:app --host 0.0.0.0 --port "$PORT" --workers "$WORKERS"
+fi

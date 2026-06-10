@@ -1,20 +1,18 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon, FiSearch } from 'react-icons/fi';
 import { useSettingsStore, SUPPORTED_LANGUAGES } from '@/store/settingsStore';
 import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
 import { storageService, clearAllLocalData, ensureLocalDataBelongsToUser } from '@/lib/db';
-import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
-import { translatePage, alignTranslations, warmupServer, waitForServer } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
 import { trackEvent, trackOnce } from '@/lib/analytics';
-import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, getUserBooks, seedDefaultBooksForUser, deleteBookStorageData, dismissDefaultBookByBookId } from '@/lib/db/actions';
-import { getTranslationQuota } from '@/lib/db/subscription-actions';
+import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, loadLibraryData, deleteBookStorageData, dismissDefaultBookByBookId } from '@/lib/db/actions';
+import { getWordLookupQuota, createCheckoutUrl } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import Logo from '@/components/Logo';
 import LibraryGreeting from './components/LibraryGreeting';
@@ -29,9 +27,6 @@ import FeedbackButton from '@/components/FeedbackButton';
 import DiscordButton from '@/components/DiscordButton';
 import MobileNotSupportedBanner from '@/components/MobileNotSupportedBanner';
 import VocabularyContent from '@/app/vocabulary/VocabularyContent';
-import { useFullBookTranslation } from './hooks/useFullBookTranslation';
-import { TranslationJobsModal } from './components/TranslationJobsModal';
-import { TranslationJobsBadge } from './components/TranslationJobsBadge';
 
 type ActiveTab = 'library' | 'vocabulary';
 
@@ -50,16 +45,43 @@ function ThemeToggle() {
   );
 }
 
+function UpgradePill() {
+  const [loading, setLoading] = useState(false)
+
+  const handleUpgrade = async () => {
+    setLoading(true)
+    try {
+      const url = await createCheckoutUrl()
+      window.location.href = url
+    } catch {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <button
+      className="btn btn-primary btn-xs gap-1"
+      onClick={handleUpgrade}
+      disabled={loading}
+    >
+      {loading ? (
+        <span className="loading loading-spinner loading-xs" />
+      ) : (
+        'Upgrade'
+      )}
+    </button>
+  )
+}
+
 function LibraryContent() {
   const router = useRouter();
-  const { books, setBooks, addBook, removeBook, updateBook, setBackgroundStatus, clearBackgroundStatus } = useLibraryStore();
+  const { books, setBooks, addBook, removeBook } = useLibraryStore();
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
-  const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean; isDev: boolean } | null>(null);
+  const [quota, setQuota] = useState<{ used: number; limit: number; remaining: number; tier: 'free' | 'pro' | 'dev' } | null>(null);
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
-  const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
   const [filterAnimKey, setFilterAnimKey] = useState(0);
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
@@ -72,12 +94,6 @@ function LibraryContent() {
   const [animateEntrance, setAnimateEntrance] = useState(false);
   const [zoomingBook, setZoomingBook] = useState<{ book: Book; rect: DOMRect; coverUrl?: string } | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('library');
-
-  const { jobs, startTranslation, stopTranslation, retryFailed, dismissJob } = useFullBookTranslation();
-  const [showJobsModal, setShowJobsModal] = useState(false);
-  const translatingBookIds = useMemo(() => new Set(
-    Array.from(jobs.entries()).filter(([_, j]) => j.status === 'running' || j.status === 'retrying').map(([id]) => id)
-  ), [jobs]);
 
   // Close language dropdown on click outside
   useEffect(() => {
@@ -103,7 +119,6 @@ function LibraryContent() {
   // Load books: Postgres is the source of truth. No local-first rendering,
   // no push-on-load, no reconciler. Just fetch and display.
   useEffect(() => {
-    warmupServer();
     async function loadBooks() {
       // Guard against React StrictMode double-fire
       if (isSyncingRef.current) return;
@@ -119,8 +134,7 @@ function LibraryContent() {
 
         // Seed defaults first so they appear in the same fetch, then read
         // the authoritative user book list.
-        await seedDefaultBooksForUser();
-        const serverBooks = await getUserBooks();
+        const serverBooks = await loadLibraryData();
 
         const hydrated: Book[] = serverBooks
           // Skip invalid rows (no hash or no paragraph count = unusable)
@@ -140,7 +154,7 @@ function LibraryContent() {
               paragraphCount: sb.paragraphCount ?? 0,
               lastPage,
               progress,
-              format: (sb.format as 'epub' | 'txt') ?? 'txt',
+              format: (sb.format as 'epub' | 'txt' | 'pdf') ?? 'txt',
               coverImageUrl: sb.coverUrl ?? undefined,
               hash: sb.hash ?? undefined,
               contentStartIndex: sb.contentStartIndex ?? undefined,
@@ -160,7 +174,7 @@ function LibraryContent() {
   }, [setBooks]);
 
   useEffect(() => {
-    getTranslationQuota().then(setQuota).catch(err =>
+    getWordLookupQuota().then(setQuota).catch(err =>
       console.error('Failed to fetch quota:', err)
     )
   }, [])
@@ -181,6 +195,13 @@ function LibraryContent() {
       bookId: book.id,
       language: book.sourceLanguage,
     });
+
+    // Warm the content cache while the user is navigating
+    if (book.hash) {
+      const estimatedPages = Math.max(1, Math.ceil((book.paragraphCount ?? 0) / 12));
+      const startPage = Math.max(0, Math.min(book.lastPage ?? 0, estimatedPages - 1));
+      fetch(`/api/books/content/${book.hash}?page=${startPage + 1}`).catch(() => {});
+    }
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) {
@@ -221,124 +242,11 @@ function LibraryContent() {
       dismissDefaultBookByBookId(book.id),
       book.hash ? deleteBookStorageData(book.id, book.hash) : Promise.resolve(),
       book.hash ? storageService.deleteBookContentByHash(book.hash) : Promise.resolve(),
-      storageService.clearAllTranslations(book.id),
     ]).then(results => {
       for (const r of results) {
         if (r.status === 'rejected') console.error('Cleanup after delete failed:', r.reason);
       }
     });
-  };
-
-  // Number of pages to translate on initial import
-  const INITIAL_PAGES_TO_TRANSLATE = 1;
-
-  const updateStatus = (bookId: string, status: string) => {
-    setProcessingStatus(prev => new Map(prev).set(bookId, status));
-  };
-
-  const clearProcessing = (bookId: string) => {
-    setProcessingStatus(prev => {
-      const next = new Map(prev);
-      next.delete(bookId);
-      return next;
-    });
-  };
-
-  // Translate and align a single page, saving results to IndexedDB
-  const translateAndAlignPage = async (
-    book: Book,
-    paragraphs: Paragraph[],
-    pages: ReturnType<typeof calculatePages>,
-    pageIndex: number
-  ) => {
-    const range = getParagraphsForPage(pages, pageIndex);
-    if (!range) return;
-
-    const pageParagraphs = paragraphs
-      .slice(range.start, range.end)
-      .map(p => ({ index: p.index, text: p.originalText }));
-
-    console.log(`[Background] Translating page ${pageIndex + 1} (${pageParagraphs.length} paragraphs)...`);
-
-    let { translations: results } = await translatePage(
-      pageParagraphs,
-      book.sourceLanguage,
-      book.targetLanguage
-    );
-
-    try {
-      const { translations: alignedResults } = await alignTranslations(
-        results,
-        book.sourceLanguage,
-        book.targetLanguage
-      );
-      results = alignedResults;
-    } catch (error) {
-      console.warn(`[Background] Alignment failed for page ${pageIndex + 1}, saving without alignments:`, error);
-    }
-
-    for (const [index, translation] of results) {
-      await storageService.saveTranslation(book.id, index, translation);
-    }
-
-    // Notify reader (if open) that new translations are available
-    window.dispatchEvent(new CustomEvent('background-translations-saved', {
-      detail: { bookId: book.id }
-    }));
-
-    console.log(`[Background] Page ${pageIndex + 1} complete`);
-  };
-
-  // Start translation in background after import (first 5 pages only)
-  // Only the first page is locked (blocking); remaining pages translate unlocked.
-  const startBackgroundTranslation = async (
-    book: Book,
-    paragraphs: Paragraph[],
-    startFromPage: number = 0
-  ) => {
-    console.log(`[Background] Starting translation for "${book.title}"...`);
-
-    // Wait for server to be ready before translating (handles cold starts)
-    updateStatus(book.id, 'Preparing book...');
-    const serverReady = await waitForServer();
-    if (!serverReady) {
-      console.warn(`[Background] Server not ready, skipping initial translation for "${book.title}"`);
-      return;
-    }
-
-    const pages = calculatePages(paragraphs);
-    const startPage = Math.min(startFromPage, pages.length - 1);
-    const endPage = Math.min(startPage + INITIAL_PAGES_TO_TRANSLATE, pages.length);
-    const totalPages = endPage - startPage;
-    console.log(`[Background] Book has ${pages.length} pages, translating pages ${startPage + 1}–${endPage}`);
-
-    // First page: translate + align while locked
-    updateStatus(book.id, 'Preparing book...');
-    try {
-      await translateAndAlignPage(book, paragraphs, pages, startPage);
-    } catch (error) {
-      console.error(`[Background] Failed to translate first page:`, error);
-    }
-
-    // Unlock after first page
-    clearProcessing(book.id);
-
-    // Remaining pages: translate in background (unlocked, shown in pill only)
-    if (startPage + 1 < endPage) {
-      const totalRemaining = endPage - startPage - 1;
-      for (let pageIndex = startPage + 1; pageIndex < endPage; pageIndex++) {
-        const pageNum = pageIndex - startPage;
-        setBackgroundStatus(book.id, `Translating page ${pageNum + 1}/${totalRemaining + 1}...`);
-        try {
-          await translateAndAlignPage(book, paragraphs, pages, pageIndex);
-        } catch (error) {
-          console.error(`[Background] Failed to translate page ${pageIndex + 1}:`, error);
-        }
-      }
-      clearBackgroundStatus(book.id);
-    }
-
-    console.log(`[Background] Initial translation complete for "${book.title}" (pages ${startPage + 1}–${endPage})`);
   };
 
   const handleImport = async (
@@ -355,8 +263,9 @@ function LibraryContent() {
 
       const isEpub = file.name.toLowerCase().endsWith('.epub');
       const isTxt = file.name.toLowerCase().endsWith('.txt');
+      const isPdf = file.name.toLowerCase().endsWith('.pdf');
 
-      if (!isEpub && !isTxt) {
+      if (!isEpub && !isTxt && !isPdf) {
         throw new ImportError('Unsupported file format', 'INVALID_FORMAT');
       }
 
@@ -411,6 +320,22 @@ function LibraryContent() {
         series = parsed.series;
         seriesIndex = parsed.seriesIndex;
         toc = parsed.toc;
+      } else if (isPdf) {
+        // Parse PDF file via server-side microservice
+        const formData = new FormData();
+        formData.set('file', file);
+        const res = await fetch('/api/books/import/pdf', {
+          method: 'POST',
+          body: formData,
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: 'Unknown error' }));
+          throw new ImportError(err.error ?? 'Failed to parse PDF', 'PARSE_ERROR');
+        }
+        const parsed = await res.json();
+        paragraphs = parsed.paragraphs;
+        author = parsed.author;
+        toc = parsed.toc;
       } else {
         // Parse TXT file
         const text = await file.text();
@@ -437,7 +362,7 @@ function LibraryContent() {
         updatedAt: Date.now(),
         progress: 0,
         paragraphCount: paragraphs.length,
-        format: isEpub ? 'epub' : 'txt',
+        format: isEpub ? 'epub' : isPdf ? 'pdf' : 'txt',
         coverImageUrl,
         hash,
         publisher,
@@ -490,7 +415,6 @@ function LibraryContent() {
 
       // Add to in-memory store (book.processing is true, so card renders locked)
       addBook(book);
-      updateStatus(book.id, 'Preparing book...');
       trackEvent('book_imported', { format: book.format, language: book.sourceLanguage });
 
       // Upload book content to Supabase Storage (for cross-device sync)
@@ -509,20 +433,9 @@ function LibraryContent() {
         );
       }
 
-      // Background translate (async, don't block import). The `processing`
-      // flag lives only in memory now; a refresh mid-import simply unlocks
-      // the card and the user can re-trigger translation from the reader.
-      const postImportWork = async () => {
-        try {
-          await startBackgroundTranslation(book, paragraphs, 0);
-        } catch (error) {
-          console.error('[Import] Post-import work failed:', error);
-        } finally {
-          updateBook(book.id, { processing: false });
-        }
-      };
-
-      postImportWork();
+      // Clear processing flag and navigate to reader
+      useLibraryStore.getState().updateBook(book.id, { processing: false });
+      router.push(`/reader?bookId=${book.id}`);
     } catch (error) {
       console.error('Failed to import file:', error);
       const message = getErrorMessage(error);
@@ -554,7 +467,8 @@ function LibraryContent() {
         <div className="navbar px-4">
           <div className="flex-1 flex items-center gap-3">
             <Logo variant="wordmark" height={56} />
-            {quota && <QuotaBadge used={quota.used} limit={quota.limit} isDev={quota.isDev} />}
+            {quota && <QuotaBadge used={quota.used} limit={quota.limit} tier={quota.tier} />}
+            {quota?.tier === 'free' && <UpgradePill />}
             <div className="relative" ref={langDropdownRef}>
               <button
                 type="button"
@@ -673,28 +587,12 @@ function LibraryContent() {
           })}
           onOpenBook={handleOpenBook}
           onDeleteBook={handleDeleteBook}
-          processingStatus={processingStatus}
           isSearchResult={searchQuery.trim().length > 0}
-          isDev={quota?.isDev ?? false}
-          onTranslateBook={startTranslation}
-          translatingBookIds={translatingBookIds}
         />
         </main>
       ) : (
         <VocabularyContent onNavigateToLibrary={() => setActiveTab('library')} />
       )}
-
-      {/* Floating status pill (book import only) */}
-      {(() => {
-        const processingEntry = Array.from(processingStatus.entries())[0];
-        if (!processingEntry) return null;
-        return (
-          <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-300/90 backdrop-blur-sm shadow-md text-xs text-base-content/70">
-            <span className="loading loading-spinner loading-xs"></span>
-            <span>{processingEntry[1]}</span>
-          </div>
-        );
-      })()}
 
       {/* Import dialog */}
       <ImportDialog
@@ -741,22 +639,6 @@ function LibraryContent() {
         />
       )}
 
-      {/* Full-book translation jobs badge and modal */}
-      <TranslationJobsBadge
-        jobs={jobs}
-        onClick={() => setShowJobsModal(true)}
-      />
-
-      {showJobsModal && (
-        <TranslationJobsModal
-          jobs={jobs}
-          books={books}
-          onStop={stopTranslation}
-          onRetry={retryFailed}
-          onDismiss={dismissJob}
-          onClose={() => setShowJobsModal(false)}
-        />
-      )}
     </div>
   );
 }

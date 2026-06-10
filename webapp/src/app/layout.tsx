@@ -23,8 +23,8 @@ const literata = Literata({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.readlinea.com"),
-  title: "Linea - Subtitles for Reading",
-  description: "Side-by-side translation reader for language learning",
+  title: "Linea - Read Closer",
+  description: "The reading app that makes you think.",
   applicationName: "Linea",
   robots: {
     index: true,
@@ -32,8 +32,8 @@ export const metadata: Metadata = {
   },
   openGraph: {
     siteName: "Linea",
-    title: "Linea - Subtitles for Reading",
-    description: "Side-by-side translation reader for language learning",
+    title: "Linea - Read Closer",
+    description: "The reading app that makes you think.",
     url: "https://www.readlinea.com",
     type: "website",
   },
@@ -50,7 +50,7 @@ const websiteJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
   name: "Linea",
-  alternateName: "Linea - Subtitles for Reading",
+  alternateName: "Linea - Read Closer",
   url: "https://www.readlinea.com",
 };
 
