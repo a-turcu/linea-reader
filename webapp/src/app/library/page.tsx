@@ -53,7 +53,8 @@ function UpgradePill() {
     try {
       const url = await createCheckoutUrl()
       window.location.href = url
-    } catch {
+    } catch (e) {
+      console.error('Upgrade failed:', e)
       setLoading(false)
     }
   }

@@ -41,7 +41,8 @@ export default function QuotaBadge({ used, limit, tier }: QuotaBadgeProps) {
     try {
       const url = await createCheckoutUrl()
       window.location.href = url
-    } catch {
+    } catch (e) {
+      console.error('Upgrade failed:', e)
       setLoading(false)
       setShowUpgrade(false)
     }

@@ -193,7 +193,8 @@ export default function SettingsPage() {
                             const { createCheckoutUrl } = await import('@/lib/db/subscription-actions')
                             const url = await createCheckoutUrl()
                             window.location.href = url
-                          } catch {
+                          } catch (e) {
+                            console.error('Upgrade failed:', e)
                             setUpgradeLoading(false)
                           }
                         }}
