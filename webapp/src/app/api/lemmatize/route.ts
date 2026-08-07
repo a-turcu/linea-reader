@@ -9,13 +9,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
   const { words = [], lang = '' } = body;
-  if (!lang || !Array.isArray(words) || words.length > 500) {
+  if (!lang || !Array.isArray(words)) {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
   }
+  const unique = [...new Set(words.map((w: string) => w.toLowerCase()))].slice(0, 500);
   const lemmas: Record<string, string> = {};
-  for (const w of words) {
+  for (const w of unique) {
     const lemma = await lemmatize(w, lang);
-    if (lemma !== w.toLowerCase()) lemmas[w.toLowerCase()] = lemma;
+    if (lemma !== w) lemmas[w] = lemma;
   }
   return NextResponse.json({ lemmas });
 }
