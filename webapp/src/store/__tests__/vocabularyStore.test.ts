@@ -8,12 +8,6 @@ vi.mock('@/lib/db', () => ({
   },
 }))
 
-// Mock server sync actions
-vi.mock('@/lib/db/actions', () => ({
-  syncVocabularyToServer: vi.fn().mockResolvedValue(undefined),
-  syncVocabularyFromServer: vi.fn().mockResolvedValue([]),
-}))
-
 // Mock frequency data loading (requires fetch, not available in test env)
 vi.mock('@/lib/vocabularyUtils', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/vocabularyUtils')>()
@@ -196,6 +190,33 @@ describe('vocabularyStore — hover tracking', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('vocabularyStore — local persistence', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    resetStore()
+  })
+
+  it('persistToDB writes dirty entries to IndexedDB', async () => {
+    useVocabularyStore.getState().recordPageEncounters(['boek'], 'nl', 'book1', 0)
+
+    await useVocabularyStore.getState().persistToDB()
+
+    expect(storageService.putVocabEntries).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ surfaceForm: 'boek' })])
+    )
+  })
+
+  it('persistToDB is called immediately on lookup', async () => {
+    useVocabularyStore.getState().recordPageEncounters(['boek'], 'nl', 'book1', 0)
+    vi.clearAllMocks()
+
+    useVocabularyStore.getState().recordLookup('boek', 'nl', 'boek', undefined, 'book1')
+
+    // Lookups persist immediately (not debounced) so they survive refresh
+    expect(storageService.putVocabEntries).toHaveBeenCalled()
   })
 })
 
