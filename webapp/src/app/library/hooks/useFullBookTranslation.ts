@@ -1,12 +1,11 @@
 'use client'
 
 import { useCallback, useRef, useState } from 'react'
-import { translatePage, alignTranslations } from '@/services/translationService'
+import { translatePage } from '@/services/translationService'
 import { storageService } from '@/lib/db'
 import { calculatePages, getParagraphsForPage } from '@/lib/pagination'
 import { calculateCostUsd } from '@/lib/pricing'
 import type { Book, Paragraph } from '@/types/book'
-import type { GroqUsage, ParagraphTranslation } from '@/types/translation'
 
 export type JobStatus = 'running' | 'paused' | 'completed' | 'error' | 'verifying' | 'retrying'
 
@@ -43,15 +42,14 @@ export function useFullBookTranslation() {
   }, [])
 
   /**
-   * Verify book: scan all pages and return counts of translated/aligned/missing.
+   * Verify book: scan all pages and return counts of translated/missing.
    */
   const verifyBook = useCallback(async (
     book: Book,
     paragraphs: Paragraph[],
     pages: ReturnType<typeof calculatePages>
-  ): Promise<{ translated: number; aligned: number; missing: number }> => {
+  ): Promise<{ translated: number; missing: number }> => {
     let translated = 0
-    let aligned = 0
     let missing = 0
 
     for (let pageIdx = 0; pageIdx < pages.length; pageIdx++) {
@@ -62,7 +60,6 @@ export function useFullBookTranslation() {
       const existing = await storageService.getTranslationsBatch(book.id, range.start, count)
 
       let pageTranslated = true
-      let pageAligned = true
 
       for (let i = range.start; i < range.end; i++) {
         const para = paragraphs[i]
@@ -72,20 +69,14 @@ export function useFullBookTranslation() {
         const t = existing.get(i)
         if (!t) {
           pageTranslated = false
-          pageAligned = false
-        } else {
-          // Check if aligned: at least one sentence has alignments
-          const hasAlignment = t.sentences.some(s => s.alignments !== null)
-          if (!hasAlignment) pageAligned = false
         }
       }
 
       if (pageTranslated) translated++
       else missing++
-      if (pageTranslated && pageAligned) aligned++
     }
 
-    return { translated, aligned, missing }
+    return { translated, missing }
   }, [])
 
   /**
@@ -119,11 +110,7 @@ export function useFullBookTranslation() {
       const allTranslated = Array.from({ length: count }, (_, i) => existing.get(range.start + i))
         .every(t => t !== undefined)
 
-      // Check if already aligned
-      const allAligned = allTranslated && Array.from({ length: count }, (_, i) => existing.get(range.start + i))
-        .every(t => t !== undefined && t.sentences.every(s => s.alignments !== null))
-
-      if (allTranslated && allAligned) {
+      if (allTranslated) {
         // Page is complete, skip it
         setJobs(prev => {
           const job = prev.get(book.id)
@@ -144,147 +131,86 @@ export function useFullBookTranslation() {
         .map(p => ({ index: p.index, text: p.originalText }))
 
       // --- Translation phase ---
-      let translations: Map<number, ParagraphTranslation>
+      try {
+        const result = await translatePage(
+          pageParagraphs,
+          book.sourceLanguage,
+          book.targetLanguage,
+          signal,
+          { bookTitle: book.title, pageNumber: pageIdx },
+          true // includeUsage
+        )
 
-      if (!allTranslated) {
-        try {
-          const result = await translatePage(
-            pageParagraphs,
-            book.sourceLanguage,
-            book.targetLanguage,
-            signal,
-            { bookTitle: book.title, pageNumber: pageIdx },
-            true // includeUsage
-          )
-
-          if (signal.aborted) {
-            updateJob(book.id, { status: 'paused' })
-            return
-          }
-
-          translations = result.translations
-
-          // Accumulate cost
-          if (result.usage) {
-            totalCostUsd += calculateCostUsd(result.usage)
-            totalInputTokens += result.usage.promptTokens
-            totalOutputTokens += result.usage.completionTokens
-          }
-
-          // Save translations to IndexedDB
-          for (const [paraIndex, translation] of translations) {
-            await storageService.saveTranslation(book.id, paraIndex, translation)
-          }
-
-          // Notify reader if it's open (so translations appear without navigation)
-          window.dispatchEvent(new CustomEvent('background-translations-saved', {
-            detail: { bookId: book.id },
-          }))
-
-          consecutiveFailures = 0
-
-          setJobs(prev => {
-            const job = prev.get(book.id)
-            if (!job) return prev
-            const next = new Map(prev)
-            next.set(book.id, {
-              ...job,
-              pagesTranslated: job.pagesTranslated + 1,
-              costUsd: totalCostUsd,
-              tokensUsed: { input: totalInputTokens, output: totalOutputTokens },
-            })
-            return next
-          })
-        } catch (err) {
-          if (signal.aborted) {
-            updateJob(book.id, { status: 'paused' })
-            return
-          }
-
-          console.error(`[FullBookTranslation] Translation failed for page ${pageIdx}:`, err)
-          consecutiveFailures++
-
-          setJobs(prev => {
-            const job = prev.get(book.id)
-            if (!job) return prev
-            const next = new Map(prev)
-            next.set(book.id, {
-              ...job,
-              failedTranslations: [...job.failedTranslations, pageIdx],
-            })
-            return next
-          })
-
-          if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-            updateJob(book.id, {
-              status: 'error',
-              error: `Translation stopped after ${MAX_CONSECUTIVE_FAILURES} consecutive failures.`,
-            })
-            return
-          }
-
-          // Skip alignment for failed translation page
-          continue
+        if (signal.aborted) {
+          updateJob(book.id, { status: 'paused' })
+          return
         }
-      } else {
-        // Already translated — use existing data for alignment
-        translations = existing
+
+        const translations = result.translations
+
+        // Accumulate cost
+        if (result.usage) {
+          totalCostUsd += calculateCostUsd(result.usage)
+          totalInputTokens += result.usage.promptTokens
+          totalOutputTokens += result.usage.completionTokens
+        }
+
+        // Save translations to IndexedDB
+        for (const [paraIndex, translation] of translations) {
+          await storageService.saveTranslation(book.id, paraIndex, translation)
+        }
+
+        // Notify reader if it's open (so translations appear without navigation)
+        window.dispatchEvent(new CustomEvent('background-translations-saved', {
+          detail: { bookId: book.id },
+        }))
+
+        consecutiveFailures = 0
+
+        setJobs(prev => {
+          const job = prev.get(book.id)
+          if (!job) return prev
+          const next = new Map(prev)
+          next.set(book.id, {
+            ...job,
+            pagesTranslated: job.pagesTranslated + 1,
+            costUsd: totalCostUsd,
+            tokensUsed: { input: totalInputTokens, output: totalOutputTokens },
+          })
+          return next
+        })
+      } catch (err) {
+        if (signal.aborted) {
+          updateJob(book.id, { status: 'paused' })
+          return
+        }
+
+        console.error(`[FullBookTranslation] Translation failed for page ${pageIdx}:`, err)
+        consecutiveFailures++
+
+        setJobs(prev => {
+          const job = prev.get(book.id)
+          if (!job) return prev
+          const next = new Map(prev)
+          next.set(book.id, {
+            ...job,
+            failedTranslations: [...job.failedTranslations, pageIdx],
+          })
+          return next
+        })
+
+        if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+          updateJob(book.id, {
+            status: 'error',
+            error: `Translation stopped after ${MAX_CONSECUTIVE_FAILURES} consecutive failures.`,
+          })
+          return
+        }
+
+        continue
       }
 
-      // --- Alignment phase ---
-      if (!allAligned) {
-        try {
-          const alignResult = await alignTranslations(
-            translations,
-            book.sourceLanguage,
-            book.targetLanguage,
-            signal,
-            { bookTitle: book.title, pageNumber: pageIdx }
-          )
-
-          if (signal.aborted) {
-            updateJob(book.id, { status: 'paused' })
-            return
-          }
-
-          // Save aligned translations to IndexedDB
-          for (const [paraIndex, translation] of alignResult.translations) {
-            await storageService.saveTranslation(book.id, paraIndex, translation)
-          }
-
-          setJobs(prev => {
-            const job = prev.get(book.id)
-            if (!job) return prev
-            const next = new Map(prev)
-            next.set(book.id, {
-              ...job,
-              pagesAligned: job.pagesAligned + 1,
-            })
-            return next
-          })
-        } catch (err) {
-          if (signal.aborted) {
-            updateJob(book.id, { status: 'paused' })
-            return
-          }
-
-          // Alignment failures are warnings only — page is still readable
-          console.warn(`[FullBookTranslation] Alignment failed for page ${pageIdx}:`, err)
-
-          setJobs(prev => {
-            const job = prev.get(book.id)
-            if (!job) return prev
-            const next = new Map(prev)
-            next.set(book.id, {
-              ...job,
-              failedAlignments: [...job.failedAlignments, pageIdx],
-            })
-            return next
-          })
-        }
-      }
-
-      // Mark page as completed (translated, with or without alignment)
+      // Mark page as completed
       setJobs(prev => {
         const job = prev.get(book.id)
         if (!job) return prev
@@ -303,13 +229,12 @@ export function useFullBookTranslation() {
     updateJob(book.id, { status: 'verifying' })
 
     try {
-      const { translated, aligned, missing } = await verifyBook(book, paragraphs, pages)
-      console.log(`[FullBookTranslation] Verification: ${translated} translated, ${aligned} aligned, ${missing} missing`)
+      const { translated, missing } = await verifyBook(book, paragraphs, pages)
+      console.log(`[FullBookTranslation] Verification: ${translated} translated, ${missing} missing`)
 
       updateJob(book.id, {
         status: 'completed',
         pagesTranslated: translated,
-        pagesAligned: aligned,
       })
     } catch (err) {
       console.error('[FullBookTranslation] Verification failed:', err)
