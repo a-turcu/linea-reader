@@ -1,5 +1,4 @@
 import { useRef, useEffect, useState } from 'react'
-import { IDIOM_DETECTION_ENABLED } from '@/lib/featureFlags'
 
 // ── Types ───────────────────────────────────────────────────
 
@@ -7,22 +6,16 @@ export type PageTranslationState =
   | 'untranslated'
   | 'translating'
   | 'translated'
-  | 'aligning'
-  | 'wordAligned'
-  | 'enriching'
   | 'complete'
   | 'partial'
 
 export interface QueueItem {
   page: number
-  phase: 1 | 2
   priority: number
 }
 
 export interface QueueConfig {
   translateFn: (page: number, signal: AbortSignal) => Promise<void>
-  alignFn: (page: number, signal: AbortSignal) => Promise<void>
-  enrichFn: (page: number, signal: AbortSignal) => Promise<void>
   getPageState: (page: number) => PageTranslationState
   onStateChange: (page: number, state: PageTranslationState) => void
   onError: (page: number, phase: number, error: Error) => void
@@ -74,14 +67,9 @@ export class TranslationQueue {
 
       const distance = Math.abs(page - currentPage)
 
-      // Phase 1: translate + align (skip if already wordAligned or translated)
-      if (state !== 'wordAligned' && state !== 'translated') {
-        this.addItem({ page, phase: 1, priority: distance })
-      }
-
-      // Phase 2: enrich (idiom detection) — disabled in beta via feature flag
-      if (IDIOM_DETECTION_ENABLED) {
-        this.addItem({ page, phase: 2, priority: distance + 50 })
+      // Single phase: translate (skip if already translated)
+      if (state !== 'translated') {
+        this.addItem({ page, priority: distance })
       }
     }
 
@@ -97,7 +85,7 @@ export class TranslationQueue {
     // Recalculate priorities for remaining items
     for (const item of this.items) {
       const distance = Math.abs(item.page - newCurrentPage)
-      item.priority = item.phase === 1 ? distance : distance + 50
+      item.priority = distance
     }
 
     // Add new items for pages near new current
@@ -108,21 +96,8 @@ export class TranslationQueue {
 
       const distance = Math.abs(page - newCurrentPage)
 
-      if (state !== 'wordAligned' && state !== 'translated') {
-        this.addItem({ page, phase: 1, priority: distance })
-      }
-      if (IDIOM_DETECTION_ENABLED) {
-        this.addItem({ page, phase: 2, priority: distance + 50 })
-      }
-    }
-
-    // Abort active Phase 2 if higher-priority Phase 1 is waiting
-    if (this.active && this.active.phase === 2) {
-      const hasHigherPriority = this.items.some(
-        item => item.phase === 1 && item.priority < this.active!.priority
-      )
-      if (hasHigherPriority) {
-        this.abortActive(true)
+      if (state !== 'translated') {
+        this.addItem({ page, priority: distance })
       }
     }
 
@@ -176,8 +151,8 @@ export class TranslationQueue {
 
   private addItem(item: QueueItem): void {
     const isDuplicate =
-      this.items.some(i => i.page === item.page && i.phase === item.phase) ||
-      (this.active?.page === item.page && this.active?.phase === item.phase)
+      this.items.some(i => i.page === item.page) ||
+      this.active?.page === item.page
 
     if (!isDuplicate) {
       this.items.push(item)
@@ -204,8 +179,8 @@ export class TranslationQueue {
     this.items.sort((a, b) => a.priority - b.priority)
     const item = this.items.shift()!
 
-    // TPM pacing: delay between consecutive Phase 1 items
-    const needsDelay = item.phase === 1 && this.lastPhase1CompletedAt > 0
+    // TPM pacing: delay between consecutive items
+    const needsDelay = this.lastPhase1CompletedAt > 0
     const elapsed = Date.now() - this.lastPhase1CompletedAt
     const remaining = needsDelay ? Math.max(0, TPM_DELAY_MS - elapsed) : 0
 
@@ -281,38 +256,20 @@ export class TranslationQueue {
 
     // All retries exhausted
     if (lastError) {
-      this.config.onError(item.page, item.phase, lastError)
+      this.config.onError(item.page, 1, lastError)
     }
   }
 
   private async executeItem(item: QueueItem, signal: AbortSignal): Promise<void> {
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
 
-    if (item.phase === 1) {
-      this.config.onStateChange(item.page, 'translating')
-      await this.config.translateFn(item.page, signal)
-      if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+    this.config.onStateChange(item.page, 'translating')
+    await this.config.translateFn(item.page, signal)
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
 
-      this.config.onStateChange(item.page, 'translated')
-
-      this.config.onStateChange(item.page, 'aligning')
-      await this.config.alignFn(item.page, signal)
-      if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
-
-      this.config.onStateChange(item.page, 'wordAligned')
-      this.lastPhase1CompletedAt = Date.now()
-
-      // When idiom detection is disabled, phase 1 is the terminal phase.
-      if (!IDIOM_DETECTION_ENABLED) {
-        this.config.onStateChange(item.page, 'complete')
-      }
-    } else {
-      this.config.onStateChange(item.page, 'enriching')
-      await this.config.enrichFn(item.page, signal)
-      if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
-
-      this.config.onStateChange(item.page, 'complete')
-    }
+    this.config.onStateChange(item.page, 'translated')
+    this.config.onStateChange(item.page, 'complete')
+    this.lastPhase1CompletedAt = Date.now()
   }
 
   private delay(ms: number): Promise<void> {
@@ -343,8 +300,6 @@ export function useTranslationQueue(params: {
   enabled: boolean
   getPageState: (page: number) => PageTranslationState
   translatePage: (page: number, signal: AbortSignal) => Promise<void>
-  alignPage: (page: number, signal: AbortSignal) => Promise<void>
-  enrichPage: (page: number, signal: AbortSignal) => Promise<void>
   onStateChange: (page: number, state: PageTranslationState) => void
   onError: (page: number, phase: number, error: Error) => void
 }): {
@@ -360,8 +315,6 @@ export function useTranslationQueue(params: {
 
   // Keep refs for callbacks to avoid stale closures
   const translatePageRef = useRef(params.translatePage)
-  const alignPageRef = useRef(params.alignPage)
-  const enrichPageRef = useRef(params.enrichPage)
   const getPageStateRef = useRef(params.getPageState)
   const onStateChangeRef = useRef(params.onStateChange)
   const onErrorRef = useRef(params.onError)
@@ -369,19 +322,15 @@ export function useTranslationQueue(params: {
   // Refresh refs after render so queue callbacks always see latest handlers
   useEffect(() => {
     translatePageRef.current = params.translatePage
-    alignPageRef.current = params.alignPage
-    enrichPageRef.current = params.enrichPage
     getPageStateRef.current = params.getPageState
     onStateChangeRef.current = params.onStateChange
     onErrorRef.current = params.onError
-  }, [params.translatePage, params.alignPage, params.enrichPage, params.getPageState, params.onStateChange, params.onError])
+  }, [params.translatePage, params.getPageState, params.onStateChange, params.onError])
 
   // Initialize queue on book change
   useEffect(() => {
     const queue = new TranslationQueue({
       translateFn: (page, signal) => translatePageRef.current(page, signal),
-      alignFn: (page, signal) => alignPageRef.current(page, signal),
-      enrichFn: (page, signal) => enrichPageRef.current(page, signal),
       getPageState: (page) => getPageStateRef.current(page),
       onStateChange: (page, state) => {
         onStateChangeRef.current(page, state)

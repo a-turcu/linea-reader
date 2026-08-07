@@ -10,17 +10,9 @@ import type {
   ParagraphTranslation,
   SentenceTranslation,
   TimingInfo,
-  AlignSentencesRequest,
-  AlignSentencesResponse,
-  SentenceForAlignment,
-  AlignmentGroup,
-  DetectIdiomsRequest,
-  DetectIdiomsResponse,
-  SerializedAlignmentGroup,
   GroqUsage,
 } from '@/types/translation';
-import { convertSimAlignToGroups, normalizeQuotes } from '@/lib/alignmentUtils';
-import { IDIOM_DETECTION_ENABLED } from '@/lib/featureFlags';
+import { normalizeQuotes } from '@/lib/alignmentUtils';
 
 // In production: set NEXT_PUBLIC_API_URL=/api (proxied through Next.js API route to RunPod)
 // In development: defaults to http://localhost:8000 (direct to local server)
@@ -110,18 +102,13 @@ export interface TranslatePageResult {
   warnings: string[];
 }
 
-export interface AlignResult {
-  translations: Map<number, ParagraphTranslation>;
-  warnings: string[];
-}
-
 /**
  * Translate a paragraph using the /translate endpoint.
- * Uses Groq LLM for T4T translation.
+ * Uses Groq for T4T translation.
  *
  * @param signal Optional AbortSignal to cancel the request
  * @param context Optional context for server logging (book title, page number)
- * @param skipAlignment If true, skip alignment for faster translation
+ * @param includeUsage When true, include Groq usage tokens in the response
  */
 export async function translateParagraph(
   text: string,
@@ -129,7 +116,6 @@ export async function translateParagraph(
   targetLang: string,
   signal?: AbortSignal,
   context?: TranslationContext,
-  skipAlignment: boolean = false,
   includeUsage: boolean = false
 ): Promise<{ translation: ParagraphTranslation; warnings: string[]; usage?: GroqUsage }> {
   const request: TranslateParagraphRequest = {
@@ -138,7 +124,7 @@ export async function translateParagraph(
     target_lang: targetLang,
     book_title: context?.bookTitle,
     page_number: context?.pageNumber,
-    skip_alignment: skipAlignment,
+    skip_alignment: true,
     include_usage: includeUsage
   };
 
@@ -158,15 +144,14 @@ export async function translateParagraph(
 
   const data: TranslateParagraphResponse = await response.json();
 
-  // Convert raw response to our internal format with alignment groups (or null)
+  // Convert raw response to our internal format (alignments are always null —
+  // word alignment is no longer produced on the client)
   const sentences: SentenceTranslation[] = data.sentences.map(s => ({
     original: s.original,
     translation: s.translation,
     srcTokens: s.src_tokens,
     translationTokens: s.translation_tokens,
-    alignments: s.alignments
-      ? convertSimAlignToGroups(s.alignments, s.src_tokens, s.translation_tokens)
-      : null
+    alignments: null
   }));
 
   // Include timing info if available
@@ -174,12 +159,6 @@ export async function translateParagraph(
     sentences,
     translatedAt: Date.now()
   };
-
-  // Set alignedAt only if alignments are actually present in the response
-  const hasAlignments = sentences.some(s => s.alignments !== null);
-  if (hasAlignments) {
-    result.alignedAt = Date.now();
-  }
 
   if (data.timing) {
     result.timing = data.timing;
@@ -738,7 +717,7 @@ export async function translatePage(
   }
 
   // Call the translate endpoint
-  const { translation, warnings: translateWarnings, usage } = await translateParagraph(combinedText, sourceLang, targetLang, signal, context, false, includeUsage);
+  const { translation, warnings: translateWarnings, usage } = await translateParagraph(combinedText, sourceLang, targetLang, signal, context, includeUsage);
   if (translateWarnings.length > 0) {
     console.warn('translatePage warnings:', translateWarnings);
   }
@@ -863,7 +842,6 @@ export async function translatePage(
 /**
  * Translate page without alignment (fast path).
  * Returns translations immediately - alignments will be null.
- * Call alignTranslations() separately to add alignments.
  *
  * @param paragraphs Array of paragraph texts
  * @param sourceLang Source language code
@@ -902,8 +880,7 @@ export async function translatePageFast(
     sourceLang,
     targetLang,
     signal,
-    context,
-    true  // skipAlignment
+    context
   );
 
   // Match sentences to paragraphs
@@ -915,301 +892,4 @@ export async function translatePageFast(
   }
 
   return { translations: results, warnings };
-}
-
-/**
- * Add alignments to already-translated paragraphs.
- * Call this after translatePageFast() to complete the translation.
- *
- * @param translations Map of paragraph translations (with null alignments)
- * @param sourceLang Source language code
- * @param targetLang Target language code
- * @param signal Optional AbortSignal to cancel the request
- * @param context Optional context for server logging
- * @returns Updated map with alignments added
- */
-export async function alignTranslations(
-  translations: Map<number, ParagraphTranslation>,
-  sourceLang: string,
-  targetLang: string,
-  signal?: AbortSignal,
-  context?: TranslationContext
-): Promise<AlignResult> {
-  // Collect all sentences that need alignment
-  const sentencesToAlign: SentenceForAlignment[] = [];
-  const sentenceMapping: { paraIndex: number; sentenceIndex: number }[] = [];
-
-  for (const [paraIndex, para] of translations) {
-    for (let i = 0; i < para.sentences.length; i++) {
-      const sentence = para.sentences[i];
-      // Only align sentences that don't have alignments yet
-      if (sentence.alignments === null) {
-        sentencesToAlign.push({
-          original: sentence.original,
-          translation: sentence.translation,
-          src_tokens: sentence.srcTokens,
-          tgt_tokens: sentence.translationTokens
-        });
-        sentenceMapping.push({ paraIndex, sentenceIndex: i });
-      }
-    }
-  }
-
-  if (sentencesToAlign.length === 0) {
-    return { translations, warnings: [] };
-  }
-
-  // Call the alignment endpoint
-  const request: AlignSentencesRequest = {
-    sentences: sentencesToAlign,
-    source_lang: sourceLang,
-    target_lang: targetLang,
-    book_title: context?.bookTitle,
-    page_number: context?.pageNumber
-  };
-
-  const response = await fetch(`${API_BASE}/align-sentences`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(request),
-    signal
-  });
-
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Alignment failed: ${error}`);
-  }
-
-  const data: AlignSentencesResponse = await response.json();
-  const alignWarnings: string[] = data.warnings ?? [];
-
-  // Update translations with alignment data
-  const updatedTranslations = new Map<number, ParagraphTranslation>();
-
-  for (const [paraIndex, para] of translations) {
-    // Clone the paragraph
-    const updatedPara: ParagraphTranslation = {
-      ...para,
-      sentences: [...para.sentences],
-      alignedAt: Date.now()
-    };
-    updatedTranslations.set(paraIndex, updatedPara);
-  }
-
-  // Apply alignments
-  for (let i = 0; i < data.alignments.length; i++) {
-    const alignment = data.alignments[i];
-    const mapping = sentenceMapping[i];
-    const para = updatedTranslations.get(mapping.paraIndex);
-    if (para) {
-      const sentence = para.sentences[mapping.sentenceIndex];
-      // Clone sentence and add alignments
-      const groups = (alignment.alignment_groups ?? []).map(g => {
-        if (!g) return g;
-        return {
-          ...g,
-          pairInfo: g.pairInfo ? new Map(Object.entries(g.pairInfo)) : undefined,
-        };
-      });
-      para.sentences[mapping.sentenceIndex] = {
-        ...sentence,
-        alignments: groups as AlignmentGroup[],
-      };
-    }
-  }
-
-  return { translations: updatedTranslations, warnings: alignWarnings };
-}
-
-/**
- * Phase 1 align-only: get word alignments without idiom detection.
- * Same as alignTranslations but sends skip_idioms: true.
- * Returns translations with alignment groups but no idiom highlighting.
- */
-export async function alignOnly(
-  translations: Map<number, ParagraphTranslation>,
-  sourceLang: string,
-  targetLang: string,
-  signal?: AbortSignal,
-  context?: TranslationContext
-): Promise<AlignResult> {
-  const sentencesToAlign: SentenceForAlignment[] = [];
-  const sentenceMapping: { paraIndex: number; sentenceIndex: number }[] = [];
-
-  for (const [paraIndex, para] of translations) {
-    for (let i = 0; i < para.sentences.length; i++) {
-      const sentence = para.sentences[i];
-      if (sentence.alignments === null) {
-        sentencesToAlign.push({
-          original: sentence.original,
-          translation: sentence.translation,
-          src_tokens: sentence.srcTokens,
-          tgt_tokens: sentence.translationTokens
-        });
-        sentenceMapping.push({ paraIndex, sentenceIndex: i });
-      }
-    }
-  }
-
-  if (sentencesToAlign.length === 0) {
-    return { translations, warnings: [] };
-  }
-
-  const request: AlignSentencesRequest = {
-    sentences: sentencesToAlign,
-    source_lang: sourceLang,
-    target_lang: targetLang,
-    book_title: context?.bookTitle,
-    page_number: context?.pageNumber,
-    skip_idioms: true,
-  };
-
-  const response = await fetch(`${API_BASE}/align-sentences`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
-    signal
-  });
-
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Alignment failed: ${error}`);
-  }
-
-  const data: AlignSentencesResponse = await response.json();
-  const alignWarnings: string[] = data.warnings ?? [];
-
-  const updatedTranslations = new Map<number, ParagraphTranslation>();
-  for (const [paraIndex, para] of translations) {
-    const updatedPara: ParagraphTranslation = {
-      ...para,
-      sentences: [...para.sentences],
-      alignedAt: Date.now(),
-      // When idiom detection is disabled, phase 1 is terminal, so mark as
-      // enriched to keep downstream "complete" checks happy.
-      hasIdioms: !IDIOM_DETECTION_ENABLED,
-    };
-    updatedTranslations.set(paraIndex, updatedPara);
-  }
-
-  for (let i = 0; i < data.alignments.length; i++) {
-    const alignment = data.alignments[i];
-    const mapping = sentenceMapping[i];
-    const para = updatedTranslations.get(mapping.paraIndex);
-    if (para) {
-      const sentence = para.sentences[mapping.sentenceIndex];
-      const groups = (alignment.alignment_groups ?? []).map(g => {
-        if (!g) return g;
-        return {
-          ...g,
-          pairInfo: g.pairInfo ? new Map(Object.entries(g.pairInfo)) : undefined,
-        };
-      });
-      para.sentences[mapping.sentenceIndex] = {
-        ...sentence,
-        alignments: groups as AlignmentGroup[],
-      };
-    }
-  }
-
-  return { translations: updatedTranslations, warnings: alignWarnings };
-}
-
-/**
- * Phase 2 idiom enrichment: detect idioms and merge into existing alignment groups.
- * Sends existing alignment groups to /api/detect-idioms endpoint.
- * Returns updated translations with idiom groups merged in.
- */
-export async function detectIdiomsForPage(
-  translations: Map<number, ParagraphTranslation>,
-  sourceLang: string,
-  targetLang: string,
-  signal?: AbortSignal,
-  context?: TranslationContext
-): Promise<AlignResult> {
-  const sentencesForIdioms: SentenceForAlignment[] = [];
-  const alignmentGroupsPerSentence: (SerializedAlignmentGroup | null)[][] = [];
-  const sentenceMapping: { paraIndex: number; sentenceIndex: number }[] = [];
-
-  for (const [paraIndex, para] of translations) {
-    for (let i = 0; i < para.sentences.length; i++) {
-      const sentence = para.sentences[i];
-      if (sentence.alignments) {
-        sentencesForIdioms.push({
-          original: sentence.original,
-          translation: sentence.translation,
-          src_tokens: sentence.srcTokens,
-          tgt_tokens: sentence.translationTokens,
-        });
-        // Serialize alignment groups for the request
-        const serialized = sentence.alignments.map(g => {
-          if (!g) return null;
-          return {
-            ...g,
-            pairInfo: g.pairInfo ? Object.fromEntries(g.pairInfo) : undefined,
-          };
-        });
-        alignmentGroupsPerSentence.push(serialized);
-        sentenceMapping.push({ paraIndex, sentenceIndex: i });
-      }
-    }
-  }
-
-  if (sentencesForIdioms.length === 0) {
-    return { translations, warnings: [] };
-  }
-
-  const request: DetectIdiomsRequest = {
-    sentences: sentencesForIdioms,
-    source_lang: sourceLang,
-    alignment_groups: alignmentGroupsPerSentence,
-  };
-
-  const response = await fetch(`${API_BASE}/detect-idioms`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
-    signal
-  });
-
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Idiom detection failed: ${error}`);
-  }
-
-  const data: DetectIdiomsResponse = await response.json();
-
-  const updatedTranslations = new Map<number, ParagraphTranslation>();
-  for (const [paraIndex, para] of translations) {
-    const updatedPara: ParagraphTranslation = {
-      ...para,
-      sentences: [...para.sentences],
-      hasIdioms: true,
-    };
-    updatedTranslations.set(paraIndex, updatedPara);
-  }
-
-  for (let i = 0; i < data.alignments.length; i++) {
-    const alignment = data.alignments[i];
-    const mapping = sentenceMapping[i];
-    const para = updatedTranslations.get(mapping.paraIndex);
-    if (para) {
-      const sentence = para.sentences[mapping.sentenceIndex];
-      const groups = (alignment.alignment_groups ?? []).map(g => {
-        if (!g) return g;
-        return {
-          ...g,
-          pairInfo: g.pairInfo ? new Map(Object.entries(g.pairInfo)) : undefined,
-        };
-      });
-      para.sentences[mapping.sentenceIndex] = {
-        ...sentence,
-        alignments: groups as AlignmentGroup[],
-      };
-    }
-  }
-
-  return { translations: updatedTranslations, warnings: data.timing ? [] : [] };
 }

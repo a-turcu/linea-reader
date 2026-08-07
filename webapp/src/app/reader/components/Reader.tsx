@@ -30,7 +30,6 @@ import { useOnboardingStore } from '@/store/onboardingStore';
 import { useDefinitionStore } from '@/store/definitionStore';
 import { useVocabularyStore } from '@/store/vocabularyStore';
 import { loadFrequencyData } from '@/lib/vocabularyUtils';
-import { IDIOM_DETECTION_ENABLED } from '@/lib/featureFlags';
 
 interface ReaderProps {
   bookId: string;
@@ -212,7 +211,6 @@ export default function Reader({ bookId }: ReaderProps) {
             if (range) {
               // Check translation status for this page
               let allTranslated = true;
-              let allAligned = true;
               let hasAnyTranslation = false;
               let hasGaps = false;
 
@@ -220,41 +218,18 @@ export default function Reader({ bookId }: ReaderProps) {
                 const translation = cachedTranslations.get(j);
                 if (!translation) {
                   allTranslated = false;
-                  allAligned = false;
                 } else {
                   hasAnyTranslation = true;
                   if (hasTranslationGaps(translation)) {
                     hasGaps = true;
                     allTranslated = false;
                   }
-                  // Check if aligned (any sentence has alignments)
-                  const hasAlignments = translation.sentences.some(s => s.alignments !== null);
-                  if (!hasAlignments) {
-                    allAligned = false;
-                  }
-                }
-              }
-
-              // Check if idiom enrichment has been done
-              // (always true when idiom detection is disabled for beta)
-              let allEnriched = allAligned;
-              if (IDIOM_DETECTION_ENABLED && allAligned) {
-                for (let j = range.start; j < range.end; j++) {
-                  const translation = cachedTranslations.get(j);
-                  if (translation && !translation.hasIdioms) {
-                    allEnriched = false;
-                    break;
-                  }
                 }
               }
 
               // Determine state
-              if (allTranslated && !hasGaps && allAligned && allEnriched) {
+              if (allTranslated && !hasGaps) {
                 states.set(i, 'complete');
-              } else if (allTranslated && !hasGaps && allAligned) {
-                states.set(i, 'wordAligned');
-              } else if (allTranslated && !hasGaps) {
-                states.set(i, 'translated');
               } else if (hasAnyTranslation && hasGaps) {
                 states.set(i, 'partial');
               } else {
@@ -353,8 +328,6 @@ export default function Reader({ bookId }: ReaderProps) {
     enabled: true,
     getPageState: (page) => pageTranslationStates.get(page) || 'untranslated',
     translatePage: translatePageForQueue,
-    alignPage: async () => {},
-    enrichPage: async () => {},
     onStateChange: handleQueueStateChange,
     onError: handleQueueError,
   });
@@ -362,12 +335,8 @@ export default function Reader({ bookId }: ReaderProps) {
   // Derive translation activity from queue status for progress display
   const translationActivity = useMemo(() => {
     if (!queueStatus.active) return null;
-    const state = pageTranslationStates.get(queueStatus.active.page);
-    let phase: 'translating' | 'aligning' | 'enriching' = 'translating';
-    if (state === 'aligning') phase = 'aligning';
-    if (state === 'enriching') phase = 'enriching';
-    return { pageIndex: queueStatus.active.page, phase };
-  }, [queueStatus, pageTranslationStates]);
+    return { pageIndex: queueStatus.active.page, phase: 'translating' as const };
+  }, [queueStatus]);
 
   // Shared page save logic — debounced save to IndexedDB
   const savePageProgress = useCallback((newPage: number) => {
@@ -498,25 +467,19 @@ export default function Reader({ bookId }: ReaderProps) {
             if (currentState === 'complete') continue; // already done
 
             let allTranslated = true;
-            let allAligned = true;
-            let allEnriched = true;
             let hasAny = false;
             let hasGaps = false;
             for (let j = range.start; j < range.end; j++) {
               const t = fresh.get(j);
-              if (!t) { allTranslated = false; allAligned = false; allEnriched = false; }
+              if (!t) { allTranslated = false; }
               else {
                 hasAny = true;
                 if (hasTranslationGaps(t)) { hasGaps = true; allTranslated = false; }
-                if (!t.sentences.some(s => s.alignments !== null)) { allAligned = false; allEnriched = false; }
-                else if (IDIOM_DETECTION_ENABLED && !t.hasIdioms) { allEnriched = false; }
               }
             }
 
             let state: PageTranslationState;
-            if (allTranslated && !hasGaps && allAligned && allEnriched) state = 'complete';
-            else if (allTranslated && !hasGaps && allAligned) state = 'wordAligned';
-            else if (allTranslated && !hasGaps) state = 'translated';
+            if (allTranslated && !hasGaps) state = 'complete';
             else if (hasAny && hasGaps) state = 'partial';
             else state = 'untranslated';
             next.set(i, state);
@@ -563,8 +526,7 @@ export default function Reader({ bookId }: ReaderProps) {
     const state = pageTranslationStates.get(currentPage);
 
     // Skip if already in an active or terminal state
-    if (state === 'translating' || state === 'aligning' || state === 'enriching' ||
-        state === 'translated' || state === 'wordAligned' || state === 'complete') {
+    if (state === 'translating' || state === 'translated' || state === 'complete') {
       return;
     }
 
@@ -573,8 +535,6 @@ export default function Reader({ bookId }: ReaderProps) {
     if (!range) return;
 
     let hasAllTranslations = true;
-    let allAligned = true;
-    let allEnriched = true;
     let hasGaps = false;
 
     for (let i = range.start; i < range.end; i++) {
@@ -588,19 +548,12 @@ export default function Reader({ bookId }: ReaderProps) {
         hasAllTranslations = false;
         break;
       }
-      if (!trans.sentences.some(s => s.alignments !== null)) {
-        allAligned = false;
-        allEnriched = false;
-      } else if (IDIOM_DETECTION_ENABLED && !trans.hasIdioms) {
-        allEnriched = false;
-      }
     }
 
     // If translations exist but state is stale, sync it
     if (hasAllTranslations) {
       let newState: PageTranslationState;
-      if (allAligned && allEnriched) newState = 'complete';
-      else if (allAligned) newState = 'wordAligned';
+      if (!hasGaps) newState = 'complete';
       else newState = 'translated';
       setPageTranslationStates(prev => new Map(prev).set(currentPage, newState));
     } else if (hasGaps && state !== 'partial') {
@@ -616,7 +569,7 @@ export default function Reader({ bookId }: ReaderProps) {
     prevTrackedPageRef.current = currentPage;
 
     const state = pageTranslationStates.get(currentPage);
-    const hasTranslation = state === 'translated' || state === 'aligning' || state === 'wordAligned' || state === 'enriching' || state === 'complete';
+    const hasTranslation = state === 'translated' || state === 'complete';
     pagesViewedInSessionRef.current.add(currentPage);
     if (hasTranslation) {
       trackOnce('first_translation_rendered', {
@@ -790,7 +743,6 @@ export default function Reader({ bookId }: ReaderProps) {
 
 
   // Check if current page is in a loading state
-  // Only 'translating' shows loading - during 'aligning' we already have text to show
   const currentPageState = pageTranslationStates.get(currentPage);
   const isCurrentPageLoading = currentPageState === 'translating';
   const isAnyTranslationActive = translationActivity !== null;

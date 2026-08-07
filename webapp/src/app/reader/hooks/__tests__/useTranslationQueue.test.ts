@@ -1,17 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-// Queue tests exercise the full Phase 1 + Phase 2 pipeline. Idiom detection
-// is disabled in beta via IDIOM_DETECTION_ENABLED, but the underlying queue
-// machinery must keep working, so mock the flag as true for these tests.
-vi.mock('@/lib/featureFlags', () => ({ IDIOM_DETECTION_ENABLED: true }))
-
 import { TranslationQueue, type QueueConfig, type PageTranslationState } from '../useTranslationQueue'
 
 function createMockConfig(overrides: Partial<QueueConfig> = {}): QueueConfig {
   return {
     translateFn: vi.fn(async () => {}),
-    alignFn: vi.fn(async () => {}),
-    enrichFn: vi.fn(async () => {}),
     getPageState: vi.fn(() => 'untranslated' as PageTranslationState),
     onStateChange: vi.fn(),
     onError: vi.fn(),
@@ -51,16 +44,16 @@ describe('TranslationQueue', () => {
   // ── Enqueue ──────────────────────────────────────────────
 
   describe('enqueue', () => {
-    it('generates Phase 1 + Phase 2 items for current + next 2 pages', async () => {
+    it('generates items for current + next 2 pages', async () => {
       const config = createMockConfig()
       const queue = new TranslationQueue(config)
 
       queue.enqueue(5)
 
-      // 3 pages x 2 phases = 6 items total. One becomes active, 5 pending.
+      // 3 pages x 1 phase = 3 items total. One becomes active, 2 pending.
       const status = queue.getStatus()
       expect(status.active).not.toBeNull()
-      expect(status.pending + (status.active ? 1 : 0)).toBe(6)
+      expect(status.pending + (status.active ? 1 : 0)).toBe(3)
     })
 
     it('skips pages already in complete state', () => {
@@ -73,24 +66,24 @@ describe('TranslationQueue', () => {
 
       queue.enqueue(5)
 
-      // Pages 5,7 = 4 items. Page 6 skipped entirely.
+      // Pages 5,7 = 2 items. Page 6 skipped entirely.
       const status = queue.getStatus()
-      expect(status.pending + (status.active ? 1 : 0)).toBe(4)
+      expect(status.pending + (status.active ? 1 : 0)).toBe(2)
     })
 
-    it('skips Phase 1 for pages already wordAligned (only adds Phase 2)', () => {
+    it('skips pages already translated', () => {
       const config = createMockConfig({
         getPageState: vi.fn((page: number) =>
-          page === 5 ? 'wordAligned' : 'untranslated'
+          page === 5 ? 'translated' : 'untranslated'
         ),
       })
       const queue = new TranslationQueue(config)
 
       queue.enqueue(5)
 
-      // Page 5: Phase 2 only (1). Pages 6,7: Phase 1+2 each (4). Total = 5
+      // Page 5: skipped. Pages 6,7: 1 each. Total = 2
       const status = queue.getStatus()
-      expect(status.pending + (status.active ? 1 : 0)).toBe(5)
+      expect(status.pending + (status.active ? 1 : 0)).toBe(2)
     })
 
     it('does not duplicate items already in queue', () => {
@@ -110,26 +103,14 @@ describe('TranslationQueue', () => {
   // ── Priority and ordering ────────────────────────────────
 
   describe('priority and ordering', () => {
-    it('current page Phase 1 has priority 0, next page Phase 1 has priority 1', () => {
+    it('current page has priority 0, next page has priority 1', () => {
       const config = createMockConfig()
       const queue = new TranslationQueue(config)
 
       queue.enqueue(5)
 
       const status = queue.getStatus()
-      expect(status.active).toMatchObject({ page: 5, phase: 1, priority: 0 })
-    })
-
-    it('Phase 2 items have higher priority numbers than Phase 1 items for same page', () => {
-      const config = createMockConfig()
-      const queue = new TranslationQueue(config)
-
-      queue.enqueue(5)
-
-      // Active = page 5 Phase 1 (priority 0). The Phase 2 for page 5 has priority 50.
-      // Phase 1 for page 6 has priority 1, which is lower than 50.
-      const status = queue.getStatus()
-      expect(status.active).toMatchObject({ page: 5, phase: 1 })
+      expect(status.active).toMatchObject({ page: 5, priority: 0 })
     })
 
     it('processNext dequeues lowest priority number first', async () => {
@@ -143,12 +124,12 @@ describe('TranslationQueue', () => {
 
       queue.enqueue(5)
 
-      // Let all Phase 1 items process (each followed by 3.5s TPM delay)
+      // Let all items process (each followed by 3.5s TPM delay)
       for (let i = 0; i < 20; i++) {
         await flush(4000)
       }
 
-      // Phase 1 items should be processed in order: 5, 6, 7
+      // Items should be processed in order: 5, 6, 7
       expect(translateCalls).toEqual([5, 6, 7])
     })
   })
@@ -161,7 +142,7 @@ describe('TranslationQueue', () => {
       const queue = new TranslationQueue(config)
 
       queue.enqueue(5)
-      // Let first item (page 5 Phase 1) complete
+      // Let first item (page 5) complete
       await flush(100)
 
       queue.reprioritize(6)
@@ -187,42 +168,7 @@ describe('TranslationQueue', () => {
       // Total should reflect pages 10,11,12 only
     })
 
-    it('aborts active Phase 2 when higher-priority Phase 1 waiting', async () => {
-      let enrichAborted = false
-      let enrichResolve: (() => void) | null = null
-
-      const config = createMockConfig({
-        getPageState: vi.fn((page: number) => {
-          if (page >= 5 && page <= 7) return 'wordAligned'
-          return 'untranslated'
-        }),
-        enrichFn: vi.fn(async (_page: number, signal: AbortSignal) => {
-          return new Promise<void>((resolve, reject) => {
-            enrichResolve = resolve
-            signal.addEventListener('abort', () => {
-              enrichAborted = true
-              reject(new DOMException('Aborted', 'AbortError'))
-            })
-          })
-        }),
-      })
-      const queue = new TranslationQueue(config)
-
-      // All pages 5-7 are wordAligned, so only Phase 2 items are created
-      queue.enqueue(5)
-      await flush(100)
-
-      // Phase 2 for page 5 should be active (it's a long promise)
-      expect(queue.getStatus().active).toMatchObject({ phase: 2 })
-
-      // Now reprioritize to page 10 (untranslated pages)
-      // This creates Phase 1 items which are higher priority
-      queue.reprioritize(10)
-
-      expect(enrichAborted).toBe(true)
-    })
-
-    it('does NOT abort active Phase 1', async () => {
+    it('does NOT abort active translation on reprioritize', async () => {
       let translateAborted = false
       let translateResolve: (() => void) | null = null
 
@@ -242,10 +188,10 @@ describe('TranslationQueue', () => {
       queue.enqueue(5)
       await flush(10)
 
-      // Phase 1 for page 5 should be active
-      expect(queue.getStatus().active).toMatchObject({ phase: 1 })
+      // Item for page 5 should be active
+      expect(queue.getStatus().active).toMatchObject({ page: 5 })
 
-      // Reprioritize while Phase 1 is active
+      // Reprioritize while item is active
       queue.reprioritize(10)
 
       expect(translateAborted).toBe(false)
@@ -260,38 +206,20 @@ describe('TranslationQueue', () => {
   // ── Processing ────────────────────────────────────────────
 
   describe('processing', () => {
-    it('Phase 1 calls translateFn then alignFn sequentially', async () => {
+    it('calls translateFn once per item', async () => {
       const callOrder: string[] = []
       const config = createMockConfig({
         translateFn: vi.fn(async () => { callOrder.push('translate') }),
-        alignFn: vi.fn(async () => { callOrder.push('align') }),
       })
       const queue = new TranslationQueue(config)
 
       queue.enqueue(5)
       await flush(100)
 
-      expect(callOrder[0]).toBe('translate')
-      expect(callOrder[1]).toBe('align')
+      expect(callOrder).toEqual(['translate'])
     })
 
-    it('Phase 2 calls enrichFn', async () => {
-      const config = createMockConfig({
-        getPageState: vi.fn(() => 'wordAligned' as PageTranslationState),
-      })
-      const queue = new TranslationQueue(config)
-
-      queue.enqueue(5)
-
-      // Let Phase 2 items process (no TPM delay between Phase 2 items)
-      for (let i = 0; i < 10; i++) {
-        await flush(500)
-      }
-
-      expect(config.enrichFn).toHaveBeenCalled()
-    })
-
-    it('state transitions correctly through Phase 1: untranslated -> translating -> translated -> aligning -> wordAligned', async () => {
+    it('state transitions correctly: untranslated -> translating -> translated -> complete', async () => {
       const stateChanges: Array<{ page: number; state: PageTranslationState }> = []
       const config = createMockConfig({
         onStateChange: vi.fn((page: number, state: PageTranslationState) => {
@@ -304,29 +232,7 @@ describe('TranslationQueue', () => {
       await flush(100)
 
       const page5States = stateChanges.filter(s => s.page === 5).map(s => s.state)
-      expect(page5States).toEqual(['translating', 'translated', 'aligning', 'wordAligned'])
-    })
-
-    it('state transitions correctly through Phase 2: wordAligned -> enriching -> complete', async () => {
-      const stateChanges: Array<{ page: number; state: PageTranslationState }> = []
-      const config = createMockConfig({
-        getPageState: vi.fn(() => 'wordAligned' as PageTranslationState),
-        onStateChange: vi.fn((page: number, state: PageTranslationState) => {
-          stateChanges.push({ page, state })
-        }),
-      })
-      const queue = new TranslationQueue(config)
-
-      queue.enqueue(5)
-
-      for (let i = 0; i < 10; i++) {
-        await flush(500)
-      }
-
-      const page5States = stateChanges.filter(s => s.page === 5).map(s => s.state)
-      expect(page5States).toContain('enriching')
-      expect(page5States).toContain('complete')
-      expect(page5States.indexOf('enriching')).toBeLessThan(page5States.indexOf('complete'))
+      expect(page5States).toEqual(['translating', 'translated', 'complete'])
     })
 
     it('processNext chains: after one item completes, next item starts', async () => {
@@ -335,7 +241,7 @@ describe('TranslationQueue', () => {
 
       queue.enqueue(5)
 
-      // Process through all items (Phase 1 has 3.5s TPM delay between them)
+      // Process through all items (3.5s TPM delay between them)
       for (let i = 0; i < 30; i++) {
         await flush(4000)
       }
@@ -348,7 +254,7 @@ describe('TranslationQueue', () => {
   // ── TPM Pacing ────────────────────────────────────────────
 
   describe('TPM pacing', () => {
-    it('3.5s delay between consecutive Phase 1 items', async () => {
+    it('3.5s delay between consecutive items', async () => {
       const translateCalls: number[] = []
       const config = createMockConfig({
         translateFn: vi.fn(async () => {
@@ -359,60 +265,28 @@ describe('TranslationQueue', () => {
 
       queue.enqueue(5)
 
-      // Process first Phase 1 (page 5) -- translate + align resolve immediately
+      // Process first item (page 5) -- translate resolves immediately
       await flush(100)
       expect(translateCalls.length).toBe(1)
       const firstCallTime = translateCalls[0]
 
-      // Should not start second Phase 1 before 3.5s
+      // Should not start second item before 3.5s
       await flush(2000)
       expect(translateCalls.length).toBe(1)
 
-      // After 3.5s total, second Phase 1 should start
+      // After 3.5s total, second item should start
       await flush(2000)
       expect(translateCalls.length).toBe(2)
 
       // Verify the gap
       expect(translateCalls[1] - firstCallTime).toBeGreaterThanOrEqual(3500)
     })
-
-    it('no delay between Phase 1 and Phase 2 of same page', async () => {
-      const callTimes: Array<{ type: string; time: number }> = []
-      const config = createMockConfig({
-        totalPages: 1,
-        alignFn: vi.fn(async () => {
-          callTimes.push({ type: 'align', time: Date.now() })
-        }),
-        enrichFn: vi.fn(async () => {
-          callTimes.push({ type: 'enrich', time: Date.now() })
-        }),
-      })
-      const queue = new TranslationQueue(config)
-
-      queue.enqueue(0)
-
-      // Process Phase 1 and Phase 2 (only 1 page, so Phase 2 follows after Phase 1)
-      for (let i = 0; i < 10; i++) {
-        await flush(500)
-      }
-
-      const alignCall = callTimes.find(c => c.type === 'align')
-      const enrichCall = callTimes.find(c => c.type === 'enrich')
-
-      expect(alignCall).toBeDefined()
-      expect(enrichCall).toBeDefined()
-
-      if (alignCall && enrichCall) {
-        // Phase 2 uses different model, no TPM delay needed
-        expect(enrichCall.time - alignCall.time).toBeLessThan(3500)
-      }
-    })
   })
 
   // ── Lifecycle ─────────────────────────────────────────────
 
   describe('lifecycle', () => {
-    it('clear aborts everything including Phase 1', async () => {
+    it('clear aborts everything', async () => {
       let translateAborted = false
 
       const config = createMockConfig({
@@ -449,7 +323,7 @@ describe('TranslationQueue', () => {
 
       queue.enqueue(5)
 
-      // Let first Phase 1 complete
+      // Let first item complete
       await flush(100)
       expect(translateCount).toBe(1)
 
@@ -489,19 +363,22 @@ describe('TranslationQueue', () => {
       expect(callsAfter).toBeGreaterThan(callsBefore)
     })
 
-    it('stop prevents all future processing (quota exceeded)', async () => {
+    it('stop prevents all future processing (quota exceeded)', () => {
       const config = createMockConfig()
       const queue = new TranslationQueue(config)
 
       queue.enqueue(5)
-      await flush(100)
+      // Let first item complete
+      for (let i = 0; i < 5; i++) {
+        void flush(4000)
+      }
 
       queue.stop()
 
       const callsBefore = (config.translateFn as ReturnType<typeof vi.fn>).mock.calls.length
 
       for (let i = 0; i < 10; i++) {
-        await flush(4000)
+        void flush(4000)
       }
 
       const callsAfter = (config.translateFn as ReturnType<typeof vi.fn>).mock.calls.length
