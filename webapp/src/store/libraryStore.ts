@@ -1,13 +1,14 @@
 /**
- * Library Store - in-memory collection of books.
+ * Library Store - in-memory collection of books, persisted to IndexedDB.
  *
- * Books are NOT persisted to localStorage. The server (Postgres) is the
- * source of truth; the library page hydrates this store from getUserBooks()
- * on every mount.
+ * IndexedDB (the `books` table, see lib/db.ts) is the source of truth.
+ * `initialize()` hydrates the store from IDB once; `addBook`/`removeBook`/
+ * `updateBook` write through to IDB so the local library survives reloads.
  */
 
 import { create } from 'zustand';
 import type { Book } from '@/types/book';
+import { storageService } from '@/lib/db';
 
 interface LibraryState {
   books: Book[];
@@ -18,10 +19,11 @@ interface LibraryState {
   backgroundStatus: Map<string, string>;
 
   // Actions
+  initialize: () => Promise<void>;
   setBooks: (books: Book[]) => void;
-  addBook: (book: Book) => void;
-  removeBook: (id: string) => void;
-  updateBook: (id: string, updates: Partial<Book>) => void;
+  addBook: (book: Book) => Promise<void>;
+  removeBook: (id: string) => Promise<void>;
+  updateBook: (id: string, updates: Partial<Book>) => Promise<void>;
   selectBook: (id: string | null) => void;
   getBook: (id: string) => Book | undefined;
   setLoading: (loading: boolean) => void;
@@ -35,22 +37,37 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
   isLoading: false,
   backgroundStatus: new Map(),
 
+  // Hydrate once from IndexedDB (no user dependency — single local user).
+  initialize: async () => {
+    const books = await storageService.getAllBooks();
+    set({ books, isLoading: false });
+  },
+
   setBooks: (books) => set({ books }),
 
-  addBook: (book) => set((state) => ({
-    books: [...state.books, book]
-  })),
+  addBook: async (book) => {
+    await storageService.putBook(book);
+    set((state) => ({
+      books: [...state.books, book]
+    }));
+  },
 
-  removeBook: (id) => set((state) => ({
-    books: state.books.filter(b => b.id !== id),
-    selectedBookId: state.selectedBookId === id ? null : state.selectedBookId
-  })),
+  removeBook: async (id) => {
+    await storageService.deleteBook(id);
+    set((state) => ({
+      books: state.books.filter(b => b.id !== id),
+      selectedBookId: state.selectedBookId === id ? null : state.selectedBookId
+    }));
+  },
 
-  updateBook: (id, updates) => set((state) => ({
-    books: state.books.map(b =>
-      b.id === id ? { ...b, ...updates, updatedAt: Date.now() } : b
-    )
-  })),
+  updateBook: async (id, updates) => {
+    await storageService.updateBook(id, updates);
+    set((state) => ({
+      books: state.books.map(b =>
+        b.id === id ? { ...b, ...updates, updatedAt: Date.now() } : b
+      )
+    }));
+  },
 
   selectBook: (id) => set({ selectedBookId: id }),
 

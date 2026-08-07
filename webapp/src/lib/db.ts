@@ -1,15 +1,15 @@
 /**
  * IndexedDB setup using Dexie.
  *
- * IDB is a CACHE, not a source of truth. The book list lives in Postgres
- * (see lib/db/actions.ts). IDB holds only:
+ * IDB is the local source of truth (single user, no server DB). IDB holds:
+ *   - books         — the book list (source of truth)
  *   - bookContents — keyed by hash (so re-imports reuse the cache)
  *   - translations — keyed by `${bookId}-${paragraphIndex}`
- *   - wordVocab   — local mirror for offline vocab reads
+ *   - wordVocab    — local mirror for offline vocab reads
  */
 
 import Dexie, { type Table } from 'dexie';
-import type { BookContent, Paragraph } from '@/types/book';
+import type { Book, BookContent, Paragraph } from '@/types/book';
 import type { ParagraphTranslation, AlignmentPairInfo } from '@/types/translation';
 import type { VocabEntry } from '@/types/vocabulary';
 
@@ -66,6 +66,7 @@ interface BookContentRecord {
 }
 
 class ReaderDatabase extends Dexie {
+  books!: Table<Book>;
   bookContents!: Table<BookContentRecord>;
   translations!: Table<TranslationRecord>;
   wordVocab!: Table<VocabEntry>;
@@ -115,14 +116,22 @@ class ReaderDatabase extends Dexie {
       translations: 'key',
       wordVocab: '[surfaceForm+language], language, lastSeen'
     });
+
+    // Version 6: books table — local source of truth (single user, no server DB).
+    this.version(6).stores({
+      books: 'id, hash, language, createdAt, updatedAt',
+      bookContents: 'hash',
+      translations: 'key',
+      wordVocab: '[surfaceForm+language], language, lastSeen'
+    });
   }
 }
 
 export const db = new ReaderDatabase();
 
 /**
- * Clear all local cache data (IndexedDB + localStorage).
- * Called on sign-out so the next user doesn't see stale content.
+ * Clear all local data (IndexedDB + localStorage).
+ * Used by the settings "Clear all data" action.
  */
 export async function clearAllLocalData(): Promise<void> {
   await db.delete();
@@ -132,25 +141,32 @@ export async function clearAllLocalData(): Promise<void> {
   localStorage.removeItem('library-storage');
   localStorage.removeItem('onboarding-storage');
   localStorage.removeItem('vocabulary-storage');
-  // Clear the stored user ID
-  localStorage.removeItem('reader-local-user-id');
-}
-
-/**
- * Check if the local cache belongs to the given user.
- * If not, clear it so stale data from another user isn't shown.
- */
-export async function ensureLocalDataBelongsToUser(userId: string): Promise<void> {
-  const storedUserId = localStorage.getItem('reader-local-user-id');
-  if (storedUserId && storedUserId !== userId) {
-    console.log('[DB] Local data belongs to a different user, clearing...');
-    await clearAllLocalData();
-  }
-  localStorage.setItem('reader-local-user-id', userId);
 }
 
 // Storage service functions
 export const storageService = {
+  // Books (local source of truth)
+  async getAllBooks(): Promise<Book[]> {
+    return db.books.toArray();
+  },
+
+  async putBook(book: Book): Promise<void> {
+    await db.books.put({ ...book, updatedAt: Date.now() });
+  },
+
+  async putBooks(books: Book[]): Promise<void> {
+    const now = Date.now();
+    await db.books.bulkPut(books.map(b => ({ ...b, updatedAt: now })));
+  },
+
+  async deleteBook(id: string): Promise<void> {
+    await db.books.delete(id);
+  },
+
+  async updateBook(id: string, updates: Partial<Book>): Promise<void> {
+    await db.books.update(id, { ...updates, updatedAt: Date.now() });
+  },
+
   // Book Content (keyed by hash)
   async saveBookContentByHash(hash: string, content: BookContent): Promise<void> {
     await db.bookContents.put({
