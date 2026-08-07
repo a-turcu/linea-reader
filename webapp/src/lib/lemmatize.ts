@@ -1,21 +1,14 @@
-import { Redis } from '@upstash/redis';
+import type { NextRequest } from 'next/server';
+import nl from '@/data/lemmas/nl.json';
+import it from '@/data/lemmas/it.json';
+import fr from '@/data/lemmas/fr.json';
+import de from '@/data/lemmas/de.json';
+import es from '@/data/lemmas/es.json';
 
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
+const DICTS: Record<string, Record<string, string>> = { nl, it, fr, de, es };
 
-/**
- * Look up the lemma (dictionary form) of a word using Redis-stored
- * spaCy lookup dictionaries. Returns the original word (lowercased)
- * if not found or on error.
- */
 export async function lemmatize(word: string, lang: string): Promise<string> {
   const key = word.toLowerCase();
-  try {
-    const lemma = await redis.hget<string>(`lemma:${lang}`, key);
-    return lemma ?? key;
-  } catch {
-    return key;
-  }
+  const dict = DICTS[lang];
+  return dict?.[key] ?? key;
 }

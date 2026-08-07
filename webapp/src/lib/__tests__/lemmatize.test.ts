@@ -1,44 +1,30 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-
-const { mockHget } = vi.hoisted(() => ({
-  mockHget: vi.fn(),
-}));
-
-vi.mock('@upstash/redis', () => ({
-  Redis: class {
-    hget = mockHget;
-  },
-}));
+import { describe, it, expect } from 'vitest';
 
 import { lemmatize } from '../lemmatize';
 
 describe('lemmatize', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('returns lemma from Redis when found', async () => {
-    mockHget.mockResolvedValue('lopen');
+  it('returns lemma from bundled dict when found', async () => {
     const result = await lemmatize('liep', 'nl');
     expect(result).toBe('lopen');
-    expect(mockHget).toHaveBeenCalledWith('lemma:nl', 'liep');
   });
 
-  it('returns lowercased original word when not found in Redis', async () => {
-    mockHget.mockResolvedValue(null);
+  it('returns lowercased original word when not found', async () => {
     const result = await lemmatize('xyzzy', 'nl');
     expect(result).toBe('xyzzy');
   });
 
   it('lowercases input before lookup', async () => {
-    mockHget.mockResolvedValue('lopen');
-    await lemmatize('Liep', 'nl');
-    expect(mockHget).toHaveBeenCalledWith('lemma:nl', 'liep');
+    const result = await lemmatize('Liep', 'nl');
+    expect(result).toBe('lopen');
   });
 
-  it('returns lowercased original on Redis error', async () => {
-    mockHget.mockRejectedValue(new Error('connection failed'));
-    const result = await lemmatize('liep', 'nl');
+  it('handles unknown languages as lowercased passthrough', async () => {
+    const result = await lemmatize('liep', 'xx');
     expect(result).toBe('liep');
+  });
+
+  it('looks up per-language dicts', async () => {
+    const result = await lemmatize('andava', 'it');
+    expect(result).toBe('andare');
   });
 });
