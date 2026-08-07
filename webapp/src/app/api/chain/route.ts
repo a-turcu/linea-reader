@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateChain, DEFAULT_CHAIN_MODEL } from '@/lib/translation/generateChain';
 import { calculateCostUsd } from '@/lib/pricing';
+import { resolveGroqApiKey } from '@/lib/apiKeyServer';
 import type { ChainRequest, ChainResponse } from '@/types/chain';
 
 export const maxDuration = 60;
@@ -22,7 +23,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const apiKey = process.env.GROQ_API_KEY;
+  const apiKey = resolveGroqApiKey(request);
   if (!apiKey) {
     return NextResponse.json({ error: 'GROQ_API_KEY not configured' }, { status: 503 });
   }

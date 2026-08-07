@@ -5,6 +5,7 @@ import { defineWord, defineUnalignedWord, defineExpression } from '@/lib/transla
 import { logUsage } from '@/lib/db/usage-actions';
 import { lemmatize } from '@/lib/lemmatize';
 import { getCachedDefinition, cacheDefinition, getCachedExpressionDefinition, cacheExpressionDefinition } from '@/lib/definitionCache';
+import { resolveGroqApiKey } from '@/lib/apiKeyServer';
 import type { DefineRequest } from '@/types/definition';
 
 export const maxDuration = 60;
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const apiKey = process.env.GROQ_API_KEY;
+  const apiKey = resolveGroqApiKey(request);
   if (!apiKey) {
     return NextResponse.json(
       { error: 'GROQ_API_KEY not configured' },

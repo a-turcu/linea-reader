@@ -239,9 +239,10 @@ const TRANSLATE_MODEL = 'llama-3.3-70b-versatile';
 export async function callGroqTranslate(
   text: string,
   sourceLang: string,
-  targetLang: string
+  targetLang: string,
+  apiKeyParam?: string
 ): Promise<{ content: string; usage: GroqUsage }> {
-  const apiKey = process.env.GROQ_API_KEY;
+  const apiKey = apiKeyParam?.trim() || process.env.GROQ_API_KEY;
   if (!apiKey) {
     throw new Error('GROQ_API_KEY not configured');
   }
@@ -385,6 +386,7 @@ async function retrySentenceTranslation(
   text: string,
   sourceLang: string,
   targetLang: string,
+  apiKey?: string,
 ): Promise<ParsedSentence | null> {
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
     if (attempt > 0) {
@@ -394,7 +396,7 @@ async function retrySentenceTranslation(
     }
 
     try {
-      const { content: raw } = await callGroqTranslate(text, sourceLang, targetLang);
+      const { content: raw } = await callGroqTranslate(text, sourceLang, targetLang, apiKey);
       const parsed = parseTranslationResponse(raw);
       const valid = parsed.find(s => s.translation && s.translation.trim() !== '');
       if (valid) return valid;
@@ -414,7 +416,8 @@ async function retrySentenceTranslation(
 export async function translateWithGroq(
   text: string,
   sourceLang: string,
-  targetLang: string
+  targetLang: string,
+  apiKey?: string
 ): Promise<TranslateParagraphResponse> {
   const startTime = performance.now();
 
@@ -430,7 +433,7 @@ export async function translateWithGroq(
 
   const PARSE_RETRIES = 2;
   for (let attempt = 0; ; attempt++) {
-    const result = await callGroqTranslate(text, sourceLang, targetLang);
+    const result = await callGroqTranslate(text, sourceLang, targetLang, apiKey);
     rawResponse = result.content;
     usage = result.usage;
     parsed = parseTranslationResponse(rawResponse);
@@ -460,7 +463,7 @@ export async function translateWithGroq(
     const gaps = findUncoveredText(para.text, matchedOriginals);
 
     for (const gap of gaps) {
-      const retried = await retrySentenceTranslation(gap, sourceLang, targetLang);
+      const retried = await retrySentenceTranslation(gap, sourceLang, targetLang, apiKey);
       // Validate: the retried sentence must actually be found within the gap text.
       // Also try with inline references stripped (LLM may drop OCR page-line numbers).
       const normalizedGap = normalizeQuotes(gap);

@@ -5,6 +5,7 @@ import { checkQuota, incrementUsage } from '@/lib/quota';
 import { hasActiveSubscription } from '@/lib/db/subscription-actions';
 import { translateWithGroq } from '@/lib/translation/groqTranslate';
 import { logUsage } from '@/lib/db/usage-actions';
+import { resolveGroqApiKey } from '@/lib/apiKeyServer';
 
 export const maxDuration = 300;
 
@@ -103,7 +104,9 @@ export async function POST(request: NextRequest) {
     const logContext = book_title ? ` [${book_title} p${page_number}]` : '';
     console.log(`Translating ${source_lang}→${target_lang}${logContext} (${text.length} chars)`);
 
-    const result = await translateWithGroq(text, source_lang, target_lang);
+    const apiKey = resolveGroqApiKey(request);
+
+    const result = await translateWithGroq(text, source_lang, target_lang, apiKey);
 
     // Increment quota (fire-and-forget)
     incrementUsage(user.id).catch(err =>
