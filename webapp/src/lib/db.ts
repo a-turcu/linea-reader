@@ -5,7 +5,7 @@
  *   - books         — the book list (source of truth)
  *   - bookContents — keyed by hash (so re-imports reuse the cache)
  *   - translations — keyed by `${bookId}-${paragraphIndex}`
- *   - wordVocab    — local mirror for offline vocab reads
+ *   - wordVocab    — local vocab store for offline reads
  */
 
 import Dexie, { type Table } from 'dexie';
