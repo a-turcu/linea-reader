@@ -15,7 +15,7 @@ export default function robots(): MetadataRoute.Robots {
         '/reset-password/',
       ],
     },
-    sitemap: 'https://www.readlinea.com/sitemap.xml',
-    host: 'https://www.readlinea.com',
+    sitemap: undefined,
+    host: undefined,
   };
 }

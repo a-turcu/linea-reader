@@ -6,30 +6,30 @@ import MobileNotSupportedBanner from '@/components/MobileNotSupportedBanner';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Linea — Subtitles for Reading',
+  title: 'Linea — Local-first Reading for Language Learners',
   description:
-    'Start reading real books in a new language. Linea provides sentence-level translations and word-level alignments for Dutch, Italian, French, German, and Spanish texts, adapting to what you know.',
+    'A local-first reading app for language learners. Your data stays on your device. Sentence-level translations and word-level alignments for Dutch, Italian, French, German, and Spanish texts, offline and private.',
   alternates: {
-    canonical: 'https://www.readlinea.com',
+    canonical: 'http://localhost:3000',
   },
   robots: {
     index: true,
     follow: true,
   },
   openGraph: {
-    title: 'Linea — Subtitles for Reading',
+    title: 'Linea — Local-first Reading for Language Learners',
     description:
-      'Start reading real books in a new language. Translations and word alignments that adapt to what you know.',
-    url: 'https://www.readlinea.com',
+      'A local-first reading app for language learners. Your data stays on your device. Offline translations and word alignments.',
+    url: 'http://localhost:3000',
     siteName: 'Linea',
     type: 'website',
-    images: [{ url: '/branding/og-image.png', width: 1200, height: 630, alt: 'Linea — Subtitles for Reading' }],
+    images: [{ url: '/branding/og-image.png', width: 1200, height: 630, alt: 'Linea — Local-first Reading for Language Learners' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Linea — Subtitles for Reading',
+    title: 'Linea — Local-first Reading for Language Learners',
     description:
-      'Start reading real books in a new language. Translations and word alignments that adapt to what you know.',
+      'A local-first reading app for language learners. Your data stays on your device. Offline translations and word alignments.',
     images: ['/branding/og-image.png'],
   },
 };
@@ -45,16 +45,16 @@ export default function LandingPage() {
             '@context': 'https://schema.org',
             '@type': 'WebApplication',
             name: 'Linea',
-            url: 'https://www.readlinea.com',
+            url: 'http://localhost:3000',
             description:
-              'A reading app that provides sentence-level translations and word-level alignments for language learners. Supports Dutch, Italian, French, German, and Spanish to English.',
+              'A local-first reading app that provides sentence-level translations and word-level alignments for language learners. Your data stays on your device. Supports Dutch, Italian, French, German, and Spanish to English.',
             applicationCategory: 'EducationalApplication',
             operatingSystem: 'Web',
             offers: {
               '@type': 'Offer',
               price: '0',
               priceCurrency: 'USD',
-              description: 'Free tier: 50 translated pages per month',
+              description: 'Free and open — no quotas, no billing',
             },
             inLanguage: ['nl', 'it', 'fr', 'de', 'es', 'en'],
           }),
@@ -74,7 +74,7 @@ export default function LandingPage() {
             </span>
           </div>
           <p className="font-sans text-base text-secondary max-w-md mx-auto">
-            Start reading real books in a new language.
+            Your data stays on your device. Start reading real books in a new language.
           </p>
         </section>
 
@@ -111,8 +111,8 @@ export default function LandingPage() {
             <p className="font-sans text-sm text-secondary mb-6">
               Translations and word alignments that adapt to what you know.
               Import any book and start reading — no flashcards, no exercises,
-              just reading. Free to start, 50 pages a month. Built for desktop
-              browsers; mobile is on the roadmap.
+              just reading. Local-first: your data stays on your device.
+              Built for desktop browsers; mobile is on the roadmap.
             </p>
 
             {/* Language pills */}
