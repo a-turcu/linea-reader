@@ -150,6 +150,10 @@ export const storageService = {
     return db.books.toArray();
   },
 
+  async getBook(id: string): Promise<Book | undefined> {
+    return db.books.get(id);
+  },
+
   async putBook(book: Book): Promise<void> {
     await db.books.put({ ...book, updatedAt: Date.now() });
   },

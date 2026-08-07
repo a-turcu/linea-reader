@@ -340,14 +340,13 @@ export function useTranslationQueue(params: {
   bookId: string
   currentPage: number
   totalPages: number
-  enabled: boolean // false until initial cloud sync completes
+  enabled: boolean
   getPageState: (page: number) => PageTranslationState
   translatePage: (page: number, signal: AbortSignal) => Promise<void>
   alignPage: (page: number, signal: AbortSignal) => Promise<void>
   enrichPage: (page: number, signal: AbortSignal) => Promise<void>
   onStateChange: (page: number, state: PageTranslationState) => void
   onError: (page: number, phase: number, error: Error) => void
-  onQuotaExceeded: () => void
 }): {
   queueStatus: QueueStatus
 } {
@@ -366,7 +365,6 @@ export function useTranslationQueue(params: {
   const getPageStateRef = useRef(params.getPageState)
   const onStateChangeRef = useRef(params.onStateChange)
   const onErrorRef = useRef(params.onError)
-  const onQuotaExceededRef = useRef(params.onQuotaExceeded)
 
   // Refresh refs after render so queue callbacks always see latest handlers
   useEffect(() => {
@@ -376,8 +374,7 @@ export function useTranslationQueue(params: {
     getPageStateRef.current = params.getPageState
     onStateChangeRef.current = params.onStateChange
     onErrorRef.current = params.onError
-    onQuotaExceededRef.current = params.onQuotaExceeded
-  }, [params.translatePage, params.alignPage, params.enrichPage, params.getPageState, params.onStateChange, params.onError, params.onQuotaExceeded])
+  }, [params.translatePage, params.alignPage, params.enrichPage, params.getPageState, params.onStateChange, params.onError])
 
   // Initialize queue on book change
   useEffect(() => {

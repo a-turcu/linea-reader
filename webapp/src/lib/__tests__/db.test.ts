@@ -64,6 +64,17 @@ describe('storageService books CRUD', () => {
     expect(all.map(b => b.id).sort()).toEqual(['b1', 'b2']);
   });
 
+  it('getBook returns a single book by id (undefined when missing)', async () => {
+    await storageService.putBooks([makeBook('b1'), makeBook('b2')]);
+
+    const found = await storageService.getBook('b2');
+    expect(found).toBeDefined();
+    expect(found!.id).toBe('b2');
+
+    const missing = await storageService.getBook('nope');
+    expect(missing).toBeUndefined();
+  });
+
   it('deleteBook removes a book and leaves others intact', async () => {
     await storageService.putBooks([makeBook('b1'), makeBook('b2')]);
 

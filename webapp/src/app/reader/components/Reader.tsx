@@ -6,12 +6,10 @@ import type { Book, BookContent, Paragraph, TOCItem } from '@/types/book';
 import type { ParagraphTranslation, FlattenedSentence } from '@/types/translation';
 import { useReaderStore } from '@/store/readerStore';
 import { useLibraryStore } from '@/store/libraryStore';
-import { translatePageFast, alignOnly, detectIdiomsForPage, warmupServer } from '@/services/translationService';
+import { translatePageFast, warmupServer } from '@/services/translationService';
 import { batchLemmatize } from '@/services/definitionService';
-import { storageService, reconstituteMaps } from '@/lib/db';
-import { updateReadingProgress, downloadBookContentFromStorage, downloadTranslationsFromStorage, syncTranslationsToStorage, getUserBook } from '@/lib/db/actions';
-import { getTranslationQuota } from '@/lib/db/subscription-actions';
-import { calculatePages, getParagraphsForPage, getPreloadPages, type PageBoundary } from '@/lib/pagination';
+import { storageService } from '@/lib/db';
+import { calculatePages, getParagraphsForPage, type PageBoundary } from '@/lib/pagination';
 import { buildTocMapping, type TOCMapping } from '@/lib/tocMapping';
 import { trackEvent, trackOnce } from '@/lib/analytics';
 
@@ -64,10 +62,6 @@ export default function Reader({ bookId }: ReaderProps) {
   const [currentPage, setCurrentPage] = useState(0);
   const [pageTranslationStates, setPageTranslationStates] = useState<Map<number, PageTranslationState>>(new Map());
 
-  // Quota exceeded state
-  const [quotaExceeded, setQuotaExceeded] = useState(false);
-  const [isDev, setIsDev] = useState(false);
-
   // Translation warning state (partial results)
   const [translationWarning, setTranslationWarning] = useState<string | null>(null);
 
@@ -75,15 +69,6 @@ export default function Reader({ bookId }: ReaderProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [toc, setToc] = useState<TOCItem[]>([]);
   const [tocMapping, setTocMapping] = useState<Map<number, TOCMapping>>(new Map());
-
-  // Whether initial cloud sync has finished (queue waits for this)
-  const [syncComplete, setSyncComplete] = useState(false);
-
-  // Sync activity for download/upload progress indicator
-  const [syncActivity, setSyncActivity] = useState<{
-    phase: 'downloading' | 'uploading';
-    detail?: string;
-  } | null>(null);
 
   // Word summary panel
   const [isWordSummaryOpen, setIsWordSummaryOpen] = useState(false);
@@ -96,9 +81,6 @@ export default function Reader({ bookId }: ReaderProps) {
   const currentPageRef = useRef(0);
   const pagesLengthRef = useRef(0);
 
-
-  // Track paragraph indices translated in this session but not yet synced to Storage
-  const unsyncedTranslationsRef = useRef<Set<number>>(new Set());
 
   // Analytics: session tracking
   const sessionStartRef = useRef<number>(Date.now());
@@ -125,27 +107,14 @@ export default function Reader({ bookId }: ReaderProps) {
   const effectiveTopVisible = topVisible || readerTutorialRunning;
   const effectiveBottomVisible = bottomVisible || readerTutorialRunning;
 
-  // Check dev role on mount
-  useEffect(() => {
-    getTranslationQuota().then(q => setIsDev(q.isDev)).catch(() => {});
-  }, []);
-
-  // Initialize vocabulary store on mount and sync from server
+  // Initialize vocabulary store on mount
   useEffect(() => {
     // Load frequency data for this book's language (idempotent)
     if (book?.sourceLanguage) {
       loadFrequencyData(book.sourceLanguage);
     }
 
-    const vocabStore = useVocabularyStore.getState();
-    vocabStore.initialize().then(() => {
-      vocabStore.syncFromServer();
-    });
-
-    // Push to server every 30 seconds while reading
-    const syncInterval = setInterval(() => {
-      useVocabularyStore.getState().syncToServer();
-    }, 30_000);
+    useVocabularyStore.getState().initialize();
 
     // Flush dirty vocabulary entries to IndexedDB before tab closes
     const handleBeforeUnload = () => {
@@ -154,16 +123,13 @@ export default function Reader({ bookId }: ReaderProps) {
     window.addEventListener('beforeunload', handleBeforeUnload);
 
     return () => {
-      clearInterval(syncInterval);
       window.removeEventListener('beforeunload', handleBeforeUnload);
-      // Final push on unmount
-      useVocabularyStore.getState().syncToServer();
     };
   }, []);
 
   // Load book data.
-  // 1) Server is source of truth for book metadata — fetch via getUserBook.
-  // 2) Content is cached in IDB by hash; on miss, download from Supabase Storage.
+  // 1) Local IndexedDB is the source of truth for book metadata — fetch via storageService.
+  // 2) Content is cached in IDB by hash.
   // 3) "Not found" means metadata is genuinely missing (deleted / bad URL).
   //    "Content unavailable" means metadata exists but we can't get the text.
   useEffect(() => {
@@ -172,44 +138,34 @@ export default function Reader({ bookId }: ReaderProps) {
       setIsLoading(true);
       setLoadError(null);
       try {
-        const row = await getUserBook(bookId);
-        if (!row) {
+        const storedBook = await storageService.getBook(bookId);
+        if (!storedBook) {
           setLoadError('not_found');
           return;
         }
 
-        const estimatedPages = Math.max(1, Math.ceil((row.paragraphCount ?? 0) / 12));
-        const lastPage = row.lastPage ?? 0;
         const bookData: Book = {
-          id: row.bookId,
-          title: row.title ?? 'Untitled',
-          author: row.author ?? undefined,
-          sourceLanguage: row.language ?? 'nl',
-          targetLanguage: row.targetLanguage ?? 'en',
-          createdAt: row.addedAt?.getTime?.() ?? Date.now(),
-          updatedAt: Date.now(),
-          paragraphCount: row.paragraphCount ?? 0,
-          lastPage,
-          progress: estimatedPages > 1 ? Math.min(lastPage / (estimatedPages - 1), 1) : 0,
-          format: (row.format as 'epub' | 'txt') ?? 'txt',
-          coverImageUrl: row.coverUrl ?? undefined,
-          hash: row.hash ?? undefined,
-          contentStartIndex: row.contentStartIndex ?? undefined,
+          id: storedBook.id,
+          title: storedBook.title ?? 'Untitled',
+          author: storedBook.author,
+          sourceLanguage: storedBook.sourceLanguage ?? 'nl',
+          targetLanguage: storedBook.targetLanguage ?? 'en',
+          createdAt: storedBook.createdAt ?? Date.now(),
+          updatedAt: storedBook.updatedAt ?? Date.now(),
+          paragraphCount: storedBook.paragraphCount ?? 0,
+          progress: storedBook.progress ?? 0,
+          lastPage: storedBook.lastPage,
+          format: storedBook.format ?? 'txt',
+          coverImageUrl: storedBook.coverImageUrl,
+          hash: storedBook.hash,
+          contentStartIndex: storedBook.contentStartIndex,
         };
 
-        // Cache lookup by hash, falling back to cloud download.
+        // Cache lookup by hash — content comes from IDB only.
         let contentData: BookContent | undefined;
         if (bookData.hash) {
           contentData = await storageService.getBookContentByHash(bookData.hash);
-          if (!contentData) {
-            const cloudContent = await downloadBookContentFromStorage(bookData.hash);
-            if (cloudContent) {
-              const typed = cloudContent as BookContent;
-              typed.bookId = bookId;
-              await storageService.saveBookContentByHash(bookData.hash, typed);
-              contentData = typed;
-            }
-          } else {
+          if (contentData) {
             // Cache hit — rewrite bookId in case the same file was re-imported
             // under a new bookId since the last cache write.
             contentData.bookId = bookId;
@@ -247,9 +203,6 @@ export default function Reader({ bookId }: ReaderProps) {
             : 0;
           if (Math.abs((bookData.progress ?? 0) - accurateProgress) > 0.01) {
             useLibraryStore.getState().updateBook(bookId, { progress: accurateProgress });
-            updateReadingProgress(bookId, startPage).catch(err =>
-              console.error('Failed to sync reading progress:', err)
-            );
           }
 
           // Initialize translation states based on cached translations
@@ -318,68 +271,6 @@ export default function Reader({ bookId }: ReaderProps) {
             const mapping = buildTocMapping(bookToc, contentData.paragraphs, calculatedPages);
             setTocMapping(mapping);
           }
-
-          // Download translations from Storage for cross-device sync (background, silent)
-          downloadTranslationsFromStorage(bookId).then(serverTranslations => {
-            if (!serverTranslations || Object.keys(serverTranslations).length === 0) return;
-
-            let hasNew = false;
-            const updates = new Map<number, ParagraphTranslation>();
-
-            for (const [key, value] of Object.entries(serverTranslations)) {
-              const idx = parseInt(key, 10);
-              if (!cachedTranslations.has(idx)) {
-                hasNew = true;
-                const translation = reconstituteMaps(value as ParagraphTranslation);
-                updates.set(idx, translation);
-                storageService.saveTranslation(bookId, idx, translation);
-              }
-            }
-
-            if (hasNew) {
-              setTranslations(prev => {
-                const next = new Map(prev);
-                for (const [idx, trans] of updates) {
-                  next.set(idx, trans);
-                }
-                return next;
-              });
-
-              // Recompute page states for pages affected by synced translations
-              setPageTranslationStates(prev => {
-                const next = new Map(prev);
-                for (const [idx] of updates) {
-                  // Find which page this paragraph belongs to
-                  for (let p = 0; p < calculatedPages.length; p++) {
-                    const range = getParagraphsForPage(calculatedPages, p);
-                    if (range && idx >= range.start && idx < range.end) {
-                      // Re-derive state for this page
-                      let allTranslated = true;
-                      let allAligned = true;
-                      let hasGaps = false;
-                      let allEnriched = true;
-                      for (let j = range.start; j < range.end; j++) {
-                        const t = updates.get(j) ?? cachedTranslations.get(j);
-                        if (!t) { allTranslated = false; allAligned = false; allEnriched = false; continue; }
-                        if (hasTranslationGaps(t)) { hasGaps = true; allTranslated = false; }
-                        if (!t.sentences.some(s => s.alignments !== null)) { allAligned = false; allEnriched = false; }
-                        if (IDIOM_DETECTION_ENABLED && !t.hasIdioms) allEnriched = false;
-                      }
-                      if (allTranslated && !hasGaps && allAligned && allEnriched) next.set(p, 'complete');
-                      else if (allTranslated && !hasGaps && allAligned) next.set(p, 'wordAligned');
-                      else if (allTranslated && !hasGaps) next.set(p, 'translated');
-                      break;
-                    }
-                  }
-                }
-                return next;
-              });
-            }
-          }).catch(err => console.error('Failed to download translations from storage:', err))
-            .finally(() => {
-              setSyncActivity(null);
-              setSyncComplete(true);
-            });
         }
       } catch (error) {
         console.error('Failed to load book:', error);
@@ -396,19 +287,7 @@ export default function Reader({ bookId }: ReaderProps) {
   const translationsRef = useRef(translations);
   translationsRef.current = translations;
 
-  // Helper: extract translations for a given page's paragraphs
-  const getPageTranslations = useCallback((pageIndex: number): Map<number, ParagraphTranslation> => {
-    const range = getParagraphsForPage(pages, pageIndex);
-    if (!range) return new Map();
-    const pageTranslations = new Map<number, ParagraphTranslation>();
-    for (let i = range.start; i < range.end; i++) {
-      const t = translationsRef.current.get(i);
-      if (t) pageTranslations.set(i, t);
-    }
-    return pageTranslations;
-  }, [pages]);
-
-  // Queue callback: translate a page (fast, no alignment)
+  // Queue callback: translate a page (fast)
   const translatePageForQueue = useCallback(async (pageIndex: number, signal: AbortSignal) => {
     if (!content || !book || !pages[pageIndex]) return;
 
@@ -453,71 +332,8 @@ export default function Reader({ bookId }: ReaderProps) {
     // Cache fast results
     for (const [index, translation] of fastResults) {
       await storageService.saveTranslation(bookId, index, translation);
-      unsyncedTranslationsRef.current.add(index);
     }
   }, [content, book, pages, bookId]);
-
-  // Queue callback: align a page (word alignments, no idioms)
-  const alignPageForQueue = useCallback(async (pageIndex: number, signal: AbortSignal) => {
-    if (!content || !book || !pages[pageIndex]) return;
-
-    const pageTranslations = getPageTranslations(pageIndex);
-    if (pageTranslations.size === 0) return;
-
-    const { translations: alignedResults, warnings } = await alignOnly(
-      pageTranslations,
-      book.sourceLanguage,
-      book.targetLanguage,
-      signal,
-      { bookTitle: book.title, pageNumber: pageIndex }
-    );
-
-    if (warnings.length > 0) {
-      setTranslationWarning(`Some word alignments couldn't be completed. Hover highlighting may be incomplete.`);
-    }
-
-    setTranslations(prev => {
-      const next = new Map(prev);
-      for (const [index, translation] of alignedResults) {
-        next.set(index, translation);
-      }
-      return next;
-    });
-
-    for (const [index, translation] of alignedResults) {
-      await storageService.saveTranslation(bookId, index, translation);
-      unsyncedTranslationsRef.current.add(index);
-    }
-  }, [content, book, pages, bookId, getPageTranslations]);
-
-  // Queue callback: enrich a page (idiom detection)
-  const enrichPageForQueue = useCallback(async (pageIndex: number, signal: AbortSignal) => {
-    if (!content || !book || !pages[pageIndex]) return;
-
-    const pageTranslations = getPageTranslations(pageIndex);
-    if (pageTranslations.size === 0) return;
-
-    const { translations: enrichedResults } = await detectIdiomsForPage(
-      pageTranslations,
-      book.sourceLanguage,
-      book.targetLanguage,
-      signal,
-      { bookTitle: book.title, pageNumber: pageIndex }
-    );
-
-    setTranslations(prev => {
-      const next = new Map(prev);
-      for (const [index, translation] of enrichedResults) {
-        next.set(index, translation);
-      }
-      return next;
-    });
-
-    for (const [index, translation] of enrichedResults) {
-      await storageService.saveTranslation(bookId, index, translation);
-      unsyncedTranslationsRef.current.add(index);
-    }
-  }, [content, book, pages, bookId, getPageTranslations]);
 
   // Queue state change handler
   const handleQueueStateChange = useCallback((page: number, state: PageTranslationState) => {
@@ -527,9 +343,6 @@ export default function Reader({ bookId }: ReaderProps) {
   // Queue error handler
   const handleQueueError = useCallback((page: number, phase: number, error: Error) => {
     console.error(`Translation error on page ${page + 1} phase ${phase}:`, error);
-    if (error.message.includes('Monthly translation limit reached')) {
-      setQuotaExceeded(true);
-    }
   }, []);
 
   // Translation queue hook — auto-translates current page + lookahead
@@ -537,14 +350,13 @@ export default function Reader({ bookId }: ReaderProps) {
     bookId,
     currentPage,
     totalPages: pages.length,
-    enabled: syncComplete,
+    enabled: true,
     getPageState: (page) => pageTranslationStates.get(page) || 'untranslated',
     translatePage: translatePageForQueue,
-    alignPage: alignPageForQueue,
-    enrichPage: enrichPageForQueue,
+    alignPage: async () => {},
+    enrichPage: async () => {},
     onStateChange: handleQueueStateChange,
     onError: handleQueueError,
-    onQuotaExceeded: () => setQuotaExceeded(true),
   });
 
   // Derive translation activity from queue status for progress display
@@ -557,7 +369,7 @@ export default function Reader({ bookId }: ReaderProps) {
     return { pageIndex: queueStatus.active.page, phase };
   }, [queueStatus, pageTranslationStates]);
 
-  // Shared page save logic — debounced save to IndexedDB + server sync
+  // Shared page save logic — debounced save to IndexedDB
   const savePageProgress = useCallback((newPage: number) => {
     if (savePageTimerRef.current) {
       clearTimeout(savePageTimerRef.current);
@@ -565,9 +377,6 @@ export default function Reader({ bookId }: ReaderProps) {
     savePageTimerRef.current = setTimeout(() => {
       const progress = pages.length > 1 ? newPage / (pages.length - 1) : 0;
       useLibraryStore.getState().updateBook(bookId, { progress, lastPage: newPage });
-      updateReadingProgress(bookId, newPage).catch(err =>
-        console.error('Failed to sync reading progress:', err)
-      );
     }, SAVE_PAGE_DEBOUNCE);
   }, [pages.length, bookId]);
 
@@ -644,7 +453,7 @@ export default function Reader({ bookId }: ReaderProps) {
     };
   }, [bookId]);
 
-  // Flush pending saves and sync translations on unmount
+  // Flush pending page save on unmount
   useEffect(() => {
     return () => {
       // Flush debounced page save if pending
@@ -654,27 +463,6 @@ export default function Reader({ bookId }: ReaderProps) {
         const total = pagesLengthRef.current;
         const progress = total > 1 ? Math.min(page / (total - 1), 1) : 0;
         useLibraryStore.getState().updateBook(bookId, { progress, lastPage: page });
-        updateReadingProgress(bookId, page).catch(err =>
-          console.error('Failed to sync reading progress on close:', err)
-        );
-      }
-
-      // Sync unsynced translations to Storage on close
-      const unsynced = unsyncedTranslationsRef.current;
-      if (unsynced.size > 0 && bookId) {
-        const syncTranslations = async () => {
-          const toSync: Record<number, unknown> = {};
-          for (const idx of unsynced) {
-            const trans = await storageService.getTranslation(bookId, idx);
-            if (trans) toSync[idx] = trans;
-          }
-          if (Object.keys(toSync).length > 0) {
-            await syncTranslationsToStorage(bookId, toSync);
-          }
-        };
-        syncTranslations().catch(err =>
-          console.error('Failed to sync translations on close:', err)
-        );
       }
     };
   }, [bookId]);
@@ -1074,7 +862,7 @@ export default function Reader({ bookId }: ReaderProps) {
       {/* Auto-hiding top toolbar */}
       <ReaderHeader
         title={book.title}
-        onRetranslate={isDev ? handleRetranslate : undefined}
+        onRetranslate={handleRetranslate}
         isTranslating={isAnyTranslationActive}
         visible={effectiveTopVisible}
         barProps={topBarProps}
@@ -1083,27 +871,11 @@ export default function Reader({ bookId }: ReaderProps) {
         onToggleSidebar={toggleSidebar}
       />
 
-      {/* Quota exceeded banner - stays as full-width bar (different category: error/warning) */}
-      {quotaExceeded && (
-        <div
-          className={`fixed left-0 right-0 z-30 transition-all duration-300 ease-in-out
-            ${effectiveTopVisible ? 'top-11' : 'top-0'}`}
-        >
-          <div className="px-6 py-3 bg-warning/10 border-b border-warning/20 backdrop-blur-sm">
-            <span className="text-sm font-medium text-warning-content">Monthly translation limit reached</span>
-            <p className="text-xs text-base-content/60 mt-0.5">
-              You&apos;ve used all your page translations for this month. Your quota resets at the start of next month.
-            </p>
-          </div>
-        </div>
-      )}
-
       {/* Translation warning banner - dismissible */}
       {translationWarning && (
         <div
           className={`fixed left-0 right-0 z-30 transition-all duration-300 ease-in-out
-            ${effectiveTopVisible ? 'top-11' : 'top-0'}
-            ${quotaExceeded ? 'mt-[52px]' : ''}`}
+            ${effectiveTopVisible ? 'top-11' : 'top-0'}`}
         >
           <div className="px-6 py-3 bg-info/10 border-b border-info/20 backdrop-blur-sm flex items-center justify-between">
             <div>
@@ -1140,7 +912,7 @@ export default function Reader({ bookId }: ReaderProps) {
       />
 
       {/* Floating translation progress badge */}
-      <TranslationProgress activity={translationActivity} syncActivity={syncActivity} />
+      <TranslationProgress activity={translationActivity} />
 
       {/* Auto-hiding bottom navigation */}
       <PageNavigation
