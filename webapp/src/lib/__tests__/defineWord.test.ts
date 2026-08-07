@@ -111,6 +111,7 @@ SIMILAR: to be a weather vane, to sit on the fence`
     expect(result).toEqual({
       type: 'expression',
       canonicalForm: 'meewaaien met alle winden',
+      translation: null,
       meaning: 'Describes someone who changes opinions depending on the situation. Usually negative, suggesting opportunism.',
       examples: [
         { source: 'Je kunt hem niet vertrouwen, hij waait met alle winden mee.', translation: "You can't trust him; he blows with all winds." },

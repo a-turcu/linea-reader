@@ -368,13 +368,16 @@ export function useTranslationQueue(params: {
   const onErrorRef = useRef(params.onError)
   const onQuotaExceededRef = useRef(params.onQuotaExceeded)
 
-  translatePageRef.current = params.translatePage
-  alignPageRef.current = params.alignPage
-  enrichPageRef.current = params.enrichPage
-  getPageStateRef.current = params.getPageState
-  onStateChangeRef.current = params.onStateChange
-  onErrorRef.current = params.onError
-  onQuotaExceededRef.current = params.onQuotaExceeded
+  // Refresh refs after render so queue callbacks always see latest handlers
+  useEffect(() => {
+    translatePageRef.current = params.translatePage
+    alignPageRef.current = params.alignPage
+    enrichPageRef.current = params.enrichPage
+    getPageStateRef.current = params.getPageState
+    onStateChangeRef.current = params.onStateChange
+    onErrorRef.current = params.onError
+    onQuotaExceededRef.current = params.onQuotaExceeded
+  }, [params.translatePage, params.alignPage, params.enrichPage, params.getPageState, params.onStateChange, params.onError, params.onQuotaExceeded])
 
   // Initialize queue on book change
   useEffect(() => {

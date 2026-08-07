@@ -260,6 +260,9 @@ export default function MockupPage() {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
+  // Demo page: selection drives the chain pipeline; the synchronous state
+  // writes below are intentional (cache entries for skipped/loading states)
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!selection) return;
     const { cacheKey, tokenPos } = selection;
@@ -330,6 +333,7 @@ export default function MockupPage() {
         });
     });
   }, [selection, resultsByKey]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   function handleWordClick(token: WordToken, paragraphIndex: number, sentenceIndex: number) {
     const isGroup = !!token.groupKey;

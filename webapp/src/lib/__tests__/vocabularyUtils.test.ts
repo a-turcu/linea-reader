@@ -520,7 +520,7 @@ describe('computeFamiliarity with manualAdjustment', () => {
 
   it('treats undefined manualAdjustment as 0', () => {
     const entry = makeEntry({ encounterCount: 10 })
-    delete (entry as Record<string, unknown>).manualAdjustment
+    delete (entry as unknown as Record<string, unknown>).manualAdjustment
     expect(computeFamiliarity(entry)).toBe(10)
   })
 })

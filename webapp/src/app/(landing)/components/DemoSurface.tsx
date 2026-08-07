@@ -1,8 +1,14 @@
 'use client';
 
-import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { useState, useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import { DEMO_LANGUAGES, type DemoParagraph } from './demoData';
 import { useDemoSteps } from './useDemoSteps';
+
+// Touch capability never changes; useSyncExternalStore keeps the read
+// SSR-safe without a mount effect.
+const TOUCH_SUBSCRIBE = () => () => {};
+const TOUCH_SNAPSHOT = () => 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+const TOUCH_SERVER_SNAPSHOT = () => false;
 
 interface TrackedWord {
   token: string;
@@ -26,11 +32,7 @@ export default function DemoSurface() {
   const [trackedWords, setTrackedWords] = useState<Map<string, TrackedWord>>(new Map());
   const orderRef = useRef(0);
 
-  const [isTouch, setIsTouch] = useState(false);
-
-  useEffect(() => {
-    setIsTouch('ontouchstart' in window || navigator.maxTouchPoints > 0);
-  }, []);
+  const isTouch = useSyncExternalStore(TOUCH_SUBSCRIBE, TOUCH_SNAPSHOT, TOUCH_SERVER_SNAPSHOT);
 
   // Local state: drives the hint-pill pulse animation until first interaction
   const [demoStarted, setDemoStarted] = useState(false);

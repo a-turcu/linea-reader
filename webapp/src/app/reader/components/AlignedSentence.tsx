@@ -33,15 +33,9 @@ function AlignedSentence({
   const { onMouseEnter: onHoverEnter, onMouseLeave: onHoverLeave, suppressHover } = useHoverSignal(sourceLang);
   const { original, translation, srcTokens, translationTokens, alignments } = sentence;
 
-  // If tokens are missing, fall back to plain text
-  if (!srcTokens && side === 'original') return <span>{original}</span>;
-  if (!translationTokens && side !== 'original') return <span>{translation}</span>;
-
   // Extract punctuation from original texts to restore in display
   const srcPunctuation = useMemo(() => extractPunctuation(original, srcTokens), [original, srcTokens]);
   const tgtPunctuation = useMemo(() => extractPunctuation(translation, translationTokens), [translation, translationTokens]);
-
-  const key = `${paragraphIdx}-${sentenceIdx}`;
 
   // Build alignment lookups - memoized to avoid rebuilding on every render
   // Collect unique groups first (alignments is a sparse array with same group at multiple indices)
@@ -85,6 +79,12 @@ function AlignedSentence({
 
     return { alignmentBySourceIdx: bySourceIdx, alignmentByTargetIdx: byTargetIdx };
   }, [alignments]);
+
+  // If tokens are missing, fall back to plain text
+  if (!srcTokens && side === 'original') return <span>{original}</span>;
+  if (!translationTokens && side !== 'original') return <span>{translation}</span>;
+
+  const key = `${paragraphIdx}-${sentenceIdx}`;
 
   // Get highlight intensity for a source word
   const getSourceHighlightIntensity = (srcIdx: number): HighlightIntensity => {

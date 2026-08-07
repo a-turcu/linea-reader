@@ -43,7 +43,7 @@ describe('useHoverSignal', () => {
       vi.advanceTimersByTime(750)
     })
 
-    expect(mockRecordHover).toHaveBeenCalledWith('boek', 'nl')
+    expect(mockRecordHover).toHaveBeenCalledWith('boek', 'nl', undefined, undefined)
   })
 
   it('clears timer on mouseleave (no signal for sub-750ms hover)', () => {
@@ -102,7 +102,7 @@ describe('useHoverSignal', () => {
 
     // Only 'huis' should fire, not 'boek'
     expect(mockRecordHover).toHaveBeenCalledTimes(1)
-    expect(mockRecordHover).toHaveBeenCalledWith('huis', 'nl')
+    expect(mockRecordHover).toHaveBeenCalledWith('huis', 'nl', undefined, undefined)
   })
 
   it('cleanup on unmount clears timer', () => {
@@ -165,7 +165,7 @@ describe('useHoverSignal', () => {
     })
 
     expect(mockRecordHover).toHaveBeenCalledTimes(2)
-    expect(mockRecordHover).toHaveBeenCalledWith('boek', 'nl')
-    expect(mockRecordHover).toHaveBeenCalledWith('huis', 'nl')
+    expect(mockRecordHover).toHaveBeenCalledWith('boek', 'nl', undefined, undefined)
+    expect(mockRecordHover).toHaveBeenCalledWith('huis', 'nl', undefined, undefined)
   })
 })

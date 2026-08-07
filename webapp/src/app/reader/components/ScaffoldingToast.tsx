@@ -19,7 +19,7 @@ export default function ScaffoldingToast({
     dismissScaffoldingToastForever,
   } = useOnboardingStore();
 
-  const [visible, setVisible] = useState(false);
+  const [revealed, setRevealed] = useState(false);
 
   const shouldShow =
     hasBlurredSentences &&
@@ -27,14 +27,16 @@ export default function ScaffoldingToast({
     !scaffoldingToastShownThisSession;
 
   useEffect(() => {
-    if (shouldShow) {
-      // Small delay so the blur renders first, then the toast explains it
-      const timer = setTimeout(() => setVisible(true), 400);
-      return () => clearTimeout(timer);
-    } else {
-      setVisible(false);
-    }
+    if (!shouldShow) return;
+    // Small delay so the blur renders first, then the toast explains it
+    const timer = setTimeout(() => setRevealed(true), 400);
+    return () => {
+      clearTimeout(timer);
+      setRevealed(false);
+    };
   }, [shouldShow]);
+
+  const visible = shouldShow && revealed;
 
   // Auto-dismiss after 8 seconds
   useEffect(() => {

@@ -1,26 +1,21 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import Link from 'next/link'
-import { getConsent, setConsent } from '@/lib/consent'
+import { getConsent, setConsent, onConsentChange } from '@/lib/consent'
 
 export default function CookieConsent() {
-  const [visible, setVisible] = useState(false)
-
-  useEffect(() => {
-    if (getConsent() === null) setVisible(true)
-  }, [])
+  const consent = useSyncExternalStore(onConsentChange, getConsent, () => null)
+  const visible = consent === null
 
   if (!visible) return null
 
   const handleAccept = () => {
     setConsent('accepted')
-    setVisible(false)
   }
 
   const handleReject = () => {
     setConsent('rejected')
-    setVisible(false)
   }
 
   return (

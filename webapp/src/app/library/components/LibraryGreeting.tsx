@@ -114,6 +114,7 @@ const CHAR_DELAY = 28;
 export default function LibraryGreeting() {
   const [name, setName] = useState<string | null | undefined>(undefined); // undefined = loading
   const [charIndex, setCharIndex] = useState(0);
+  const [greetingSeed] = useState(() => Math.random());
   const sourceLanguage = useSettingsStore(s => s.sourceLanguage);
 
   useEffect(() => {
@@ -132,16 +133,18 @@ export default function LibraryGreeting() {
     if (name === undefined) return null; // still loading
     const lang = GREETINGS_BY_LANG[sourceLanguage] ?? GREETINGS_BY_LANG.nl;
     if (name) {
-      const [before, after] = lang.withName[Math.floor(Math.random() * lang.withName.length)];
+      const [before, after] = lang.withName[Math.floor(greetingSeed * lang.withName.length)];
       return { before, name, after };
     }
-    return { before: lang.generic[Math.floor(Math.random() * lang.generic.length)], name: null, after: '' };
-  }, [name, sourceLanguage]);
+    return { before: lang.generic[Math.floor(greetingSeed * lang.generic.length)], name: null, after: '' };
+  }, [name, sourceLanguage, greetingSeed]);
 
   // Reset typewriter when greeting changes
-  useEffect(() => {
+  const [prevGreeting, setPrevGreeting] = useState(greeting);
+  if (prevGreeting !== greeting) {
+    setPrevGreeting(greeting);
     setCharIndex(0);
-  }, [greeting]);
+  }
 
   const fullText = greeting ? greeting.before + (greeting.name ?? '') + greeting.after : '';
 

@@ -33,7 +33,7 @@ type ParagraphData = Array<ParagraphItem>;
 
 /* ---------- Source text ---------- */
 
-const PARAGRAPHS_DE: ParagraphData = [
+const PARAGRAPHS_DE: ParagraphData[] = [
   [
     { kind: "header", label: "Perfekt mit „haben" },
     { kind: "sentence", text: "Er hat die Arbeit gemacht.", annotation: "Group: perfect | lemma: machen | surface: hat gemacht" },
@@ -52,13 +52,13 @@ const PARAGRAPHS_DE: ParagraphData = [
     { kind: "sentence", text: "Er ruft an.", annotation: "Group: separable | lemma: anrufen | surface: ruft an" },
     { kind: "sentence", text: "Er hat sich gemeldet.", annotation: "Group: perfect | lemma: melden | surface: hat gemeldet" },
     { kind: "header", label: "Adjektivisches Partizip (sollte NICHT gruppieren)" },
-    { kind: "sentence", text: "Er ist besorgt.", annotation: "„besorgt" = worried, not perfect of „besorgen"" },
+    { kind: "sentence", text: "Er ist besorgt.", annotation: '„besorgt" = worried, not perfect of „besorgen"' },
     { kind: "header", label: "Satz mit mehreren Gruppen" },
     { kind: "sentence", text: "Er hat die Arbeit gemacht, aber das Buch wurde gelesen.", annotation: "Group: perfect | lemma: machen | surface: hat gemacht + Group: passive | lemma: lesen | surface: wurde gelesen" },
   ],
 ];
 
-const PARAGRAPHS_NL: ParagraphData = [
+const PARAGRAPHS_NL: ParagraphData[] = [
   [
     { kind: "header", label: "Perfect with \"hebben\" (aux + past participle)" },
     { kind: "sentence", text: "Hij heeft de brief gelezen.", annotation: "Group: perfect | lemma: lezen | surface: heeft gelezen — object between aux and participle" },
@@ -246,6 +246,9 @@ export default function MockupPage() {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
+  // Testing page: selection drives the chain pipeline; the synchronous state
+  // writes below are intentional (cache entries for skipped/loading states)
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!selection) return;
     const { cacheKey, surface, paragraphIndex, sentenceIndex, tokenPos } = selection;
@@ -316,6 +319,7 @@ export default function MockupPage() {
         });
     });
   }, [selection, resultsByKey, resolved]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   function handleWordClick(token: WordToken, paragraphIndex: number, sentenceIndex: number) {
     const isGroup = !!token.groupKey;
@@ -414,7 +418,10 @@ export default function MockupPage() {
                   if (item.kind === "header") {
                     return <p key={i} className="mb-7 text-[13px] text-accent uppercase tracking-[0.1em]">{item.label}</p>;
                   }
-                  return <p key={i} className="mb-7 opacity-50">{item.text}</p>;
+                  if (item.kind === "sentence") {
+                    return <p key={i} className="mb-7 opacity-50">{item.text}</p>;
+                  }
+                  return null;
                 })}
               </Fragment>
             );
@@ -428,7 +435,7 @@ export default function MockupPage() {
             <ParagraphBlock
               key={pIdx}
               paragraph={para}
-              paragraphItems={PARAGRAPHS[pIdx]}
+              paragraphItems={PARAGRAPHS[lang][pIdx]}
               paragraphIndex={pIdx}
               activeSelection={activeInPara}
               activeResults={activeResults}
@@ -535,7 +542,7 @@ function ParagraphBlock({
   }
 
   // Track which sentence indices have headers
-  let headerSentences = new Set<number>();
+  const headerSentences = new Set<number>();
   for (let i = 0; i < paragraphItems.length; i++) {
     if (paragraphItems[i].kind === "header") {
       // Next sentence gets the header
@@ -560,7 +567,6 @@ function ParagraphBlock({
     return null;
   };
 
-  let sentenceCounter = 0;
   return (
     <span className="block mb-7">
       {paragraph.map((sent, sIdx) => {

@@ -250,7 +250,12 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
     return Array.from(vocabMap.values());
   }, [vocabMap, vocabVersion]);
 
-  const now = useMemo(() => Date.now(), [vocabMap, vocabVersion]);
+  // Refresh now periodically so relative retention timestamps stay current
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const levelMap = useMemo(() => {
     const map = new Map<string, DisplayLevel>();
@@ -261,8 +266,10 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
     return map;
   }, [allEntries, now]);
 
-  const getLevel = (entry: VocabEntry): DisplayLevel =>
-    levelMap.get(`${entry.surfaceForm}_${entry.language}`) ?? 1;
+  const getLevel = useCallback(
+    (entry: VocabEntry): DisplayLevel => levelMap.get(`${entry.surfaceForm}_${entry.language}`) ?? 1,
+    [levelMap],
+  );
 
   const retentionMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -297,7 +304,7 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
         return true;
       })
       .sort((a, b) => getLevel(a) - getLevel(b));
-  }, [allEntries, tab, languageFilter, levelFilter, debouncedSearch, levelMap, showAll]);
+  }, [allEntries, tab, languageFilter, levelFilter, debouncedSearch, getLevel, showAll]);
 
   const handleExportCSV = useCallback(() => {
     exportToCSV(filteredEntries);

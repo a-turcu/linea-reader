@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useSyncExternalStore } from 'react';
 import type { FlattenedSentence } from '@/types/translation';
 import { useSettingsStore, FONT_FAMILIES } from '@/store/settingsStore';
 import { useHoverStore } from '@/store/hoverStore';
@@ -22,6 +22,12 @@ function isTouchDevice(): boolean {
   return 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 }
 
+// Touch capability never changes for a session; useSyncExternalStore keeps
+// the read SSR-safe without a mount effect.
+const TOUCH_SUBSCRIBE = () => () => {};
+const TOUCH_SNAPSHOT = () => isTouchDevice();
+const TOUCH_SERVER_SNAPSHOT = () => false;
+
 export default function PageView({
   sentences,
   isLoading = false,
@@ -31,7 +37,7 @@ export default function PageView({
   const { fontSize, lineHeight, fontFamily } = useSettingsStore();
   const scaffoldingCache = useVocabularyStore(s => s.scaffoldingCache);
   const scaffoldingSkipSet = useVocabularyStore(s => s.scaffoldingSkipSet);
-  const isTouch = useRef(isTouchDevice());
+  const isTouch = useSyncExternalStore(TOUCH_SUBSCRIBE, TOUCH_SNAPSHOT, TOUCH_SERVER_SNAPSHOT);
 
   // Sentence-level scaffolding state
   const [hoveredSentenceKey, setHoveredSentenceKey] = useState<string | null>(null);
@@ -85,7 +91,7 @@ export default function PageView({
 
   // Pre-compute whether any sentence on this page would be blurred
   const hasAnyBlurredSentence = React.useMemo(() => {
-    if (isTouch.current) return false;
+    if (isTouch) return false;
     return sentences.some((fs) => {
       if (!fs.sentence || !sourceLang) return false;
       const coverage = computeSentenceCoverage(
@@ -96,7 +102,7 @@ export default function PageView({
       );
       return coverage >= SCAFFOLDING_COVERAGE_THRESHOLD;
     });
-  }, [sentences, sourceLang, scaffoldingCache, scaffoldingSkipSet]);
+  }, [sentences, sourceLang, scaffoldingCache, scaffoldingSkipSet, isTouch]);
 
   // Report blurred state to parent for scaffolding toast
   useEffect(() => {
@@ -191,7 +197,7 @@ export default function PageView({
                     // Compute scaffolding blur: blur if coverage >= 85% AND not sticky AND not hovered
                     // Skip scaffolding entirely on touch devices (no hover-to-reveal available)
                     let scaffoldingBlurred = false;
-                    if (!isTouch.current && flatSentence.sentence && sourceLang) {
+                    if (!isTouch && flatSentence.sentence && sourceLang) {
                       const coverage = computeSentenceCoverage(
                         flatSentence.sentence.srcTokens,
                         sourceLang,

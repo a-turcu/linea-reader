@@ -16,6 +16,8 @@ export default function MobileNotSupportedBanner() {
       // localStorage unavailable — proceed anyway
     }
     const mq = window.matchMedia('(hover: hover) and (pointer: fine)')
+    // One-time external-platform read on mount; effect keeps SSR hydration safe
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!mq.matches) setShow(true)
   }, [])
 

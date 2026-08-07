@@ -80,6 +80,7 @@ describe('vocabularyStore — encounter timestamps', () => {
       lookupTimestamps: [],
       hoverCount: 0,
       hoverTimestamps: [],
+      manualAdjustment: 0,
       correctionCount: 0,
       frequencyTier: null as 1 | 2 | 3 | 4 | null,
       bookIds: ['book1'],
