@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Literata } from "next/font/google";
-import PostHogProvider from "@/components/PostHogProvider";
 import ThemeProvider from "@/components/ThemeProvider";
-import CookieConsent from "@/components/CookieConsent";
 import "flag-icons/css/flag-icons.min.css";
 import "./globals.css";
 
@@ -22,7 +20,7 @@ const literata = Literata({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://www.readlinea.com"),
+  metadataBase: new URL("http://localhost:3000"),
   title: "Linea - Subtitles for Reading",
   description: "Side-by-side translation reader for language learning",
   applicationName: "Linea",
@@ -34,7 +32,7 @@ export const metadata: Metadata = {
     siteName: "Linea",
     title: "Linea - Subtitles for Reading",
     description: "Side-by-side translation reader for language learning",
-    url: "https://www.readlinea.com",
+    url: "http://localhost:3000",
     type: "website",
   },
   icons: [
@@ -51,7 +49,7 @@ const websiteJsonLd = {
   "@type": "WebSite",
   name: "Linea",
   alternateName: "Linea - Subtitles for Reading",
-  url: "https://www.readlinea.com",
+  url: "http://localhost:3000",
 };
 
 export default function RootLayout({
@@ -82,12 +80,9 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${literata.variable} antialiased`}
       >
-        <PostHogProvider>
-          <ThemeProvider>
-            {children}
-            <CookieConsent />
-          </ThemeProvider>
-        </PostHogProvider>
+        <ThemeProvider>
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );

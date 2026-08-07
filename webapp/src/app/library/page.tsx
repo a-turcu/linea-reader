@@ -2,11 +2,10 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon, FiSearch } from 'react-icons/fi';
+import { FiPlus, FiSettings, FiSun, FiMoon, FiSearch } from 'react-icons/fi';
 import { useSettingsStore, SUPPORTED_LANGUAGES } from '@/store/settingsStore';
-import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
-import { storageService, clearAllLocalData, ensureLocalDataBelongsToUser } from '@/lib/db';
+import { storageService } from '@/lib/db';
 import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
 import { translatePage, alignTranslations, warmupServer, waitForServer } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
@@ -17,13 +16,10 @@ import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookCon
 import { getTranslationQuota } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import Logo from '@/components/Logo';
-import LibraryGreeting from './components/LibraryGreeting';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
 import DeleteConfirmDialog from './components/DeleteConfirmDialog';
 import DuplicateBookDialog from './components/DuplicateBookDialog';
-import SignOutDialog from './components/SignOutDialog';
-import QuotaBadge from './components/QuotaBadge';
 import BookZoomTransition from '@/components/BookZoomTransition';
 import FeedbackButton from '@/components/FeedbackButton';
 import DiscordButton from '@/components/DiscordButton';
@@ -58,7 +54,6 @@ function LibraryContent() {
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
   const [quota, setQuota] = useState<{ used: number; limit: number; isPro: boolean; isDev: boolean } | null>(null);
-  const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
   const [filterAnimKey, setFilterAnimKey] = useState(0);
@@ -110,13 +105,6 @@ function LibraryContent() {
       isSyncingRef.current = true;
 
       try {
-        // Ensure IDB cache belongs to the current user (clears on user-switch)
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          await ensureLocalDataBelongsToUser(user.id);
-        }
-
         // Seed defaults first so they appear in the same fetch, then read
         // the authoritative user book list.
         await seedDefaultBooksForUser();
@@ -554,7 +542,6 @@ function LibraryContent() {
         <div className="navbar px-4">
           <div className="flex-1 flex items-center gap-3">
             <Logo variant="wordmark" height={56} />
-            {quota && <QuotaBadge used={quota.used} limit={quota.limit} isDev={quota.isDev} />}
             <div className="relative" ref={langDropdownRef}>
               <button
                 type="button"
@@ -601,13 +588,6 @@ function LibraryContent() {
             >
               <FiSettings className="w-4 h-4" />
             </button>
-            <button
-              className="btn btn-ghost btn-sm hover:bg-base-content/15"
-              onClick={() => setIsSignOutOpen(true)}
-              title="Sign out"
-            >
-              <FiLogOut className="w-4 h-4" />
-            </button>
           </div>
         </div>
         {/* Tab bar */}
@@ -632,7 +612,6 @@ function LibraryContent() {
       {/* Main content */}
       {activeTab === 'library' ? (
         <main className="container mx-auto p-4">
-          <LibraryGreeting />
           {loadError && (
             <div className="alert alert-error mb-4">
               <span>{loadError}</span>
@@ -718,19 +697,6 @@ function LibraryContent() {
         onClose={() => setDuplicateBook(null)}
         onOpenBook={handleOpenDuplicate}
       />
-
-      {/* Sign out confirmation dialog */}
-      <SignOutDialog
-        isOpen={isSignOutOpen}
-        onClose={() => setIsSignOutOpen(false)}
-        onConfirm={async () => {
-          await clearAllLocalData()
-          const supabase = createClient()
-          await supabase.auth.signOut()
-          router.push('/login')
-        }}
-      />
-
 
       {/* Book zoom transition overlay */}
       {zoomingBook && (

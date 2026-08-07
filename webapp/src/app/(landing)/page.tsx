@@ -1,6 +1,4 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
 import DemoSurface from './components/DemoSurface';
 import CTAButton from './components/CTAButton';
 import Logo from '@/components/Logo';
@@ -36,10 +34,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function LandingPage() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (user) redirect('/library');
+export default function LandingPage() {
   return (
     <>
       {/* JSON-LD Structured Data */}
@@ -68,16 +63,6 @@ export default async function LandingPage() {
 
       <main className="min-h-screen">
         <MobileNotSupportedBanner />
-        {/* Top nav */}
-        <nav className="flex justify-end px-6 pt-4">
-          <Link
-            href="/login"
-            className="inline-block bg-primary text-primary-content font-sans text-sm font-medium px-5 py-2.5 rounded-md hover:opacity-90 transition-opacity"
-          >
-            Log in
-          </Link>
-        </nav>
-
         {/* Zone 1: Title Block */}
         <section className="pt-8 md:pt-16 pb-12 text-center px-6">
           <div className="flex justify-center mb-4">
@@ -150,16 +135,6 @@ export default async function LandingPage() {
             </div>
 
             <CTAButton />
-
-            <p className="mt-4 font-sans text-sm text-accent">
-              Already have an account?{' '}
-              <Link
-                href="/login"
-                className="text-primary hover:text-secondary transition-colors"
-              >
-                Log in
-              </Link>
-            </p>
 
             {/* Footer links */}
             <div className="mt-12 flex justify-center gap-4">

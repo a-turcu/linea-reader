@@ -3,9 +3,8 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { FiArrowLeft, FiDownload, FiTrash2, FiUser, FiRefreshCw } from 'react-icons/fi'
+import { FiArrowLeft, FiDownload, FiTrash2, FiRefreshCw } from 'react-icons/fi'
 import { exportUserData, deleteAccount, getUserRole, resetVocabulary } from '@/lib/db/actions'
-import { createClient } from '@/lib/supabase/client'
 import { db as idb } from '@/lib/db'
 
 export default function SettingsPage() {
@@ -17,18 +16,9 @@ export default function SettingsPage() {
   const [showResetVocabConfirm, setShowResetVocabConfirm] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
-  const [userEmail, setUserEmail] = useState<string | null>(null)
-  const [userName, setUserName] = useState<string | null>(null)
   const [isDevUser, setIsDevUser] = useState(false)
 
   useEffect(() => {
-    const supabase = createClient()
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) {
-        setUserEmail(user.email ?? null)
-        setUserName(user.user_metadata?.first_name ?? user.user_metadata?.full_name ?? user.user_metadata?.name ?? null)
-      }
-    })
     getUserRole().then(role => setIsDevUser(role === 'dev')).catch(() => {})
   }, [])
 
@@ -61,7 +51,7 @@ export default function SettingsPage() {
     setDeleting(true)
     try {
       await deleteAccount()
-      router.push('/login')
+      router.push('/')
     } catch (err) {
       console.error('Failed to delete account:', err)
       setError('Failed to delete account. Please try again.')
@@ -110,28 +100,6 @@ export default function SettingsPage() {
             <span>{success}</span>
           </div>
         )}
-
-        {/* Account Info */}
-        <div className="card bg-base-200 shadow-xl mb-6">
-          <div className="card-body">
-            <h2 className="card-title text-lg">
-              <FiUser className="w-5 h-5" />
-              Account
-            </h2>
-            <div className="mt-2 space-y-2 text-sm">
-              {userName && (
-                <div className="flex items-center gap-2">
-                  <span className="text-base-content/50 w-14">Name</span>
-                  <span>{userName}</span>
-                </div>
-              )}
-              <div className="flex items-center gap-2">
-                <span className="text-base-content/50 w-14">Email</span>
-                <span>{userEmail ?? <span className="loading loading-dots loading-xs" />}</span>
-              </div>
-            </div>
-          </div>
-        </div>
 
         {/* Export Data */}
         <div className="card bg-base-200 shadow-xl mb-6">
