@@ -271,6 +271,10 @@ export const storageService = {
     return results;
   },
 
+  async getAllTranslations(): Promise<Array<{ key: string; data: ParagraphTranslation }>> {
+    return db.translations.toArray();
+  },
+
   // Vocabulary
   async getVocabEntry(surfaceForm: string, language: string): Promise<VocabEntry | undefined> {
     return db.wordVocab.get([surfaceForm, language]);
