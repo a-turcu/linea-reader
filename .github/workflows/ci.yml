@@ -33,8 +33,10 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Docker config check
+        run: docker compose config
+
       - name: Build
-        run: npm run build
         env:
-          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
+          GROQ_API_KEY: placeholder
+        run: npm run build

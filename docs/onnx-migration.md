@@ -1,3 +1,5 @@
+> **DEPRECATED (task 5.3):** LaBSE/simalign-based word alignment was removed. Text is now cut, not aligned. This document is retained as historical reference only.
+
 # Replacing PyTorch with ONNX Runtime for LaBSE Word Alignment
 
 ## What is ONNX Runtime?

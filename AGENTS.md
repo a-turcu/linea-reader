@@ -22,9 +22,8 @@ npm run dev      # http://localhost:3000
 
 ## Database
 
-- Schema: `webapp/src/lib/db/schema.ts`
-- Drizzle migrations: `webapp/drizzle/`
-- Migrations load `.env.local` via dotenv — ensure it exists before running drizzle commands
+- Local storage: `webapp/src/lib/db.ts` (Dexie / IndexedDB) — source of truth
+- No server-side database required; data stays on the device
 
 ## Key Conventions
 
@@ -42,4 +41,11 @@ Viewer: http://localhost:3113
 
 ## Branch: `no-translation`
 
-Current worktree exploring L2-monolingual word support (chain) as replacement for the translation column. Translation/alignment/idiom pipeline still runs; chain is prototyped alongside it in `/api/chain` with cache at `chaincache:v2:*`.
+Current worktree exploring L2-monolingual word support (chain) as replacement for the translation column. Translation/alignment/idiom pipeline still runs; chain is prototyped alongside it in `/api/chain` with cache in IndexedDB (`chaincache:v2:*`). Alignment (align-sentences/detect-idioms) has been removed — text is cut, not aligned.
+
+## Docker
+
+```bash
+docker compose up          # webapp + grouping sidecar
+docker compose up -d       # detached
+```

@@ -9,6 +9,7 @@ Items deferred from the Knowledge Layer feature (CEO review 2026-03-24).
 - **Why:** Most powerful visual proof of vocabulary growth. The learner's eye, when it darts to L1 for help, increasingly finds L2 words there. Trains learners to stop relying on L1.
 - **Depends on:** Retention-based knowledge model (provides continuous R value for safe replacement thresholds).
 - **Effort:** M (human ~3 weeks / CC ~3-4 days)
+- **Note:** Applies to the chain route (L2-monolingual definitions) and any future alignment-based re-implementation. Still valid.
 
 ### Word List Import (Anki/CSV/LingQ)
 - **What:** Import vocabulary lists from external sources. Seed the knowledge model with words the learner already knows from other tools. Format detection, conflict resolution with existing vocabulary data.
@@ -21,14 +22,16 @@ Items deferred from the Knowledge Layer feature (CEO review 2026-03-24).
 - **Why:** Auto-translate handles the normal reading flow (current + next 2 pages), but some users want to pre-translate 100+ pages before going offline. This is a power-user feature, not a launch blocker.
 - **Depends on:** Auto-translation queue (provides the queue infrastructure to build on).
 - **Effort:** S (human ~1 week / CC ~1-2 days) — reuses queue, just adds a "translate all" entry point + progress UI.
+- **Note:** Local-first architecture makes this more relevant — translated pages can be cached in IndexedDB for offline reading.
 
 ## P2 — Future roadmap
 
 ### Model Parameter Validation
-- **What:** Log retention model parameters (BASE_STABILITY, spacing bonus, negative signal weights) alongside user engagement metrics (pages read, lookups/session) to PostHog. Enable parameter tuning via config. Correlate settings with learning outcomes.
+- **What:** Log retention model parameters (BASE_STABILITY, spacing bonus, negative signal weights) alongside user engagement metrics (pages read, lookups/session). Enable parameter tuning via config. Correlate settings with learning outcomes.
 - **Why:** The retention model has 8+ interacting parameters. Without instrumentation, you'll never know which parameters do useful work vs. which are noise.
 - **Depends on:** Retention model + real users providing data.
 - **Effort:** S (human ~1 week / CC ~1-2 days)
+- **Note:** PostHog removed — use local metrics or a different analytics backend when needed.
 
 ### SRS / Spaced Repetition
 - **What:** Lightweight post-reading review using cloze deletion in original sentence contexts. Interleaved task types (L1→L2, L2→L1, cloze, multiple-choice). Frequency-based prioritization — words in the 2-7 encounter range get review priority.
