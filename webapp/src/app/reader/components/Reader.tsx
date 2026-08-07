@@ -11,7 +11,6 @@ import { batchLemmatize } from '@/services/definitionService';
 import { storageService } from '@/lib/db';
 import { calculatePages, getParagraphsForPage, type PageBoundary } from '@/lib/pagination';
 import { buildTocMapping, type TOCMapping } from '@/lib/tocMapping';
-import { trackEvent, trackOnce } from '@/lib/analytics';
 
 import ReaderHeader from './ReaderHeader';
 import SidebarMenu from './SidebarMenu';
@@ -79,11 +78,6 @@ export default function Reader({ bookId }: ReaderProps) {
   const savePageTimerRef = useRef<NodeJS.Timeout | null>(null);
   const currentPageRef = useRef(0);
   const pagesLengthRef = useRef(0);
-
-
-  // Analytics: session tracking
-  const sessionStartRef = useRef<number>(Date.now());
-  const pagesViewedInSessionRef = useRef<Set<number>>(new Set());
 
   // Guard to auto-translate only once on mount
 
@@ -407,21 +401,6 @@ export default function Reader({ bookId }: ReaderProps) {
     };
   }, [currentPage, pages.length, handlePageChange, toggleFullscreen, bookId]);
 
-  // Analytics: track reading session on mount/unmount
-  useEffect(() => {
-    sessionStartRef.current = Date.now();
-    trackEvent('reading_session_started', { bookId });
-
-    return () => {
-      const durationMs = Date.now() - sessionStartRef.current;
-      trackEvent('reading_session_ended', {
-        bookId,
-        durationMs,
-        pagesRead: pagesViewedInSessionRef.current.size,
-      });
-    };
-  }, [bookId]);
-
   // Flush pending page save on unmount
   useEffect(() => {
     return () => {
@@ -499,8 +478,6 @@ export default function Reader({ bookId }: ReaderProps) {
     // Block if the queue is actively processing the current page
     if (queueStatus.active?.page === currentPage) return;
 
-    trackEvent('page_retranslated', { bookId, pageIndex: currentPage });
-
     const range = getParagraphsForPage(pages, currentPage);
     if (!range) return;
 
@@ -561,23 +538,11 @@ export default function Reader({ bookId }: ReaderProps) {
     }
   }, [currentPage, pages, translations, pageTranslationStates]);
 
-  // Track page views for analytics (fires on page change including initial load)
-  const prevTrackedPageRef = useRef<number>(-1);
   useEffect(() => {
     if (!book || pages.length === 0 || isLoading) return;
-    if (currentPage === prevTrackedPageRef.current) return;
-    prevTrackedPageRef.current = currentPage;
 
     const state = pageTranslationStates.get(currentPage);
     const hasTranslation = state === 'translated' || state === 'complete';
-    pagesViewedInSessionRef.current.add(currentPage);
-    if (hasTranslation) {
-      trackOnce('first_translation_rendered', {
-        bookId,
-        language: book.sourceLanguage,
-        pageIndex: currentPage,
-      });
-    }
 
     // Record vocabulary encounters for source tokens on this page
     if (hasTranslation) {

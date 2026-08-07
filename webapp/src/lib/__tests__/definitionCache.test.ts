@@ -1,19 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import type { WordDefinition } from '@/types/definition';
 
-const { mockGet, mockSet } = vi.hoisted(() => ({
-  mockGet: vi.fn(),
-  mockSet: vi.fn(),
-}));
-
-vi.mock('@upstash/redis', () => ({
-  Redis: class {
-    get = mockGet;
-    set = mockSet;
-  },
-}));
-
-import { getCachedDefinition, cacheDefinition } from '../definitionCache';
+import {
+  getCachedDefinition,
+  cacheDefinition,
+  getCachedExpressionDefinition,
+  cacheExpressionDefinition,
+} from '../definitionCache';
 
 const sampleDef: WordDefinition = {
   type: 'word',
@@ -29,44 +22,46 @@ const sampleDef: WordDefinition = {
 };
 
 describe('getCachedDefinition', () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it('returns cached definition when found', async () => {
-    mockGet.mockResolvedValue(sampleDef);
+  it('returns cached definition after cacheDefinition', async () => {
+    await cacheDefinition('lopen', 'walked', 'nl', sampleDef);
     const result = await getCachedDefinition('lopen', 'walked', 'nl');
     expect(result).toEqual(sampleDef);
-    expect(mockGet).toHaveBeenCalledWith('defcache:nl:lopen:walked');
   });
 
-  it('returns null on cache miss', async () => {
-    mockGet.mockResolvedValue(null);
-    const result = await getCachedDefinition('lopen', 'walked', 'nl');
-    expect(result).toBeNull();
+  it('returns undefined on cache miss', async () => {
+    const result = await getCachedDefinition('rennen', 'ran', 'nl');
+    expect(result).toBeUndefined();
   });
 
-  it('returns null on Redis error', async () => {
-    mockGet.mockRejectedValue(new Error('timeout'));
-    const result = await getCachedDefinition('lopen', 'walked', 'nl');
-    expect(result).toBeNull();
+  it('different aligned text yields a different cache entry', async () => {
+    await cacheDefinition('lopen', 'walked', 'nl', sampleDef);
+    const result = await getCachedDefinition('lopen', 'running', 'nl');
+    expect(result).toBeUndefined();
   });
 
-  it('lowercases key components', async () => {
-    mockGet.mockResolvedValue(null);
-    await getCachedDefinition('Lopen', 'Walked', 'NL');
-    expect(mockGet).toHaveBeenCalledWith('defcache:nl:lopen:walked');
+  it('handles undefined aligned text', async () => {
+    const withoutAlign = { ...sampleDef, lemma: 'lopen' };
+    await cacheDefinition('lopen', undefined, 'nl', withoutAlign);
+    const result = await getCachedDefinition('lopen', undefined, 'nl');
+    expect(result).toEqual(withoutAlign);
   });
 });
 
-describe('cacheDefinition', () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it('stores definition in Redis', async () => {
-    await cacheDefinition('lopen', 'walked', 'nl', sampleDef);
-    expect(mockSet).toHaveBeenCalledWith('defcache:nl:lopen:walked', sampleDef);
+describe('cacheExpressionDefinition', () => {
+  it('round-trips an expression definition', async () => {
+    await cacheExpressionDefinition('met alle winden meewaaien', 'nl', { type: 'expression' });
+    const result = await getCachedExpressionDefinition('met alle winden meewaaien', 'nl');
+    expect(result).toEqual({ type: 'expression' });
   });
 
-  it('does not throw on Redis error', async () => {
-    mockSet.mockRejectedValue(new Error('timeout'));
-    await expect(cacheDefinition('lopen', 'walked', 'nl', sampleDef)).resolves.toBeUndefined();
+  it('returns undefined on miss', async () => {
+    const result = await getCachedExpressionDefinition('niet bestaand ding', 'nl');
+    expect(result).toBeUndefined();
+  });
+
+  it('language isolates entries', async () => {
+    await cacheExpressionDefinition('en', 'nl', { type: 'expression' });
+    const result = await getCachedExpressionDefinition('en', 'de');
+    expect(result).toBeUndefined();
   });
 });

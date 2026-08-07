@@ -6,7 +6,6 @@ import { useVocabularyStore } from '@/store/vocabularyStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { computeDisplayLevel, computeRetention, LEVEL_LABELS, type DisplayLevel } from '@/lib/vocabularyUtils';
 import type { VocabEntry, VocabSighting } from '@/types/vocabulary';
-import { IDIOM_DETECTION_ENABLED } from '@/lib/featureFlags';
 
 type TabType = 'words' | 'expressions';
 
@@ -380,15 +379,6 @@ export default function VocabularyContent({ onNavigateToLibrary }: { onNavigateT
               >
                 Words
               </button>
-              {IDIOM_DETECTION_ENABLED && (
-                <button
-                  role="tab"
-                  className={`tab ${tab === 'expressions' ? 'tab-active' : ''}`}
-                  onClick={() => setTab('expressions')}
-                >
-                  Expressions
-                </button>
-              )}
             </div>
 
             <div className="relative flex-1 min-w-[160px] max-w-xs">
