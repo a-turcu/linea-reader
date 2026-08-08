@@ -17,6 +17,6 @@ services:
   grouping:
     build:
       context: sidecar
-      dockerfile: sidecar/Dockerfile
+      dockerfile: Dockerfile
     ports:
       - "8001:8001"
