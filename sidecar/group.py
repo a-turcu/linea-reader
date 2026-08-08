@@ -12,11 +12,17 @@ app = FastAPI(title="Linea Sidecar", version="0.1.0")
 
 @lru_cache(maxsize=4)
 def _load_model(lang: str) -> spacy.language.Language:
-    if lang == "nl":
-        return spacy.load("nl_core_news_lg")
-    if lang == "de":
-        return spacy.load("de_core_news_sm")
-    raise ValueError(f"Unsupported lang: {lang}")
+    models = {
+        "nl": "nl_core_news_lg",
+        "de": "de_core_news_sm",
+        "es": "es_core_news_lg",
+        "fr": "fr_core_news_lg",
+        "it": "it_core_news_lg",
+    }
+    model_name = models.get(lang)
+    if model_name is None:
+        raise ValueError(f"Unsupported lang: {lang}")
+    return spacy.load(model_name)
 
 
 @app.get("/health")
