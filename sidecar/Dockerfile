@@ -9,7 +9,8 @@ RUN uv sync --frozen
 
 COPY . .
 
-RUN python -m spacy download nl_core_news_lg
+RUN python -m spacy download nl_core_news_lg && \
+    python -m spacy download de_core_news_sm
 
 FROM python:3.11-slim
 
