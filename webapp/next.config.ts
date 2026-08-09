@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: '.',
   },
+  images: {
+    dangerouslyAllowSVG: true,
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: '10mb',
