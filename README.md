@@ -6,7 +6,7 @@ Linea is a **local-first** reading app for advanced L2 learners. Import an ebook
 
 Linea is **monolingual by default**: translations are earned one word at a time, three stages deep. There is no translation column. See [PRODUCT.md](PRODUCT.md) for the full product vision and [DESIGN.md](DESIGN.md) for the design system.
 
-> **Prototype:** an experimental implementation of the chain card lives at `webapp/src/app/mockup`, backed by the `/api/chain` endpoint. The translation/alignment/idiom pipeline still runs alongside it.
+> **Prototype:** an experimental implementation of the chain card lives at `webapp/src/app/mockup`, backed by the `/api/chain` endpoint. The translation pipeline still runs alongside it.
 
 ## Quick start (bare metal)
 
@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. Press `Ctrl+C` in the terminal to stop it.
 
 You'll need a Groq API key. Set it in `webapp/.env.local` (see `webapp/.env.example`) or enter it in the app's Settings, where it's stored in your browser's localStorage.
 
@@ -29,6 +29,12 @@ docker compose up --build
 ```
 
 Then open http://localhost:3000. Set `GROQ_API_KEY` and `GROUP_SIDECAR_URL` in a root `.env` file — copy `.env.example` to `.env`.
+
+To shut the app down:
+
+```bash
+docker compose down
+```
 
 ## Stack
 

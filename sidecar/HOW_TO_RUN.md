@@ -24,9 +24,13 @@ This document explains how to set up and run the Linea Sidecar service.
    uv pip install -e .
    ```
 
-5. Download the required spaCy model for Dutch:
+5. Download the required spaCy models (one per supported language):
    ```bash
    python -m spacy download nl_core_news_lg
+   python -m spacy download de_core_news_sm
+   python -m spacy download es_core_news_lg
+   python -m spacy download fr_core_news_lg
+   python -m spacy download it_core_news_lg
    ```
 
 ## Run
@@ -39,6 +43,8 @@ uvicorn group:app --port 8001 --reload
 The service will be available at http://localhost:8001
 
 The webapp's `/api/group` route proxies to this service. You can override the URL with the `GROUP_SIDECAR_URL` environment variable if needed.
+
+To stop it, press `Ctrl+C` in the terminal running the service.
 
 ## Test
 

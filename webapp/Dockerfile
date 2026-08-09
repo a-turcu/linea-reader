@@ -5,7 +5,7 @@ WORKDIR /app
 COPY package-lock.json package.json ./
 RUN npm ci
 
-COPY tsconfig.json next.config.ts tailwind.config.ts ./
+COPY tsconfig.json next.config.ts postcss.config.mjs ./
 COPY src/ src/
 COPY public/ public/
 

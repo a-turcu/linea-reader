@@ -89,9 +89,7 @@ reader/
 │   │   │   └── db.ts      # Dexie IndexedDB (local source of truth)
 │   │   └── types/         # TypeScript types
 │   └── package.json
-├── extension/             # Chrome Extension (Manifest V3) — secondary
-├── server/                # FastAPI backend (DEPRECATED — reference only)
-├── experiments/           # Research & benchmarks (alignment, translation)
+├── sidecar/               # Python grouping sidecar (FastAPI)
 ├── tests/                 # Automated tests
 ├── notes/                 # Development notes and planning
 └── data/                  # Sample EPUB files for testing
