@@ -27,7 +27,7 @@ export class ImportError extends Error {
  */
 export const ERROR_MESSAGES: Record<ImportErrorCode, string> = {
   EMPTY_FILE: 'The file is empty.',
-  INVALID_FORMAT: 'File format not supported. Please use EPUB, TXT, or PDF files.',
+  INVALID_FORMAT: 'File format not supported. Please use EPUB or TXT files.',
   PARSE_ERROR: 'Failed to parse the file. It may be corrupted.',
   DUPLICATE_BOOK: 'This book is already in your library.',
   STORAGE_ERROR: 'Failed to save the book. Please try again.',

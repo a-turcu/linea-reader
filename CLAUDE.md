@@ -37,7 +37,7 @@ We are exploring removing always-on English sentence translations in favor of **
 
 The reveal is progressive: cloze → definition → synonyms → examples → L1 word, so the learner has a chance to recover meaning monolingually before falling back to English.
 
-**Cache:** chains are cached in Upstash Redis by `(lang, lemma)` under `chaincache:v2:*` (`webapp/src/lib/chainCache.ts`).
+**Cache:** chains are cached in IndexedDB under `chaincache:v2:*` (`webapp/src/lib/chainCache.ts`).
 
 **Mockup:** `/mockup` is the design playground for the chain UI and model comparison (`gpt-oss-120b` vs `llama-3.3-70b`).
 
@@ -48,13 +48,12 @@ The reveal is progressive: cloze → definition → synonyms → examples → L1
 Linea (readlinea.com) is a **Next.js webapp** (primary) with a **Chrome extension** (secondary). Supports Dutch, Italian, French, German, and Spanish → English.
 
 **Infrastructure:**
-- **Groq LLM (Llama 3.3-70B)**: Sentence splitting and translation (via Vercel functions)
-- **Groq LLM (gpt-oss-120b)**: Word alignment, expression/idiom detection, word definitions
-- **Supabase**: Auth, PostgreSQL, file storage
-- **Vercel**: Webapp hosting + serverless functions
-- **Upstash Redis**: Rate limiting, quota tracking, definition caching
-- **Lemon Squeezy**: Subscriptions (Free: 50 pages/month, Pro: unlimited)
-- **PostHog**: Analytics | **Sentry**: Error monitoring
+- **Groq LLM (Llama 3.3-70B)**: Sentence splitting and translation
+- **Groq LLM (gpt-oss-120b)**: Chain word entries (L2-monolingual definitions)
+- **Groq API key**: supplied by users via Settings (no server-side key)
+- **IndexedDB (Dexie)**: local source of truth — books, vocabulary, chain cache (`chaincache:v2:*`)
+- **Alignment removed**: `align-sentences` and `detect-idioms` routes deleted; text is cut, not aligned
+- **Sidecar grouping service**: port 8001 (`sidecar/`)
 
 ### Groq Paid Tier Limits
 
@@ -75,24 +74,22 @@ reader/
 │   │   │   ├── reader/    # Reader page, components, and hooks
 │   │   │   ├── library/   # Book library page and components
 │   │   │   ├── vocabulary/# Vocabulary dashboard
-│   │   │   ├── login/     # Login page (Supabase auth)
+│   │   │   ├── login/     # Login page
 │   │   │   ├── signup/    # Sign up with email verification
 │   │   │   ├── settings/  # Account settings, data export, deletion
 │   │   │   ├── reset-password/
 │   │   │   ├── auth/      # OAuth callback handler
-│   │   │   └── api/       # Vercel functions (translate, align, define, lemmatize, detect-idioms)
+│   │   │   └── api/       # API routes (translate, define, chain, lemmatize, group)
 │   │   ├── components/    # Shared components
-│   │   ├── services/      # API clients (translation, definition)
+│   │   ├── services/      # API clients (translation, definition, chain)
 │   │   ├── store/         # Zustand stores (reader, settings, hover, library, vocabulary, definition)
 │   │   ├── lib/           # Utilities, database, cloud integrations
-│   │   │   ├── translation/  # Groq translation, LLM alignment, idiom detection
+│   │   │   ├── translation/  # Groq translation
 │   │   │   ├── db/        # Drizzle ORM schema + server actions
-│   │   │   └── supabase/  # Supabase client + storage
+│   │   │   └── db.ts      # Dexie IndexedDB (local source of truth)
 │   │   └── types/         # TypeScript types
 │   └── package.json
-├── extension/             # Chrome Extension (Manifest V3) — secondary
-├── server/                # FastAPI backend (DEPRECATED — reference only)
-├── experiments/           # Research & benchmarks (alignment, translation)
+├── sidecar/               # Python grouping sidecar (FastAPI)
 ├── tests/                 # Automated tests
 ├── notes/                 # Development notes and planning
 └── data/                  # Sample EPUB files for testing
@@ -112,13 +109,13 @@ Schema in `webapp/src/lib/db/schema.ts`:
 | `userBooks` | Per-user book state (lastPage, timestamps) |
 | `translationRecords` | Cross-user translation caching (bookId, paragraphIndex, translatedAt, alignedAt) |
 | `wordEncounters` | Per-user vocabulary tracking (lemma, encounters, lookups, hovers, frequency tier, sightings jsonb) |
-| `subscriptions` | Lemon Squeezy subscription state (userId, status, currentPeriodEnd) |
+| `subscriptions` | Subscription state (userId, status, currentPeriodEnd) |
 | `defaultBooks` | Pre-loaded sample books for new users |
 | `dismissedDefaultBooks` | Tracks which default books a user has dismissed |
 
 ## Translation Pipeline
 
-Translation and alignment run as **Vercel functions** using Groq LLM. The prompt outputs pipe-delimited format: `1. [source] ||| [translation]`.
+Translation runs as a server API route using Groq LLM. The prompt outputs pipe-delimited format: `1. [source] ||| [translation]`.
 
 **Three-phase auto-translation**: The `TranslationQueue` (`app/reader/hooks/useTranslationQueue.ts`) orchestrates:
 1. **Translate** — Groq Llama splits into sentences and translates
@@ -131,7 +128,7 @@ Each phase runs independently — users see text immediately, then alignment hig
 
 **Word definitions** (legacy `/define`): Click any word → LLM-generated English definition with examples and synonyms. Cached in Redis by dictionary lemma. Being superseded by the L2-monolingual **chain** (`/api/chain`) — see *Recent Direction* above.
 
-**API routes** (`webapp/src/app/api/`): `/translate`, `/align-sentences`, `/detect-idioms`, `/define`, `/lemmatize`, `/chain` (new, L2-monolingual word entry)
+**API routes** (`webapp/src/app/api/`): `/translate`, `/define`, `/lemmatize`, `/chain` (L2-monolingual word entry), `/group` (sidecar proxy)
 
 ## Knowledge Layer — Vocabulary Model
 

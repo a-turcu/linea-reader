@@ -1,6 +1,7 @@
 {
-  "name": "MyWebSite",
-  "short_name": "MySite",
+  "name": "Linea - Local-first Reading for Language Learners",
+  "short_name": "Linea",
+  "description": "A local-first reading app for language learners. Your data stays on your device.",
   "icons": [
     {
       "src": "/web-app-manifest-192x192.png",

@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Literata } from "next/font/google";
-import PostHogProvider from "@/components/PostHogProvider";
 import ThemeProvider from "@/components/ThemeProvider";
-import CookieConsent from "@/components/CookieConsent";
 import "flag-icons/css/flag-icons.min.css";
 import "./globals.css";
 
@@ -22,9 +20,9 @@ const literata = Literata({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://www.readlinea.com"),
-  title: "Linea - Read Closer",
-  description: "The reading app that makes you think.",
+  metadataBase: new URL("http://localhost:3000"),
+  title: "Linea - Local-first Reading for Language Learners",
+  description: "A local-first reading app for language learning. Your data stays on your device. Sentence-level translations and word alignments.",
   applicationName: "Linea",
   robots: {
     index: true,
@@ -32,9 +30,9 @@ export const metadata: Metadata = {
   },
   openGraph: {
     siteName: "Linea",
-    title: "Linea - Read Closer",
-    description: "The reading app that makes you think.",
-    url: "https://www.readlinea.com",
+    title: "Linea - Local-first Reading for Language Learners",
+    description: "A local-first reading app for language learning. Your data stays on your device.",
+    url: "http://localhost:3000",
     type: "website",
   },
   icons: [
@@ -50,8 +48,8 @@ const websiteJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
   name: "Linea",
-  alternateName: "Linea - Read Closer",
-  url: "https://www.readlinea.com",
+  alternateName: "Linea - Subtitles for Reading",
+  url: "http://localhost:3000",
 };
 
 export default function RootLayout({
@@ -82,12 +80,9 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${literata.variable} antialiased`}
       >
-        <PostHogProvider>
-          <ThemeProvider>
-            {children}
-            <CookieConsent />
-          </ThemeProvider>
-        </PostHogProvider>
+        <ThemeProvider>
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );

@@ -1,32 +1,30 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FiPlus, FiLogOut, FiSettings, FiSun, FiMoon, FiSearch } from 'react-icons/fi';
+import { FiPlus, FiSettings, FiSun, FiMoon, FiSearch } from 'react-icons/fi';
 import { useSettingsStore, SUPPORTED_LANGUAGES } from '@/store/settingsStore';
-import { createClient } from '@/lib/supabase/client';
 import { useLibraryStore } from '@/store/libraryStore';
-import { storageService, clearAllLocalData, ensureLocalDataBelongsToUser } from '@/lib/db';
+import { storageService } from '@/lib/db';
+import { calculatePages, getParagraphsForPage } from '@/lib/pagination';
+import { translatePage, warmupServer, waitForServer } from '@/services/translationService';
 import { partialMD5 } from '@/lib/fileHash';
 import { parseEpub } from '@/lib/epubParser';
 import { ImportError, getErrorMessage } from '@/lib/importErrors';
-import { trackEvent, trackOnce } from '@/lib/analytics';
-import { syncBookToServer, removeUserBook, uploadAndSaveBookCover, uploadBookContentToStorage, loadLibraryData, deleteBookStorageData, dismissDefaultBookByBookId } from '@/lib/db/actions';
-import { getWordLookupQuota, createCheckoutUrl } from '@/lib/db/subscription-actions';
 import type { Book, BookContent, Paragraph } from '@/types/book';
 import Logo from '@/components/Logo';
-import LibraryGreeting from './components/LibraryGreeting';
 import BookGrid from './components/BookGrid';
 import ImportDialog from './components/ImportDialog';
 import DeleteConfirmDialog from './components/DeleteConfirmDialog';
 import DuplicateBookDialog from './components/DuplicateBookDialog';
-import SignOutDialog from './components/SignOutDialog';
-import QuotaBadge from './components/QuotaBadge';
 import BookZoomTransition from '@/components/BookZoomTransition';
 import FeedbackButton from '@/components/FeedbackButton';
 import DiscordButton from '@/components/DiscordButton';
 import MobileNotSupportedBanner from '@/components/MobileNotSupportedBanner';
 import VocabularyContent from '@/app/vocabulary/VocabularyContent';
+import { useFullBookTranslation } from './hooks/useFullBookTranslation';
+import { TranslationJobsModal } from './components/TranslationJobsModal';
+import { TranslationJobsBadge } from './components/TranslationJobsBadge';
 
 type ActiveTab = 'library' | 'vocabulary';
 
@@ -45,44 +43,14 @@ function ThemeToggle() {
   );
 }
 
-function UpgradePill() {
-  const [loading, setLoading] = useState(false)
-
-  const handleUpgrade = async () => {
-    setLoading(true)
-    try {
-      const url = await createCheckoutUrl()
-      window.location.href = url
-    } catch (e) {
-      console.error('Upgrade failed:', e)
-      setLoading(false)
-    }
-  }
-
-  return (
-    <button
-      className="btn btn-primary btn-xs gap-1"
-      onClick={handleUpgrade}
-      disabled={loading}
-    >
-      {loading ? (
-        <span className="loading loading-spinner loading-xs" />
-      ) : (
-        'Upgrade'
-      )}
-    </button>
-  )
-}
-
 function LibraryContent() {
   const router = useRouter();
-  const { books, setBooks, addBook, removeBook } = useLibraryStore();
+  const { books, setBooks, addBook, removeBook, updateBook, initialize, setBackgroundStatus, clearBackgroundStatus } = useLibraryStore();
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
   const [duplicateBook, setDuplicateBook] = useState<Book | null>(null);
-  const [quota, setQuota] = useState<{ used: number; limit: number; remaining: number; tier: 'free' | 'pro' | 'dev' } | null>(null);
-  const [isSignOutOpen, setIsSignOutOpen] = useState(false);
+  const [processingStatus, setProcessingStatus] = useState<Map<string, string>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
   const [filterAnimKey, setFilterAnimKey] = useState(0);
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
@@ -95,6 +63,12 @@ function LibraryContent() {
   const [animateEntrance, setAnimateEntrance] = useState(false);
   const [zoomingBook, setZoomingBook] = useState<{ book: Book; rect: DOMRect; coverUrl?: string } | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('library');
+
+  const { jobs, startTranslation, stopTranslation, retryFailed, dismissJob } = useFullBookTranslation();
+  const [showJobsModal, setShowJobsModal] = useState(false);
+  const translatingBookIds = useMemo(() => new Set(
+    Array.from(jobs.entries()).filter(([_, j]) => j.status === 'running' || j.status === 'retrying').map(([id]) => id)
+  ), [jobs]);
 
   // Close language dropdown on click outside
   useEffect(() => {
@@ -117,68 +91,27 @@ function LibraryContent() {
     }
   }, [searchParams]);
 
-  // Load books: Postgres is the source of truth. No local-first rendering,
-  // no push-on-load, no reconciler. Just fetch and display.
+  // Load books: IndexedDB is the source of truth (single local user).
+  // `initialize()` hydrates the store once and seeds defaults only if empty.
   useEffect(() => {
+    warmupServer();
     async function loadBooks() {
       // Guard against React StrictMode double-fire
       if (isSyncingRef.current) return;
       isSyncingRef.current = true;
 
       try {
-        // Ensure IDB cache belongs to the current user (clears on user-switch)
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          await ensureLocalDataBelongsToUser(user.id);
-        }
-
-        // Seed defaults first so they appear in the same fetch, then read
-        // the authoritative user book list.
-        const serverBooks = await loadLibraryData();
-
-        const hydrated: Book[] = serverBooks
-          // Skip invalid rows (no hash or no paragraph count = unusable)
-          .filter(sb => sb.hash && sb.paragraphCount)
-          .map(sb => {
-            const estimatedPages = Math.max(1, Math.ceil((sb.paragraphCount ?? 0) / 12));
-            const lastPage = sb.lastPage ?? 0;
-            const progress = estimatedPages > 1 ? Math.min(lastPage / (estimatedPages - 1), 1) : 0;
-            return {
-              id: sb.bookId,
-              title: sb.title ?? 'Untitled',
-              author: sb.author ?? undefined,
-              sourceLanguage: sb.language ?? 'nl',
-              targetLanguage: sb.targetLanguage ?? 'en',
-              createdAt: sb.addedAt?.getTime?.() ?? Date.now(),
-              updatedAt: Date.now(),
-              paragraphCount: sb.paragraphCount ?? 0,
-              lastPage,
-              progress,
-              format: (sb.format as 'epub' | 'txt' | 'pdf') ?? 'txt',
-              coverImageUrl: sb.coverUrl ?? undefined,
-              hash: sb.hash ?? undefined,
-              contentStartIndex: sb.contentStartIndex ?? undefined,
-            } satisfies Book;
-          });
-
-        setBooks(hydrated);
+        await initialize();
       } catch (error) {
         console.error('Failed to load books:', error);
-        setLoadError('Could not load your library. Check your connection and reload the page.');
+        setLoadError('Could not load your library from local storage.');
         setBooks([]);
       } finally {
         setIsLoading(false);
       }
     }
     loadBooks();
-  }, [setBooks]);
-
-  useEffect(() => {
-    getWordLookupQuota().then(setQuota).catch(err =>
-      console.error('Failed to fetch quota:', err)
-    )
-  }, [])
+  }, [initialize, setBooks]);
 
   // NOTE: Background translation resume-after-refresh was removed when we
   // stopped persisting the `processing` flag. If the user refreshes mid-import
@@ -186,24 +119,6 @@ function LibraryContent() {
   // Translate button in the reader.
 
   const handleOpenBook = (book: Book, rect: DOMRect) => {
-    const timeSinceImportMs = book.createdAt ? Date.now() - book.createdAt : undefined;
-    trackEvent('book_opened', {
-      bookId: book.id,
-      language: book.sourceLanguage,
-      timeSinceImportMs,
-    });
-    trackOnce('first_book_opened', {
-      bookId: book.id,
-      language: book.sourceLanguage,
-    });
-
-    // Warm the content cache while the user is navigating
-    if (book.hash) {
-      const estimatedPages = Math.max(1, Math.ceil((book.paragraphCount ?? 0) / 12));
-      const startPage = Math.max(0, Math.min(book.lastPage ?? 0, estimatedPages - 1));
-      fetch(`/api/books/content/${book.hash}?page=${startPage + 1}`).catch(() => {});
-    }
-
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) {
       router.push(`/reader?bookId=${book.id}`);
@@ -223,31 +138,128 @@ function LibraryContent() {
   };
 
   const handleConfirmDelete = async (book: Book) => {
-    // Server delete is the authoritative step — if it fails, the card stays
-    // visible so the user can retry. No local mutation until the server
-    // confirms the deletion.
+    // IndexedDB is the source of truth — delete the book row first. If it
+    // fails, the card stays visible so the user can retry.
     try {
-      await removeUserBook(book.id, book.hash);
+      await removeBook(book.id);
     } catch (error) {
-      console.error('Failed to delete book on server:', error);
-      alert('Could not delete this book. Check your connection and try again.');
+      console.error('Failed to delete book:', error);
+      alert('Could not delete this book. Try again.');
       return;
     }
 
-    // Server delete succeeded — mutate in-memory state and best-effort clean
-    // up caches and cloud storage. Failures here are non-fatal: the book is
-    // already gone from the user's library.
-    removeBook(book.id);
-
+    // Book row gone — best-effort clean up content cache and translations.
+    // Failures here are non-fatal: the book is already removed.
     await Promise.allSettled([
-      dismissDefaultBookByBookId(book.id),
-      book.hash ? deleteBookStorageData(book.id, book.hash) : Promise.resolve(),
       book.hash ? storageService.deleteBookContentByHash(book.hash) : Promise.resolve(),
+      storageService.clearAllTranslations(book.id),
     ]).then(results => {
       for (const r of results) {
         if (r.status === 'rejected') console.error('Cleanup after delete failed:', r.reason);
       }
     });
+  };
+
+  // Number of pages to translate on initial import
+  const INITIAL_PAGES_TO_TRANSLATE = 1;
+
+  const updateStatus = (bookId: string, status: string) => {
+    setProcessingStatus(prev => new Map(prev).set(bookId, status));
+  };
+
+  const clearProcessing = (bookId: string) => {
+    setProcessingStatus(prev => {
+      const next = new Map(prev);
+      next.delete(bookId);
+      return next;
+    });
+  };
+
+  // Translate a single page in the background, saving results to IndexedDB.
+  // (Alignment was removed from the phase pipeline; translations-only.)
+  const translatePageBackground = async (
+    book: Book,
+    paragraphs: Paragraph[],
+    pages: ReturnType<typeof calculatePages>,
+    pageIndex: number
+  ) => {
+    const range = getParagraphsForPage(pages, pageIndex);
+    if (!range) return;
+
+    const pageParagraphs = paragraphs
+      .slice(range.start, range.end)
+      .map(p => ({ index: p.index, text: p.originalText }));
+
+    console.log(`[Background] Translating page ${pageIndex + 1} (${pageParagraphs.length} paragraphs)...`);
+
+    const { translations: results } = await translatePage(
+      pageParagraphs,
+      book.sourceLanguage,
+      book.targetLanguage
+    );
+
+    for (const [index, translation] of results) {
+      await storageService.saveTranslation(book.id, index, translation);
+    }
+
+    // Notify reader (if open) that new translations are available
+    window.dispatchEvent(new CustomEvent('background-translations-saved', {
+      detail: { bookId: book.id }
+    }));
+
+    console.log(`[Background] Page ${pageIndex + 1} complete`);
+  };
+
+  // Start translation in background after import (first 5 pages only)
+  // Only the first page is locked (blocking); remaining pages translate unlocked.
+  const startBackgroundTranslation = async (
+    book: Book,
+    paragraphs: Paragraph[],
+    startFromPage: number = 0
+  ) => {
+    console.log(`[Background] Starting translation for "${book.title}"...`);
+
+    // Wait for server to be ready before translating (handles cold starts)
+    updateStatus(book.id, 'Preparing book...');
+    const serverReady = await waitForServer();
+    if (!serverReady) {
+      console.warn(`[Background] Server not ready, skipping initial translation for "${book.title}"`);
+      return;
+    }
+
+    const pages = calculatePages(paragraphs);
+    const startPage = Math.min(startFromPage, pages.length - 1);
+    const endPage = Math.min(startPage + INITIAL_PAGES_TO_TRANSLATE, pages.length);
+    const totalPages = endPage - startPage;
+    console.log(`[Background] Book has ${pages.length} pages, translating pages ${startPage + 1}–${endPage}`);
+
+    // First page: translate while locked
+    updateStatus(book.id, 'Preparing book...');
+    try {
+      await translatePageBackground(book, paragraphs, pages, startPage);
+    } catch (error) {
+      console.error(`[Background] Failed to translate first page:`, error);
+    }
+
+    // Unlock after first page
+    clearProcessing(book.id);
+
+    // Remaining pages: translate in background (unlocked, shown in pill only)
+    if (startPage + 1 < endPage) {
+      const totalRemaining = endPage - startPage - 1;
+      for (let pageIndex = startPage + 1; pageIndex < endPage; pageIndex++) {
+        const pageNum = pageIndex - startPage;
+        setBackgroundStatus(book.id, `Translating page ${pageNum + 1}/${totalRemaining + 1}...`);
+        try {
+          await translatePageBackground(book, paragraphs, pages, pageIndex);
+        } catch (error) {
+          console.error(`[Background] Failed to translate page ${pageIndex + 1}:`, error);
+        }
+      }
+      clearBackgroundStatus(book.id);
+    }
+
+    console.log(`[Background] Initial translation complete for "${book.title}" (pages ${startPage + 1}–${endPage})`);
   };
 
   const handleImport = async (
@@ -264,9 +276,8 @@ function LibraryContent() {
 
       const isEpub = file.name.toLowerCase().endsWith('.epub');
       const isTxt = file.name.toLowerCase().endsWith('.txt');
-      const isPdf = file.name.toLowerCase().endsWith('.pdf');
 
-      if (!isEpub && !isTxt && !isPdf) {
+      if (!isEpub && !isTxt) {
         throw new ImportError('Unsupported file format', 'INVALID_FORMAT');
       }
 
@@ -321,22 +332,6 @@ function LibraryContent() {
         series = parsed.series;
         seriesIndex = parsed.seriesIndex;
         toc = parsed.toc;
-      } else if (isPdf) {
-        // Parse PDF file via server-side microservice
-        const formData = new FormData();
-        formData.set('file', file);
-        const res = await fetch('/api/books/import/pdf', {
-          method: 'POST',
-          body: formData,
-        });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({ error: 'Unknown error' }));
-          throw new ImportError(err.error ?? 'Failed to parse PDF', 'PARSE_ERROR');
-        }
-        const parsed = await res.json();
-        paragraphs = parsed.paragraphs;
-        author = parsed.author;
-        toc = parsed.toc;
       } else {
         // Parse TXT file
         const text = await file.text();
@@ -363,7 +358,7 @@ function LibraryContent() {
         updatedAt: Date.now(),
         progress: 0,
         paragraphCount: paragraphs.length,
-        format: isEpub ? 'epub' : isPdf ? 'pdf' : 'txt',
+        format: isEpub ? 'epub' : 'txt',
         coverImageUrl,
         hash,
         publisher,
@@ -380,63 +375,37 @@ function LibraryContent() {
         toc,
       };
 
-      // Server is the source of truth — create the row there FIRST so a
-      // subsequent reload reflects reality. Failure here aborts the import.
-      // Hash-based dedup may resolve to a canonical serverBookId that differs
-      // from the client-generated UUID; adopt whichever the server returns.
-      try {
-        const { bookId: serverBookId } = await syncBookToServer({
-          id: book.id,
-          title: book.title,
-          author: book.author,
-          language: book.sourceLanguage,
-          targetLanguage: book.targetLanguage,
-          hash: book.hash,
-          format: book.format ?? 'txt',
-          paragraphCount: book.paragraphCount,
-        });
-        if (serverBookId !== book.id) {
-          book.id = serverBookId;
-          content.bookId = serverBookId;
-        }
-      } catch (err) {
-        console.error('Failed to sync book to server:', err);
-        throw new ImportError('Could not save book to your library', 'STORAGE_ERROR');
-      }
-
-      // Cache content in IDB (keyed by hash) for fast reader load.
-      try {
-        if (book.hash) {
-          await storageService.saveBookContentByHash(book.hash, content);
-        }
-      } catch (error) {
-        console.error('Failed to cache book content locally:', error);
-        // Non-fatal — reader will download from Supabase Storage instead.
-      }
-
-      // Add to in-memory store (book.processing is true, so card renders locked)
-      addBook(book);
-      trackEvent('book_imported', { format: book.format, language: book.sourceLanguage });
-
-      // Upload book content to Supabase Storage (for cross-device sync)
+      // Local persistence — IndexedDB is the source of truth. Save the
+      // content cache first (keyed by hash) so the reader can load it, then
+      // persist the book row. Covers stay as dataURLs in coverImageUrl.
       if (book.hash) {
         try {
-          await uploadBookContentToStorage(book.hash, content);
-        } catch (err) {
-          console.error('Failed to upload book content to storage:', err);
+          await storageService.saveBookContentByHash(book.hash, content);
+        } catch (error) {
+          console.error('Failed to save book content locally:', error);
+          throw new ImportError('Could not save book to your library', 'STORAGE_ERROR');
         }
       }
 
-      // Upload cover to Supabase Storage (fire-and-forget)
-      if (coverImageUrl) {
-        uploadAndSaveBookCover(book.id, coverImageUrl).catch(err =>
-          console.error('Failed to upload cover:', err)
-        );
-      }
+      // addBook writes through to IndexedDB and updates the store.
+      // book.processing is true, so the card renders locked.
+      await addBook(book);
+      updateStatus(book.id, 'Preparing book...');
 
-      // Clear processing flag and navigate to reader
-      useLibraryStore.getState().updateBook(book.id, { processing: false });
-      router.push(`/reader?bookId=${book.id}`);
+      // Background translate (async, don't block import). The `processing`
+      // flag lives only in memory now; a refresh mid-import simply unlocks
+      // the card and the user can re-trigger translation from the reader.
+      const postImportWork = async () => {
+        try {
+          await startBackgroundTranslation(book, paragraphs, 0);
+        } catch (error) {
+          console.error('[Import] Post-import work failed:', error);
+        } finally {
+          updateBook(book.id, { processing: false });
+        }
+      };
+
+      postImportWork();
     } catch (error) {
       console.error('Failed to import file:', error);
       const message = getErrorMessage(error);
@@ -468,8 +437,6 @@ function LibraryContent() {
         <div className="navbar px-4">
           <div className="flex-1 flex items-center gap-3">
             <Logo variant="wordmark" height={56} />
-            {quota && <QuotaBadge used={quota.used} limit={quota.limit} tier={quota.tier} />}
-            {quota?.tier === 'free' && <UpgradePill />}
             <div className="relative" ref={langDropdownRef}>
               <button
                 type="button"
@@ -516,13 +483,6 @@ function LibraryContent() {
             >
               <FiSettings className="w-4 h-4" />
             </button>
-            <button
-              className="btn btn-ghost btn-sm hover:bg-base-content/15"
-              onClick={() => setIsSignOutOpen(true)}
-              title="Sign out"
-            >
-              <FiLogOut className="w-4 h-4" />
-            </button>
           </div>
         </div>
         {/* Tab bar */}
@@ -547,7 +507,6 @@ function LibraryContent() {
       {/* Main content */}
       {activeTab === 'library' ? (
         <main className="container mx-auto p-4">
-          <LibraryGreeting />
           {loadError && (
             <div className="alert alert-error mb-4">
               <span>{loadError}</span>
@@ -588,12 +547,27 @@ function LibraryContent() {
           })}
           onOpenBook={handleOpenBook}
           onDeleteBook={handleDeleteBook}
+          processingStatus={processingStatus}
           isSearchResult={searchQuery.trim().length > 0}
+          onTranslateBook={startTranslation}
+          translatingBookIds={translatingBookIds}
         />
         </main>
       ) : (
         <VocabularyContent onNavigateToLibrary={() => setActiveTab('library')} />
       )}
+
+      {/* Floating status pill (book import only) */}
+      {(() => {
+        const processingEntry = Array.from(processingStatus.entries())[0];
+        if (!processingEntry) return null;
+        return (
+          <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-300/90 backdrop-blur-sm shadow-md text-xs text-base-content/70">
+            <span className="loading loading-spinner loading-xs"></span>
+            <span>{processingEntry[1]}</span>
+          </div>
+        );
+      })()}
 
       {/* Import dialog */}
       <ImportDialog
@@ -618,19 +592,6 @@ function LibraryContent() {
         onOpenBook={handleOpenDuplicate}
       />
 
-      {/* Sign out confirmation dialog */}
-      <SignOutDialog
-        isOpen={isSignOutOpen}
-        onClose={() => setIsSignOutOpen(false)}
-        onConfirm={async () => {
-          await clearAllLocalData()
-          const supabase = createClient()
-          await supabase.auth.signOut()
-          router.push('/login')
-        }}
-      />
-
-
       {/* Book zoom transition overlay */}
       {zoomingBook && (
         <BookZoomTransition
@@ -640,6 +601,22 @@ function LibraryContent() {
         />
       )}
 
+      {/* Full-book translation jobs badge and modal */}
+      <TranslationJobsBadge
+        jobs={jobs}
+        onClick={() => setShowJobsModal(true)}
+      />
+
+      {showJobsModal && (
+        <TranslationJobsModal
+          jobs={jobs}
+          books={books}
+          onStop={stopTranslation}
+          onRetry={retryFailed}
+          onDismiss={dismissJob}
+          onClose={() => setShowJobsModal(false)}
+        />
+      )}
     </div>
   );
 }

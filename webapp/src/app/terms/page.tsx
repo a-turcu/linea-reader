@@ -12,88 +12,40 @@ export default function TermsOfServicePage() {
 
         <article className="prose prose-invert max-w-none">
           <h1>Terms of Service</h1>
-          <p className="text-base-content/60">Last updated: April 7, 2026</p>
+          <p className="text-base-content/60">Last updated: August 7, 2026</p>
 
           <p>
             These Terms of Service (&ldquo;Terms&rdquo;) govern your use of Linea
-            (&ldquo;Linea&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;), a reading app available
-            at readlinea.com. By creating an account or using Linea, you agree to these Terms.
-            If you do not agree, do not use the service.
+            (&ldquo;Linea&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;), a local-first
+            reading app for language learners. By using Linea, you agree to these Terms.
           </p>
 
           <h2>Service description</h2>
           <p>
-            Linea is a reading app for language learners. It provides AI-generated
-            sentence-level translations and word-level alignments to help you read real books
-            in a new language. The service is designed to support comprehension, not replace
-            professional human translation.
-          </p>
-
-          <h2>Eligibility</h2>
-          <p>
-            You must be at least 16 years old to use Linea. If you are under the age required
-            in your country to consent to online services, you may only use Linea with the
-            involvement of a parent or legal guardian.
-          </p>
-
-          <h2>Your account</h2>
-          <p>
-            You are responsible for keeping your login credentials secure and for all activity
-            under your account. Notify us at{' '}
-            <a href="mailto:support@readlinea.com" className="link link-primary">
-              support@readlinea.com
-            </a>{' '}
-            if you believe your account has been compromised.
+            Linea is a local-first reading app. Your data stays on your device. It provides
+            AI-generated sentence-level translations and word-level alignments to help you
+            read real books in a new language. The service is designed to support comprehension,
+            not replace professional human translation.
           </p>
 
           <h2>Content you upload</h2>
           <p>
-            Linea does not provide books. You upload your own EPUB or text files to read. You
-            represent that you have the right to use any content you upload (for example, you
-            own the file, it is in the public domain, or your use is otherwise permitted by
-            law).
+            Linea does not provide books. You upload your own EPUB or text files to read.
+            You represent that you have the right to use any content you upload.
           </p>
           <p>
             You retain all rights to the content you upload. By uploading content, you grant
-            Linea a limited, worldwide, non-exclusive, royalty-free license to process, store,
-            translate, align, and display that content for the sole purpose of providing the
-            service to you. This license ends when you delete the content or your account,
-            except for cached translation segments that have been de-identified from your
-            account.
+            Linea a limited license to process, display, and translate that content for your
+            personal use only.
           </p>
-          <p>You agree not to upload content that:</p>
-          <ul>
-            <li>You do not have the legal right to use</li>
-            <li>Infringes copyright, trademark, or other intellectual property rights</li>
-            <li>Is illegal, defamatory, or violates the rights of others</li>
-          </ul>
 
           <h2>Acceptable use</h2>
           <p>By using Linea, you agree not to:</p>
           <ul>
-            <li>Use the service for any illegal or unauthorized purpose</li>
-            <li>Abuse, overload, or interfere with the translation and alignment APIs</li>
-            <li>Attempt to bypass rate limits, quotas, or access controls</li>
+            <li>Use the service for any illegal purpose</li>
+            <li>Abuse, overload, or interfere with the translation APIs</li>
             <li>Reverse-engineer, scrape, or resell the service</li>
-            <li>Use Linea to train competing AI models</li>
           </ul>
-
-          <h2>Subscriptions and payments</h2>
-          <p>
-            Linea offers a free tier (50 translated pages per month) and may offer paid tiers
-            with higher or unlimited quotas. Payments for paid plans are processed by Lemon
-            Squeezy. Subscriptions renew automatically until cancelled. You can cancel at any
-            time from your account settings; cancellation takes effect at the end of the
-            current billing period.
-          </p>
-          <p>
-            Except where required by law, payments are non-refundable. For refund requests,
-            contact{' '}
-            <a href="mailto:support@readlinea.com" className="link link-primary">
-              support@readlinea.com
-            </a>
-            .
-          </p>
 
           <h2>AI-generated content</h2>
           <p>
@@ -112,67 +64,32 @@ export default function TermsOfServicePage() {
           <h2>Availability and changes</h2>
           <p>
             Linea is provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis.
-            We may modify, suspend, or discontinue any part of the service at any time. We
-            will make reasonable efforts to give advance notice of material changes.
-          </p>
-
-          <h2>Account termination</h2>
-          <p>
-            You may delete your account at any time from{' '}
-            <Link href="/settings" className="link link-primary">
-              Account Settings
-            </Link>
-            . We may suspend or terminate accounts that violate these Terms, including for
-            abuse of the translation APIs, illegal use of the service, or attempts to
-            reverse-engineer or scrape the service.
+            We may modify, suspend, or discontinue any part of the service at any time.
           </p>
 
           <h2>Disclaimer of warranties</h2>
           <p>
-            To the fullest extent permitted by law, Linea is provided &ldquo;as is&rdquo; and
-            &ldquo;as available&rdquo;, without warranties of any kind, whether express or
-            implied, including warranties of merchantability, fitness for a particular
-            purpose, and non-infringement.
+            To the fullest extent permitted by law, Linea is provided &ldquo;as is&rdquo;
+            and &ldquo;as available&rdquo;, without warranties of any kind.
           </p>
 
           <h2>Limitation of liability</h2>
           <p>
-            To the fullest extent permitted by law, Linea and its operators will not be liable
-            for any indirect, incidental, special, consequential, or punitive damages, or any
-            loss of profits, data, or goodwill, arising from or related to your use of the
-            service. Our total liability for any claim arising out of these Terms will not
-            exceed the amount you paid us in the twelve months before the claim arose, or USD
-            50, whichever is greater.
-          </p>
-          <p>
-            Nothing in these Terms limits rights that cannot be limited under applicable
-            consumer protection law.
-          </p>
-
-          <h2>Governing law</h2>
-          <p>
-            These Terms are governed by the laws of the Netherlands, without regard to its
-            conflict-of-laws rules. Any disputes arising from these Terms or your use of Linea
-            will be resolved in the competent courts of the Netherlands, unless you have
-            mandatory consumer-protection rights in your place of residence that require
-            otherwise. If you are a consumer residing in the European Union, you retain the
-            protection of the mandatory provisions of the consumer protection laws of your
-            country of residence.
+            Linea and its operators will not be liable for any indirect, incidental, special,
+            consequential, or punitive damages arising from your use of the service.
           </p>
 
           <h2>Changes to these Terms</h2>
           <p>
             We may update these Terms from time to time. When we make material changes, we
-            will update the &ldquo;Last updated&rdquo; date and, for significant changes,
-            notify you by email or an in-app notice. Continued use of Linea after the changes
-            take effect constitutes acceptance of the updated Terms.
+            will update the &ldquo;Last updated&rdquo; date and notify you in-app.
           </p>
 
           <h2>Contact</h2>
           <p>
-            If you have questions about these Terms, contact us at{' '}
-            <a href="mailto:support@readlinea.com" className="link link-primary">
-              support@readlinea.com
+            If you have questions about these Terms, email us at{' '}
+            <a href="mailto:support@example.com" className="link link-primary">
+              support@example.com
             </a>
             .
           </p>

@@ -28,8 +28,6 @@ export default function DemoSurface() {
         ) ?? null)
       : null;
 
-  const activeGroupKey = activeWordToken?.groupKey ?? null;
-
   const activeChain: ChainResponse | null =
     activeWordToken !== null
       ? getDemoChain(activeWordIdx!, activeWordToken.text, lang.code)
@@ -103,8 +101,7 @@ export default function DemoSurface() {
             }
             const isGroupHovered = !!tok.groupKey && hoveredGroupKey === tok.groupKey;
             const isActive = tok.wordIndex === activeWordIdx;
-            const isSameGroup = !!tok.groupKey && activeGroupKey === tok.groupKey;
-            const bgClass = isActive || isSameGroup
+            const bgClass = isActive
               ? 'bg-primary/20'
               : isGroupHovered
                 ? 'bg-accent/15'
@@ -134,7 +131,7 @@ export default function DemoSurface() {
           {lang.bookTitle}
         </span>
         <span className="font-sans text-xs text-accent">
-          {' '}- {lang.bookAuthor}
+          {' '}— {lang.bookAuthor}
         </span>
       </div>
 
@@ -153,10 +150,10 @@ export default function DemoSurface() {
 
       {/* Hint text */}
       <div className="text-center px-6 pb-4 pt-2">
-        <span className="font-sans text-sm text-secondary/50">
+        <span className="inline-block font-sans text-[13px] font-medium text-primary bg-primary/10 border border-primary/40 rounded-full px-4 py-1.5">
           {activeWordIdx !== null
             ? 'Click another word or close the card to explore'
-            : 'Click a word to start unpacking its meaning'}
+            : 'Click a word to see its meaning and usage'}
         </span>
       </div>
     </div>

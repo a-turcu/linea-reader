@@ -1,6 +1,5 @@
 # Webapp and frontend
 webapp/
-extension/
 
 # External reference code
 readest/
@@ -23,7 +22,6 @@ node_modules/
 # Environment files (secrets injected at runtime)
 .env
 .env.*
-server/.env
 
 # Git
 .git/

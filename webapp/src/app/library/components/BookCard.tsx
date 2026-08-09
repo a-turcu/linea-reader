@@ -10,13 +10,16 @@ interface BookCardProps {
   onDelete: (book: Book) => void;
   isProcessing?: boolean;
   processingStatus?: string;
+  isDev?: boolean;
+  isTranslating?: boolean;
+  onTranslateBook?: (book: Book) => void;
 }
 
 function getLang(code: string) {
   return SUPPORTED_LANGUAGES.find(l => l.code === code);
 }
 
-export default function BookCard({ book, onOpen, onDelete, isProcessing, processingStatus }: BookCardProps) {
+export default function BookCard({ book, onOpen, onDelete, isProcessing, processingStatus, isDev, isTranslating, onTranslateBook }: BookCardProps) {
   const progressPercent = Math.round(book.progress * 100);
 
   return (
@@ -93,17 +96,32 @@ export default function BookCard({ book, onOpen, onDelete, isProcessing, process
         </div>
 
         {/* Actions */}
-        <div className="card-actions justify-end items-center mt-2">
-          <button
-            className="btn btn-ghost btn-xs text-error"
-            disabled={isProcessing}
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(book);
-            }}
-          >
-            <FiTrash2 className="w-4 h-4" />
-          </button>
+        <div className="card-actions justify-between items-center mt-2">
+          {isDev && !isProcessing && onTranslateBook && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onTranslateBook(book);
+              }}
+              disabled={isTranslating}
+              className="text-xs px-2 py-1 rounded hover:bg-muted transition-colors disabled:opacity-50"
+              title={isTranslating ? 'Translation in progress' : 'Translate entire book'}
+            >
+              {isTranslating ? 'Translating...' : 'Translate All'}
+            </button>
+          )}
+          <div className="ml-auto">
+            <button
+              className="btn btn-ghost btn-xs text-error"
+              disabled={isProcessing}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(book);
+              }}
+            >
+              <FiTrash2 className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
     </div>

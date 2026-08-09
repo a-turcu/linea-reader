@@ -1,8 +1,0 @@
-fastapi>=0.115
-uvicorn>=0.32
-pydantic>=2.8
-spacy>=3.7,<4
-simplemma>=1.1.2
-pdfplumber>=0.11
-pypdf>=5
-python-multipart>=0.0.18

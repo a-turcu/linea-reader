@@ -1,192 +1,774 @@
-import { create } from 'zustand';
-import type { VocabEntry } from '@/types/vocabulary';
-import { storageService } from '@/lib/db';
-import { truncateContext } from '@/lib/vocabularyUtils';
-import { syncVocabularyToServer, syncVocabularyFromServer } from '@/lib/db/actions';
+/**
+ * Vocabulary Store — tracks word knowledge for the Knowledge Layer.
+ *
+ * Manages:
+ * - Per-word encounter counts with session timestamps
+ * - Retention probability computation (Ebbinghaus-inspired decay)
+ * - Hover tracking (750ms deliberate hover = negative signal)
+ * - Per-page retention cache (O(1) opacity lookups)
+ * - Lemma index for aggregating surface forms
+ * - Session deduplication (don't double-count same page in same tab)
+ * - Sync to/from IndexedDB
+ */
 
-function vocabKey(lemma: string, language: string, translation: string): string {
-  return `${lemma.toLowerCase()}_${language}_${translation.toLowerCase()}`;
+import { create } from 'zustand';
+import type { VocabEntry, VocabSighting, KnowledgeState } from '@/types/vocabulary';
+import {
+  estimateKnowledgeState,
+  calculateCoverage,
+  computeRetention,
+  computeFamiliarity,
+  getKnowledgeState,
+  aggregateTimestamps,
+  computeSentenceCoverage,
+  getFrequencyTier,
+  loadFrequencyData,
+  TIER_THRESHOLDS,
+  PASSIVE_PATH_REQUIREMENTS,
+  computeDisplayLevel,
+} from '@/lib/vocabularyUtils';
+import { storageService } from '@/lib/db';
+
+const MAX_TIMESTAMPS = 10;
+
+/** Key format for vocab lookups: "surfaceform_language" (lowercase) */
+function vocabKey(surfaceForm: string, language: string): string {
+  return `${surfaceForm.toLowerCase()}_${language}`;
 }
 
-let lastSyncedAt: number | null = null;
-let syncTimer: ReturnType<typeof setTimeout> | null = null;
-let pageHideHandler: (() => void) | null = null;
-const dirtyKeys = new Set<string>();
-const SYNC_DEBOUNCE_MS = 2000;
+/** Lemma index key: "lemma_language" */
+function lemmaKey(lemma: string, language: string): string {
+  return `${lemma.toLowerCase()}_${language}`;
+}
 
 interface VocabularyState {
+  /** All vocabulary entries indexed by "surfaceform_language" */
   vocabMap: Map<string, VocabEntry>;
+
+  /** Set of keys for words that are "known" — for fast coverage lookups */
+  knownSet: Set<string>;
+
+  /** Incremented on vocabMap/knownSet mutation to trigger re-renders */
+  vocabVersion: number;
+
+  /** Session dedup: Set of "bookId:pageIndex" strings already counted this session */
+  sessionPages: Set<string>;
+
+  /** UUID for this browser tab session */
+  sessionId: string;
+
+  /** Whether the store has been initialized from IndexedDB */
   initialized: boolean;
+
+  /** Words looked up this session (for word summary badge) */
+  lookedUpThisSession: Map<string, VocabEntry>;
+
+  /** Pre-computed retention values for current page tokens: key → R */
+  retentionCache: Map<string, number>;
+
+  /** Pre-computed scaffolding decisions: key → true if word is "known" for scaffolding */
+  scaffoldingCache: Map<string, boolean>;
+
+  /** Tokens to skip in coverage computation (unranked names with no engagement) */
+  scaffoldingSkipSet: Set<string>;
+
+  /** Reverse index: lemmaKey → [vocabKey, ...] for fast lemma aggregation */
+  lemmaIndex: Map<string, string[]>;
+
+  /** Fraction of unique tokens on current page with R < 0.2 */
+  pageUnknownRatio: number;
+
+  /** Words hovered this session (dedup: one hover signal per word per session) */
+  hoverDedupSet: Set<string>;
+
+  // Actions
   initialize: () => Promise<void>;
-  recordLookup: (surfaceForm: string, language: string, lemma: string, context?: string, translation?: string) => void;
+  recordPageEncounters: (tokens: string[], language: string, bookId: string, pageIndex: number, alignedTranslations?: Map<string, string>) => void;
+  recordLookup: (surfaceForm: string, language: string, lemma?: string, context?: string, bookId?: string, translation?: string) => void;
+  adjustLevel: (surfaceForm: string, language: string, direction: 'up' | 'down') => void;
+  setLevel: (surfaceForm: string, language: string, targetLevel: 1 | 2 | 3 | 4 | 5) => void;
+  recordExpressionEncounter: (expressionText: string, language: string, bookId: string) => void;
+  recordHover: (surfaceForm: string, language: string, context?: string, translation?: string) => void;
+  recordCorrection: (surfaceForm: string, language: string) => void;
+  getKnowledgeState: (surfaceForm: string, language: string) => KnowledgeState;
+  getPageCoverage: (tokens: string[], language: string) => number;
+  getNewWordsCount: () => number;
+  getNewWordsList: () => VocabEntry[];
   persistToDB: () => Promise<void>;
-  syncToServer: () => Promise<void>;
-  syncFromServer: () => Promise<void>;
-  getVocabByLemma: (lemma: string, language: string) => VocabEntry[];
+  resetSession: () => void;
+  recomputeRetentionCache: (tokens: string[], language: string) => void;
+  getSentenceCoverage: (tokens: string[], language: string) => number;
+  applyLemmas: (lemmaMap: Record<string, string>, language: string) => void;
+}
+
+/** Debounce timer for persisting to IndexedDB */
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+const PERSIST_DEBOUNCE_MS = 5000;
+
+/** Entries modified since last persist */
+const dirtyEntries = new Set<string>();
+
+function schedulePersist(get: () => VocabularyState) {
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    get().persistToDB();
+  }, PERSIST_DEBOUNCE_MS);
+}
+
+/** Build lemma index from vocabMap */
+function buildLemmaIndex(vocabMap: Map<string, VocabEntry>): Map<string, string[]> {
+  const index = new Map<string, string[]>();
+  for (const [key, entry] of vocabMap) {
+    if (entry.lemma) {
+      const lk = lemmaKey(entry.lemma, entry.language);
+      const existing = index.get(lk);
+      if (existing) {
+        existing.push(key);
+      } else {
+        index.set(lk, [key]);
+      }
+    }
+  }
+  return index;
+}
+
+/** Add a vocab key to the lemma index (mutates in-place) */
+function addToLemmaIndex(index: Map<string, string[]>, entry: VocabEntry, key: string): void {
+  if (!entry.lemma) return;
+  const lk = lemmaKey(entry.lemma, entry.language);
+  const existing = index.get(lk);
+  if (existing) {
+    if (!existing.includes(key)) {
+      existing.push(key);
+    }
+  } else {
+    index.set(lk, [key]);
+  }
+}
+
+/** Trim a timestamp array to MAX_TIMESTAMPS, keeping most recent */
+function trimTimestamps(timestamps: number[]): number[] {
+  if (timestamps.length <= MAX_TIMESTAMPS) return timestamps;
+  return timestamps.sort((a, b) => b - a).slice(0, MAX_TIMESTAMPS);
+}
+
+const MAX_SIGHTINGS = 10;
+
+function appendSighting(existing: VocabSighting[] | undefined, sighting: VocabSighting): VocabSighting[] {
+  const prev = existing || [];
+  // Dedupe by context: if same sentence exists, update it in place
+  if (sighting.context) {
+    const idx = prev.findIndex(s => s.context === sighting.context);
+    if (idx !== -1) {
+      const merged: VocabSighting = {
+        ...prev[idx],
+        timestamp: sighting.timestamp,
+        // lookup > hover
+        source: sighting.source === 'lookup' || prev[idx].source === 'lookup' ? 'lookup' : 'hover',
+        ...(sighting.translation && { translation: sighting.translation }),
+      };
+      const updated = [merged, ...prev.slice(0, idx), ...prev.slice(idx + 1)];
+      return updated.length > MAX_SIGHTINGS ? updated.slice(0, MAX_SIGHTINGS) : updated;
+    }
+  }
+  const arr = [sighting, ...prev];
+  return arr.length > MAX_SIGHTINGS ? arr.slice(0, MAX_SIGHTINGS) : arr;
+}
+
+/** Default new VocabEntry fields for entries missing them (migration) */
+function ensureNewFields(entry: VocabEntry): VocabEntry {
+  return {
+    ...entry,
+    encounterTimestamps: entry.encounterTimestamps ?? [],
+    lookupTimestamps: entry.lookupTimestamps ?? [],
+    hoverCount: entry.hoverCount ?? 0,
+    hoverTimestamps: entry.hoverTimestamps ?? [],
+    correctionCount: entry.correctionCount ?? 0,
+    frequencyTier: entry.frequencyTier ?? null,
+    manualAdjustment: entry.manualAdjustment ?? 0,
+  };
 }
 
 export const useVocabularyStore = create<VocabularyState>()((set, get) => ({
   vocabMap: new Map(),
+  knownSet: new Set(),
+  vocabVersion: 0,
+  sessionPages: new Set(),
+  sessionId: typeof crypto !== 'undefined' ? crypto.randomUUID() : Math.random().toString(36),
   initialized: false,
+  lookedUpThisSession: new Map(),
+  retentionCache: new Map(),
+  scaffoldingCache: new Map(),
+  scaffoldingSkipSet: new Set(),
+  lemmaIndex: new Map(),
+  pageUnknownRatio: 0,
+  hoverDedupSet: new Set(),
+
   initialize: async () => {
     if (get().initialized) return;
 
-    // Fire-and-forget server pull
-    get().syncFromServer();
-
     const entries = await storageService.getAllVocab();
     const vocabMap = new Map<string, VocabEntry>();
+    const knownSet = new Set<string>();
+    const languagesSeen = new Set<string>();
 
-    for (const entry of entries) {
-      const effectiveLemma = entry.lemma || entry.surfaceForm;
-      const key = vocabKey(effectiveLemma, entry.language, entry.translation);
-      vocabMap.set(key, { ...entry, lemma: effectiveLemma });
+    for (const raw of entries) {
+      const entry = ensureNewFields(raw);
+      const key = vocabKey(entry.surfaceForm, entry.language);
+      vocabMap.set(key, entry);
+      languagesSeen.add(entry.language);
     }
 
-    set({ vocabMap, initialized: true });
+    const lemmaIndex = buildLemmaIndex(vocabMap);
 
-    // Flush pending sync on page unload
-    if (typeof window !== 'undefined' && !pageHideHandler) {
-      pageHideHandler = () => {
-        if (syncTimer) {
-          clearTimeout(syncTimer);
-          syncTimer = null;
-          get().syncToServer();
-        }
-      };
-      window.addEventListener('pagehide', pageHideHandler);
+    // Load frequency data for all languages present in the vocab
+    await Promise.all(Array.from(languagesSeen).map(lang => loadFrequencyData(lang)));
+
+    // Backfill frequencyTier and build knownSet
+    const now = Date.now();
+    for (const [key, entry] of vocabMap) {
+      if (entry.frequencyTier == null) {
+        entry.frequencyTier = getFrequencyTier(entry.surfaceForm, entry.language);
+      }
+      if (getKnowledgeState(entry, now) === 'known') {
+        knownSet.add(key);
+      }
     }
+
+    set({ vocabMap, knownSet, lemmaIndex, initialized: true });
   },
 
-  recordLookup: (surfaceForm, language, lemma, context, translation) => {
-    if (!translation) return;
-    const effectiveLemma = lemma || surfaceForm;
-    const key = vocabKey(effectiveLemma, language, translation);
-    const { vocabMap } = get();
-    const existing = vocabMap.get(key);
+  recordPageEncounters: (tokens, language, bookId, pageIndex, alignedTranslations) => {
+    const state = get();
+    const pageKey = `${bookId}:${pageIndex}`;
+
+    // Session dedup: skip if already counted this page in this session
+    if (state.sessionPages.has(pageKey)) return;
+
     const now = Date.now();
-    const truncatedContext = context ? truncateContext(context, surfaceForm) : undefined;
+    const { vocabMap, knownSet } = state;
+    const sessionPages = new Set(state.sessionPages);
+    sessionPages.add(pageKey);
+
+    // Deduplicate tokens on the page (count each unique surface form once per page)
+    const uniqueTokens = new Set(tokens.map(t => t.toLowerCase()));
+
+    for (const token of uniqueTokens) {
+      const key = vocabKey(token, language);
+      const existing = vocabMap.get(key);
+
+      if (existing) {
+        // Only append a new encounter timestamp if the most recent one is from a different session
+        const lastTimestamp = existing.encounterTimestamps[0];
+        const isNewSession = !lastTimestamp || state.sessionId !== (existing as VocabEntry & { _lastSessionId?: string })._lastSessionId;
+
+        const newTimestamps = isNewSession
+          ? trimTimestamps([now, ...existing.encounterTimestamps])
+          : existing.encounterTimestamps;
+
+        const alignedWord = alignedTranslations?.get(token);
+        const updated: VocabEntry & { _lastSessionId?: string } = {
+          ...existing,
+          encounterCount: existing.encounterCount + 1,
+          encounterTimestamps: newTimestamps,
+          lastSeen: now,
+          bookIds: existing.bookIds.includes(bookId)
+            ? existing.bookIds
+            : [...existing.bookIds, bookId],
+          _lastSessionId: state.sessionId,
+          // Store aligned translation if available and no LLM definition yet
+          ...(alignedWord && !existing.lastTranslation && { lastTranslation: alignedWord.toLowerCase() }),
+        };
+        // Backfill frequencyTier if missing
+        if (updated.frequencyTier == null) {
+          updated.frequencyTier = getFrequencyTier(token, language);
+        }
+        vocabMap.set(key, updated);
+
+        // Update known set
+        if (getKnowledgeState(updated, now) === 'known') {
+          knownSet.add(key);
+        } else {
+          knownSet.delete(key);
+        }
+      } else {
+        // First encounter of this word
+        const entry: VocabEntry & { _lastSessionId?: string } = {
+          surfaceForm: token,
+          language,
+          type: 'word',
+          encounterCount: 1,
+          encounterTimestamps: [now],
+          lookupCount: 0,
+          lookupTimestamps: [],
+          hoverCount: 0,
+          hoverTimestamps: [],
+          correctionCount: 0,
+          manualAdjustment: 0,
+          frequencyTier: getFrequencyTier(token, language),
+          bookIds: [bookId],
+          firstSeen: now,
+          lastSeen: now,
+          _lastSessionId: state.sessionId,
+          ...(alignedTranslations?.get(token) && { lastTranslation: alignedTranslations.get(token)!.toLowerCase() }),
+        };
+        vocabMap.set(key, entry);
+      }
+
+      dirtyEntries.add(key);
+    }
+
+    set({ sessionPages, vocabVersion: state.vocabVersion + 1 });
+
+    // Recompute retention cache for this page's tokens
+    get().recomputeRetentionCache(tokens, language);
+
+    schedulePersist(get);
+  },
+
+  recordLookup: (surfaceForm, language, lemma, context, bookId, translation) => {
+    const now = Date.now();
+    const key = vocabKey(surfaceForm, language);
+    const state = get();
+    const { vocabMap, knownSet } = state;
+    const existing = vocabMap.get(key);
+
+    const sighting: VocabSighting = {
+      timestamp: now,
+      source: 'lookup',
+      ...(translation && { translation: translation.toLowerCase() }),
+      ...(context && { context }),
+    };
 
     if (existing) {
       const updated: VocabEntry = {
         ...existing,
-        surfaceForm: existing.surfaceForm || surfaceForm,
-        lookupCount: (existing.lookupCount || 0) + 1,
+        lookupCount: existing.lookupCount + 1,
+        lookupTimestamps: trimTimestamps([now, ...existing.lookupTimestamps]),
+        lastLookup: now,
         lastSeen: now,
-        ...(truncatedContext && { lastContext: truncatedContext }),
+        sightings: appendSighting(existing.sightings, sighting),
+        ...(lemma && { lemma }),
+        ...(context && { lastContext: context }),
+        ...(translation && { lastTranslation: translation.toLowerCase() }),
+        ...(bookId && !existing.bookIds.includes(bookId) && {
+          bookIds: [...existing.bookIds, bookId],
+        }),
       };
       vocabMap.set(key, updated);
+
+      // Lookups can demote from known → learning
+      if (getKnowledgeState(updated, now) !== 'known') {
+        knownSet.delete(key);
+      }
     } else {
       const entry: VocabEntry = {
-        id: crypto.randomUUID(),
         surfaceForm: surfaceForm.toLowerCase(),
         language,
-        lemma: effectiveLemma,
         type: 'word',
-        translation: translation.toLowerCase(),
-        lastContext: truncatedContext,
+        encounterCount: 0,
+        encounterTimestamps: [],
         lookupCount: 1,
+        lookupTimestamps: [now],
+        hoverCount: 0,
+        hoverTimestamps: [],
+        correctionCount: 0,
+        manualAdjustment: 0,
+        frequencyTier: getFrequencyTier(surfaceForm, language),
+        bookIds: bookId ? [bookId] : [],
+        firstSeen: now,
+        lastSeen: now,
+        lastLookup: now,
+        sightings: [sighting],
+        ...(lemma && { lemma }),
+        ...(context && { lastContext: context }),
+        ...(translation && { lastTranslation: translation.toLowerCase() }),
+      };
+      vocabMap.set(key, entry);
+    }
+
+    dirtyEntries.add(key);
+
+    // Update lemma index if lemma is provided
+    const updatedEntry = vocabMap.get(key)!;
+    if (lemma) {
+      addToLemmaIndex(state.lemmaIndex, updatedEntry, key);
+    }
+
+    // Track looked-up words for the session summary
+    const lookedUpThisSession = new Map(state.lookedUpThisSession);
+    lookedUpThisSession.set(key, updatedEntry);
+
+    // Invalidate retention cache and scaffolding cache for this key
+    const retentionCache = new Map(state.retentionCache);
+    const R = computeRetention(updatedEntry, now);
+    retentionCache.set(key, R);
+
+    const scaffoldingCache = new Map(state.scaffoldingCache);
+    const fam = computeFamiliarity(updatedEntry);
+    const threshold = TIER_THRESHOLDS[updatedEntry.frequencyTier ?? 4];
+    scaffoldingCache.set(key, fam >= threshold && R >= 0.7);
+
+    set({ lookedUpThisSession, retentionCache, scaffoldingCache, vocabVersion: state.vocabVersion + 1 });
+    // Persist lookups immediately (not debounced) — they're infrequent and must survive refresh
+    get().persistToDB();
+  },
+
+  recordExpressionEncounter: (expressionText, language, bookId) => {
+    const now = Date.now();
+    const key = vocabKey(expressionText, language);
+    const state = get();
+    const { vocabMap, knownSet } = state;
+    const existing = vocabMap.get(key);
+
+    if (existing) {
+      const updated: VocabEntry = {
+        ...existing,
+        encounterCount: existing.encounterCount + 1,
+        encounterTimestamps: trimTimestamps([now, ...existing.encounterTimestamps]),
+        lastSeen: now,
+        bookIds: existing.bookIds.includes(bookId)
+          ? existing.bookIds
+          : [...existing.bookIds, bookId],
+      };
+      vocabMap.set(key, updated);
+
+      if (getKnowledgeState(updated, now) === 'known') {
+        knownSet.add(key);
+      } else {
+        knownSet.delete(key);
+      }
+    } else {
+      const entry: VocabEntry = {
+        surfaceForm: expressionText.toLowerCase(),
+        language,
+        type: 'expression',
+        encounterCount: 1,
+        encounterTimestamps: [now],
+        lookupCount: 0,
+        lookupTimestamps: [],
+        hoverCount: 0,
+        hoverTimestamps: [],
+        correctionCount: 0,
+        manualAdjustment: 0,
+        frequencyTier: null,
+        bookIds: [bookId],
         firstSeen: now,
         lastSeen: now,
       };
       vocabMap.set(key, entry);
     }
 
-    set({ vocabMap: new Map(vocabMap) });
-    get().persistToDB();
+    dirtyEntries.add(key);
+    set({ vocabVersion: state.vocabVersion + 1 });
+    schedulePersist(get);
+  },
 
-    dirtyKeys.add(key);
+  recordHover: (surfaceForm, language, context, translation) => {
+    const key = vocabKey(surfaceForm, language);
+    const state = get();
 
-    // Debounced sync to server
-    if (syncTimer) clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => {
-      syncTimer = null;
-      get().syncToServer();
-    }, SYNC_DEBOUNCE_MS);
+    // Session dedup: one hover signal per word per session
+    if (state.hoverDedupSet.has(key)) return;
+
+    const now = Date.now();
+    const { vocabMap } = state;
+    const existing = vocabMap.get(key);
+
+    if (existing) {
+      const hoverSighting: VocabSighting = {
+        timestamp: now,
+        source: 'hover',
+        ...(context && { context }),
+        ...(translation && { translation }),
+      };
+      const updated: VocabEntry = {
+        ...existing,
+        hoverCount: existing.hoverCount + 1,
+        hoverTimestamps: trimTimestamps([now, ...existing.hoverTimestamps]),
+        sightings: appendSighting(existing.sightings, hoverSighting),
+        // Store aligned translation if we don't already have a better one from a lookup
+        ...(!existing.lastTranslation && translation && { lastTranslation: translation.toLowerCase() }),
+      };
+      vocabMap.set(key, updated);
+      dirtyEntries.add(key);
+
+      // Invalidate retention cache
+      const retentionCache = new Map(state.retentionCache);
+      const R = computeRetention(updated, now);
+      retentionCache.set(key, R);
+
+      // Update scaffolding cache
+      const scaffoldingCache = new Map(state.scaffoldingCache);
+      const fam = computeFamiliarity(updated);
+      const threshold = TIER_THRESHOLDS[updated.frequencyTier ?? 4];
+      scaffoldingCache.set(key, fam >= threshold && R >= 0.7);
+
+      const hoverDedupSet = new Set(state.hoverDedupSet);
+      hoverDedupSet.add(key);
+
+      // Track hovered words in session summary
+      const lookedUpThisSession = new Map(state.lookedUpThisSession);
+      lookedUpThisSession.set(key, updated);
+
+      set({ lookedUpThisSession, retentionCache, scaffoldingCache, hoverDedupSet, vocabVersion: state.vocabVersion + 1 });
+      schedulePersist(get);
+    }
+  },
+
+  recordCorrection: (surfaceForm, language) => {
+    const key = vocabKey(surfaceForm, language);
+    const state = get();
+    const existing = state.vocabMap.get(key);
+    if (!existing) return;
+
+    const updated: VocabEntry = {
+      ...existing,
+      correctionCount: (existing.correctionCount ?? 0) + 1,
+    };
+    state.vocabMap.set(key, updated);
+    dirtyEntries.add(key);
+
+    const scaffoldingCache = new Map(state.scaffoldingCache);
+    const now = Date.now();
+    const fam = computeFamiliarity(updated);
+    const R = computeRetention(updated, now);
+    const threshold = TIER_THRESHOLDS[updated.frequencyTier ?? 4];
+    scaffoldingCache.set(key, fam >= threshold && R >= 0.7);
+
+    set({ scaffoldingCache, vocabVersion: state.vocabVersion + 1 });
+    schedulePersist(get);
+  },
+
+  adjustLevel: (surfaceForm, language, direction) => {
+    const key = vocabKey(surfaceForm, language);
+    const state = get();
+    const existing = state.vocabMap.get(key);
+    if (!existing) return;
+
+    const now = Date.now();
+    const currentLevel = computeDisplayLevel(existing, now);
+
+    // Don't go beyond boundaries
+    if (direction === 'up' && currentLevel >= 5) return;
+    if (direction === 'down' && currentLevel <= 1) return;
+
+    // Adaptive step: find the minimum adjustment that moves exactly one level.
+    // Try increments of 5 up to 100 until the level changes.
+    const sign = direction === 'up' ? 1 : -1;
+    const currentAdj = existing.manualAdjustment ?? 0;
+    let delta = 5;
+    while (delta <= 100) {
+      const trial: VocabEntry = { ...existing, manualAdjustment: currentAdj + sign * delta };
+      const trialLevel = computeDisplayLevel(trial, now);
+      if (trialLevel !== currentLevel) break;
+      delta += 5;
+    }
+
+    const updated: VocabEntry = {
+      ...existing,
+      manualAdjustment: currentAdj + sign * delta,
+    };
+    state.vocabMap.set(key, updated);
+    dirtyEntries.add(key);
+
+    set({ vocabVersion: state.vocabVersion + 1 });
+    schedulePersist(get);
+  },
+
+  setLevel: (surfaceForm, language, targetLevel) => {
+    const key = vocabKey(surfaceForm, language);
+    const state = get();
+    const existing = state.vocabMap.get(key);
+    if (!existing) return;
+
+    const now = Date.now();
+    const currentLevel = computeDisplayLevel(existing, now);
+    if (targetLevel === currentLevel) return;
+
+    // Find the adjustment delta that reaches the target level.
+    // Try steps of 5 in the right direction until we hit it.
+    const direction = targetLevel > currentLevel ? 1 : -1;
+    const currentAdj = existing.manualAdjustment ?? 0;
+    let delta = 5;
+    while (delta <= 200) {
+      const trial: VocabEntry = { ...existing, manualAdjustment: currentAdj + direction * delta };
+      const trialLevel = computeDisplayLevel(trial, now);
+      if (trialLevel === targetLevel) break;
+      // If we overshot past the target, back up
+      if (direction > 0 && trialLevel > targetLevel) break;
+      if (direction < 0 && trialLevel < targetLevel) break;
+      delta += 5;
+    }
+
+    const updated: VocabEntry = {
+      ...existing,
+      manualAdjustment: currentAdj + direction * delta,
+    };
+    state.vocabMap.set(key, updated);
+    dirtyEntries.add(key);
+
+    set({ vocabVersion: state.vocabVersion + 1 });
+    schedulePersist(get);
+  },
+
+  recomputeRetentionCache: (tokens, language) => {
+    const state = get();
+    const now = Date.now();
+    const retentionCache = new Map<string, number>();
+    const scaffoldingCache = new Map<string, boolean>();
+    const scaffoldingSkipSet = new Set<string>();
+    const uniqueTokens = new Set(tokens.map(t => t.toLowerCase()));
+    let unknownCount = 0;
+
+    for (const token of uniqueTokens) {
+      const key = vocabKey(token, language);
+      const entry = state.vocabMap.get(key);
+      if (!entry) {
+        unknownCount++;
+        continue;
+      }
+
+      // Aggregate timestamps from lemma siblings if available
+      let entryForRetention = entry;
+      if (entry.lemma) {
+        const lk = lemmaKey(entry.lemma, entry.language);
+        const siblingKeys = state.lemmaIndex.get(lk) ?? [];
+        const siblings = siblingKeys
+          .filter(k => k !== key)
+          .map(k => state.vocabMap.get(k))
+          .filter((e): e is VocabEntry => !!e);
+
+        if (siblings.length > 0) {
+          const aggregated = aggregateTimestamps(entry, siblings);
+          entryForRetention = {
+            ...entry,
+            encounterTimestamps: aggregated,
+            encounterCount: Math.max(entry.encounterCount, aggregated.length),
+          };
+        }
+      }
+
+      const R = computeRetention(entryForRetention, now);
+      retentionCache.set(key, R);
+
+      // Compute scaffolding decision
+      const fam = computeFamiliarity(entry);
+      const tier = entry.frequencyTier;
+      const threshold = TIER_THRESHOLDS[tier ?? 4];
+
+      // Check passive path qualification
+      let passiveQualified = false;
+      if (entry.lookupCount === 0 && entry.hoverCount === 0 && tier !== null) {
+        const req = PASSIVE_PATH_REQUIREMENTS[tier];
+        if (entry.encounterCount >= req.encounters && entry.encounterTimestamps.length >= req.sessions) {
+          passiveQualified = true;
+        }
+      }
+
+      const meetsThreshold = fam >= threshold || passiveQualified;
+      scaffoldingCache.set(key, meetsThreshold && R >= 0.7);
+
+      // Skip set: unranked names with no engagement but enough encounters
+      if (!tier && entry.lookupCount === 0 && entry.hoverCount === 0 && entry.encounterCount >= 3) {
+        scaffoldingSkipSet.add(key);
+      }
+
+      if (R < 0.2) unknownCount++;
+    }
+
+    const pageUnknownRatio = uniqueTokens.size > 0 ? unknownCount / uniqueTokens.size : 0;
+    set({ retentionCache, scaffoldingCache, scaffoldingSkipSet, pageUnknownRatio });
+  },
+
+  getSentenceCoverage: (tokens, language) => {
+    const state = get();
+    return computeSentenceCoverage(tokens, language, state.scaffoldingCache, state.scaffoldingSkipSet);
+  },
+
+  getKnowledgeState: (surfaceForm, language) => {
+    const key = vocabKey(surfaceForm, language);
+    const entry = get().vocabMap.get(key);
+    if (!entry) return 'unknown';
+    return estimateKnowledgeState(entry);
+  },
+
+  getPageCoverage: (tokens, language) => {
+    return calculateCoverage(tokens, get().knownSet, language);
+  },
+
+  getNewWordsCount: () => {
+    return get().lookedUpThisSession.size;
+  },
+
+  getNewWordsList: () => {
+    return Array.from(get().lookedUpThisSession.values())
+      .sort((a, b) => b.lastSeen - a.lastSeen)
+      .slice(0, 10);
   },
 
   persistToDB: async () => {
-    const entries = Array.from(get().vocabMap.values());
-    if (entries.length > 0) {
-      await storageService.putVocabEntries(entries);
-    }
-  },
-
-  getVocabByLemma: (lemma: string, language: string) => {
-    const { vocabMap } = get();
-    return Array.from(vocabMap.values())
-      .filter(e => e.lemma === lemma && e.language === language)
-      .map(e => ({ ...e }));
-  },
-
-  syncToServer: async () => {
-    if (dirtyKeys.size === 0) return;
-
     const state = get();
-    const { vocabMap } = state;
     const entries: VocabEntry[] = [];
-    for (const key of dirtyKeys) {
-      const entry = vocabMap.get(key);
+
+    for (const key of dirtyEntries) {
+      const entry = state.vocabMap.get(key);
       if (entry) entries.push(entry);
     }
-    if (entries.length === 0) return;
 
-    try {
-      const { serverTimestamp, synced } = await syncVocabularyToServer(entries);
-      // Store returned ids back into local map
-      for (const s of synced) {
-        const sent = entries.find(e => e.translation === s.translation);
-        if (!sent) continue;
-        const key = vocabKey(sent.lemma, sent.language, s.translation);
-        const existing = vocabMap.get(key);
-        if (existing) {
-          vocabMap.set(key, { ...existing, id: s.id });
-        }
-      }
-      lastSyncedAt = serverTimestamp;
-      dirtyKeys.clear();
-      set({ vocabMap: new Map(vocabMap) });
-      get().persistToDB();
-    } catch (err) {
-      console.error('[Vocabulary] Server sync push failed:', err);
+    if (entries.length > 0) {
+      await storageService.putVocabEntries(entries);
+      dirtyEntries.clear();
     }
   },
 
-  syncFromServer: async () => {
-    try {
-      const serverEntries = await syncVocabularyFromServer(lastSyncedAt ?? undefined);
-      if (serverEntries.length === 0) {
-        if (!lastSyncedAt) lastSyncedAt = Date.now();
-        return;
-      }
+  resetSession: () => {
+    set({
+      sessionPages: new Set(),
+      lookedUpThisSession: new Map(),
+      hoverDedupSet: new Set(),
+      sessionId: typeof crypto !== 'undefined' ? crypto.randomUUID() : Math.random().toString(36),
+    });
+  },
 
-      const { vocabMap } = get();
+  applyLemmas: (lemmaMap, language) => {
+    const state = get();
+    const { vocabMap } = state;
+    let updated = false;
 
-      for (const serverEntry of serverEntries) {
-        const key = vocabKey(serverEntry.lemma, serverEntry.language, serverEntry.translation);
-        const local = vocabMap.get(key);
+    for (const [word, lemma] of Object.entries(lemmaMap)) {
+      const key = vocabKey(word, language);
+      const entry = vocabMap.get(key);
+      if (!entry) continue; // Skip entries not in vocab
 
-        if (local) {
-          vocabMap.set(key, {
-            ...local,
-            lookupCount: Math.max(local.lookupCount || 0, serverEntry.lookupCount || 0),
-            firstSeen: Math.min(local.firstSeen || Infinity, serverEntry.firstSeen || Infinity),
-            lastSeen: Math.max(local.lastSeen || 0, serverEntry.lastSeen || 0),
-            lastLookup: Math.max(local.lastLookup || 0, serverEntry.lastLookup || 0) || undefined,
-            lastContext: local.lastContext || serverEntry.lastContext,
-            translation: serverEntry.translation,
-            id: serverEntry.id,
-          });
+      if (lemma === word) {
+        // Canonical form: add to lemma index without setting lemma field
+        const lk = lemmaKey(lemma, language);
+        const existing = state.lemmaIndex.get(lk);
+        if (existing) {
+          if (!existing.includes(key)) {
+            existing.push(key);
+            updated = true;
+          }
         } else {
-          vocabMap.set(key, { ...serverEntry } as VocabEntry);
+          state.lemmaIndex.set(lk, [key]);
+          updated = true;
         }
+        continue;
       }
 
-      set({ vocabMap: new Map(vocabMap) });
-      await storageService.putVocabEntries(Array.from(vocabMap.values()));
-      lastSyncedAt = Date.now();
-    } catch (err) {
-      console.error('[Vocabulary] Server sync pull failed:', err);
+      if (entry.lemma) continue; // Skip entries that already have a lemma
+
+      const updatedEntry: VocabEntry = { ...entry, lemma };
+      vocabMap.set(key, updatedEntry);
+      addToLemmaIndex(state.lemmaIndex, updatedEntry, key);
+      dirtyEntries.add(key);
+      updated = true;
+    }
+
+    if (updated) {
+      set({ vocabVersion: state.vocabVersion + 1 });
+      schedulePersist(get);
     }
   },
 }));

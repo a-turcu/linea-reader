@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { generateChain, DEFAULT_CHAIN_MODEL } from '@/lib/translation/generateChain';
-import { checkMonthlyQuota, incrementMonthlyUsage } from '@/lib/quota';
-import { hasUnlimitedAccess } from '@/lib/db/subscription-actions';
 import { calculateCostUsd } from '@/lib/pricing';
+import { resolveGroqApiKey } from '@/lib/apiKeyServer';
 import type { ChainRequest, ChainResponse } from '@/types/chain';
 
 export const maxDuration = 60;
@@ -25,22 +23,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
-  const unlimited = await hasUnlimitedAccess(user.id);
-  const quota = await checkMonthlyQuota(user.id, unlimited);
-  if (!quota.allowed) {
-    return NextResponse.json(
-      { error: `Word lookup limit reached (${quota.limit}/month). Upgrade to Pro for unlimited lookups.` },
-      { status: 429 },
-    );
-  }
-
-  const apiKey = process.env.GROQ_API_KEY;
+  const apiKey = resolveGroqApiKey(request);
   if (!apiKey) {
     return NextResponse.json({ error: 'GROQ_API_KEY not configured' }, { status: 503 });
   }
@@ -60,8 +43,6 @@ export async function POST(request: NextRequest) {
     );
     const latencyMs = Date.now() - startedAt;
     const costUsd = calculateCostUsd(usage);
-
-    await incrementMonthlyUsage(user.id);
 
     const response: ChainResponse = { ...chain, usage, costUsd, latencyMs, violations, retried };
     return NextResponse.json(response);

@@ -1,0 +1,22 @@
+services:
+  webapp:
+    build:
+      context: webapp
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    env_file:
+      - webapp/.env.local
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - GROUP_SIDECAR_URL=http://grouping:8001
+      - NEXT_PUBLIC_API_URL=/api
+    depends_on:
+      - grouping
+
+  grouping:
+    build:
+      context: sidecar
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8001"

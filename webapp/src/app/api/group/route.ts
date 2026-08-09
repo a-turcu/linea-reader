@@ -3,7 +3,7 @@ import type { GroupRequest, GroupResponse } from "@/types/group";
 
 export const maxDuration = 30;
 
-const SIDECAR_URL = process.env.HETZNER_SERVER_URL ?? "http://localhost:8001";
+const SIDECAR_URL = process.env.GROUP_SIDECAR_URL ?? "http://localhost:8001";
 
 export async function POST(request: NextRequest) {
   let body: GroupRequest;
@@ -21,12 +21,9 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const headers: Record<string, string> = { "content-type": "application/json" };
-    const apiKey = process.env.HETZNER_API_KEY;
-    if (apiKey) headers["X-API-Key"] = apiKey;
     const upstream = await fetch(`${SIDECAR_URL}/group`, {
       method: "POST",
-      headers,
+      headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(15_000),
     });
@@ -40,6 +37,7 @@ export async function POST(request: NextRequest) {
     const data = (await upstream.json()) as GroupResponse;
     return NextResponse.json(data);
   } catch (err) {
+    // Sidecar unreachable — return a degraded response so the page still renders.
     const fallback: GroupResponse = {
       tokens: body.text.split(/(\s+)/).reduce<GroupResponse["tokens"]>((acc, chunk) => {
         const start = acc.length === 0 ? 0 : acc[acc.length - 1].end;

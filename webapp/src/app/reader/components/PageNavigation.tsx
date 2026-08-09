@@ -1,8 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-// import { BookOpen } from 'lucide-react';
+import { ChevronLeft, ChevronRight, BookOpen } from 'lucide-react';
 
 interface PageNavigationProps {
   currentPage: number;
@@ -14,8 +13,12 @@ interface PageNavigationProps {
     onMouseEnter: () => void;
     onMouseLeave: () => void;
   };
-  // newWordsCount?: number;
-  // onNewWordsClick?: () => void;
+  /** Vocabulary coverage 0-1, null if not yet calculated */
+  coverage?: number | null;
+  /** Count of new words encountered this session */
+  newWordsCount?: number;
+  /** Callback when word summary badge is clicked */
+  onNewWordsClick?: () => void;
 }
 
 export default function PageNavigation({
@@ -25,8 +28,9 @@ export default function PageNavigation({
   disabled = false,
   visible,
   barProps,
-  // newWordsCount = 0,
-  // onNewWordsClick,
+  coverage,
+  newWordsCount = 0,
+  onNewWordsClick,
 }: PageNavigationProps) {
   const [jumpInput, setJumpInput] = useState('');
   const [showJumpInput, setShowJumpInput] = useState(false);
@@ -76,6 +80,14 @@ export default function PageNavigation({
           style={{ width: `${progressPercent}%` }}
         />
       </div>
+
+      {/* Coverage indicator (left) */}
+      <span
+        className="absolute left-4 text-xs text-base-content/60 tabular-nums whitespace-nowrap"
+        title="Approximate vocabulary coverage on this page"
+      >
+        {coverage != null && coverage > 0 ? `~${Math.round(coverage * 100)}% known` : ''}
+      </span>
 
       {/* Centered navigation controls */}
       <div className="flex items-center gap-1">
@@ -129,7 +141,7 @@ export default function PageNavigation({
       </div>
 
       {/* New words badge (right) */}
-      {/* {newWordsCount > 0 && (
+      {newWordsCount > 0 && (
         <button
           onClick={onNewWordsClick}
           className="absolute right-4 badge badge-primary badge-sm gap-1 cursor-pointer hover:badge-secondary transition-colors"
@@ -138,7 +150,7 @@ export default function PageNavigation({
           <BookOpen className="w-3 h-3" />
           {newWordsCount}
         </button>
-      )} */}
+      )}
     </nav>
   );
 }

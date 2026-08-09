@@ -46,4 +46,4 @@ Quiet, literary, confident. The app should feel like a well-designed book, not a
 - No social features, no reading streaks
 - No community translations
 - No PDF support
-- No offline-first (requires network for chain API)
+- No offline-first (data stays on device via IndexedDB; chain API requires network)

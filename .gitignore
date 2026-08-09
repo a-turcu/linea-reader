@@ -30,4 +30,5 @@ docs/superpowers/
 .superpowers/
 .gstack/
 docs/*
-node_modules/*
+!.env.example
+!webapp/.env.example

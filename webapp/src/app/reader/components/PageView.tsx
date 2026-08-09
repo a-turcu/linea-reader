@@ -1,13 +1,17 @@
 'use client';
 
 import type { ChainResponse } from '@/types/chain';
-import type { Paragraph } from '@/types/book';
+import type { BookContent } from '@/types/book';
+import type { PageBoundary } from '@/lib/pagination';
+import { getParagraphsForPage } from '@/lib/pagination';
 import { SentenceInline, type ResolvedParagraph, type WordToken } from './TokenText';
 import { ChainCard, type ChainSelection } from './ChainCard';
 
 interface PageViewProps {
   resolvedParagraphs: (ResolvedParagraph | null)[];
-  paragraphs: Paragraph[];
+  content: BookContent;
+  pages: PageBoundary[];
+  currentPage: number;
   selection: ChainSelection | null;
   resultsByKey: Record<string, Record<string, { state: string; response?: ChainResponse; message?: string }>>;
   hoveredGroup: string | null;
@@ -22,7 +26,9 @@ const LITERATA = 'var(--font-literata), Georgia, serif';
 
 export default function PageView({
   resolvedParagraphs,
-  paragraphs,
+  content,
+  pages,
+  currentPage,
   selection,
   resultsByKey,
   hoveredGroup,
@@ -39,10 +45,12 @@ export default function PageView({
       `}} />
       {resolvedParagraphs.map((para, pIdx) => {
         if (!para) {
-          const paragraph = paragraphs[pIdx];
+          const range = getParagraphsForPage(pages, currentPage);
+          const globalPi = range ? range.start + pIdx : pIdx;
+          const paragraph = content.paragraphs[globalPi];
           if (!paragraph) return null;
           return (
-            <p key={pIdx} className="mb-7">
+            <p key={pIdx} className="mb-7 opacity-50" style={{ color: 'var(--text-secondary, #6B6560)' }}>
               {paragraph.originalText}
             </p>
           );
