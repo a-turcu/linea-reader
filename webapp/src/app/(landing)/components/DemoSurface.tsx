@@ -6,9 +6,11 @@ import { getDemoGroupData, getDemoChain } from './demoDataReal';
 import { buildTokens, type WordToken } from '@/app/reader/components/TokenText';
 import { ChainCard, type Stage } from '@/app/reader/components/ChainCard';
 import type { ChainResponse } from '@/types/chain';
+import { useLandingLang } from './landingLangStore';
 
 export default function DemoSurface() {
   const [langIndex, setLangIndex] = useState(0);
+  const setLandingLang = useLandingLang(s => s.setLang);
   const lang = DEMO_LANGUAGES[langIndex];
   const [activeWordIdx, setActiveWordIdx] = useState<number | null>(null);
   const [stage, setStage] = useState<Stage>(1);
@@ -71,7 +73,8 @@ export default function DemoSurface() {
     setActiveWordIdx(null);
     setStage(1);
     setHoveredGroupKey(null);
-  }, []);
+    setLandingLang(DEMO_LANGUAGES[index].code);
+  }, [setLandingLang]);
 
   return (
     <div className="w-full max-w-[640px] mx-auto">
