@@ -16,6 +16,7 @@ import PageView from './PageView';
 import PageNavigation from './PageNavigation';
 import WordSummaryPanel from './WordSummaryPanel';
 import { type ChainSelection, type Stage } from './ChainCard';
+import { splitSentences, selectionForToken } from '@/lib/tokens';
 import { buildTokens, type ResolvedParagraph, type ResolvedSentence, type WordToken } from './TokenText';
 import { useAutoHide } from '../hooks/useAutoHide';
 import { useFullscreen } from '../hooks/useFullscreen';
@@ -152,7 +153,7 @@ export default function Reader({ bookId }: ReaderProps) {
       const para = content.paragraphs[pi];
       if (!para) continue;
 
-      const sentenceTexts = para.originalText.match(/[^.!?\n]+[.!?]*\s*/g) || [para.originalText];
+      const sentenceTexts = splitSentences(para.originalText);
 
       sentenceTexts.forEach((text, si) => {
         const key = `${pi}:${si}`;
@@ -195,7 +196,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
     return content.paragraphs.slice(range.start, range.end).map((para, localPi) => {
       const globalPi = range.start + localPi;
-      const sentenceTexts = para.originalText.match(/[^.!?\n]+[.!?]*\s*/g) || [para.originalText];
+      const sentenceTexts = splitSentences(para.originalText);
       const sentences: ResolvedSentence[] = [];
 
       for (let si = 0; si < sentenceTexts.length; si++) {
@@ -238,7 +239,7 @@ export default function Reader({ bookId }: ReaderProps) {
       if (range) {
         const para = content.paragraphs[range.start + selection.paragraphIndex];
         if (para) {
-          const sTexts = para.originalText.match(/[^.!?\n]+[.!?]*\s*/g) || [para.originalText];
+          const sTexts = splitSentences(para.originalText);
           sentence = sTexts[selection.sentenceIndex]?.trim() || '';
         }
       }
@@ -294,11 +295,7 @@ export default function Reader({ bookId }: ReaderProps) {
 
   const handleWordClick = useCallback((token: WordToken, paragraphIndex: number, sentenceIndex: number) => {
     const isGroup = !!token.groupKey;
-    const surface = isGroup ? token.groupSurface! : token.text;
-    const lemma = isGroup ? token.groupLemma! : token.text.toLowerCase();
-    const cacheKey = isGroup
-      ? `g:${lemma}:${surface.toLowerCase()}`
-      : `w:${surface.toLowerCase()}`;
+    const { cacheKey, surface, lemma } = selectionForToken(token);
 
     let tense: string | undefined;
     let modal: string | undefined;
