@@ -27,6 +27,7 @@ export interface Book {
   subtitle?: string;
   contentStartIndex?: number; // Paragraph index where main content begins (skipping front matter)
   processing?: boolean; // True while post-import work (content detection + initial translation) is running
+  isSample?: boolean; // Bundled no-key sample book (content from /samples/<lang>.json)
 }
 
 export interface TOCItem {
