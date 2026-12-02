@@ -10,7 +10,7 @@ vi.mock('@/lib/apiKeyClient', () => ({ apiKeyHeaders: () => ({ 'x-groq-api-key':
 
 import { getGrouping, getChain, SAMPLE_MISSING } from '../readerDataSource';
 
-const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true })));
+const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({ ok: true })));
 beforeEach(() => { fetchMock.mockClear(); vi.stubGlobal('fetch', fetchMock); });
 
 const sample = { id: 'sample-nl', sourceLanguage: 'nl' };

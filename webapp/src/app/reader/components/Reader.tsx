@@ -17,6 +17,9 @@ import PageNavigation from './PageNavigation';
 import WordSummaryPanel from './WordSummaryPanel';
 import { type ChainSelection, type Stage } from './ChainCard';
 import { splitSentences, selectionForToken } from '@/lib/tokens';
+import { ensureSampleBook } from '@/lib/samples/sampleBooks';
+import { isSampleBookId } from '@/lib/samples/config';
+import { getGrouping, getChain } from '../lib/readerDataSource';
 import { buildTokens, type ResolvedParagraph, type ResolvedSentence, type WordToken } from './TokenText';
 import { useAutoHide } from '../hooks/useAutoHide';
 import { useFullscreen } from '../hooks/useFullscreen';
@@ -72,6 +75,7 @@ export default function Reader({ bookId }: ReaderProps) {
       setIsLoading(true);
       setLoadError(null);
       try {
+        if (isSampleBookId(bookId)) await ensureSampleBook(bookId);
         const storedBook = await storageService.getBook(bookId);
         if (!storedBook) { setLoadError('not_found'); return; }
 
@@ -159,12 +163,7 @@ export default function Reader({ bookId }: ReaderProps) {
         const key = `${pi}:${si}`;
         pending++;
 
-        fetch('/api/group', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ lang: book.sourceLanguage, text: text.trim() }),
-        })
-          .then(r => r.json() as Promise<GroupResponse>)
+        getGrouping(book, key, text.trim())
           .then(data => {
             pageGroupings[key] = data;
           })
@@ -234,9 +233,11 @@ export default function Reader({ bookId }: ReaderProps) {
     }
 
     let sentence = '';
+    let globalKey = '';
     if (content && pages.length > 0) {
       const range = getParagraphsForPage(pages, currentPage);
       if (range) {
+        globalKey = `${range.start + selection.paragraphIndex}:${selection.sentenceIndex}`;
         const para = content.paragraphs[range.start + selection.paragraphIndex];
         if (para) {
           const sTexts = splitSentences(para.originalText);
@@ -250,21 +251,14 @@ export default function Reader({ bookId }: ReaderProps) {
       [cacheKey]: { [CHAIN_MODEL]: { state: 'loading' } },
     }));
 
-    fetch('/api/chain', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        word: selection.lemma,
-        sentence,
-        sourceLang: book.sourceLanguage,
-        construction: selection.surface,
-        model: CHAIN_MODEL,
-      }),
+    getChain(book, {
+      key: globalKey,
+      cacheKey,
+      lemma: selection.lemma,
+      surface: selection.surface,
+      sentence,
+      model: CHAIN_MODEL,
     })
-      .then(async r => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}: ${await r.text()}`);
-        return r.json() as Promise<ChainResponse>;
-      })
       .then(response => {
         setResultsByKey(prev => ({
           ...prev,

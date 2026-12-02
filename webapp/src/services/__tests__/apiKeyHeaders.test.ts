@@ -5,7 +5,7 @@ vi.mock('@/lib/apiKeyClient', () => ({ apiKeyHeaders: () => ({ 'x-groq-api-key':
 import { fetchDefinition } from '@/services/definitionService';
 import { translateParagraph } from '@/services/translationService';
 
-const fetchMock = vi.fn(async () => new Response(JSON.stringify({})));
+const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({})));
 beforeEach(() => { fetchMock.mockClear(); vi.stubGlobal('fetch', fetchMock); });
 
 describe('client services send the Groq key', () => {
