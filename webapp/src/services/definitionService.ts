@@ -1,3 +1,4 @@
+import { apiKeyHeaders } from '@/lib/apiKeyClient';
 import type { DefineRequest, Definition } from '@/types/definition';
 
 export async function fetchDefinition(
@@ -6,7 +7,7 @@ export async function fetchDefinition(
 ): Promise<Definition> {
   const resp = await fetch('/api/define', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...apiKeyHeaders() },
     body: JSON.stringify(request),
     signal,
   });

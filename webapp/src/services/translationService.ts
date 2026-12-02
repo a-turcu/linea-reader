@@ -4,6 +4,7 @@
  * Uses Groq LLM for translations.
  */
 
+import { apiKeyHeaders } from '@/lib/apiKeyClient';
 import type {
   TranslateParagraphRequest,
   TranslateParagraphResponse,
@@ -131,7 +132,8 @@ export async function translateParagraph(
   const response = await fetch(`${API_BASE}/translate`, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
+      ...apiKeyHeaders(),
     },
     body: JSON.stringify(request),
     signal
