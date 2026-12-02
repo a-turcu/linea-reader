@@ -17,6 +17,7 @@ npm run dev      # http://localhost:3000
 | `npm run lint` | ESLint |
 | `npm run test` | Vitest (`src/**/__tests__/**/*.test.ts`) |
 | `npx tsc --noEmit` | Type check (no npm script shortcut) |
+| `npm run build:samples` | Regenerate sample-book bundles (needs `GROQ_API_KEY` + sidecar on :8001) |
 
 **CI order:** lint → typecheck → test → build
 
@@ -24,6 +25,7 @@ npm run dev      # http://localhost:3000
 
 - Local storage: `webapp/src/lib/db.ts` (Dexie / IndexedDB) — source of truth
 - No server-side database required; data stays on the device
+- Sample books: `sample-<lang>` ids, bundles in `webapp/public/samples/`, see `src/lib/samples/`
 
 ## Key Conventions
 

@@ -8,6 +8,26 @@ Linea is **monolingual by default**: translations are earned one word at a time,
 
 > **Prototype:** an experimental implementation of the chain card lives at `webapp/src/app/mockup`, backed by the `/api/chain` endpoint. The translation pipeline still runs alongside it.
 
+## Sample books
+
+The app ships with five public-domain excerpts (about 1,300 words each) that work **without an API key**. Their word groupings and chain cards are pre-generated and served as static JSON from `webapp/public/samples/`.
+
+| Language | Book |
+| -------- | ---- |
+| Dutch    | Hildebrand, [*Camera Obscura*](https://www.gutenberg.org/ebooks/15975) |
+| German   | Franz Kafka, [*Die Verwandlung*](https://www.gutenberg.org/ebooks/22367) |
+| French   | Jules Verne, [*Le tour du monde en quatre-vingts jours*](https://www.gutenberg.org/ebooks/800) |
+| Italian  | Carlo Collodi, [*Le avventure di Pinocchio*](https://www.gutenberg.org/ebooks/52484) |
+| Spanish  | Miguel de Cervantes, [*Don Quijote*](https://www.gutenberg.org/ebooks/2000) |
+
+To regenerate them, start the grouping sidecar on port 8001, then run:
+
+```bash
+cd webapp
+GROQ_API_KEY=gsk_... npm run build:samples          # all languages
+GROQ_API_KEY=gsk_... npm run build:samples -- it    # just one
+```
+
 ## Quick start (bare metal)
 
 ```bash

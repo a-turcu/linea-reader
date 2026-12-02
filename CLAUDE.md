@@ -99,6 +99,10 @@ reader/
 
 **Legacy field name**: The codebase uses `t4t` as the field name for translations (from an older "thought-for-thought" naming convention). When reading code, `t4t` = translation.
 
+## Sample Books
+
+Sample books: `sample-<lang>` ids, bundles in `webapp/public/samples/`, see `src/lib/samples/`. They work without a Groq key; regenerate with `npm run build:samples` (needs `GROQ_API_KEY` + sidecar on :8001).
+
 ## Database (PostgreSQL + Drizzle ORM)
 
 Schema in `webapp/src/lib/db/schema.ts`:
