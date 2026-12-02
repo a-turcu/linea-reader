@@ -92,7 +92,7 @@ function LibraryContent() {
   }, [searchParams]);
 
   // Load books: IndexedDB is the source of truth (single local user).
-  // `initialize()` hydrates the store once and seeds defaults only if empty.
+  // `initialize()` hydrates the store once and adds missing sample books.
   useEffect(() => {
     warmupServer();
     async function loadBooks() {

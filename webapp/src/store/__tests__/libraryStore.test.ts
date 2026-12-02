@@ -6,11 +6,18 @@ vi.mock('@/lib/db', () => ({
     getAllBooks: vi.fn().mockResolvedValue([]),
     putBook: vi.fn().mockResolvedValue(undefined),
     deleteBook: vi.fn().mockResolvedValue(undefined),
+    putBooks: vi.fn().mockResolvedValue(undefined),
     updateBook: vi.fn().mockResolvedValue(undefined),
   },
 }))
 
+vi.mock('@/lib/samples/sampleBooks', () => ({
+  sampleBooksToSeed: vi.fn(() => []),
+  dismissSample: vi.fn(),
+}))
+
 import { useLibraryStore } from '../libraryStore'
+import { sampleBooksToSeed, dismissSample } from '@/lib/samples/sampleBooks'
 import { storageService } from '@/lib/db'
 import type { Book } from '@/types/book'
 
@@ -89,5 +96,27 @@ describe('libraryStore — write-through persistence', () => {
 
     expect(storageService.updateBook).toHaveBeenCalledWith('b1', expect.objectContaining({ progress: 0.5 }))
     expect(useLibraryStore.getState().books[0].progress).toBe(0.5)
+  })
+})
+describe('sample books', () => {
+  beforeEach(() => {
+    useLibraryStore.setState({ books: [] })
+    vi.clearAllMocks()
+  })
+
+  it('initialize seeds sample books returned by sampleBooksToSeed', async () => {
+    const sample = makeBook('sample-nl', { isSample: true })
+    vi.mocked(storageService.getAllBooks).mockResolvedValueOnce([makeBook('a')])
+    vi.mocked(sampleBooksToSeed).mockReturnValueOnce([sample])
+    await useLibraryStore.getState().initialize()
+    expect(storageService.putBooks).toHaveBeenCalledWith([sample])
+    expect(useLibraryStore.getState().books.map(b => b.id)).toEqual(['a', 'sample-nl'])
+  })
+
+  it('removeBook dismisses sample books only', async () => {
+    await useLibraryStore.getState().removeBook('sample-de')
+    await useLibraryStore.getState().removeBook('user-book')
+    expect(dismissSample).toHaveBeenCalledTimes(1)
+    expect(dismissSample).toHaveBeenCalledWith('sample-de')
   })
 })

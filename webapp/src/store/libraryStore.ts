@@ -9,6 +9,8 @@
 import { create } from 'zustand';
 import type { Book } from '@/types/book';
 import { storageService } from '@/lib/db';
+import { sampleBooksToSeed, dismissSample } from '@/lib/samples/sampleBooks';
+import { isSampleBookId } from '@/lib/samples/config';
 
 interface LibraryState {
   books: Book[];
@@ -31,25 +33,19 @@ interface LibraryState {
   clearBackgroundStatus: (bookId: string) => void;
 }
 
-// Default books for a fresh local install. The default-book catalog lived in
-// Postgres (`default_books`) and was removed with the auth surface in Task
-// 3.1; a local-only app starts with an empty library. Keep the list here so
-// future local defaults can be added and seeded on first launch.
-const DEFAULT_BOOKS: Book[] = [];
-
 export const useLibraryStore = create<LibraryState>()((set, get) => ({
   books: [],
   selectedBookId: null,
   isLoading: false,
   backgroundStatus: new Map(),
 
-  // Hydrate once from IndexedDB (no user dependency — single local user).
-  // Seed default books ONLY when the library is empty.
+  // Hydrate once from IndexedDB and add any missing (non-dismissed) sample books.
   initialize: async () => {
     let books = await storageService.getAllBooks();
-    if (books.length === 0 && DEFAULT_BOOKS.length > 0) {
-      await storageService.putBooks(DEFAULT_BOOKS);
-      books = DEFAULT_BOOKS;
+    const seed = sampleBooksToSeed(books);
+    if (seed.length > 0) {
+      await storageService.putBooks(seed);
+      books = [...books, ...seed];
     }
     set({ books, isLoading: false });
   },
@@ -65,6 +61,7 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
 
   removeBook: async (id) => {
     await storageService.deleteBook(id);
+    if (isSampleBookId(id)) dismissSample(id);
     set((state) => ({
       books: state.books.filter(b => b.id !== id),
       selectedBookId: state.selectedBookId === id ? null : state.selectedBookId
