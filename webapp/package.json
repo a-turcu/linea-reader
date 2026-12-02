@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:samples": "tsx scripts/build-samples.ts"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.13.18",
@@ -38,6 +39,7 @@
     "fake-indexeddb": "^6.2.5",
     "jsdom": "^29.0.1",
     "tailwindcss": "^4",
+    "tsx": "^4.23.15",
     "typescript": "5.9.3",
     "vitest": "^4.0.18"
   }
