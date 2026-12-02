@@ -106,7 +106,7 @@ def perfect_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
         if tok.morph.get("VerbForm") != ["Part"]:
             continue
         head = tok.head
-        if head is tok:
+        if head == tok:
             continue
         if head.pos_ != "AUX":
             continue
@@ -148,7 +148,7 @@ def passive_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
         if tok.morph.get("VerbForm") != ["Part"]:
             continue
         head = tok.head
-        if head is tok or head.pos_ != "AUX":
+        if head == tok or head.pos_ != "AUX":
             continue
         if head.lemma_ not in {"werden", "sein", "haben"}:
             continue
@@ -194,7 +194,7 @@ def future_aux_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]
         if tok.morph.get("VerbForm") != ["Inf"]:
             continue
         head = tok.head
-        if head is tok or head.pos_ != "AUX":
+        if head == tok or head.pos_ != "AUX":
             continue
         if head.lemma_ != "werden":
             continue
@@ -307,7 +307,7 @@ def future_passive_aux_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, li
         if tok.pos_ not in {"VERB", "AUX"}:
             continue
         head = tok.head
-        if head is tok or head.pos_ != "AUX":
+        if head == tok or head.pos_ != "AUX":
             continue
         if head.lemma_ != "werden":
             continue

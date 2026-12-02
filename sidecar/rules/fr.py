@@ -89,7 +89,7 @@ def perfect_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
         if tok.lemma_ not in _ETRE_LEMMAS | _AVOIR_LEMMAS:
             continue
         head = tok.head
-        if head is tok or head.pos_ != "VERB":
+        if head == tok or head.pos_ != "VERB":
             continue
         if head.morph.get("VerbForm") != ["Part"]:
             continue
@@ -128,7 +128,7 @@ def passive_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
         if tok.lemma_ not in _ETRE_LEMMAS:
             continue
         head = tok.head
-        if head is tok or head.pos_ != "VERB":
+        if head == tok or head.pos_ != "VERB":
             continue
         if head.morph.get("VerbForm") != ["Part"]:
             continue

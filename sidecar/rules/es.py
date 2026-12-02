@@ -104,7 +104,7 @@ def perfect_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
         if tok.lemma_ not in _PERFECT_AUX_LEMMAS:
             continue
         head = tok.head
-        if head is tok:
+        if head == tok:
             continue
         if head.pos_ != "VERB":
             continue
@@ -143,7 +143,7 @@ def progressive_aux_gerund(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
         if tok.lemma_ != "estar":
             continue
         head = tok.head
-        if head is tok:
+        if head == tok:
             continue
         if head.pos_ != "VERB":
             continue
@@ -181,7 +181,7 @@ def passive_aux_participle(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
         if tok.lemma_ != "ser":
             continue
         head = tok.head
-        if head is tok or head.pos_ != "VERB":
+        if head == tok or head.pos_ != "VERB":
             continue
         if head.morph.get("VerbForm") != ["Part"]:
             continue
@@ -224,7 +224,7 @@ def future_ir_a_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]
         if tok.lemma_ != "ir":
             continue
         head = tok.head
-        if head is tok or head.pos_ != "VERB":
+        if head == tok or head.pos_ != "VERB":
             continue
         if head.morph.get("VerbForm") != ["Inf"]:
             continue
@@ -277,7 +277,7 @@ def modal_infinitive(doc: spacy.tokens.Doc) -> list[tuple[Group, list[int]]]:
         if tok.lemma_ not in _MODAL_LEMMAS:
             continue
         head = tok.head
-        if head is tok:
+        if head == tok:
             continue
         if head.pos_ not in {"VERB", "AUX"}:
             continue
