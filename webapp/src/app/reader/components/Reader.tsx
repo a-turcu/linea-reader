@@ -21,6 +21,7 @@ import { ensureSampleBook } from '@/lib/samples/sampleBooks';
 import { isSampleBookId } from '@/lib/samples/config';
 import { getGrouping, getChain } from '../lib/readerDataSource';
 import { buildTokens, type ResolvedParagraph, type ResolvedSentence, type WordToken } from './TokenText';
+import { SampleBanner, SampleEndNote } from './SampleBanner';
 import { useAutoHide } from '../hooks/useAutoHide';
 import { useFullscreen } from '../hooks/useFullscreen';
 
@@ -433,6 +434,9 @@ export default function Reader({ bookId }: ReaderProps) {
 
       <main className="absolute inset-0 pl-8 pr-0 pt-14 pb-14 overflow-y-auto overflow-x-hidden">
         <div className="max-w-6xl mx-auto pr-8">
+          {isSampleBookId(bookId) && (
+            <SampleBanner bookId={bookId} title={book!.title} author={book!.author} />
+          )}
           <PageView
             key={currentPage}
             resolvedParagraphs={resolvedParagraphs}
@@ -448,6 +452,7 @@ export default function Reader({ bookId }: ReaderProps) {
             onPrevStage={prevStage}
             onClose={close}
           />
+          {isSampleBookId(bookId) && currentPage === pages.length - 1 && <SampleEndNote />}
         </div>
       </main>
 

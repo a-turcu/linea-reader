@@ -30,3 +30,5 @@ export function sampleLangFromId(id: string): SampleLang | null {
 export function sampleSource(lang: SampleLang): SampleSource {
   return SAMPLE_SOURCES.find(s => s.lang === lang)!;
 }
+
+export const GITHUB_URL = 'https://github.com/a-turcu/linea-reader';

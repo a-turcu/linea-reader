@@ -16,7 +16,7 @@ function ReaderContent() {
     );
   }
 
-  return <Reader bookId={bookId} />;
+  return <Reader key={bookId} bookId={bookId} />;
 }
 
 export default function ReaderPage() {
