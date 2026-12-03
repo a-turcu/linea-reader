@@ -1,18 +1,13 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
   Menu,
   RotateCw,
-  Settings2,
   Maximize,
   Minimize,
-  HelpCircle,
 } from 'lucide-react';
-import { useOnboardingStore } from '@/store/onboardingStore';
-import FontSettingsPanel from '@/components/FontSettingsPanel';
 
 interface ReaderHeaderProps {
   title: string;
@@ -38,16 +33,13 @@ export default function ReaderHeader({
   onToggleFullscreen,
   onToggleSidebar,
 }: ReaderHeaderProps) {
-  const { startReaderTutorial } = useOnboardingStore();
-  const [fontPanelOpen, setFontPanelOpen] = useState(false);
-
   return (
     <header
       {...barProps}
       className={`fixed top-0 left-0 right-0 z-40 h-11 flex items-center px-4 gap-1
         bg-base-200/95 backdrop-blur-sm shadow-sm
         transition-all duration-300 ease-in-out
-        ${visible || fontPanelOpen ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none'}`}
+        ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none'}`}
     >
       {/* Left tools */}
       <div className="flex items-center gap-1">
@@ -87,29 +79,6 @@ export default function ReaderHeader({
             <RotateCw className={`w-[18px] h-[18px] ${isTranslating ? 'animate-spin' : ''}`} />
           </button>
         )}
-
-        <div className="relative">
-          <button
-            className={`btn btn-sm btn-square ${fontPanelOpen ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={() => setFontPanelOpen(!fontPanelOpen)}
-            title="Display settings"
-            data-tutorial="display-settings"
-          >
-            <Settings2 className="w-[18px] h-[18px]" />
-          </button>
-          <FontSettingsPanel
-            isOpen={fontPanelOpen}
-            onClose={() => setFontPanelOpen(false)}
-          />
-        </div>
-
-        <button
-          className="btn btn-ghost btn-sm btn-square hover:bg-base-content/15"
-          onClick={startReaderTutorial}
-          title="Show tutorial"
-        >
-          <HelpCircle size={18} />
-        </button>
 
         <button
           className="btn btn-sm btn-square btn-ghost hover:bg-base-content/15"
