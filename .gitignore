@@ -32,3 +32,4 @@ docs/superpowers/
 docs/*
 !.env.example
 !webapp/.env.example
+.vercel

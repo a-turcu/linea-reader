@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: 'standalone',
+  // Standalone output is for the Docker image; Vercel uses its own output format.
+  output: process.env.VERCEL ? undefined : 'standalone',
   turbopack: {
     root: '.',
   },
